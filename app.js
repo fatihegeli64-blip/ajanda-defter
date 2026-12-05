@@ -301,17 +301,17 @@ async function makeFlip(direction) {
   `;
 
   const leftRect = pages[0].getBoundingClientRect();
+  const bookRect = book.getBoundingClientRect();
+
   const rightRect = pages[1].hidden
     ? {
-        left: book.getBoundingClientRect().left +
-          book.getBoundingClientRect().width / 2,
+        left: bookRect.left,
         top: leftRect.top,
         width: leftRect.width,
         height: leftRect.height
       }
     : pages[1].getBoundingClientRect();
 
-  // Altta kalacak sayfalar.
   const stage = document.createElement("div");
   stage.style.cssText = `
     position:absolute;
@@ -378,7 +378,6 @@ async function makeFlip(direction) {
   sheet.appendChild(makeFace(front, "front"));
   sheet.appendChild(makeFace(back, "back"));
 
-  // Kıvrım gölgesi
   const shadow = document.createElement("div");
 
   shadow.style.cssText = `
@@ -429,7 +428,6 @@ function updateCurl(x, y) {
   const r = flip.rect;
   const direction = flip.direction;
 
-  const hingeX = direction === "next" ? r.left : r.right;
   const cornerX = direction === "next" ? r.right : r.left;
 
   const dx = x - cornerX;
@@ -452,7 +450,10 @@ function updateCurl(x, y) {
     Math.abs(dy) * .45 + progress * 35
   );
 
-  const rotateX = Math.max(-12, Math.min(12, -dy / height * 18));
+  const rotateX = Math.max(
+    -12,
+    Math.min(12, -dy / height * 18)
+  );
 
   flip.sheet.style.transform =
     `translateY(${-lift}px) rotateX(${rotateX}deg) rotateY(${angle}deg)`;
@@ -469,12 +470,12 @@ function updateCurl(x, y) {
 async function startFlip(direction, x, y) {
   if (!pdf || turning || zoom > 1.02 || active) return;
 
-  const rect = pages[direction === "next" ? 1 : 0]
-    .getBoundingClientRect();
+  if (direction === "prev" && current <= 1) return;
 
-  if (current === 1 && direction === "next") {
-    // Kapak tek sayfa: köşe alanı kapak üzerinden alınır.
-  }
+  if (
+    direction === "next" &&
+    (current === 1 ? current >= pdf.numPages : current + 1 >= pdf.numPages)
+  ) return;
 
   turning = true;
 
@@ -509,7 +510,6 @@ async function finishFlip(x, y) {
 
   const r = flip.rect;
   const dx = Math.abs(x - flipStart.x);
-  const dy = Math.abs(y - flipStart.y);
 
   const progress = dx / Math.max(1, r.width);
   const commit = progress > .28 || dx > 85;
@@ -517,6 +517,7 @@ async function finishFlip(x, y) {
   const direction = flip.direction;
   const sheet = flip.sheet;
   const overlay = flip.overlay;
+  const nextPage = flip.next;
 
   const endAngle = direction === "next" ? -180 : 180;
 
@@ -543,7 +544,7 @@ async function finishFlip(x, y) {
     await animation.finished;
 
     if (commit) {
-      current = flip.next;
+      current = nextPage;
       resetZoom();
       await spread();
     }
@@ -563,8 +564,15 @@ async function finishFlip(x, y) {
 async function turnButton(direction) {
   if (!pdf || turning) return;
 
-  const fakeRect = pages[direction === "next" ? 1 : 0]
-    .getBoundingClientRect();
+  if (direction === "prev" && current <= 1) return;
+
+  if (
+    direction === "next" &&
+    (current === 1 ? current >= pdf.numPages : current + 1 >= pdf.numPages)
+  ) return;
+
+  const pageIndex = current === 1 ? 0 : direction === "next" ? 1 : 0;
+  const fakeRect = pages[pageIndex].getBoundingClientRect();
 
   const startX = direction === "next"
     ? fakeRect.right - 4
@@ -699,26 +707,31 @@ $("clearBtn").onclick = () => {
 
 
 // =====================================
-// KÖŞEDEN SÜRÜKLEME VE PARMAK GESTURE
+// KÖŞEDEN SÜRÜKLEME
 // =====================================
 
 function nearCorner(e, direction) {
-  const page = pages[direction === "next" ? 1 : 0];
+  const page = current === 1
+    ? pages[0]
+    : pages[direction === "next" ? 1 : 0];
+
   const r = page.getBoundingClientRect();
 
-  const cornerX = direction === "next" ? r.right : r.left;
+  const cornerX = direction === "next"
+    ? r.right
+    : r.left;
+
   const cornerY = r.bottom;
 
   const dx = Math.abs(e.clientX - cornerX);
   const dy = Math.abs(e.clientY - cornerY);
 
-  return dx < 90 && dy < 110;
+  return dx < 110 && dy < 130;
 }
 
 
 book.addEventListener("pointerdown", e => {
   if (turning || active || !pdf) return;
-
   if (e.pointerType === "pen") return;
 
   if (e.pointerType === "touch") {
@@ -758,6 +771,8 @@ book.addEventListener("pointermove", e => {
 
 
 function endFlipPointer(e) {
+  fingerPointers.delete(e.pointerId);
+
   if (flipPointer !== e.pointerId) return;
 
   flipPointer = null;
@@ -769,7 +784,7 @@ book.addEventListener("pointercancel", endFlipPointer);
 
 
 // =====================================
-// SAYFA ALANINDA NORMAL PARMAK KAYDIRMA
+// PARMAKLA SAYFA KAYDIRMA
 // =====================================
 
 let swipeStart = null;
@@ -783,6 +798,7 @@ book.addEventListener("touchstart", e => {
   };
 }, { passive: true });
 
+
 book.addEventListener("touchend", e => {
   if (!swipeStart || turning || zoom > 1.02) return;
 
@@ -790,12 +806,17 @@ book.addEventListener("touchend", e => {
   const dx = t.clientX - swipeStart.x;
   const dy = t.clientY - swipeStart.y;
 
+  swipeStart = null;
+
   if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.3) {
     turnButton(dx < 0 ? "next" : "prev");
   }
-
-  swipeStart = null;
 }, { passive: true });
+
+
+book.addEventListener("touchcancel", () => {
+  swipeStart = null;
+});
 
 
 // =====================================
@@ -816,6 +837,8 @@ function resetZoom() {
 
 book.addEventListener("touchstart", e => {
   if (e.touches.length !== 2) return;
+
+  swipeStart = null;
 
   pinchDistance = Math.hypot(
     e.touches[0].clientX - e.touches[1].clientX,
@@ -843,6 +866,13 @@ book.addEventListener("touchmove", e => {
   book.style.transform = `scale(${zoom})`;
   book.classList.toggle("is-zoomed", zoom > 1.02);
 }, { passive: false });
+
+
+book.addEventListener("touchend", e => {
+  if (e.touches.length < 2) {
+    pinchDistance = 0;
+  }
+});
 
 
 // =====================================
