@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#9b426f"><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="style.css">
+<title>Ajanda Defter</title>
+</head>
+<body>
+<header class="toolbar"><strong>Ajanda Defter</strong><span id="pageLabel">PDF yüklenmedi</span><label class="fileButton">PDF Aç<input id="pdfInput" type="file" accept="application/pdf"></label></header>
+<main>
+<section id="welcome" class="welcome"><h1>Ajandanı aç</h1><p>Ajanda 2027 PDF dosyanı seç. Dosya cihazında işlenir.</p><label class="bigButton">PDF DOSYASI SEÇ<input id="welcomeInput" type="file" accept="application/pdf"></label><small>PDF sunucuya yüklenmez.</small></section>
+<section id="reader" class="reader" hidden>
+<div class="book" id="book"><article class="page"><canvas class="pdfPage"></canvas><canvas class="ink"></canvas></article><article class="page"><canvas class="pdfPage"></canvas><canvas class="ink"></canvas></article></div>
+<nav class="controls"><button id="prevBtn">‹ Önceki</button><span id="spreadLabel">1–2</span><button id="nextBtn">Sonraki ›</button></nav>
+<div class="tools"><button id="penBtn" class="active">✎ Kalem</button><button id="eraserBtn">Silgi</button><button id="undoBtn">Geri al</button><button id="clearBtn">Sayfayı temizle</button><label>Renk <input id="penColor" type="color" value="#29202a"></label><label>Kalınlık <input id="penSize" type="range" min="1" max="12" value="3"></label></div>
+<p class="hint">Sayfayı çevirmek için sağa/sola kaydır veya düğmeleri kullan. Yazmak için kalemle sayfaya dokun.</p>
+</section></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="app.js"></script>
+</body></html>
