@@ -1,53 +1,105 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
+
   <meta
     name="viewport"
-    content="width=device-width,initial-scale=1,viewport-fit=cover"
+    content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
   >
 
   <meta name="theme-color" content="#9b426f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <title>Ajanda Defter 2027</title>
 
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261206-3">
 
-  <title>Ajanda Defter</title>
+  <style>
+    [hidden] {
+      display: none !important;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    button,
+    input,
+    label {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .fileButton input,
+    .bigButton input {
+      display: none;
+    }
+
+    .pdfPage,
+    .ink {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .page {
+      position: relative;
+    }
+
+    .pdfPage {
+      position: absolute;
+      inset: 0;
+    }
+
+    .ink {
+      position: absolute;
+      inset: 0;
+      touch-action: none;
+    }
+  </style>
 </head>
 
 <body>
 
   <!-- ÜST MENÜ -->
   <header class="toolbar">
+
     <strong>Ajanda Defter</strong>
 
     <span id="pageLabel">PDF yüklenmedi</span>
 
     <label class="fileButton">
       PDF Aç
+
       <input
         id="pdfInput"
         type="file"
         accept="application/pdf"
       >
     </label>
+
   </header>
 
 
   <main>
 
-    <!-- PDF YÜKLEME EKRANI -->
+    <!-- KARŞILAMA EKRANI -->
     <section id="welcome" class="welcome">
 
       <h1>Ajandanı aç</h1>
 
       <p>
-        Ajanda 2027 PDF dosyanı seç.
-        Dosya cihazında işlenir.
+        2027 ajanda PDF dosyanı seçerek
+        kullanmaya başlayabilirsin.
       </p>
 
       <label class="bigButton">
+
         PDF DOSYASI SEÇ
 
         <input
@@ -55,10 +107,12 @@
           type="file"
           accept="application/pdf"
         >
+
       </label>
 
       <small>
-        PDF sunucuya yüklenmez.
+        PDF dosyan cihazında işlenir.
+        Sunucuya yüklenmez.
       </small>
 
     </section>
@@ -67,16 +121,26 @@
     <!-- AJANDA OKUYUCU -->
     <section id="reader" class="reader" hidden>
 
-      <div class="book" id="book">
+      <!-- AÇIK DEFTER -->
+      <div class="book cover" id="book">
 
+        <!-- SOL SAYFA -->
         <article class="page">
+
           <canvas class="pdfPage"></canvas>
+
           <canvas class="ink"></canvas>
+
         </article>
 
-        <article class="page">
+
+        <!-- SAĞ SAYFA -->
+        <article class="page" hidden>
+
           <canvas class="pdfPage"></canvas>
+
           <canvas class="ink"></canvas>
+
         </article>
 
       </div>
@@ -85,13 +149,13 @@
       <!-- SAYFA KONTROLLERİ -->
       <nav class="controls">
 
-        <button id="prevBtn">
+        <button id="prevBtn" type="button">
           ‹ Önceki
         </button>
 
         <span id="spreadLabel">1</span>
 
-        <button id="nextBtn">
+        <button id="nextBtn" type="button">
           Sonraki ›
         </button>
 
@@ -101,24 +165,39 @@
       <!-- KALEM ARAÇLARI -->
       <div class="tools">
 
-        <button id="penBtn" class="active">
+        <button
+          id="penBtn"
+          class="active"
+          type="button"
+        >
           ✎ Kalem
         </button>
 
-        <button id="eraserBtn">
+        <button
+          id="eraserBtn"
+          type="button"
+        >
           Silgi
         </button>
 
-        <button id="undoBtn">
+        <button
+          id="undoBtn"
+          type="button"
+        >
           Geri al
         </button>
 
-        <button id="clearBtn">
+        <button
+          id="clearBtn"
+          type="button"
+        >
           Sayfayı temizle
         </button>
 
+
         <label>
           Renk
+
           <input
             id="penColor"
             type="color"
@@ -126,8 +205,10 @@
           >
         </label>
 
+
         <label>
           Kalınlık
+
           <input
             id="penSize"
             type="range"
@@ -140,9 +221,11 @@
       </div>
 
 
+      <!-- KULLANIM BİLGİSİ -->
       <p class="hint">
-        Sayfayı çevirmek için sağa veya sola kaydır.
-        Yazmak için kalemle sayfaya dokun.
+        Kalemle yazabilir, silgiyle notlarını silebilirsin.
+        Parmakla sayfaları çevirebilir ve iki parmakla
+        yakınlaştırabilirsin.
       </p>
 
     </section>
@@ -155,8 +238,9 @@
     src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
   ></script>
 
-  <!-- GÜNCEL APP.JS -->
-  <script src="app.js?v=20261206-2"></script>
+
+  <!-- AJANDA UYGULAMASI -->
+  <script src="app.js?v=20261206-3"></script>
 
 </body>
 </html>
