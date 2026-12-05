@@ -2,6 +2,8 @@
 :root {
   --pink: #bd5b8b;
   --paper: #fffafc;
+  --ink: #483641;
+  --spine: #d8c8d0;
 }
 
 * {
@@ -17,7 +19,7 @@ body {
   margin: 0;
   min-height: 100vh;
   background: #f5edf1;
-  color: #483641;
+  color: var(--ink);
   font-family: system-ui, sans-serif;
   overflow-x: hidden;
 }
@@ -70,7 +72,7 @@ main {
   padding: 18px;
 }
 
-/* KARŞILAMA EKRANI */
+/* KARŞILAMA */
 
 .welcome {
   max-width: 480px;
@@ -112,7 +114,7 @@ main {
   overflow: visible;
 }
 
-/* AJANDA KİTABI */
+/* KİTAP */
 
 .book {
   position: relative;
@@ -129,7 +131,9 @@ main {
   background: #e8dce2;
   border-radius: 8px;
 
-  box-shadow: 0 18px 40px #3e20301c;
+  box-shadow:
+    0 18px 40px #3e20301c,
+    0 3px 8px #3e203012;
 
   perspective: 1800px;
   perspective-origin: center center;
@@ -138,14 +142,11 @@ main {
   -webkit-transform-style: preserve-3d;
 
   overflow: visible;
-
   transform-origin: top left;
   transition: none;
-
   will-change: transform;
 
   touch-action: none;
-
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -155,7 +156,6 @@ main {
 
 .page {
   position: relative;
-
   background: var(--paper);
 
   width: 50%;
@@ -165,18 +165,27 @@ main {
   max-height: calc(100dvh - 220px);
 
   overflow: hidden;
-
   touch-action: none;
 
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+
+  box-shadow:
+    0 1px 2px #40253512,
+    inset 0 0 2px #40253510;
 }
 
 .page:first-child {
-  border-right: 1px solid #d8c8d0;
+  border-right: 1px solid var(--spine);
 }
 
-/* PDF VE EL YAZISI KATMANLARI */
+.page:last-child {
+  box-shadow:
+    1px 0 2px #40253510,
+    inset -3px 0 5px #40253508;
+}
+
+/* PDF VE YAZI KATMANLARI */
 
 .pdfPage,
 .ink {
@@ -201,7 +210,7 @@ main {
   -webkit-user-select: none;
 }
 
-/* KAPAK DÜZENİ */
+/* KAPAK */
 
 .book.cover {
   justify-content: center;
@@ -209,18 +218,18 @@ main {
 
 .book.cover .page:first-child {
   width: auto;
-
   height: min(65dvh, 760px);
   max-height: none;
-
   aspect-ratio: 800 / 1280;
-
   flex: 0 1 auto;
-
   border-right: none;
+
+  box-shadow:
+    5px 5px 14px #40253520,
+    0 1px 3px #40253515;
 }
 
-/* YAKINLAŞTIRMA */
+/* ZOOM */
 
 .book.is-zoomed {
   z-index: 10;
@@ -231,14 +240,13 @@ main {
   touch-action: none;
 }
 
-/* 3D DÖNEN KÂĞIT */
+/* DÖNEN KÂĞIT */
 
 .flip-sheet {
   position: absolute;
   z-index: 30;
 
   background: var(--paper);
-
   pointer-events: none;
 
   transform-style: preserve-3d;
@@ -254,12 +262,13 @@ main {
     0 0 22px #39202c20;
 }
 
+/* SAYFANIN ÖN VE ARKA YÜZÜ */
+
 .flip-face {
   position: absolute;
   inset: 0;
 
   overflow: hidden;
-
   background: var(--paper);
 
   backface-visibility: hidden;
@@ -278,16 +287,14 @@ main {
 
 .flip-face canvas {
   display: block;
-
   width: 100%;
   height: 100%;
 }
 
-/* DÖNEN SAYFANIN GÖLGESİ */
+/* KÂĞIT KENARI */
 
 .flip-sheet::after {
   content: "";
-
   position: absolute;
   inset: 0;
 
@@ -295,23 +302,52 @@ main {
 
   background: linear-gradient(
     90deg,
-    transparent 40%,
-    #39202c12 65%,
-    #39202c35 100%
+    transparent 35%,
+    #39202c08 45%,
+    #39202c22 50%,
+    #ffffff35 56%,
+    transparent 75%
   );
 
-  opacity: 0.8;
+  opacity: .9;
+  transform: translateZ(1px);
+}
 
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+/* KIVRIM GÖLGESİ */
+
+.flip-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+
+  pointer-events: none;
+
+  background: linear-gradient(
+    90deg,
+    transparent 10%,
+    rgba(45, 20, 35, .04) 35%,
+    rgba(45, 20, 35, .22) 50%,
+    rgba(255, 255, 255, .28) 58%,
+    transparent 90%
+  );
+
+  opacity: .8;
+  transform: translateZ(2px);
+}
+
+.flip-sheet.prev::before {
+  transform: rotateY(180deg) translateZ(2px);
 }
 
 .flip-sheet.prev::after {
   background: linear-gradient(
     270deg,
-    transparent 40%,
-    #39202c12 65%,
-    #39202c35 100%
+    transparent 35%,
+    #39202c08 45%,
+    #39202c22 50%,
+    #ffffff35 56%,
+    transparent 75%
   );
 }
 
@@ -331,12 +367,10 @@ main {
 
 button {
   border: 1px solid #e2cbd7;
-
   background: white;
   color: #743b5c;
 
   border-radius: 20px;
-
   padding: 9px 15px;
 
   font-weight: 650;
@@ -344,7 +378,7 @@ button {
 }
 
 button:disabled {
-  opacity: 0.4;
+  opacity: .4;
 }
 
 .tools button.active {
@@ -355,20 +389,17 @@ button:disabled {
 .tools label {
   display: flex;
   align-items: center;
-
   gap: 6px;
 
   background: white;
-
   border: 1px solid #eadbe3;
   border-radius: 18px;
 
   padding: 5px 10px;
-
   font-size: 12px;
 }
 
-/* BİLGİLENDİRME */
+/* BİLGİ */
 
 .hint {
   text-align: center;
@@ -376,7 +407,7 @@ button:disabled {
   font-size: 12px;
 }
 
-/* TABLET VE TELEFON */
+/* MOBİL */
 
 @media (max-width: 650px) {
   main {
@@ -421,55 +452,4 @@ button:disabled {
   .flip-sheet {
     transition: none;
   }
-}
-
-/* DAHA GERÇEKÇİ KÂĞIT KIVRIMI */
-.flip-sheet {
-  transform-style: preserve-3d !important;
-  -webkit-transform-style: preserve-3d !important;
-  backface-visibility: visible !important;
-  -webkit-backface-visibility: visible !important;
-  isolation: isolate;
-}
-
-.flip-face {
-  position: absolute;
-  inset: 0;
-  background: #fffafc;
-  overflow: hidden;
-  backface-visibility: hidden !important;
-  -webkit-backface-visibility: hidden !important;
-}
-
-.flip-face.back {
-  transform: rotateY(180deg) translateZ(0.5px);
-  -webkit-transform: rotateY(180deg) translateZ(0.5px);
-}
-
-.flip-face.front {
-  transform: translateZ(0.5px);
-  -webkit-transform: translateZ(0.5px);
-}
-
-.flip-sheet::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-  background:
-    linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(45, 20, 35, .03) 35%,
-      rgba(45, 20, 35, .22) 50%,
-      rgba(255,255,255,.24) 58%,
-      transparent 100%
-    );
-  opacity: .8;
-  transform: translateZ(1px);
-}
-
-.flip-sheet.prev::before {
-  transform: rotateY(180deg) translateZ(1px);
 }
