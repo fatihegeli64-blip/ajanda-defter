@@ -29,6 +29,7 @@ let touchStartX = 0;
 let touchStartY = 0;
 let touchStartTarget = null;
 let gestureUsed = false;
+let lastPenAt = 0;
 
 const pages = [...document.querySelectorAll(".page")];
 const pdfC = pages.map(p => p.querySelector(".pdfPage"));
@@ -123,7 +124,6 @@ async function render(i, n) {
 
   const w = visible.clientWidth;
   const h = visible.clientHeight;
-
   const d = Math.min(window.devicePixelRatio || 1, 2);
 
   const original = p.getViewport({ scale: 1 });
@@ -169,6 +169,8 @@ function showRendered(i, result) {
   drawInk(i, result.page);
 }
 
+
+// ÇİFT SAYFA DÜZENİ
 
 async function spread() {
   const cover = current === 1;
@@ -309,6 +311,8 @@ inkC.forEach((c, i) => {
 
     e.preventDefault();
 
+    lastPenAt = Date.now();
+
     c.setPointerCapture(e.pointerId);
 
     const n = current + i;
@@ -325,7 +329,6 @@ inkC.forEach((c, i) => {
     }
 
     strokes[n].push(active);
-
     undo.push(n);
 
     drawInk(i, n);
@@ -336,6 +339,8 @@ inkC.forEach((c, i) => {
     if (!active || e.pointerType !== "pen") return;
 
     e.preventDefault();
+
+    lastPenAt = Date.now();
 
     const events = e.getCoalescedEvents
       ? e.getCoalescedEvents()
@@ -351,6 +356,8 @@ inkC.forEach((c, i) => {
 
   const end = e => {
     if (e.pointerType !== "pen" || !active) return;
+
+    lastPenAt = Date.now();
 
     save();
 
@@ -472,7 +479,7 @@ function midpoint(t) {
 }
 
 
-// PARMAKLARIN BAŞLANGIÇ NOKTASI
+// İKİ PARMAK BAŞLANGICI
 
 book.addEventListener("touchstart", e => {
 
@@ -485,11 +492,9 @@ book.addEventListener("touchstart", e => {
     pinchStartDistance = distance(e.touches);
     pinchStartZoom = zoom;
 
-    // Sayfanın ekrandaki gerçek başlangıç konumu
     pinchBaseLeft = rect.left - panX;
     pinchBaseTop = rect.top - panY;
 
-    // Parmakların sayfa üzerindeki koordinatı
     pinchLocalX = (mid.x - rect.left) / zoom;
     pinchLocalY = (mid.y - rect.top) / zoom;
 
@@ -509,7 +514,7 @@ book.addEventListener("touchstart", e => {
 
 
 // İKİ PARMAKLA YAKINLAŞTIRMA
-// TEK PARMAKLA SÜRÜKLEME
+// YAKINLAŞINCA TEK PARMAKLA TAŞIMA
 
 book.addEventListener("touchmove", e => {
 
@@ -521,19 +526,16 @@ book.addEventListener("touchmove", e => {
     const newDistance = distance(e.touches);
     const mid = midpoint(e.touches);
 
-    const newZoom = Math.max(
+    zoom = Math.max(
       1,
       Math.min(3, pinchStartZoom * newDistance / pinchStartDistance)
     );
-
-    zoom = newZoom;
 
     if (zoom <= 1.02) {
       zoom = 1;
       panX = 0;
       panY = 0;
     } else {
-      // Parmakların altındaki nokta sabit kalır
       panX = mid.x - pinchBaseLeft - pinchLocalX * zoom;
       panY = mid.y - pinchBaseTop - pinchLocalY * zoom;
 
@@ -568,11 +570,15 @@ book.addEventListener("touchmove", e => {
 }, { passive: false });
 
 
-// TEK PARMAKLA SAYFA ÇEVİRME
+// PARMAKLA SAYFA ÇEVİRME
 
-book.addEventListener("touchend", e => {
-
+function finishTouch(e) {
   if (e.touches.length > 0) return;
+
+  if (Date.now() - lastPenAt < 800) {
+    gestureUsed = false;
+    return;
+  }
 
   if (gestureUsed) {
     gestureUsed = false;
@@ -581,7 +587,6 @@ book.addEventListener("touchend", e => {
 
   if (zoom > 1.02 || active || turning) return;
 
-  // Butonların üzerinde yapılan dokunmalar sayfa çevirmesin
   if (
     touchStartTarget &&
     touchStartTarget.closest("button, input, label")
@@ -597,11 +602,17 @@ book.addEventListener("touchend", e => {
   const dx = endX - touchStartX;
   const dy = endY - touchStartY;
 
-  // Yatay hareket dikey hareketten belirgin büyük olmalı
-  if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+  if (
+    Math.abs(dx) > 65 &&
+    Math.abs(dx) > Math.abs(dy) * 1.2
+  ) {
     turnPage(dx < 0 ? "next" : "prev");
   }
+}
 
+book.addEventListener("touchend", finishTouch, { passive: true });
+book.addEventListener("touchcancel", () => {
+  gestureUsed = false;
 }, { passive: true });
 
 
@@ -610,13 +621,7 @@ book.addEventListener("touchend", e => {
 window.addEventListener("resize", async () => {
   if (!pdf) return;
 
-  const oldZoom = zoom;
-
   resetZoom();
 
   await spread();
-
-  if (oldZoom > 1.02) {
-    resetZoom();
-  }
 });
