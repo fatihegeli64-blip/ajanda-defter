@@ -26,6 +26,8 @@ body {
   display: none !important;
 }
 
+/* ÜST MENÜ */
+
 .toolbar {
   min-height: 58px;
   background: #9b426f;
@@ -60,11 +62,15 @@ input[type="file"] {
   display: none;
 }
 
+/* ANA ALAN */
+
 main {
   max-width: 1200px;
   margin: auto;
   padding: 18px;
 }
+
+/* KARŞILAMA EKRANI */
 
 .welcome {
   max-width: 480px;
@@ -99,12 +105,14 @@ main {
   color: #927e89;
 }
 
+/* OKUYUCU */
+
 .reader {
   width: 100%;
   overflow: visible;
 }
 
-/* KİTAP */
+/* AJANDA KİTABI */
 
 .book {
   position: relative;
@@ -123,17 +131,23 @@ main {
 
   box-shadow: 0 18px 40px #3e20301c;
 
+  /* 3D DERİNLİK */
   perspective: 1800px;
   perspective-origin: center center;
+
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
 
   isolation: isolate;
   overflow: visible;
 
   transform-origin: top left;
   transition: none;
+
   will-change: transform;
 
   touch-action: none;
+
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -143,6 +157,7 @@ main {
 
 .page {
   position: relative;
+
   background: var(--paper);
 
   width: 50%;
@@ -152,20 +167,27 @@ main {
   max-height: calc(100dvh - 220px);
 
   overflow: hidden;
+
   touch-action: none;
+
   backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .page:first-child {
   border-right: 1px solid #d8c8d0;
 }
 
+/* PDF VE EL YAZISI KATMANLARI */
+
 .pdfPage,
 .ink {
   position: absolute;
   inset: 0;
+
   width: 100%;
   height: 100%;
+
   display: block;
 }
 
@@ -176,11 +198,12 @@ main {
 .ink {
   touch-action: none;
   pointer-events: auto;
+
   user-select: none;
   -webkit-user-select: none;
 }
 
-/* KAPAK */
+/* KAPAK DÜZENİ */
 
 .book.cover {
   justify-content: center;
@@ -188,10 +211,14 @@ main {
 
 .book.cover .page:first-child {
   width: auto;
+
   height: min(65dvh, 760px);
   max-height: none;
+
   aspect-ratio: 800 / 1280;
+
   flex: 0 1 auto;
+
   border-right: none;
 }
 
@@ -206,23 +233,27 @@ main {
   touch-action: none;
 }
 
-/* JAVASCRIPT TARAFINDAN OLUŞTURULAN DÖNEN KÂĞIT */
+/* 3D DÖNEN KÂĞIT */
 
 .flip-sheet {
   position: absolute;
   z-index: 30;
 
+  background: var(--paper);
+
+  pointer-events: none;
+
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
 
-  pointer-events: none;
-  background: var(--paper);
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+
+  will-change: transform;
 
   box-shadow:
     0 4px 10px #39202c30,
     0 0 22px #39202c20;
-
-  will-change: transform;
 }
 
 .flip-face {
@@ -230,10 +261,16 @@ main {
   inset: 0;
 
   overflow: hidden;
+
   background: var(--paper);
 
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+}
+
+.flip-face.front {
+  transform: rotateY(0deg);
+  -webkit-transform: rotateY(0deg);
 }
 
 .flip-face.back {
@@ -243,52 +280,67 @@ main {
 
 .flip-face canvas {
   display: block;
+
   width: 100%;
   height: 100%;
 }
 
+/* DÖNEN SAYFANIN GÖLGESİ */
+
 .flip-sheet::after {
   content: "";
+
   position: absolute;
   inset: 0;
+
   pointer-events: none;
+
   background: linear-gradient(
     90deg,
-    transparent 55%,
-    #39202c12 75%,
+    transparent 40%,
+    #39202c12 65%,
     #39202c35 100%
   );
+
   opacity: 0.8;
+
   backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .flip-sheet.prev::after {
   background: linear-gradient(
     270deg,
-    transparent 55%,
-    #39202c12 75%,
+    transparent 40%,
+    #39202c12 65%,
     #39202c35 100%
   );
 }
 
-/* KONTROLLER */
+/* SAYFA KONTROLLERİ */
 
 .controls,
 .tools {
   display: flex;
   justify-content: center;
   align-items: center;
+
   gap: 10px;
   flex-wrap: wrap;
+
   margin: 14px auto;
 }
 
 button {
   border: 1px solid #e2cbd7;
+
   background: white;
   color: #743b5c;
+
   border-radius: 20px;
+
   padding: 9px 15px;
+
   font-weight: 650;
   cursor: pointer;
 }
@@ -305,13 +357,20 @@ button:disabled {
 .tools label {
   display: flex;
   align-items: center;
+
   gap: 6px;
+
   background: white;
+
   border: 1px solid #eadbe3;
   border-radius: 18px;
+
   padding: 5px 10px;
+
   font-size: 12px;
 }
+
+/* BİLGİLENDİRME */
 
 .hint {
   text-align: center;
@@ -355,5 +414,13 @@ button:disabled {
   .tools button {
     padding: 8px 10px;
     font-size: 12px;
+  }
+}
+
+/* HAREKET AZALTMA */
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-sheet {
+    transition: none;
   }
 }
