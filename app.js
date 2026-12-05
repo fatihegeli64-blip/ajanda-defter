@@ -60,7 +60,10 @@ async function render(i,n){
   let r=c.getBoundingClientRect();
   let original=p.getViewport({scale:1});
   let v=p.getViewport({
-    scale:Math.min(r.width/original.width,r.height/original.height)*(devicePixelRatio||1)
+    scale:Math.min(
+      r.width/original.width,
+      r.height/original.height
+    )*(devicePixelRatio||1)
   });
 
   c.width=v.width;
@@ -78,7 +81,6 @@ async function spread(){
   let cover=current===1;
 
   pages[1].hidden=cover;
-  pages[0].style.width=cover?"100%":"50%";
 
   await render(0,current);
 
@@ -91,9 +93,13 @@ async function spread(){
   }
 
   $("pageLabel").textContent=pdf.numPages+" sayfa";
-  $("spreadLabel").textContent=cover?"1":current+"–"+Math.min(current+1,pdf.numPages);
+
+  $("spreadLabel").textContent=cover
+    ?"1"
+    :current+"–"+Math.min(current+1,pdf.numPages);
 
   $("prevBtn").disabled=current<=1;
+
   $("nextBtn").disabled=cover
     ?current>=pdf.numPages
     :current+1>=pdf.numPages;
@@ -110,7 +116,9 @@ async function open(f){
     current=1;
 
     try{
-      strokes=JSON.parse(localStorage.getItem(key)||"{}");
+      strokes=JSON.parse(
+        localStorage.getItem(key)||"{}"
+      );
     }catch(e){
       strokes={};
     }
@@ -119,6 +127,7 @@ async function open(f){
     $("reader").hidden=false;
 
     await spread();
+
   }catch(e){
     alert("PDF açılamadı: "+e.message);
   }
@@ -147,6 +156,7 @@ $("nextBtn").onclick=()=>{
 
 function pt(e,c){
   let r=c.getBoundingClientRect();
+
   return {
     x:(e.clientX-r.left)/r.width,
     y:(e.clientY-r.top)/r.height
@@ -176,6 +186,7 @@ inkC.forEach((c,i)=>{
 
   c.onpointermove=e=>{
     if(!active)return;
+
     active.points.push(pt(e,c));
     drawInk(i,current+i);
   };
@@ -211,6 +222,7 @@ $("undoBtn").onclick=()=>{
     save();
 
     let i=n-current;
+
     if(i>=0&&i<2&&!pages[i].hidden){
       drawInk(i,n);
     }
@@ -218,14 +230,22 @@ $("undoBtn").onclick=()=>{
 };
 
 $("clearBtn").onclick=()=>{
-  let n=+prompt("Temizlenecek sayfa numarası:",current);
+  let n=+prompt(
+    "Temizlenecek sayfa numarası:",
+    current
+  );
 
-  if(n&&confirm(n+" numaralı sayfadaki yazılar silinsin mi?")){
+  if(n&&confirm(
+    n+" numaralı sayfadaki yazılar silinsin mi?"
+  )){
     strokes[n]=[];
     save();
 
     if(n===current)drawInk(0,n);
-    if(n===current+1&&!pages[1].hidden)drawInk(1,n);
+
+    if(n===current+1&&!pages[1].hidden){
+      drawInk(1,n);
+    }
   }
 };
 
