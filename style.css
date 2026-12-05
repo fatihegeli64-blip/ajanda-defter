@@ -453,3 +453,97 @@ button:disabled {
     transition: none;
   }
 }
+
+/* =====================================
+   YENİ DEFTER GÖRÜNÜMÜ
+===================================== */
+
+/* Ortadaki sert cilt gölgesini kaldır */
+.book {
+  background: #eee5e9;
+  box-shadow: 0 12px 30px rgba(70, 42, 56, 0.10);
+  perspective: 2200px;
+}
+
+.page {
+  box-shadow: none !important;
+  background: #fffafc;
+}
+
+.page:first-child {
+  border-right: 0 !important;
+}
+
+/* Ortada yalnızca ince ve hafif cilt çizgisi */
+.book:not(.cover)::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 50%;
+  width: 1px;
+  background: rgba(110, 80, 95, 0.10);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.book.cover::after {
+  display: none;
+}
+
+/* Kâğıt yüzeyleri */
+.flip-sheet {
+  overflow: visible;
+  background: #fffafc;
+  box-shadow: none;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+
+.flip-face {
+  background: #fffafc;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Hareket eden sayfanın yumuşak gölgesi */
+.flip-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 65%,
+    rgba(70, 40, 55, 0.10) 82%,
+    rgba(70, 40, 55, 0.20) 100%
+  );
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+/* Yakınlaştırmada net çizim katmanları */
+.pdfPage,
+.ink {
+  image-rendering: auto;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.book.is-zoomed {
+  transform-origin: top left;
+  will-change: transform;
+}
+
+/* Hareket sırasında sayfa geçişi */
+.flip-sheet {
+  will-change: transform;
+}
+
+@media (max-width: 650px) {
+  .book:not(.cover)::after {
+    top: 5px;
+    bottom: 5px;
+  }
+}
