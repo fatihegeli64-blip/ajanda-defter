@@ -66,17 +66,21 @@ function drawInk(i, n) {
   });
 }
 
+// Yeni sayfayı önce görünmeyen canvas üzerinde hazırla.
 async function render(i, n) {
-  const c = pdfC[i];
+  const visible = pdfC[i];
 
   if (n > pdf.numPages) {
-    c.getContext("2d").clearRect(0, 0, c.width, c.height);
-    canvasSize(inkC[i]);
-    return;
+    const blank = document.createElement("canvas");
+    blank.width = visible.width || 1;
+    blank.height = visible.height || 1;
+    return { canvas: blank, page: n };
   }
 
   const p = await pdf.getPage(n);
-  const r = c.getBoundingClientRect();
+  const r = visible.getBoundingClientRect();
+  const d = Math.min(window.devicePixelRatio || 1, 2);
+
   const original = p.getViewport({ scale: 1 });
 
   const scale = Math.min(
@@ -84,19 +88,31 @@ async function render(i, n) {
     r.height / original.height
   );
 
-  const v = p.getViewport({
-    scale: scale * Math.min(window.devicePixelRatio || 1, 2)
-  });
+  const viewport = p.getViewport({ scale: scale * d });
 
-  c.width = Math.round(v.width);
-  c.height = Math.round(v.height);
+  const temp = document.createElement("canvas");
+  temp.width = Math.round(viewport.width);
+  temp.height = Math.round(viewport.height);
 
   await p.render({
-    canvasContext: c.getContext("2d"),
-    viewport: v
+    canvasContext: temp.getContext("2d"),
+    viewport
   }).promise;
 
-  drawInk(i, n);
+  return { canvas: temp, page: n };
+}
+
+// Hazır iki sayfayı birlikte görünür hâle getir.
+function showRendered(i, result) {
+  const target = pdfC[i];
+  const context = target.getContext("2d");
+
+  target.width = result.canvas.width;
+  target.height = result.canvas.height;
+
+  context.drawImage(result.canvas, 0, 0);
+
+  drawInk(i, result.page);
 }
 
 async function spread() {
@@ -105,14 +121,21 @@ async function spread() {
   $("book").classList.toggle("cover", cover);
   pages[1].hidden = cover;
 
-  await render(0, current);
+  if (cover) {
+    const left = await render(0, current);
+    showRendered(0, left);
 
-  if (!cover) {
-    await render(1, current + 1);
-  } else {
     const c = pdfC[1];
     c.getContext("2d").clearRect(0, 0, c.width, c.height);
     canvasSize(inkC[1]);
+  } else {
+    const results = await Promise.all([
+      render(0, current),
+      render(1, current + 1)
+    ]);
+
+    showRendered(0, results[0]);
+    showRendered(1, results[1]);
   }
 
   $("pageLabel").textContent = pdf.numPages + " sayfa";
@@ -173,20 +196,20 @@ async function turnPage(direction) {
     : "turn-prev";
 
   book.classList.remove("turn-next", "turn-prev");
-
-  // Animasyonun yeniden başlamasını sağlar.
   void book.offsetWidth;
-
   book.classList.add(className);
 
-  await new Promise(resolve => setTimeout(resolve, 550));
+  try {
+    await new Promise(resolve => setTimeout(resolve, 550));
 
-  current = next;
-
-  await spread();
-
-  book.classList.remove(className);
-  turning = false;
+    current = next;
+    await spread();
+  } catch (e) {
+    console.error("Sayfa çevrilemedi:", e);
+  } finally {
+    book.classList.remove(className);
+    turning = false;
+  }
 }
 
 $("prevBtn").onclick = () => turnPage("prev");
