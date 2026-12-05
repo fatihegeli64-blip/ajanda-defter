@@ -182,9 +182,13 @@ async function spread() {
     showRendered(0, result);
 
     const c = pdfC[1];
-    c.getContext("2d").clearRect(0, 0, c.width, c.height);
+
+    c.getContext("2d").clearRect(
+      0, 0, c.width, c.height
+    );
 
     canvasSize(inkC[1]);
+
   } else {
     const results = await Promise.all([
       render(0, current),
@@ -197,13 +201,13 @@ async function spread() {
 
   $("pageLabel").textContent = pdf.numPages + " sayfa";
 
-  $("spreadLabel").textContent = cover
+  $("spreadLabel").textContent = current === 1
     ? "1"
     : current + "–" + Math.min(current + 1, pdf.numPages);
 
   $("prevBtn").disabled = current <= 1;
 
-  $("nextBtn").disabled = cover
+  $("nextBtn").disabled = current === 1
     ? current >= pdf.numPages
     : current + 1 >= pdf.numPages;
 }
@@ -250,7 +254,7 @@ $("welcomeInput").onchange = e => open(e.target.files[0]);
 
 
 // =====================================
-// SAYFA KOPYALAMA
+// KANVAS KOPYALAMA
 // =====================================
 
 function makePageCopy(source) {
@@ -273,7 +277,7 @@ function makePageCopy(source) {
 
 
 // =====================================
-// ANİMASYON SAYFASININ ÖN VE ARKA YÜZÜ
+// ANİMASYON SAYFASININ YÜZLERİ
 // =====================================
 
 function makeFlipFace(canvas, side) {
@@ -290,11 +294,9 @@ function makeFlipFace(canvas, side) {
     -webkit-backface-visibility: hidden;
   `;
 
-  if (side === "front") {
-    face.style.transform = "rotateY(0deg)";
-  } else {
-    face.style.transform = "rotateY(180deg)";
-  }
+  face.style.transform = side === "front"
+    ? "rotateY(0deg)"
+    : "rotateY(180deg)";
 
   const copy = document.createElement("canvas");
 
@@ -316,14 +318,52 @@ function makeFlipFace(canvas, side) {
 
 
 // =====================================
-// CİLT ÇİZGİSİNDEN DÖNEN SAYFA
+// ARKA PLANDA GÖRÜNECEK SAYFALAR
+// =====================================
+
+function makeStagePage(canvas, rect) {
+  const page = document.createElement("div");
+
+  page.style.cssText = `
+    position: absolute;
+    left: ${rect.left}px;
+    top: ${rect.top}px;
+    width: ${rect.width}px;
+    height: ${rect.height}px;
+    overflow: hidden;
+    background: #fffafc;
+    box-shadow: 0 2px 5px #38202c18;
+  `;
+
+  const copy = document.createElement("canvas");
+
+  copy.width = Math.max(1, canvas.width);
+  copy.height = Math.max(1, canvas.height);
+
+  copy.getContext("2d").drawImage(canvas, 0, 0);
+
+  copy.style.cssText = `
+    display: block;
+    width: 100%;
+    height: 100%;
+  `;
+
+  page.appendChild(copy);
+
+  return page;
+}
+
+
+// =====================================
+// ANİMASYON KATMANI
 // =====================================
 
 function createFlipSheet(
   direction,
   frontCanvas,
   backCanvas,
-  pageElement
+  pageElement,
+  stagePages
 ) {
   const rect = pageElement.getBoundingClientRect();
   const isNext = direction === "next";
@@ -339,12 +379,14 @@ function createFlipSheet(
     overflow: visible;
   `;
 
+  // Önce alttaki sayfalar yerleştirilir.
+  stagePages.forEach(page => {
+    overlay.appendChild(page);
+  });
+
   const sheet = document.createElement("div");
 
   sheet.className = "flip-sheet " + direction;
-
-  // İLERİ: sağ sayfanın sol kenarı cilt çizgisi
-  // GERİ: sol sayfanın sağ kenarı cilt çizgisi
 
   sheet.style.cssText = `
     position: absolute;
@@ -352,25 +394,19 @@ function createFlipSheet(
     top: ${rect.top}px;
     width: ${rect.width}px;
     height: ${rect.height}px;
-    z-index: 999999;
+    z-index: 1000000;
     display: block;
     background: #fffafc;
     transform-origin: ${isNext ? "0% 50%" : "100% 50%"};
     transform-style: preserve-3d;
     -webkit-transform-style: preserve-3d;
-    backface-visibility: visible;
-    box-shadow: 0 5px 24px #38202c40;
+    box-shadow: 0 5px 25px #38202c45;
     will-change: transform;
     pointer-events: none;
   `;
 
-  sheet.appendChild(
-    makeFlipFace(frontCanvas, "front")
-  );
-
-  sheet.appendChild(
-    makeFlipFace(backCanvas, "back")
-  );
+  sheet.appendChild(makeFlipFace(frontCanvas, "front"));
+  sheet.appendChild(makeFlipFace(backCanvas, "back"));
 
   overlay.appendChild(sheet);
   document.body.appendChild(overlay);
@@ -380,7 +416,60 @@ function createFlipSheet(
 
 
 // =====================================
-// 3D SAYFA ÇEVİRME
+// YENİ AÇILACAK SAYFALARI HAZIRLA
+// =====================================
+
+async function prepareStagePages(direction, oldCurrent, next) {
+  const stagePages = [];
+
+  const leftRect = pages[0].getBoundingClientRect();
+  const rightRect = pages[1].getBoundingClientRect();
+
+  if (oldCurrent === 1 && direction === "next") {
+    // Kapak açılırken altta 3. sayfa görünecek.
+    const result = await render(1, 3);
+
+    stagePages.push(
+      makeStagePage(result.canvas, rightRect)
+    );
+
+    return stagePages;
+  }
+
+  if (direction === "next") {
+    // Mevcut sol sayfayı altta koru.
+    const leftResult = await render(0, oldCurrent);
+
+    stagePages.push(
+      makeStagePage(leftResult.canvas, leftRect)
+    );
+
+    // Yeni sağ sayfa.
+    const rightResult = await render(1, next + 1);
+
+    stagePages.push(
+      makeStagePage(rightResult.canvas, rightRect)
+    );
+
+    return stagePages;
+  }
+
+  // Geri giderken önceki sol sayfa altta görünür.
+  const leftResult = await render(0, next);
+
+  stagePages.push(
+    makeStagePage(leftResult.canvas, leftRect)
+  );
+
+  // Sağ tarafta mevcut sayfanın arka yüzü gösterileceği için
+  // burada ayrıca bir sağ sayfa yerleştirmiyoruz.
+
+  return stagePages;
+}
+
+
+// =====================================
+// YUMUŞAK 3D SAYFA ÇEVİRME
 // =====================================
 
 async function turnPage(direction) {
@@ -401,36 +490,41 @@ async function turnPage(direction) {
   let overlay = null;
 
   try {
-    // İleri giderken sağ sayfa,
-    // geri giderken sol sayfa çevrilir.
-    const frontIndex = coverMode
-      ? 0
-      : (isNext ? 1 : 0);
-
+    // İleri: sağ sayfa.
+    // Geri: sol sayfa.
+    const frontIndex = coverMode ? 0 : (isNext ? 1 : 0);
     const pageElement = pages[frontIndex];
 
-    const frontCanvas = makePageCopy(
-      pdfC[frontIndex]
-    );
+    const frontCanvas = makePageCopy(pdfC[frontIndex]);
 
-    const backPageNumber = isNext
-      ? oldCurrent + 2
-      : oldCurrent - 1;
+    // Çevrilen kâğıdın arka yüzü:
+    // Kapak arkasında 2. sayfa,
+    // normal ileri dönüşte oldCurrent + 2,
+    // geri dönüşte oldCurrent - 1.
+    const backPageNumber = coverMode
+      ? 2
+      : (isNext ? oldCurrent + 2 : oldCurrent - 1);
 
     const backResult = await render(
       frontIndex,
       backPageNumber
     );
 
-    const backCanvas = makePageCopy(
-      backResult.canvas
+    const backCanvas = makePageCopy(backResult.canvas);
+
+    // Dönüş sırasında altta kalacak sayfaları hazırla.
+    const stagePages = await prepareStagePages(
+      direction,
+      oldCurrent,
+      next
     );
 
     const result = createFlipSheet(
       direction,
       frontCanvas,
       backCanvas,
-      pageElement
+      pageElement,
+      stagePages
     );
 
     const sheet = result.sheet;
@@ -443,33 +537,54 @@ async function turnPage(direction) {
     );
 
     if (typeof sheet.animate !== "function") {
-      throw new Error(
-        "Tarayıcı sayfa animasyonunu desteklemiyor."
-      );
+      throw new Error("Tarayıcı animasyonu desteklemiyor.");
     }
 
+    // Doğal hızlanma, yavaşlama ve kâğıt gölgesi.
     const animation = sheet.animate(
       [
         {
+          offset: 0,
           transform: "rotateY(0deg)",
-          filter: "brightness(1)"
+          filter: "brightness(1)",
+          boxShadow: "0 2px 5px #38202c18"
         },
         {
+          offset: 0.18,
+          transform: isNext
+            ? "rotateY(-22deg)"
+            : "rotateY(22deg)",
+          filter: "brightness(.96)",
+          boxShadow: "0 6px 14px #38202c25"
+        },
+        {
+          offset: 0.5,
           transform: isNext
             ? "rotateY(-90deg)"
             : "rotateY(90deg)",
-          filter: "brightness(.65)"
+          filter: "brightness(.72)",
+          boxShadow: "0 14px 28px #38202c45"
         },
         {
+          offset: 0.82,
+          transform: isNext
+            ? "rotateY(-158deg)"
+            : "rotateY(158deg)",
+          filter: "brightness(.94)",
+          boxShadow: "0 6px 14px #38202c25"
+        },
+        {
+          offset: 1,
           transform: isNext
             ? "rotateY(-180deg)"
             : "rotateY(180deg)",
-          filter: "brightness(1)"
+          filter: "brightness(1)",
+          boxShadow: "0 2px 5px #38202c18"
         }
       ],
       {
-        duration: 1200,
-        easing: "cubic-bezier(.45,0,.25,1)",
+        duration: 1800,
+        easing: "cubic-bezier(.4,0,.2,1)",
         fill: "forwards"
       }
     );
@@ -487,7 +602,7 @@ async function turnPage(direction) {
     current = oldCurrent;
     await spread();
 
-    alert("Sayfa animasyonu çalıştırılamadı: " + e.message);
+    alert("Sayfa çevirme hatası: " + e.message);
 
   } finally {
     if (overlay) overlay.remove();
@@ -526,6 +641,7 @@ inkC.forEach((c, i) => {
     if (!pdf || pages[i].hidden || turning) return;
 
     e.preventDefault();
+
     c.setPointerCapture(e.pointerId);
 
     const n = current + i;
