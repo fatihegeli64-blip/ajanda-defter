@@ -8,11 +8,18 @@
   box-sizing: border-box;
 }
 
+html {
+  min-height: 100%;
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
+  min-height: 100vh;
   background: #f5edf1;
   color: #483641;
   font-family: system-ui, sans-serif;
+  overflow-x: hidden;
 }
 
 .toolbar {
@@ -88,6 +95,12 @@ main {
   color: #927e89;
 }
 
+/* AJANDA VE SAYFA DÜZENİ */
+
+.reader {
+  width: 100%;
+}
+
 .book {
   position: relative;
   display: flex;
@@ -102,9 +115,15 @@ main {
   overflow: hidden;
   perspective: 1400px;
   isolation: isolate;
-  transform-origin: center center;
+
+  transform-origin: top left;
   will-change: transform;
   transition: transform 0.08s linear;
+
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .page {
@@ -116,6 +135,7 @@ main {
   overflow: hidden;
   touch-action: pan-y;
   backface-visibility: hidden;
+  flex-shrink: 0;
 }
 
 .page:first-child {
@@ -131,9 +151,18 @@ main {
   display: block;
 }
 
+.pdfPage {
+  pointer-events: none;
+}
+
 .ink {
   touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
 }
+
+/* KAPAK */
 
 .book.cover {
   justify-content: center;
@@ -147,6 +176,8 @@ main {
   flex: 0 1 auto;
   border-right: none;
 }
+
+/* SAYFA ÇEVİRME GÖLGESİ */
 
 .book::after {
   content: "";
@@ -184,14 +215,17 @@ main {
     opacity: 0;
     transform: rotateY(0deg) scaleX(1);
   }
+
   35% {
     opacity: 1;
     transform: rotateY(-32deg) scaleX(0.72);
   }
+
   70% {
     opacity: 0.8;
     transform: rotateY(-65deg) scaleX(0.25);
   }
+
   100% {
     opacity: 0;
     transform: rotateY(-90deg) scaleX(0);
@@ -203,19 +237,24 @@ main {
     opacity: 0;
     transform: rotateY(0deg) scaleX(1);
   }
+
   35% {
     opacity: 1;
     transform: rotateY(32deg) scaleX(0.72);
   }
+
   70% {
     opacity: 0.8;
     transform: rotateY(65deg) scaleX(0.25);
   }
+
   100% {
     opacity: 0;
     transform: rotateY(90deg) scaleX(0);
   }
 }
+
+/* YAKINLAŞTIRMA */
 
 .book.is-zoomed {
   z-index: 10;
@@ -225,6 +264,8 @@ main {
 .book.is-zoomed .page {
   touch-action: none;
 }
+
+/* KONTROLLER */
 
 .controls,
 .tools {
@@ -272,6 +313,8 @@ button:disabled {
   font-size: 12px;
 }
 
+/* TABLET VE TELEFON */
+
 @media (max-width: 650px) {
   main {
     padding: 8px;
@@ -308,6 +351,8 @@ button:disabled {
     font-size: 12px;
   }
 }
+
+/* HAREKET AZALTMA TERCİHİ */
 
 @media (prefers-reduced-motion: reduce) {
   .book.turn-next::after,
