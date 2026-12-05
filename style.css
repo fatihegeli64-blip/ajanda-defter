@@ -89,6 +89,7 @@ main {
 }
 
 .book {
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -99,6 +100,8 @@ main {
   border-radius: 8px;
   box-shadow: 0 18px 40px #3e20301c;
   overflow: hidden;
+  perspective: 1400px;
+  isolation: isolate;
 }
 
 .page {
@@ -109,6 +112,7 @@ main {
   max-height: calc(100dvh - 220px);
   overflow: hidden;
   touch-action: pan-y;
+  backface-visibility: hidden;
 }
 
 .page:first-child {
@@ -128,7 +132,6 @@ main {
   touch-action: none;
 }
 
-/* Tek sayfalık kapak */
 .book.cover {
   justify-content: center;
 }
@@ -140,6 +143,77 @@ main {
   aspect-ratio: 800 / 1280;
   flex: 0 1 auto;
   border-right: none;
+}
+
+/* Sayfa çevirme gölgesi ve kıvrılma efekti */
+.book::after {
+  content: "";
+  position: absolute;
+  z-index: 5;
+  top: 5px;
+  bottom: 5px;
+  left: 50%;
+  width: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: left center;
+  background:
+    linear-gradient(
+      90deg,
+      #34202b00 0%,
+      #34202b12 35%,
+      #34202b45 48%,
+      #fff9fcaa 52%,
+      #34202b25 65%,
+      #34202b00 100%
+    );
+}
+
+.book.turn-next::after {
+  animation: turnNext .55s ease-in-out;
+}
+
+.book.turn-prev::after {
+  transform-origin: right center;
+  animation: turnPrev .55s ease-in-out;
+}
+
+@keyframes turnNext {
+  0% {
+    opacity: 0;
+    transform: rotateY(0deg) scaleX(1);
+  }
+  35% {
+    opacity: 1;
+    transform: rotateY(-32deg) scaleX(.72);
+  }
+  70% {
+    opacity: .8;
+    transform: rotateY(-65deg) scaleX(.25);
+  }
+  100% {
+    opacity: 0;
+    transform: rotateY(-90deg) scaleX(0);
+  }
+}
+
+@keyframes turnPrev {
+  0% {
+    opacity: 0;
+    transform: rotateY(0deg) scaleX(1);
+  }
+  35% {
+    opacity: 1;
+    transform: rotateY(32deg) scaleX(.72);
+  }
+  70% {
+    opacity: .8;
+    transform: rotateY(65deg) scaleX(.25);
+  }
+  100% {
+    opacity: 0;
+    transform: rotateY(90deg) scaleX(0);
+  }
 }
 
 .controls,
@@ -159,6 +233,7 @@ button {
   border-radius: 20px;
   padding: 9px 15px;
   font-weight: 650;
+  cursor: pointer;
 }
 
 button:disabled {
@@ -221,5 +296,12 @@ button:disabled {
   .tools button {
     padding: 8px 10px;
     font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book.turn-next::after,
+  .book.turn-prev::after {
+    animation-duration: .01ms;
   }
 }
