@@ -422,3 +422,54 @@ button:disabled {
     transition: none;
   }
 }
+
+/* DAHA GERÇEKÇİ KÂĞIT KIVRIMI */
+.flip-sheet {
+  transform-style: preserve-3d !important;
+  -webkit-transform-style: preserve-3d !important;
+  backface-visibility: visible !important;
+  -webkit-backface-visibility: visible !important;
+  isolation: isolate;
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  background: #fffafc;
+  overflow: hidden;
+  backface-visibility: hidden !important;
+  -webkit-backface-visibility: hidden !important;
+}
+
+.flip-face.back {
+  transform: rotateY(180deg) translateZ(0.5px);
+  -webkit-transform: rotateY(180deg) translateZ(0.5px);
+}
+
+.flip-face.front {
+  transform: translateZ(0.5px);
+  -webkit-transform: translateZ(0.5px);
+}
+
+.flip-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(45, 20, 35, .03) 35%,
+      rgba(45, 20, 35, .22) 50%,
+      rgba(255,255,255,.24) 58%,
+      transparent 100%
+    );
+  opacity: .8;
+  transform: translateZ(1px);
+}
+
+.flip-sheet.prev::before {
+  transform: rotateY(180deg) translateZ(1px);
+}
