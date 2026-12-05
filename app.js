@@ -10,6 +10,7 @@ let tool = "pen";
 let strokes = {};
 let active = null;
 let undo = [];
+let turning = false;
 
 const pages = [...document.querySelectorAll(".page")];
 const pdfC = pages.map(p => p.querySelector(".pdfPage"));
@@ -20,7 +21,7 @@ function save() {
   try {
     localStorage.setItem(key, JSON.stringify(strokes));
   } catch (e) {
-    alert("Notlar kaydedilemedi. Cihaz depolama alanını kontrol et.");
+    alert("Notlar kaydedilemedi. Depolama alanını kontrol et.");
   }
 }
 
@@ -69,8 +70,7 @@ async function render(i, n) {
   const c = pdfC[i];
 
   if (n > pdf.numPages) {
-    const x = c.getContext("2d");
-    x.clearRect(0, 0, c.width, c.height);
+    c.getContext("2d").clearRect(0, 0, c.width, c.height);
     canvasSize(inkC[i]);
     return;
   }
@@ -102,10 +102,7 @@ async function render(i, n) {
 async function spread() {
   const cover = current === 1;
 
-  // Kapak için özel tek sayfa görünümünü etkinleştir.
   $("book").classList.toggle("cover", cover);
-
-  // Kapakta sağ sayfayı gizle.
   pages[1].hidden = cover;
 
   await render(0, current);
@@ -142,9 +139,7 @@ async function open(f) {
     current = 1;
 
     try {
-      strokes = JSON.parse(
-        localStorage.getItem(key) || "{}"
-      );
+      strokes = JSON.parse(localStorage.getItem(key) || "{}");
     } catch (e) {
       strokes = {};
     }
@@ -153,7 +148,6 @@ async function open(f) {
     $("reader").hidden = false;
 
     await spread();
-
   } catch (e) {
     alert("PDF açılamadı: " + e.message);
   }
@@ -162,29 +156,41 @@ async function open(f) {
 $("pdfInput").onchange = e => open(e.target.files[0]);
 $("welcomeInput").onchange = e => open(e.target.files[0]);
 
-$("prevBtn").onclick = () => {
-  if (!pdf || current <= 1) return;
+async function turnPage(direction) {
+  if (!pdf || turning) return;
 
-  if (current === 2) {
-    current = 1;
-  } else {
-    current -= 2;
-  }
+  const next = direction === "next"
+    ? (current === 1 ? 2 : current + 2)
+    : (current === 2 ? 1 : current - 2);
 
-  spread();
-};
+  if (next < 1 || next > pdf.numPages) return;
 
-$("nextBtn").onclick = () => {
-  if (!pdf) return;
+  turning = true;
 
-  if (current === 1) {
-    if (pdf.numPages > 1) current = 2;
-  } else if (current + 1 < pdf.numPages) {
-    current += 2;
-  }
+  const book = $("book");
+  const className = direction === "next"
+    ? "turn-next"
+    : "turn-prev";
 
-  spread();
-};
+  book.classList.remove("turn-next", "turn-prev");
+
+  // Animasyonun yeniden başlamasını sağlar.
+  void book.offsetWidth;
+
+  book.classList.add(className);
+
+  await new Promise(resolve => setTimeout(resolve, 550));
+
+  current = next;
+
+  await spread();
+
+  book.classList.remove(className);
+  turning = false;
+}
+
+$("prevBtn").onclick = () => turnPage("prev");
+$("nextBtn").onclick = () => turnPage("next");
 
 function pt(e, c) {
   const r = c.getBoundingClientRect();
@@ -197,7 +203,7 @@ function pt(e, c) {
 
 inkC.forEach((c, i) => {
   c.onpointerdown = e => {
-    if (!pdf || pages[i].hidden) return;
+    if (!pdf || pages[i].hidden || turning) return;
 
     e.preventDefault();
     c.setPointerCapture(e.pointerId);
@@ -265,6 +271,8 @@ $("undoBtn").onclick = () => {
 };
 
 $("clearBtn").onclick = () => {
+  if (!pdf) return;
+
   const n = Number(prompt(
     "Temizlenecek sayfa numarası:",
     current
@@ -296,7 +304,7 @@ $("book").ontouchend = e => {
   const d = e.changedTouches[0].clientX - sx;
 
   if (Math.abs(d) > 65) {
-    (d < 0 ? $("nextBtn") : $("prevBtn")).click();
+    turnPage(d < 0 ? "next" : "prev");
   }
 };
 
