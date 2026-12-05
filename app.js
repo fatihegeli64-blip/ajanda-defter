@@ -41,7 +41,7 @@ const fingerPointers = new Map();
 
 
 // =====================================
-// KAYIT
+// KAYIT SİSTEMİ
 // =====================================
 
 function save() {
@@ -54,7 +54,7 @@ function save() {
 
 
 // =====================================
-// KANVAS
+// ÇİZİM KANVASI
 // =====================================
 
 function canvasSize(c) {
@@ -110,33 +110,45 @@ function drawInk(i, n) {
 
 
 // =====================================
-// PDF RENDER
+// PDF SAYFALARINI RENDER ETME
 // =====================================
 
 async function render(i, n) {
   const visible = pdfC[i];
 
+  // Gizli sayfa 0 ölçü döndürürse görünür sayfanın
+  // ölçülerini kullan.
+  const fallback = pages[0];
+
+  const w = visible.clientWidth || fallback.clientWidth;
+  const h = visible.clientHeight || fallback.clientHeight;
+
   if (n < 1 || n > pdf.numPages) {
     const blank = document.createElement("canvas");
-    blank.width = Math.max(1, visible.width);
-    blank.height = Math.max(1, visible.height);
+    blank.width = Math.max(1, visible.width || fallback.clientWidth);
+    blank.height = Math.max(1, visible.height || fallback.clientHeight);
+
     return { canvas: blank, page: n };
   }
 
   const p = await pdf.getPage(n);
-
-  const w = visible.clientWidth;
-  const h = visible.clientHeight;
   const d = Math.min(window.devicePixelRatio || 1, 2);
 
   const original = p.getViewport({ scale: 1 });
-  const scale = Math.min(w / original.width, h / original.height);
 
-  const viewport = p.getViewport({ scale: scale * d });
+  const scale = Math.min(
+    w / original.width,
+    h / original.height
+  );
+
+  const viewport = p.getViewport({
+    scale: scale * d
+  });
 
   const temp = document.createElement("canvas");
-  temp.width = Math.round(viewport.width);
-  temp.height = Math.round(viewport.height);
+
+  temp.width = Math.max(1, Math.round(viewport.width));
+  temp.height = Math.max(1, Math.round(viewport.height));
 
   await p.render({
     canvasContext: temp.getContext("2d"),
@@ -154,12 +166,13 @@ function showRendered(i, result) {
   target.height = result.canvas.height;
 
   target.getContext("2d").drawImage(result.canvas, 0, 0);
+
   drawInk(i, result.page);
 }
 
 
 // =====================================
-// ÇİFT SAYFA
+// ÇİFT SAYFA DÜZENİ
 // =====================================
 
 async function spread() {
@@ -173,7 +186,11 @@ async function spread() {
     showRendered(0, result);
 
     const c = pdfC[1];
-    c.getContext("2d").clearRect(0, 0, c.width, c.height);
+
+    c.getContext("2d").clearRect(
+      0, 0, c.width, c.height
+    );
+
     canvasSize(inkC[1]);
 
   } else {
@@ -201,7 +218,7 @@ async function spread() {
 
 
 // =====================================
-// PDF AÇ
+// PDF AÇMA
 // =====================================
 
 async function open(f) {
@@ -215,7 +232,9 @@ async function open(f) {
     current = 1;
 
     try {
-      strokes = JSON.parse(localStorage.getItem(key) || "{}");
+      strokes = JSON.parse(
+        localStorage.getItem(key) || "{}"
+      );
     } catch (e) {
       strokes = {};
     }
@@ -249,6 +268,7 @@ function makePageCopy(source) {
   copy.height = Math.max(1, source.height);
 
   const ctx = copy.getContext("2d");
+
   ctx.fillStyle = "#fffafc";
   ctx.fillRect(0, 0, copy.width, copy.height);
 
@@ -287,6 +307,7 @@ function makeFlipFace(canvas, side) {
   face.style.webkitTransform = face.style.transform;
 
   const copy = document.createElement("canvas");
+
   copy.width = Math.max(1, canvas.width);
   copy.height = Math.max(1, canvas.height);
 
@@ -299,6 +320,7 @@ function makeFlipFace(canvas, side) {
   `;
 
   face.appendChild(copy);
+
   return face;
 }
 
@@ -332,6 +354,7 @@ function makeStagePage(canvas, rect, side) {
   }
 
   const copy = document.createElement("canvas");
+
   copy.width = Math.max(1, canvas.width);
   copy.height = Math.max(1, canvas.height);
 
@@ -344,6 +367,7 @@ function makeStagePage(canvas, rect, side) {
   `;
 
   page.appendChild(copy);
+
   return page;
 }
 
@@ -374,9 +398,13 @@ function createFlipSheet(
     overflow:visible;
   `;
 
-  stagePages.forEach(page => overlay.appendChild(page));
+  // Önce arka plandaki yeni sayfaları ekle.
+  stagePages.forEach(page => {
+    overlay.appendChild(page);
+  });
 
   const sheet = document.createElement("div");
+
   sheet.className = "flip-sheet " + direction;
 
   sheet.style.cssText = `
@@ -403,7 +431,6 @@ function createFlipSheet(
   sheet.appendChild(front);
   sheet.appendChild(back);
 
-  // Sayfa kenarı ve kıvrım gölgesi
   const shade = document.createElement("div");
 
   shade.style.cssText = `
@@ -439,27 +466,42 @@ async function prepareStagePages(direction, oldCurrent, next) {
   const stagePages = [];
 
   const leftRect = pages[0].getBoundingClientRect();
-  const rightRect = pages[1].getBoundingClientRect();
 
+  const rightRect = pages[1].hidden
+    ? null
+    : pages[1].getBoundingClientRect();
+
+  // KAPAKTAN İLK SAYFAYA GEÇİŞ
   if (oldCurrent === 1 && direction === "next") {
-    const result = await render(1, 3);
+    const coverRect = pages[0].getBoundingClientRect();
+    const bookRect = book.getBoundingClientRect();
+
+    // Gizli sağ sayfanın sıfır ölçüsü yerine
+    // kitabın sağ yarısının ölçülerini hesapla.
+    const stageRect = {
+      left: bookRect.left + bookRect.width / 2,
+      top: coverRect.top,
+      width: coverRect.width,
+      height: coverRect.height
+    };
+
+    const result = await render(0, 3);
 
     stagePages.push(
-      makeStagePage(result.canvas, rightRect, "right")
+      makeStagePage(result.canvas, stageRect, "right")
     );
 
     return stagePages;
   }
 
+  // İLERİ SAYFA ÇEVİRME
   if (direction === "next") {
-    // Altta eski sol sayfa kalır.
     const leftResult = await render(0, oldCurrent);
 
     stagePages.push(
       makeStagePage(leftResult.canvas, leftRect, "left")
     );
 
-    // Sağ tarafta yeni sağ sayfa görünür.
     const rightResult = await render(1, next + 1);
 
     stagePages.push(
@@ -469,7 +511,7 @@ async function prepareStagePages(direction, oldCurrent, next) {
     return stagePages;
   }
 
-  // Geri dönüşte yeni sol sayfa altta görünür.
+  // GERİ SAYFA ÇEVİRME
   const leftResult = await render(0, next);
 
   stagePages.push(
@@ -511,8 +553,10 @@ async function turnPage(direction) {
       ? 2
       : (isNext ? oldCurrent + 2 : oldCurrent - 1);
 
+    // Gizli sayfanın ölçüleri yerine görünür sol sayfanın
+    // ölçülerini kullanarak arka yüzü render et.
     const backResult = await render(
-      frontIndex,
+      0,
       backPageNumber
     );
 
@@ -555,7 +599,7 @@ async function turnPage(direction) {
           },
           {
             offset:.5,
-            transform:"rotateY(-90deg) skewY(0deg)",
+            transform:"rotateY(-90deg)",
             filter:"brightness(.76)"
           },
           {
@@ -582,7 +626,7 @@ async function turnPage(direction) {
           },
           {
             offset:.5,
-            transform:"rotateY(90deg) skewY(0deg)",
+            transform:"rotateY(90deg)",
             filter:"brightness(.76)"
           },
           {
@@ -620,6 +664,7 @@ async function turnPage(direction) {
 
   } finally {
     if (overlay) overlay.remove();
+
     turning = false;
   }
 }
@@ -648,11 +693,13 @@ function pt(e, c) {
 // =====================================
 
 inkC.forEach((c, i) => {
+
   c.addEventListener("pointerdown", e => {
     if (e.pointerType !== "pen") return;
     if (!pdf || pages[i].hidden || turning) return;
 
     e.preventDefault();
+
     c.setPointerCapture(e.pointerId);
 
     const n = current + i;
@@ -677,6 +724,7 @@ inkC.forEach((c, i) => {
     drawInk(i,n);
   });
 
+
   c.addEventListener("pointermove", e => {
     if (!active || !activePage) return;
     if (e.pointerType !== "pen") return;
@@ -688,15 +736,19 @@ inkC.forEach((c, i) => {
       ? e.getCoalescedEvents()
       : [e];
 
-    events.forEach(point => active.points.push(pt(point,c)));
+    events.forEach(point => {
+      active.points.push(pt(point,c));
+    });
 
     drawInk(activePage.index,activePage.number);
   });
+
 
   const end = e => {
     if (e.pointerType !== "pen" || !active) return;
 
     save();
+
     active = null;
     activePage = null;
   };
@@ -713,12 +765,15 @@ inkC.forEach((c, i) => {
 
 $("penBtn").onclick = () => {
   tool = "pen";
+
   $("penBtn").classList.add("active");
   $("eraserBtn").classList.remove("active");
 };
 
+
 $("eraserBtn").onclick = () => {
   tool = "eraser";
+
   $("eraserBtn").classList.add("active");
   $("penBtn").classList.remove("active");
 };
@@ -789,6 +844,7 @@ function resetZoom() {
   zoom = 1;
   panX = 0;
   panY = 0;
+
   updateZoom();
 }
 
@@ -808,6 +864,7 @@ function clampPan() {
 
 function pointerDistance() {
   const p = [...fingerPointers.values()];
+
   if (p.length < 2) return 0;
 
   return Math.hypot(
@@ -913,7 +970,10 @@ book.addEventListener("pointermove",e => {
 
     zoom = Math.max(
       1,
-      Math.min(3,pinchStartZoom*newDistance/pinchStartDistance)
+      Math.min(
+        3,
+        pinchStartZoom*newDistance/pinchStartDistance
+      )
     );
 
     if (zoom <= 1.02) {
