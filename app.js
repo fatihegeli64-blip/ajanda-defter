@@ -8,53 +8,43 @@ let pdf = null;
 let current = 1;
 let tool = "pen";
 let strokes = {};
+let undo = [];
 let active = null;
 let activePage = null;
-let undo = [];
 let turning = false;
 
 let zoom = 1;
 let panX = 0;
 let panY = 0;
 
-let pinchStartDistance = 0;
-let pinchStartZoom = 1;
-let pinchAnchorX = 0;
-let pinchAnchorY = 0;
-let pinchLayoutLeft = 0;
-let pinchLayoutTop = 0;
-
-let lastX = 0;
-let lastY = 0;
-let fingerStartX = 0;
-let fingerStartY = 0;
-let fingerStartTarget = null;
-let gestureUsed = false;
+let flip = null;
+let flipStart = null;
+let flipPointer = null;
 
 const pages = [...document.querySelectorAll(".page")];
 const pdfC = pages.map(p => p.querySelector(".pdfPage"));
 const inkC = pages.map(p => p.querySelector(".ink"));
 
-const key = "ajanda-ink-v1";
 const book = $("book");
+const key = "ajanda-ink-v1";
 const fingerPointers = new Map();
 
 
 // =====================================
-// KAYIT SİSTEMİ
+// KAYIT
 // =====================================
 
 function save() {
   try {
     localStorage.setItem(key, JSON.stringify(strokes));
   } catch (e) {
-    alert("Notlar kaydedilemedi. Depolama alanını kontrol et.");
+    alert("Notlar kaydedilemedi.");
   }
 }
 
 
 // =====================================
-// ÇİZİM KANVASI
+// ÇİZİM
 // =====================================
 
 function canvasSize(c) {
@@ -62,18 +52,16 @@ function canvasSize(c) {
   const h = c.clientHeight;
   const d = Math.min(window.devicePixelRatio || 1, 2);
 
-  const targetW = Math.round(w * d);
-  const targetH = Math.round(h * d);
-
-  if (c.width !== targetW || c.height !== targetH) {
-    c.width = targetW;
-    c.height = targetH;
+  if (c.width !== Math.round(w * d) ||
+      c.height !== Math.round(h * d)) {
+    c.width = Math.round(w * d);
+    c.height = Math.round(h * d);
   }
 
-  const x = c.getContext("2d");
-  x.setTransform(d, 0, 0, d, 0, 0);
+  const ctx = c.getContext("2d");
+  ctx.setTransform(d, 0, 0, d, 0, 0);
 
-  return { x, w, h };
+  return { ctx, w, h };
 }
 
 
@@ -81,98 +69,107 @@ function drawInk(i, n) {
   const c = inkC[i];
   const o = canvasSize(c);
 
-  o.x.clearRect(0, 0, o.w, o.h);
+  o.ctx.clearRect(0, 0, o.w, o.h);
 
   (strokes[n] || []).forEach(s => {
     if (!s.points.length) return;
 
-    o.x.beginPath();
-    o.x.lineCap = "round";
-    o.x.lineJoin = "round";
-    o.x.strokeStyle = s.erase ? "#fffafc" : s.color;
-    o.x.lineWidth = s.erase ? s.width * 4 : s.width;
+    o.ctx.beginPath();
+    o.ctx.lineCap = "round";
+    o.ctx.lineJoin = "round";
+    o.ctx.strokeStyle = s.erase ? "#fffafc" : s.color;
+    o.ctx.lineWidth = s.erase ? s.width * 4 : s.width;
 
-    o.x.moveTo(
+    o.ctx.moveTo(
       s.points[0].x * o.w,
       s.points[0].y * o.h
     );
 
-    for (let j = 1; j < s.points.length; j++) {
-      o.x.lineTo(
-        s.points[j].x * o.w,
-        s.points[j].y * o.h
-      );
-    }
+    s.points.slice(1).forEach(p => {
+      o.ctx.lineTo(p.x * o.w, p.y * o.h);
+    });
 
-    o.x.stroke();
+    o.ctx.stroke();
   });
 }
 
 
+function point(e, c) {
+  const r = c.getBoundingClientRect();
+
+  return {
+    x: Math.max(0, Math.min(1, (e.clientX-r.left)/r.width)),
+    y: Math.max(0, Math.min(1, (e.clientY-r.top)/r.height))
+  };
+}
+
+
 // =====================================
-// PDF SAYFALARINI RENDER ETME
+// PDF RENDER
 // =====================================
 
-async function render(i, n) {
-  const visible = pdfC[i];
+async function render(n, referenceIndex = 0) {
+  const ref = pages[referenceIndex];
+  const w = ref.clientWidth || 300;
+  const h = ref.clientHeight || 480;
 
-  // Gizli sayfa 0 ölçü döndürürse görünür sayfanın
-  // ölçülerini kullan.
-  const fallback = pages[0];
-
-  const w = visible.clientWidth || fallback.clientWidth;
-  const h = visible.clientHeight || fallback.clientHeight;
+  const canvas = document.createElement("canvas");
 
   if (n < 1 || n > pdf.numPages) {
-    const blank = document.createElement("canvas");
-    blank.width = Math.max(1, visible.width || fallback.clientWidth);
-    blank.height = Math.max(1, visible.height || fallback.clientHeight);
-
-    return { canvas: blank, page: n };
+    canvas.width = Math.max(1, Math.round(w * 2));
+    canvas.height = Math.max(1, Math.round(h * 2));
+    return canvas;
   }
 
-  const p = await pdf.getPage(n);
+  const page = await pdf.getPage(n);
   const d = Math.min(window.devicePixelRatio || 1, 2);
+  const original = page.getViewport({ scale: 1 });
 
-  const original = p.getViewport({ scale: 1 });
+  const scale = Math.min(w / original.width, h / original.height);
+  const viewport = page.getViewport({ scale: scale * d });
 
-  const scale = Math.min(
-    w / original.width,
-    h / original.height
-  );
+  canvas.width = Math.max(1, Math.round(viewport.width));
+  canvas.height = Math.max(1, Math.round(viewport.height));
 
-  const viewport = p.getViewport({
-    scale: scale * d
-  });
-
-  const temp = document.createElement("canvas");
-
-  temp.width = Math.max(1, Math.round(viewport.width));
-  temp.height = Math.max(1, Math.round(viewport.height));
-
-  await p.render({
-    canvasContext: temp.getContext("2d"),
+  await page.render({
+    canvasContext: canvas.getContext("2d"),
     viewport
   }).promise;
 
-  return { canvas: temp, page: n };
+  return canvas;
 }
 
 
-function showRendered(i, result) {
+function copyCanvas(source) {
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, source.width);
+  c.height = Math.max(1, source.height);
+
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fffafc";
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  if (source.width && source.height) {
+    ctx.drawImage(source, 0, 0);
+  }
+
+  return c;
+}
+
+
+function showCanvas(i, source, n) {
   const target = pdfC[i];
 
-  target.width = result.canvas.width;
-  target.height = result.canvas.height;
+  target.width = source.width;
+  target.height = source.height;
+  target.getContext("2d").drawImage(source, 0, 0);
 
-  target.getContext("2d").drawImage(result.canvas, 0, 0);
-
-  drawInk(i, result.page);
+  drawInk(i, n);
 }
 
 
 // =====================================
-// ÇİFT SAYFA DÜZENİ
+// SAYFA DÜZENİ
 // =====================================
 
 async function spread() {
@@ -181,36 +178,24 @@ async function spread() {
   book.classList.toggle("cover", cover);
   pages[1].hidden = cover;
 
-  if (cover) {
-    const result = await render(0, current);
-    showRendered(0, result);
+  const left = await render(current, 0);
+  showCanvas(0, left, current);
 
-    const c = pdfC[1];
-
-    c.getContext("2d").clearRect(
-      0, 0, c.width, c.height
-    );
-
-    canvasSize(inkC[1]);
-
+  if (!cover) {
+    const right = await render(current + 1, 1);
+    showCanvas(1, right, current + 1);
   } else {
-    const results = await Promise.all([
-      render(0, current),
-      render(1, current + 1)
-    ]);
-
-    showRendered(0, results[0]);
-    showRendered(1, results[1]);
+    const ctx = pdfC[1].getContext("2d");
+    ctx.clearRect(0, 0, pdfC[1].width, pdfC[1].height);
   }
 
   $("pageLabel").textContent = pdf.numPages + " sayfa";
 
-  $("spreadLabel").textContent = current === 1
+  $("spreadLabel").textContent = cover
     ? "1"
     : current + "–" + Math.min(current + 1, pdf.numPages);
 
   $("prevBtn").disabled = current <= 1;
-
   $("nextBtn").disabled = current === 1
     ? current >= pdf.numPages
     : current + 1 >= pdf.numPages;
@@ -218,15 +203,15 @@ async function spread() {
 
 
 // =====================================
-// PDF AÇMA
+// PDF AÇ
 // =====================================
 
-async function open(f) {
-  if (!f) return;
+async function openPDF(file) {
+  if (!file) return;
 
   try {
     pdf = await pdfjsLib.getDocument({
-      data: await f.arrayBuffer()
+      data: await file.arrayBuffer()
     }).promise;
 
     current = 1;
@@ -235,7 +220,7 @@ async function open(f) {
       strokes = JSON.parse(
         localStorage.getItem(key) || "{}"
       );
-    } catch (e) {
+    } catch (_) {
       strokes = {};
     }
 
@@ -252,42 +237,16 @@ async function open(f) {
   }
 }
 
-
-$("pdfInput").onchange = e => open(e.target.files[0]);
-$("welcomeInput").onchange = e => open(e.target.files[0]);
-
-
-// =====================================
-// KANVAS KOPYALAMA
-// =====================================
-
-function makePageCopy(source) {
-  const copy = document.createElement("canvas");
-
-  copy.width = Math.max(1, source.width);
-  copy.height = Math.max(1, source.height);
-
-  const ctx = copy.getContext("2d");
-
-  ctx.fillStyle = "#fffafc";
-  ctx.fillRect(0, 0, copy.width, copy.height);
-
-  if (source.width && source.height) {
-    ctx.drawImage(source, 0, 0);
-  }
-
-  return copy;
-}
+$("pdfInput").onchange = e => openPDF(e.target.files[0]);
+$("welcomeInput").onchange = e => openPDF(e.target.files[0]);
 
 
 // =====================================
-// DÖNEN SAYFANIN ÖN VE ARKA YÜZÜ
+// SAYFA KOPYASI VE KATMANLAR
 // =====================================
 
-function makeFlipFace(canvas, side) {
+function makeFace(canvas, side) {
   const face = document.createElement("div");
-
-  face.className = "flip-face " + side;
 
   face.style.cssText = `
     position:absolute;
@@ -296,95 +255,39 @@ function makeFlipFace(canvas, side) {
     background:#fffafc;
     backface-visibility:hidden;
     -webkit-backface-visibility:hidden;
-    transform-style:preserve-3d;
-    -webkit-transform-style:preserve-3d;
+    transform:${side === "back" ? "rotateY(180deg)" : "rotateY(0deg)"};
+    -webkit-transform:${side === "back" ? "rotateY(180deg)" : "rotateY(0deg)"};
   `;
 
-  face.style.transform = side === "front"
-    ? "rotateY(0deg) translateZ(0.5px)"
-    : "rotateY(180deg) translateZ(0.5px)";
+  const c = copyCanvas(canvas);
+  c.style.width = "100%";
+  c.style.height = "100%";
+  c.style.display = "block";
 
-  face.style.webkitTransform = face.style.transform;
-
-  const copy = document.createElement("canvas");
-
-  copy.width = Math.max(1, canvas.width);
-  copy.height = Math.max(1, canvas.height);
-
-  copy.getContext("2d").drawImage(canvas, 0, 0);
-
-  copy.style.cssText = `
-    display:block;
-    width:100%;
-    height:100%;
-  `;
-
-  face.appendChild(copy);
-
+  face.appendChild(c);
   return face;
 }
 
 
-// =====================================
-// ARKA PLAN SAYFALARI
-// =====================================
+async function makeFlip(direction) {
+  const next = direction === "next"
+    ? (current === 1 ? 2 : current + 2)
+    : (current === 2 ? 1 : current - 2);
 
-function makeStagePage(canvas, rect, side) {
-  const page = document.createElement("div");
+  if (next < 1 || next > pdf.numPages) return null;
 
-  page.style.cssText = `
-    position:absolute;
-    left:${rect.left}px;
-    top:${rect.top}px;
-    width:${rect.width}px;
-    height:${rect.height}px;
-    overflow:hidden;
-    background:#fffafc;
-    z-index:1;
-    box-shadow:0 2px 8px rgba(40,20,30,.12);
-    border:1px solid rgba(70,40,55,.08);
-  `;
+  const cover = current === 1 && direction === "next";
+  const frontIndex = cover ? 0 : direction === "next" ? 1 : 0;
 
-  if (side === "left") {
-    page.style.borderRight = "1px solid #d8c8d0";
-  }
+  const front = copyCanvas(pdfC[frontIndex]);
 
-  if (side === "right") {
-    page.style.borderLeft = "1px solid #d8c8d0";
-  }
+  const backNumber = cover
+    ? 2
+    : direction === "next"
+      ? current + 2
+      : current - 1;
 
-  const copy = document.createElement("canvas");
-
-  copy.width = Math.max(1, canvas.width);
-  copy.height = Math.max(1, canvas.height);
-
-  copy.getContext("2d").drawImage(canvas, 0, 0);
-
-  copy.style.cssText = `
-    display:block;
-    width:100%;
-    height:100%;
-  `;
-
-  page.appendChild(copy);
-
-  return page;
-}
-
-
-// =====================================
-// SAYFA ÇEVİRME KATMANI
-// =====================================
-
-function createFlipSheet(
-  direction,
-  frontCanvas,
-  backCanvas,
-  pageElement,
-  stagePages
-) {
-  const rect = pageElement.getBoundingClientRect();
-  const isNext = direction === "next";
+  const back = await render(backNumber, 0);
 
   const overlay = document.createElement("div");
 
@@ -392,20 +295,70 @@ function createFlipSheet(
     position:fixed;
     inset:0;
     z-index:999999;
+    perspective:1600px;
     pointer-events:none;
-    perspective:1800px;
-    perspective-origin:50% 50%;
-    overflow:visible;
+    overflow:hidden;
   `;
 
-  // Önce arka plandaki yeni sayfaları ekle.
-  stagePages.forEach(page => {
-    overlay.appendChild(page);
-  });
+  const leftRect = pages[0].getBoundingClientRect();
+  const rightRect = pages[1].hidden
+    ? {
+        left: book.getBoundingClientRect().left +
+          book.getBoundingClientRect().width / 2,
+        top: leftRect.top,
+        width: leftRect.width,
+        height: leftRect.height
+      }
+    : pages[1].getBoundingClientRect();
+
+  // Altta kalacak sayfalar.
+  const stage = document.createElement("div");
+  stage.style.cssText = `
+    position:absolute;
+    inset:0;
+    z-index:1;
+  `;
+
+  const leftNumber = direction === "next"
+    ? current
+    : next;
+
+  const rightNumber = direction === "next"
+    ? next + 1
+    : current + 1;
+
+  const leftCanvas = await render(leftNumber, 0);
+  const rightCanvas = await render(rightNumber, 0);
+
+  function stagePage(canvas, rect) {
+    const el = document.createElement("div");
+
+    el.style.cssText = `
+      position:absolute;
+      left:${rect.left}px;
+      top:${rect.top}px;
+      width:${rect.width}px;
+      height:${rect.height}px;
+      overflow:hidden;
+      background:#fffafc;
+    `;
+
+    const c = copyCanvas(canvas);
+    c.style.width = "100%";
+    c.style.height = "100%";
+
+    el.appendChild(c);
+    stage.appendChild(el);
+  }
+
+  if (!cover) stagePage(leftCanvas, leftRect);
+  stagePage(rightCanvas, rightRect);
+
+  overlay.appendChild(stage);
+
+  const rect = pages[frontIndex].getBoundingClientRect();
 
   const sheet = document.createElement("div");
-
-  sheet.className = "flip-sheet " + direction;
 
   sheet.style.cssText = `
     position:absolute;
@@ -413,321 +366,259 @@ function createFlipSheet(
     top:${rect.top}px;
     width:${rect.width}px;
     height:${rect.height}px;
-    z-index:10;
-    display:block;
-    background:#fffafc;
-    transform-origin:${isNext ? "left center" : "right center"};
+    transform-origin:${direction === "next" ? "left center" : "right center"};
     transform-style:preserve-3d;
     -webkit-transform-style:preserve-3d;
-    backface-visibility:visible;
-    -webkit-backface-visibility:visible;
+    z-index:5;
+    background:#fffafc;
+    box-shadow:0 5px 20px rgba(40,20,30,.2);
     will-change:transform;
-    box-shadow:0 5px 22px rgba(40,20,30,.25);
   `;
 
-  const front = makeFlipFace(frontCanvas, "front");
-  const back = makeFlipFace(backCanvas, "back");
+  sheet.appendChild(makeFace(front, "front"));
+  sheet.appendChild(makeFace(back, "back"));
 
-  sheet.appendChild(front);
-  sheet.appendChild(back);
+  // Kıvrım gölgesi
+  const shadow = document.createElement("div");
 
-  const shade = document.createElement("div");
-
-  shade.style.cssText = `
+  shadow.style.cssText = `
     position:absolute;
     inset:0;
-    z-index:5;
+    z-index:4;
     pointer-events:none;
     background:linear-gradient(
       90deg,
-      transparent 0%,
-      rgba(40,20,30,.04) 30%,
-      rgba(40,20,30,.20) 48%,
-      rgba(255,255,255,.35) 55%,
-      transparent 100%
+      transparent 15%,
+      rgba(50,25,40,.08) 42%,
+      rgba(50,25,40,.24) 50%,
+      rgba(255,255,255,.28) 58%,
+      transparent 85%
     );
-    transform:translateZ(2px);
   `;
 
-  sheet.appendChild(shade);
-
+  sheet.appendChild(shadow);
   overlay.appendChild(sheet);
   document.body.appendChild(overlay);
 
-  return { sheet, overlay };
-}
-
-
-// =====================================
-// ARKA SAYFALARI HAZIRLA
-// =====================================
-
-async function prepareStagePages(direction, oldCurrent, next) {
-  const stagePages = [];
-
-  const leftRect = pages[0].getBoundingClientRect();
-
-  const rightRect = pages[1].hidden
-    ? null
-    : pages[1].getBoundingClientRect();
-
-  // KAPAKTAN İLK SAYFAYA GEÇİŞ
-  if (oldCurrent === 1 && direction === "next") {
-    const coverRect = pages[0].getBoundingClientRect();
-    const bookRect = book.getBoundingClientRect();
-
-    // Gizli sağ sayfanın sıfır ölçüsü yerine
-    // kitabın sağ yarısının ölçülerini hesapla.
-    const stageRect = {
-      left: bookRect.left + bookRect.width / 2,
-      top: coverRect.top,
-      width: coverRect.width,
-      height: coverRect.height
-    };
-
-    const result = await render(0, 3);
-
-    stagePages.push(
-      makeStagePage(result.canvas, stageRect, "right")
-    );
-
-    return stagePages;
-  }
-
-  // İLERİ SAYFA ÇEVİRME
-  if (direction === "next") {
-    const leftResult = await render(0, oldCurrent);
-
-    stagePages.push(
-      makeStagePage(leftResult.canvas, leftRect, "left")
-    );
-
-    const rightResult = await render(1, next + 1);
-
-    stagePages.push(
-      makeStagePage(rightResult.canvas, rightRect, "right")
-    );
-
-    return stagePages;
-  }
-
-  // GERİ SAYFA ÇEVİRME
-  const leftResult = await render(0, next);
-
-  stagePages.push(
-    makeStagePage(leftResult.canvas, leftRect, "left")
-  );
-
-  return stagePages;
-}
-
-
-// =====================================
-// SAYFA ÇEVİRME ANİMASYONU
-// =====================================
-
-async function turnPage(direction) {
-  if (!pdf || turning || zoom > 1.02 || active) return;
-
-  const isNext = direction === "next";
-  const oldCurrent = current;
-  const coverMode = oldCurrent === 1 && isNext;
-
-  const next = isNext
-    ? (oldCurrent === 1 ? 2 : oldCurrent + 2)
-    : (oldCurrent === 2 ? 1 : oldCurrent - 2);
-
-  if (next < 1 || next > pdf.numPages) return;
-
-  turning = true;
-
-  let overlay = null;
-
-  try {
-    const frontIndex = coverMode ? 0 : (isNext ? 1 : 0);
-    const pageElement = pages[frontIndex];
-
-    const frontCanvas = makePageCopy(pdfC[frontIndex]);
-
-    const backPageNumber = coverMode
-      ? 2
-      : (isNext ? oldCurrent + 2 : oldCurrent - 1);
-
-    // Gizli sayfanın ölçüleri yerine görünür sol sayfanın
-    // ölçülerini kullanarak arka yüzü render et.
-    const backResult = await render(
-      0,
-      backPageNumber
-    );
-
-    const backCanvas = makePageCopy(backResult.canvas);
-
-    const stagePages = await prepareStagePages(
-      direction,
-      oldCurrent,
-      next
-    );
-
-    const result = createFlipSheet(
-      direction,
-      frontCanvas,
-      backCanvas,
-      pageElement,
-      stagePages
-    );
-
-    const sheet = result.sheet;
-    overlay = result.overlay;
-
-    await new Promise(resolve =>
-      requestAnimationFrame(() =>
-        requestAnimationFrame(resolve)
-      )
-    );
-
-    const frames = isNext
-      ? [
-          {
-            offset:0,
-            transform:"rotateY(0deg)",
-            filter:"brightness(1)"
-          },
-          {
-            offset:.22,
-            transform:"rotateY(-28deg) skewY(-1deg)",
-            filter:"brightness(.96)"
-          },
-          {
-            offset:.5,
-            transform:"rotateY(-90deg)",
-            filter:"brightness(.76)"
-          },
-          {
-            offset:.78,
-            transform:"rotateY(-152deg) skewY(1deg)",
-            filter:"brightness(.93)"
-          },
-          {
-            offset:1,
-            transform:"rotateY(-180deg)",
-            filter:"brightness(1)"
-          }
-        ]
-      : [
-          {
-            offset:0,
-            transform:"rotateY(0deg)",
-            filter:"brightness(1)"
-          },
-          {
-            offset:.22,
-            transform:"rotateY(28deg) skewY(1deg)",
-            filter:"brightness(.96)"
-          },
-          {
-            offset:.5,
-            transform:"rotateY(90deg)",
-            filter:"brightness(.76)"
-          },
-          {
-            offset:.78,
-            transform:"rotateY(152deg) skewY(-1deg)",
-            filter:"brightness(.93)"
-          },
-          {
-            offset:1,
-            transform:"rotateY(180deg)",
-            filter:"brightness(1)"
-          }
-        ];
-
-    const animation = sheet.animate(frames, {
-      duration:1500,
-      easing:"cubic-bezier(.42,0,.25,1)",
-      fill:"forwards"
-    });
-
-    await animation.finished;
-
-    current = next;
-
-    resetZoom();
-    await spread();
-
-  } catch (e) {
-    console.error("Sayfa çevirme hatası:", e);
-
-    current = oldCurrent;
-    await spread();
-
-    alert("Sayfa çevirme hatası: " + e.message);
-
-  } finally {
-    if (overlay) overlay.remove();
-
-    turning = false;
-  }
-}
-
-
-$("prevBtn").onclick = () => turnPage("prev");
-$("nextBtn").onclick = () => turnPage("next");
-
-
-// =====================================
-// KALEM KOORDİNATLARI
-// =====================================
-
-function pt(e, c) {
-  const r = c.getBoundingClientRect();
-
   return {
-    x:Math.max(0, Math.min(1, (e.clientX-r.left)/r.width)),
-    y:Math.max(0, Math.min(1, (e.clientY-r.top)/r.height))
+    overlay,
+    sheet,
+    rect,
+    frontIndex,
+    next,
+    direction
   };
 }
 
 
 // =====================================
-// SMART PEN İLE YAZMA
+// KÖŞEDEN SAYFA ÇEVİRME
+// =====================================
+
+function cornerPoint(rect, direction) {
+  return {
+    x: direction === "next" ? rect.right : rect.left,
+    y: rect.bottom
+  };
+}
+
+
+function updateCurl(x, y) {
+  if (!flip) return;
+
+  const r = flip.rect;
+  const direction = flip.direction;
+
+  const hingeX = direction === "next" ? r.left : r.right;
+  const cornerX = direction === "next" ? r.right : r.left;
+
+  const dx = x - cornerX;
+  const dy = y - r.bottom;
+
+  const width = Math.max(1, r.width);
+  const height = Math.max(1, r.height);
+
+  const progress = Math.max(
+    0,
+    Math.min(1, Math.abs(dx) / width)
+  );
+
+  const angle = direction === "next"
+    ? -progress * 175
+    : progress * 175;
+
+  const lift = Math.min(
+    100,
+    Math.abs(dy) * .45 + progress * 35
+  );
+
+  const rotateX = Math.max(-12, Math.min(12, -dy / height * 18));
+
+  flip.sheet.style.transform =
+    `translateY(${-lift}px) rotateX(${rotateX}deg) rotateY(${angle}deg)`;
+
+  const shade = flip.sheet.lastElementChild;
+
+  shade.style.opacity = String(.5 + progress * .5);
+
+  flip.sheet.style.boxShadow =
+    `${direction === "next" ? -1 : 1} ${lift/3}px ${12 + progress*20}px rgba(40,20,30,.28)`;
+}
+
+
+async function startFlip(direction, x, y) {
+  if (!pdf || turning || zoom > 1.02 || active) return;
+
+  const rect = pages[direction === "next" ? 1 : 0]
+    .getBoundingClientRect();
+
+  if (current === 1 && direction === "next") {
+    // Kapak tek sayfa: köşe alanı kapak üzerinden alınır.
+  }
+
+  turning = true;
+
+  try {
+    flip = await makeFlip(direction);
+
+    if (!flip) {
+      turning = false;
+      return;
+    }
+
+    flipStart = { x, y };
+    updateCurl(x, y);
+
+  } catch (e) {
+    console.error(e);
+    if (flip?.overlay) flip.overlay.remove();
+    flip = null;
+    turning = false;
+  }
+}
+
+
+function moveFlip(x, y) {
+  if (!flip) return;
+  updateCurl(x, y);
+}
+
+
+async function finishFlip(x, y) {
+  if (!flip) return;
+
+  const r = flip.rect;
+  const dx = Math.abs(x - flipStart.x);
+  const dy = Math.abs(y - flipStart.y);
+
+  const progress = dx / Math.max(1, r.width);
+  const commit = progress > .28 || dx > 85;
+
+  const direction = flip.direction;
+  const sheet = flip.sheet;
+  const overlay = flip.overlay;
+
+  const endAngle = direction === "next" ? -180 : 180;
+
+  const animation = sheet.animate(
+    commit
+      ? [
+          { transform: getComputedStyle(sheet).transform },
+          {
+            transform: `translateY(-8px) rotateX(0deg) rotateY(${endAngle}deg)`
+          }
+        ]
+      : [
+          { transform: getComputedStyle(sheet).transform },
+          { transform: "translateY(0) rotateX(0deg) rotateY(0deg)" }
+        ],
+    {
+      duration: commit ? 430 : 320,
+      easing: "cubic-bezier(.22,.7,.25,1)",
+      fill: "forwards"
+    }
+  );
+
+  try {
+    await animation.finished;
+
+    if (commit) {
+      current = flip.next;
+      resetZoom();
+      await spread();
+    }
+  } finally {
+    overlay.remove();
+    flip = null;
+    flipStart = null;
+    turning = false;
+  }
+}
+
+
+// =====================================
+// DÜĞMELERLE SAYFA ÇEVİRME
+// =====================================
+
+async function turnButton(direction) {
+  if (!pdf || turning) return;
+
+  const fakeRect = pages[direction === "next" ? 1 : 0]
+    .getBoundingClientRect();
+
+  const startX = direction === "next"
+    ? fakeRect.right - 4
+    : fakeRect.left + 4;
+
+  await startFlip(direction, startX, fakeRect.bottom - 4);
+
+  if (flip) {
+    const endX = direction === "next"
+      ? fakeRect.left
+      : fakeRect.right;
+
+    updateCurl(endX, fakeRect.top);
+    await finishFlip(endX, fakeRect.top);
+  }
+}
+
+$("prevBtn").onclick = () => turnButton("prev");
+$("nextBtn").onclick = () => turnButton("next");
+
+
+// =====================================
+// KALEM
 // =====================================
 
 inkC.forEach((c, i) => {
-
   c.addEventListener("pointerdown", e => {
     if (e.pointerType !== "pen") return;
     if (!pdf || pages[i].hidden || turning) return;
 
     e.preventDefault();
-
     c.setPointerCapture(e.pointerId);
 
     const n = current + i;
 
     active = {
-      erase:tool === "eraser",
-      color:$("penColor").value,
-      width:Number($("penSize").value),
-      points:[pt(e,c)]
+      erase: tool === "eraser",
+      color: $("penColor").value,
+      width: Number($("penSize").value),
+      points: [point(e, c)]
     };
 
-    activePage = {
-      index:i,
-      number:n
-    };
+    activePage = { index: i, number: n };
 
     if (!strokes[n]) strokes[n] = [];
 
     strokes[n].push(active);
     undo.push(n);
 
-    drawInk(i,n);
+    drawInk(i, n);
   });
 
-
   c.addEventListener("pointermove", e => {
-    if (!active || !activePage) return;
-    if (e.pointerType !== "pen") return;
+    if (!active || !activePage || e.pointerType !== "pen") return;
     if (activePage.index !== i) return;
 
     e.preventDefault();
@@ -736,52 +627,39 @@ inkC.forEach((c, i) => {
       ? e.getCoalescedEvents()
       : [e];
 
-    events.forEach(point => {
-      active.points.push(pt(point,c));
-    });
+    events.forEach(p => active.points.push(point(p, c)));
 
-    drawInk(activePage.index,activePage.number);
+    drawInk(i, activePage.number);
   });
-
 
   const end = e => {
     if (e.pointerType !== "pen" || !active) return;
-
     save();
-
     active = null;
     activePage = null;
   };
 
-  c.addEventListener("pointerup",end);
-  c.addEventListener("pointercancel",end);
-  c.addEventListener("lostpointercapture",end);
+  c.addEventListener("pointerup", end);
+  c.addEventListener("pointercancel", end);
+  c.addEventListener("lostpointercapture", end);
 });
 
 
 // =====================================
-// KALEM VE SİLGİ
+// KALEM ARAÇLARI
 // =====================================
 
 $("penBtn").onclick = () => {
   tool = "pen";
-
   $("penBtn").classList.add("active");
   $("eraserBtn").classList.remove("active");
 };
 
-
 $("eraserBtn").onclick = () => {
   tool = "eraser";
-
   $("eraserBtn").classList.add("active");
   $("penBtn").classList.remove("active");
 };
-
-
-// =====================================
-// GERİ AL
-// =====================================
 
 $("undoBtn").onclick = () => {
   const n = undo.pop();
@@ -794,22 +672,14 @@ $("undoBtn").onclick = () => {
   const i = n - current;
 
   if (i >= 0 && i < 2 && !pages[i].hidden) {
-    drawInk(i,n);
+    drawInk(i, n);
   }
 };
-
-
-// =====================================
-// SAYFAYI TEMİZLE
-// =====================================
 
 $("clearBtn").onclick = () => {
   if (!pdf) return;
 
-  const n = Number(prompt(
-    "Temizlenecek sayfa numarası:",
-    current
-  ));
+  const n = Number(prompt("Temizlenecek sayfa numarası:", current));
 
   if (
     n >= 1 &&
@@ -822,250 +692,165 @@ $("clearBtn").onclick = () => {
     const i = n - current;
 
     if (i >= 0 && i < 2 && !pages[i].hidden) {
-      drawInk(i,n);
+      drawInk(i, n);
     }
   }
 };
 
 
 // =====================================
-// ZOOM VE SÜRÜKLEME
+// KÖŞEDEN SÜRÜKLEME VE PARMAK GESTURE
 // =====================================
 
-function updateZoom() {
-  book.style.transform =
-    `translate3d(${panX}px,${panY}px,0) scale(${zoom})`;
+function nearCorner(e, direction) {
+  const page = pages[direction === "next" ? 1 : 0];
+  const r = page.getBoundingClientRect();
 
-  book.classList.toggle("is-zoomed",zoom > 1.02);
+  const cornerX = direction === "next" ? r.right : r.left;
+  const cornerY = r.bottom;
+
+  const dx = Math.abs(e.clientX - cornerX);
+  const dy = Math.abs(e.clientY - cornerY);
+
+  return dx < 90 && dy < 110;
 }
 
 
-function resetZoom() {
-  zoom = 1;
-  panX = 0;
-  panY = 0;
+book.addEventListener("pointerdown", e => {
+  if (turning || active || !pdf) return;
 
-  updateZoom();
-}
+  if (e.pointerType === "pen") return;
 
+  if (e.pointerType === "touch") {
+    fingerPointers.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY
+    });
 
-function clampPan() {
-  const maxX = book.offsetWidth * (zoom-1);
-  const maxY = book.offsetHeight * (zoom-1);
+    if (fingerPointers.size > 1) return;
+  }
 
-  panX = Math.max(-maxX,Math.min(0,panX));
-  panY = Math.max(-maxY,Math.min(0,panY));
-}
+  if (zoom > 1.02) return;
 
+  const direction = current === 1
+    ? "next"
+    : (e.clientX > window.innerWidth / 2 ? "next" : "prev");
 
-// =====================================
-// PARMAK MESAFESİ
-// =====================================
+  if (!nearCorner(e, direction)) return;
 
-function pointerDistance() {
-  const p = [...fingerPointers.values()];
-
-  if (p.length < 2) return 0;
-
-  return Math.hypot(
-    p[0].x-p[1].x,
-    p[0].y-p[1].y
-  );
-}
-
-
-function pointerMidpoint() {
-  const p = [...fingerPointers.values()];
-
-  return {
-    x:(p[0].x+p[1].x)/2,
-    y:(p[0].y+p[1].y)/2
-  };
-}
-
-
-// =====================================
-// PINCH BAŞLANGICI
-// =====================================
-
-function startPinch() {
-  const rect = book.getBoundingClientRect();
-  const mid = pointerMidpoint();
-
-  pinchStartDistance = pointerDistance();
-  pinchStartZoom = zoom;
-
-  pinchLayoutLeft = rect.left-panX;
-  pinchLayoutTop = rect.top-panY;
-
-  pinchAnchorX = (mid.x-rect.left)/zoom;
-  pinchAnchorY = (mid.y-rect.top)/zoom;
-}
-
-
-// =====================================
-// PARMAK BAŞLANGICI
-// =====================================
-
-book.addEventListener("pointerdown",e => {
-  if (e.pointerType !== "touch") return;
-  if (turning || active) return;
-
-  fingerPointers.set(e.pointerId,{
-    x:e.clientX,
-    y:e.clientY
-  });
+  e.preventDefault();
+  flipPointer = e.pointerId;
 
   try {
     book.setPointerCapture(e.pointerId);
   } catch (_) {}
 
-  if (fingerPointers.size === 1) {
-    fingerStartX = e.clientX;
-    fingerStartY = e.clientY;
-
-    lastX = e.clientX;
-    lastY = e.clientY;
-
-    fingerStartTarget = e.target;
-    gestureUsed = false;
-  }
-
-  if (fingerPointers.size === 2) {
-    gestureUsed = true;
-    startPinch();
-  }
-
-},{passive:false});
+  startFlip(direction, e.clientX, e.clientY);
+});
 
 
-// =====================================
-// PARMAK HAREKETİ
-// =====================================
-
-book.addEventListener("pointermove",e => {
-  if (e.pointerType !== "touch") return;
-  if (!fingerPointers.has(e.pointerId)) return;
+book.addEventListener("pointermove", e => {
+  if (flipPointer !== e.pointerId || !flip) return;
 
   e.preventDefault();
+  moveFlip(e.clientX, e.clientY);
+});
 
-  fingerPointers.set(e.pointerId,{
-    x:e.clientX,
-    y:e.clientY
-  });
 
-  if (active) {
-    lastX = e.clientX;
-    lastY = e.clientY;
-    return;
-  }
+function endFlipPointer(e) {
+  if (flipPointer !== e.pointerId) return;
 
-  if (fingerPointers.size === 2) {
-    gestureUsed = true;
+  flipPointer = null;
+  finishFlip(e.clientX, e.clientY);
+}
 
-    const mid = pointerMidpoint();
-    const newDistance = pointerDistance();
-
-    if (pinchStartDistance <= 0) return;
-
-    zoom = Math.max(
-      1,
-      Math.min(
-        3,
-        pinchStartZoom*newDistance/pinchStartDistance
-      )
-    );
-
-    if (zoom <= 1.02) {
-      zoom = 1;
-      panX = 0;
-      panY = 0;
-    } else {
-      panX = mid.x-pinchLayoutLeft-pinchAnchorX*zoom;
-      panY = mid.y-pinchLayoutTop-pinchAnchorY*zoom;
-
-      clampPan();
-    }
-
-    updateZoom();
-    return;
-  }
-
-  if (fingerPointers.size === 1 && zoom > 1.02) {
-    gestureUsed = true;
-
-    panX += e.clientX-lastX;
-    panY += e.clientY-lastY;
-
-    lastX = e.clientX;
-    lastY = e.clientY;
-
-    clampPan();
-    updateZoom();
-  }
-
-},{passive:false});
+book.addEventListener("pointerup", endFlipPointer);
+book.addEventListener("pointercancel", endFlipPointer);
 
 
 // =====================================
-// PARMAK BIRAKMA
+// SAYFA ALANINDA NORMAL PARMAK KAYDIRMA
 // =====================================
 
-function finishFinger(e) {
-  if (e.pointerType !== "touch") return;
-  if (!fingerPointers.has(e.pointerId)) return;
+let swipeStart = null;
 
-  const wasGesture = gestureUsed;
-  const wasTwoFinger = fingerPointers.size > 1;
+book.addEventListener("touchstart", e => {
+  if (turning || zoom > 1.02 || e.touches.length !== 1) return;
 
-  fingerPointers.delete(e.pointerId);
+  swipeStart = {
+    x: e.touches[0].clientX,
+    y: e.touches[0].clientY
+  };
+}, { passive: true });
 
-  if (fingerPointers.size > 0) {
-    const remaining = [...fingerPointers.values()][0];
+book.addEventListener("touchend", e => {
+  if (!swipeStart || turning || zoom > 1.02) return;
 
-    lastX = remaining.x;
-    lastY = remaining.y;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - swipeStart.x;
+  const dy = t.clientY - swipeStart.y;
 
-    gestureUsed = true;
-    return;
+  if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+    turnButton(dx < 0 ? "next" : "prev");
   }
 
-  if (wasGesture || wasTwoFinger) {
-    gestureUsed = false;
-    return;
-  }
+  swipeStart = null;
+}, { passive: true });
 
-  if (active || zoom > 1.02 || turning) return;
 
-  if (
-    fingerStartTarget &&
-    fingerStartTarget.closest("button,input,label")
-  ) {
-    return;
-  }
+// =====================================
+// YAKINLAŞTIRMA
+// =====================================
 
-  const dx = e.clientX-fingerStartX;
-  const dy = e.clientY-fingerStartY;
+let pinchDistance = 0;
+let pinchZoom = 1;
 
-  if (
-    Math.abs(dx)>65 &&
-    Math.abs(dx)>Math.abs(dy)*1.2
-  ) {
-    turnPage(dx<0 ? "next" : "prev");
-  }
+function resetZoom() {
+  zoom = 1;
+  panX = 0;
+  panY = 0;
+  book.style.transform = "none";
+  book.classList.remove("is-zoomed");
 }
 
 
-book.addEventListener("pointerup",finishFinger);
-book.addEventListener("pointercancel",finishFinger);
+book.addEventListener("touchstart", e => {
+  if (e.touches.length !== 2) return;
+
+  pinchDistance = Math.hypot(
+    e.touches[0].clientX - e.touches[1].clientX,
+    e.touches[0].clientY - e.touches[1].clientY
+  );
+
+  pinchZoom = zoom;
+}, { passive: true });
+
+
+book.addEventListener("touchmove", e => {
+  if (e.touches.length !== 2 || turning) return;
+
+  e.preventDefault();
+
+  const d = Math.hypot(
+    e.touches[0].clientX - e.touches[1].clientX,
+    e.touches[0].clientY - e.touches[1].clientY
+  );
+
+  if (!pinchDistance) return;
+
+  zoom = Math.max(1, Math.min(3, pinchZoom * d / pinchDistance));
+
+  book.style.transform = `scale(${zoom})`;
+  book.classList.toggle("is-zoomed", zoom > 1.02);
+}, { passive: false });
 
 
 // =====================================
-// EKRAN BOYUTU DEĞİŞİRSE
+// PENCERE BOYUTU
 // =====================================
 
-window.addEventListener("resize",async () => {
-  if (!pdf) return;
+window.addEventListener("resize", async () => {
+  if (!pdf || turning) return;
 
   resetZoom();
   await spread();
