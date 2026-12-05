@@ -565,6 +565,13 @@ book.addEventListener("pointermove", e => {
     y: e.clientY
   });
 
+  // KALEM YAZARKEN PARMAK SAYFAYI HAREKET ETTİREMEZ
+  if (active) {
+    lastX = e.clientX;
+    lastY = e.clientY;
+    return;
+  }
+
   // İKİ PARMAK: YAKINLAŞTIR
 
   if (fingerPointers.size === 2) {
@@ -602,7 +609,7 @@ book.addEventListener("pointermove", e => {
   }
 
 
-  // TEK PARMAK: SAYFAYI TAŞI
+  // TEK PARMAK: YAKINLAŞTIRILMIŞ SAYFAYI TAŞI
 
   if (fingerPointers.size === 1 && zoom > 1.02) {
     gestureUsed = true;
@@ -646,7 +653,8 @@ function finishFinger(e) {
     return;
   }
 
-  if (zoom > 1.02 || active || turning) return;
+  // Kalem yazarken sayfa çevirme yapılmaz
+  if (active || zoom > 1.02 || turning) return;
 
   if (
     fingerStartTarget &&
