@@ -21,16 +21,14 @@ let pinchStartDistance = 0;
 let pinchStartZoom = 1;
 let pinchAnchorX = 0;
 let pinchAnchorY = 0;
-let pinchStartMidX = 0;
-let pinchStartMidY = 0;
 let pinchLayoutLeft = 0;
 let pinchLayoutTop = 0;
 
 let lastX = 0;
 let lastY = 0;
-let touchStartX = 0;
-let touchStartY = 0;
-let touchStartTarget = null;
+let fingerStartX = 0;
+let fingerStartY = 0;
+let fingerStartTarget = null;
 let gestureUsed = false;
 
 const pages = [...document.querySelectorAll(".page")];
@@ -39,6 +37,11 @@ const inkC = pages.map(p => p.querySelector(".ink"));
 
 const key = "ajanda-ink-v1";
 const book = $("book");
+
+
+// PARMAK TAKİP SİSTEMİ
+
+const fingerPointers = new Map();
 
 
 // KAYIT SİSTEMİ
@@ -106,7 +109,7 @@ function drawInk(i, n) {
 }
 
 
-// PDF RENDER
+// PDF SAYFALARINI RENDER ETME
 
 async function render(i, n) {
   const visible = pdfC[i];
@@ -116,7 +119,10 @@ async function render(i, n) {
     blank.width = 1;
     blank.height = 1;
 
-    return { canvas: blank, page: n };
+    return {
+      canvas: blank,
+      page: n
+    };
   }
 
   const p = await pdf.getPage(n);
@@ -146,7 +152,10 @@ async function render(i, n) {
     viewport
   }).promise;
 
-  return { canvas: temp, page: n };
+  return {
+    canvas: temp,
+    page: n
+  };
 }
 
 
@@ -166,7 +175,7 @@ function showRendered(i, result) {
 }
 
 
-// SAYFA DÜZENİ
+// ÇİFT SAYFA DÜZENİ
 
 async function spread() {
   const cover = current === 1;
@@ -176,10 +185,12 @@ async function spread() {
 
   if (cover) {
     const result = await render(0, current);
+
     showRendered(0, result);
 
     const c = pdfC[1];
     c.getContext("2d").clearRect(0, 0, c.width, c.height);
+
     canvasSize(inkC[1]);
   } else {
     const results = await Promise.all([
@@ -229,6 +240,7 @@ async function open(f) {
     $("reader").hidden = false;
 
     resetZoom();
+
     await spread();
 
   } catch (e) {
@@ -259,14 +271,18 @@ async function turnPage(direction) {
     : "turn-prev";
 
   book.classList.remove("turn-next", "turn-prev");
+
   void book.offsetWidth;
+
   book.classList.add(className);
 
   try {
     await new Promise(resolve => setTimeout(resolve, 550));
 
     current = next;
+
     resetZoom();
+
     await spread();
 
   } finally {
@@ -281,7 +297,6 @@ $("nextBtn").onclick = () => turnPage("next");
 
 
 // KALEM KOORDİNATLARI
-// CSS ÖLÇEĞİNDEN ETKİLENMEYEN NORMALİZE KOORDİNATLAR
 
 function pt(e, c) {
   const r = c.getBoundingClientRect();
@@ -293,7 +308,7 @@ function pt(e, c) {
 }
 
 
-// SADECE SMART PEN İLE YAZMA
+// SMART PEN İLE YAZMA
 
 inkC.forEach((c, i) => {
 
@@ -314,9 +329,14 @@ inkC.forEach((c, i) => {
       points: [pt(e, c)]
     };
 
-    activePage = { index: i, number: n };
+    activePage = {
+      index: i,
+      number: n
+    };
 
-    if (!strokes[n]) strokes[n] = [];
+    if (!strokes[n]) {
+      strokes[n] = [];
+    }
 
     strokes[n].push(active);
     undo.push(n);
@@ -326,7 +346,8 @@ inkC.forEach((c, i) => {
 
 
   c.addEventListener("pointermove", e => {
-    if (!active || !activePage || e.pointerType !== "pen") return;
+    if (!active || !activePage) return;
+    if (e.pointerType !== "pen") return;
     if (activePage.index !== i) return;
 
     e.preventDefault();
@@ -358,7 +379,7 @@ inkC.forEach((c, i) => {
 });
 
 
-// KALEM VE SİLGİ
+// KALEM VE SİLGİ SEÇİMİ
 
 $("penBtn").onclick = () => {
   tool = "pen";
@@ -384,6 +405,7 @@ $("undoBtn").onclick = () => {
   if (n === undefined || !strokes[n]?.length) return;
 
   strokes[n].pop();
+
   save();
 
   const i = n - current;
@@ -410,6 +432,7 @@ $("clearBtn").onclick = () => {
     confirm(n + " numaralı sayfadaki yazılar silinsin mi?")
   ) {
     strokes[n] = [];
+
     save();
 
     const i = n - current;
@@ -421,7 +444,7 @@ $("clearBtn").onclick = () => {
 };
 
 
-// YAKINLAŞTIRMA
+// YAKINLAŞTIRMA VE SÜRÜKLEME
 
 function updateZoom() {
   book.style.transform =
@@ -435,11 +458,10 @@ function resetZoom() {
   zoom = 1;
   panX = 0;
   panY = 0;
+
   updateZoom();
 }
 
-
-// SAYFA SINIRLARI İÇİN SÜRÜKLEME
 
 function clampPan() {
   const maxX = book.offsetWidth * (zoom - 1);
@@ -450,71 +472,115 @@ function clampPan() {
 }
 
 
-function distance(t) {
-  const dx = t[0].clientX - t[1].clientX;
-  const dy = t[0].clientY - t[1].clientY;
+// PARMAK MESAFESİ
 
-  return Math.hypot(dx, dy);
+function pointerDistance() {
+  const p = [...fingerPointers.values()];
+
+  if (p.length < 2) return 0;
+
+  return Math.hypot(
+    p[0].x - p[1].x,
+    p[0].y - p[1].y
+  );
 }
 
 
-function midpoint(t) {
+function pointerMidpoint() {
+  const p = [...fingerPointers.values()];
+
   return {
-    x: (t[0].clientX + t[1].clientX) / 2,
-    y: (t[0].clientY + t[1].clientY) / 2
+    x: (p[0].x + p[1].x) / 2,
+    y: (p[0].y + p[1].y) / 2
   };
 }
 
 
-// İKİ PARMAKLA YAKINLAŞTIRMA BAŞLANGICI
+// İKİ PARMAK YAKINLAŞTIRMA BAŞLANGICI
 
-book.addEventListener("touchstart", e => {
-  if (e.touches.length === 2) {
-    gestureUsed = true;
+function startPinch() {
+  const rect = book.getBoundingClientRect();
+  const mid = pointerMidpoint();
 
-    const rect = book.getBoundingClientRect();
-    const mid = midpoint(e.touches);
+  pinchStartDistance = pointerDistance();
+  pinchStartZoom = zoom;
 
-    pinchStartDistance = distance(e.touches);
-    pinchStartZoom = zoom;
+  pinchLayoutLeft = rect.left - panX;
+  pinchLayoutTop = rect.top - panY;
 
-    pinchStartMidX = mid.x;
-    pinchStartMidY = mid.y;
+  pinchAnchorX = (mid.x - rect.left) / zoom;
+  pinchAnchorY = (mid.y - rect.top) / zoom;
+}
 
-    // Dönüşüm uygulanmamış sayfa konumunu hesapla
-    pinchLayoutLeft = rect.left - panX;
-    pinchLayoutTop = rect.top - panY;
 
-    // Yakınlaştırma merkezinin sayfa üzerindeki koordinatı
-    pinchAnchorX = (mid.x - rect.left) / zoom;
-    pinchAnchorY = (mid.y - rect.top) / zoom;
+// SADECE PARMAK HAREKETLERİ
 
-  } else if (e.touches.length === 1) {
-    touchStartX = e.touches[0].clientX;
-    touchStartY = e.touches[0].clientY;
+book.addEventListener("pointerdown", e => {
 
-    lastX = touchStartX;
-    lastY = touchStartY;
+  // Smart Pen bu sisteme kesinlikle dahil değil
+  if (e.pointerType !== "touch") return;
 
-    touchStartTarget = e.target;
+  if (turning || active) return;
+
+  fingerPointers.set(e.pointerId, {
+    x: e.clientX,
+    y: e.clientY
+  });
+
+  try {
+    book.setPointerCapture(e.pointerId);
+  } catch (_) {}
+
+  if (fingerPointers.size === 1) {
+    fingerStartX = e.clientX;
+    fingerStartY = e.clientY;
+
+    lastX = e.clientX;
+    lastY = e.clientY;
+
+    fingerStartTarget = e.target;
+
     gestureUsed = false;
   }
-}, { passive: true });
+
+  if (fingerPointers.size === 2) {
+    gestureUsed = true;
+    startPinch();
+  }
+
+}, { passive: false });
 
 
-// İKİ PARMAKLA YAKINLAŞTIRMA VE TEK PARMAKLA TAŞIMA
+// PARMAK HAREKETİ
 
-book.addEventListener("touchmove", e => {
-  if (e.touches.length === 2) {
-    e.preventDefault();
+book.addEventListener("pointermove", e => {
+
+  if (e.pointerType !== "touch") return;
+  if (!fingerPointers.has(e.pointerId)) return;
+
+  e.preventDefault();
+
+  fingerPointers.set(e.pointerId, {
+    x: e.clientX,
+    y: e.clientY
+  });
+
+  // İKİ PARMAK: YAKINLAŞTIR
+
+  if (fingerPointers.size === 2) {
     gestureUsed = true;
 
-    const mid = midpoint(e.touches);
-    const newDistance = distance(e.touches);
+    const mid = pointerMidpoint();
+    const newDistance = pointerDistance();
+
+    if (pinchStartDistance <= 0) return;
 
     zoom = Math.max(
       1,
-      Math.min(3, pinchStartZoom * newDistance / pinchStartDistance)
+      Math.min(
+        3,
+        pinchStartZoom * newDistance / pinchStartDistance
+      )
     );
 
     if (zoom <= 1.02) {
@@ -522,9 +588,11 @@ book.addEventListener("touchmove", e => {
       panX = 0;
       panY = 0;
     } else {
-      // Parmakların arasındaki nokta ekranda sabit kalır
-      panX = mid.x - pinchLayoutLeft - pinchAnchorX * zoom;
-      panY = mid.y - pinchLayoutTop - pinchAnchorY * zoom;
+      panX =
+        mid.x - pinchLayoutLeft - pinchAnchorX * zoom;
+
+      panY =
+        mid.y - pinchLayoutTop - pinchAnchorY * zoom;
 
       clampPan();
     }
@@ -533,31 +601,47 @@ book.addEventListener("touchmove", e => {
     return;
   }
 
-  if (e.touches.length === 1 && zoom > 1.02) {
-    e.preventDefault();
+
+  // TEK PARMAK: SAYFAYI TAŞI
+
+  if (fingerPointers.size === 1 && zoom > 1.02) {
     gestureUsed = true;
 
-    const x = e.touches[0].clientX;
-    const y = e.touches[0].clientY;
+    panX += e.clientX - lastX;
+    panY += e.clientY - lastY;
 
-    panX += x - lastX;
-    panY += y - lastY;
-
-    lastX = x;
-    lastY = y;
+    lastX = e.clientX;
+    lastY = e.clientY;
 
     clampPan();
     updateZoom();
   }
+
 }, { passive: false });
 
 
-// PARMAKLA SAYFA ÇEVİRME
+// PARMAK BIRAKMA
 
-function finishTouch(e) {
-  if (e.touches.length > 0) return;
+function finishFinger(e) {
+  if (e.pointerType !== "touch") return;
+  if (!fingerPointers.has(e.pointerId)) return;
 
-  if (gestureUsed) {
+  const wasGesture = gestureUsed;
+  const wasTwoFinger = fingerPointers.size > 1;
+
+  fingerPointers.delete(e.pointerId);
+
+  if (fingerPointers.size > 0) {
+    const remaining = [...fingerPointers.values()][0];
+
+    lastX = remaining.x;
+    lastY = remaining.y;
+
+    gestureUsed = true;
+    return;
+  }
+
+  if (wasGesture || wasTwoFinger) {
     gestureUsed = false;
     return;
   }
@@ -565,19 +649,14 @@ function finishTouch(e) {
   if (zoom > 1.02 || active || turning) return;
 
   if (
-    touchStartTarget &&
-    touchStartTarget.closest("button, input, label")
+    fingerStartTarget &&
+    fingerStartTarget.closest("button, input, label")
   ) {
     return;
   }
 
-  if (!e.changedTouches.length) return;
-
-  const endX = e.changedTouches[0].clientX;
-  const endY = e.changedTouches[0].clientY;
-
-  const dx = endX - touchStartX;
-  const dy = endY - touchStartY;
+  const dx = e.clientX - fingerStartX;
+  const dy = e.clientY - fingerStartY;
 
   if (
     Math.abs(dx) > 65 &&
@@ -588,11 +667,8 @@ function finishTouch(e) {
 }
 
 
-book.addEventListener("touchend", finishTouch, { passive: true });
-
-book.addEventListener("touchcancel", () => {
-  gestureUsed = false;
-}, { passive: true });
+book.addEventListener("pointerup", finishFinger);
+book.addEventListener("pointercancel", finishFinger);
 
 
 // EKRAN BOYUTU DEĞİŞİRSE
@@ -601,5 +677,6 @@ window.addEventListener("resize", async () => {
   if (!pdf) return;
 
   resetZoom();
+
   await spread();
 });
