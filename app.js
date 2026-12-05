@@ -38,9 +38,6 @@ const inkC = pages.map(p => p.querySelector(".ink"));
 const key = "ajanda-ink-v1";
 const book = $("book");
 
-
-// PARMAK TAKİP SİSTEMİ
-
 const fingerPointers = new Map();
 
 
@@ -114,10 +111,10 @@ function drawInk(i, n) {
 async function render(i, n) {
   const visible = pdfC[i];
 
-  if (n > pdf.numPages) {
+  if (n < 1 || n > pdf.numPages) {
     const blank = document.createElement("canvas");
-    blank.width = 1;
-    blank.height = 1;
+    blank.width = Math.max(1, visible.width);
+    blank.height = Math.max(1, visible.height);
 
     return {
       canvas: blank,
@@ -236,6 +233,8 @@ async function open(f) {
       strokes = {};
     }
 
+    undo = [];
+
     $("welcome").hidden = true;
     $("reader").hidden = false;
 
@@ -253,31 +252,121 @@ $("pdfInput").onchange = e => open(e.target.files[0]);
 $("welcomeInput").onchange = e => open(e.target.files[0]);
 
 
-// SAYFA ÇEVİRME
+// 3D SAYFA GÖRÜNTÜSÜ OLUŞTURMA
+
+function makePageCopy(source) {
+  const copy = document.createElement("canvas");
+
+  copy.width = Math.max(1, source.width);
+  copy.height = Math.max(1, source.height);
+
+  const ctx = copy.getContext("2d");
+  ctx.fillStyle = "#fffafc";
+  ctx.fillRect(0, 0, copy.width, copy.height);
+
+  if (source.width && source.height) {
+    ctx.drawImage(source, 0, 0);
+  }
+
+  return copy;
+}
+
+
+function makeFlipFace(canvas, side) {
+  const face = document.createElement("div");
+  face.className = "flip-face " + side;
+
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+
+  copy.getContext("2d").drawImage(canvas, 0, 0);
+
+  face.appendChild(copy);
+
+  return face;
+}
+
+
+function createFlipSheet(direction, frontCanvas, backCanvas, coverMode) {
+  const sheet = document.createElement("div");
+
+  sheet.className = "flip-sheet " + direction;
+
+  if (coverMode) {
+    sheet.classList.add("cover-flip");
+  }
+
+  sheet.appendChild(makeFlipFace(frontCanvas, "front"));
+  sheet.appendChild(makeFlipFace(backCanvas, "back"));
+
+  book.appendChild(sheet);
+
+  return sheet;
+}
+
+
+// 3D SAYFA ÇEVİRME
 
 async function turnPage(direction) {
   if (!pdf || turning || zoom > 1.02 || active) return;
 
-  const next = direction === "next"
-    ? (current === 1 ? 2 : current + 2)
-    : (current === 2 ? 1 : current - 2);
+  const isNext = direction === "next";
+  const oldCurrent = current;
+  const coverMode = oldCurrent === 1 && isNext;
+
+  const next = isNext
+    ? (oldCurrent === 1 ? 2 : oldCurrent + 2)
+    : (oldCurrent === 2 ? 1 : oldCurrent - 2);
 
   if (next < 1 || next > pdf.numPages) return;
 
   turning = true;
 
-  const className = direction === "next"
-    ? "turn-next"
-    : "turn-prev";
-
-  book.classList.remove("turn-next", "turn-prev");
-
-  void book.offsetWidth;
-
-  book.classList.add(className);
+  let sheet = null;
 
   try {
-    await new Promise(resolve => setTimeout(resolve, 550));
+    const frontIndex = isNext ? 1 : 0;
+
+    const frontCanvas = coverMode
+      ? makePageCopy(pdfC[0])
+      : makePageCopy(pdfC[frontIndex]);
+
+    const backPageNumber = isNext
+      ? oldCurrent + 2
+      : oldCurrent - 1;
+
+    const backResult = await render(
+      frontIndex,
+      backPageNumber
+    );
+
+    const backCanvas = makePageCopy(backResult.canvas);
+
+    sheet = createFlipSheet(
+      direction,
+      frontCanvas,
+      backCanvas,
+      coverMode
+    );
+
+    void sheet.offsetWidth;
+
+    await new Promise(resolve => {
+      let completed = false;
+
+      const finish = () => {
+        if (completed) return;
+        completed = true;
+        resolve();
+      };
+
+      sheet.addEventListener("animationend", finish, {
+        once: true
+      });
+
+      setTimeout(finish, 850);
+    });
 
     current = next;
 
@@ -285,8 +374,14 @@ async function turnPage(direction) {
 
     await spread();
 
+  } catch (e) {
+    console.error("Sayfa çevirme hatası:", e);
+    current = oldCurrent;
+    await spread();
+
   } finally {
-    book.classList.remove("turn-next", "turn-prev");
+    if (sheet) sheet.remove();
+
     turning = false;
   }
 }
@@ -516,10 +611,7 @@ function startPinch() {
 // SADECE PARMAK HAREKETLERİ
 
 book.addEventListener("pointerdown", e => {
-
-  // Smart Pen bu sisteme kesinlikle dahil değil
   if (e.pointerType !== "touch") return;
-
   if (turning || active) return;
 
   fingerPointers.set(e.pointerId, {
@@ -554,7 +646,6 @@ book.addEventListener("pointerdown", e => {
 // PARMAK HAREKETİ
 
 book.addEventListener("pointermove", e => {
-
   if (e.pointerType !== "touch") return;
   if (!fingerPointers.has(e.pointerId)) return;
 
@@ -565,7 +656,6 @@ book.addEventListener("pointermove", e => {
     y: e.clientY
   });
 
-  // KALEM YAZARKEN PARMAK SAYFAYI HAREKET ETTİREMEZ
   if (active) {
     lastX = e.clientX;
     lastY = e.clientY;
@@ -607,7 +697,6 @@ book.addEventListener("pointermove", e => {
     updateZoom();
     return;
   }
-
 
   // TEK PARMAK: YAKINLAŞTIRILMIŞ SAYFAYI TAŞI
 
@@ -653,7 +742,6 @@ function finishFinger(e) {
     return;
   }
 
-  // Kalem yazarken sayfa çevirme yapılmaz
   if (active || zoom > 1.02 || turning) return;
 
   if (
