@@ -9,7 +9,7 @@
   <meta name="description" content="2027 dijital ajanda. PDF üzerinde kalemle yaz, notlarını kaydet ve sayfalarını çevir.">
   <title>Ajanda Defter 2027</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=20261206-hd2">
+  <link rel="stylesheet" href="style-v5-studio.css?v=1">
 </head>
 <body>
   <header class="toolbar">
@@ -37,6 +37,37 @@
           </article>
         </div>
       </div>
+      <section class="studio" id="studioTools" aria-label="Gelişmiş ajanda araçları">
+        <div class="studio-top">
+          <div class="studio-brand"><span class="studio-dot"></span> DEFTER ATÖLYESİ</div>
+          <div class="studio-actions">
+            <button type="button" id="stickerUploadBtn">＋ Sticker / Görsel</button>
+            <button type="button" id="textAddBtn">T Metin</button>
+            <button type="button" id="shapeAddBtn">◇ Şekil</button>
+            <button type="button" id="projectSaveBtn">Projeyi Kaydet</button>
+            <button type="button" id="projectOpenBtn">Projeyi Aç</button>
+          </div>
+        </div>
+        <div class="studio-tools">
+          <div class="studio-group">
+            <span class="studio-label">KALEM ÖN AYARLARI</span>
+            <button type="button" class="preset active" data-preset="pen">✎ Kalem</button>
+            <button type="button" class="preset" data-preset="pencil">✏ Kurşun</button>
+            <button type="button" class="preset" data-preset="marker">▰ İşaretleyici</button>
+            <button type="button" class="preset" data-preset="highlighter">▱ Fosforlu</button>
+            <label class="studio-color">Renk <input id="studioColor" type="color" value="#29202a"></label>
+            <label class="studio-size">Uç <input id="studioSize" type="range" min="1" max="18" value="3"><output id="studioSizeValue">3</output></label>
+          </div>
+          <div class="studio-group sticker-library">
+            <span class="studio-label">STICKER KOLEKSİYONU</span>
+            <button type="button" data-sticker="⭐">⭐</button><button type="button" data-sticker="❤️">❤️</button><button type="button" data-sticker="☕">☕</button><button type="button" data-sticker="🌿">🌿</button><button type="button" data-sticker="📌">📌</button><button type="button" data-sticker="✨">✨</button><button type="button" data-sticker="📚">📚</button><button type="button" data-sticker="🌸">🌸</button>
+            <span class="studio-help">Sticker'a dokunup sayfaya ekle. Seçili nesneyi sürükle, köşesinden büyüt.</span>
+          </div>
+        </div>
+        <input id="stickerFileInput" type="file" accept="image/*" multiple hidden>
+        <input id="projectFileInput" type="file" accept="application/json,.json" hidden>
+        <div class="studio-status" id="studioStatus" aria-live="polite">Değişiklikler bu cihazda otomatik saklanır.</div>
+      </section>
       <nav class="controls" aria-label="Sayfa kontrolleri">
         <button id="prevBtn" type="button" disabled>‹ Önceki</button>
         <span id="spreadLabel">1</span>
@@ -55,5 +86,6 @@
   </main>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="app.js?v=20261206-hd2"></script>
+  <script src="studio.js?v=1"></script>
 </body>
 </html>
