@@ -432,7 +432,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   while(vr.width*vr.height*ratio*ratio>9e6&&ratio>1)ratio-=.25;
   const st=document.createElement("canvas");st.width=Math.max(1,Math.ceil(vr.width*ratio));st.height=Math.max(1,Math.ceil(vr.height*ratio));
   const ctx=st.getContext("2d"),br=book.getBoundingClientRect();
-  ctx.fillStyle=(window.ajandaCover&&window.ajandaCover())||"#e2d9cc";ctx.fillRect((br.left-vr.left)*ratio,(br.top-vr.top)*ratio,br.width*ratio,br.height*ratio);
+  ctx.fillStyle=(window.ajandaCover&&window.ajandaCover())||"#e2d9cc";{const rg=(window.ajandaCover&&window.ajandaCover())?7*zoom:0;ctx.fillRect((br.left-vr.left-rg)*ratio,(br.top-vr.top-rg)*ratio,(br.width+2*rg)*ratio,(br.height+2*rg)*ratio);}
   const z=zoom,px0=panX,py0=panY;
   for(let i=0;i<2;i++){
     if(pages[i].hidden)continue;

@@ -184,11 +184,18 @@
   .notein-toolbar .tbtn.active{background:var(--soft)!important;color:var(--accent)!important}
 
   /* ===== v8: açılışta yalnız kalemler, diğer araçlar kaydırınca ===== */
-  .notein-toolbar .tg.pens,.notein-toolbar .pens{flex:0 0 100%!important;min-width:100%;justify-content:space-evenly!important;margin-right:0!important}
+  .notein-toolbar .tg.pens,.notein-toolbar .pens{flex:0 0 100%!important;min-width:100%;justify-content:center!important;gap:6px!important;margin-right:0!important}
   .notein-toolbar{scroll-snap-type:x proximity;overscroll-behavior-x:contain}
   .notein-toolbar .pens{scroll-snap-align:start}
   .notein-toolbar{padding:0!important}
   .notein-toolbar::after{content:"";flex:0 0 18px}
+
+  /* ===== v9: biraz daha küçük oval çubuk ===== */
+  .notein-toolbar{height:86px!important;min-height:86px!important}
+  .notein-toolbar .tg{height:86px!important}
+  .notein-toolbar .pen{height:80px!important;width:46px!important}
+  .notein-toolbar .pen svg{height:72px!important;width:38px!important}
+  .pen-pop{top:100px!important}
   /* ayarlar */
   #ajSet{position:fixed;inset:0;z-index:99990;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajSet.open{display:block}
