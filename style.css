@@ -16,7 +16,6 @@ main{max-width:1200px;margin:auto;padding:18px}
 .page{position:relative;isolation:isolate;background:var(--paper);width:50%;flex-shrink:0;aspect-ratio:800/1280;max-height:calc(100dvh - 220px);overflow:hidden;touch-action:none;box-shadow:none}
 .page:first-child{border-right:0}
 .pdfPage{position:absolute;inset:0;z-index:0;width:100%;height:100%;display:block;pointer-events:none}
-.pdfTiles{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none}
 .ink{position:absolute;inset:0;z-index:2;width:100%;height:100%;display:block;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
 .book.cover{justify-content:center}.book.cover .page:first-child{width:auto;height:min(65dvh,760px);max-height:none;aspect-ratio:800/1280;flex:0 1 auto;border:0;box-shadow:5px 5px 14px #40253520}
 .book.is-zoomed{z-index:10;position:relative;transform-origin:0 0}.book.is-zoomed .page{overflow:hidden}
@@ -36,3 +35,6 @@ button:disabled{opacity:.4}.tools button.active{background:#b95182;color:#fff}
 .ink { touch-action: none !important; }
 .pdfTiles { contain: strict; }
 .turnSheet { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+
+/* PDF artık tek bir yüksek çözünürlüklü canvas olarak çizilir; ayrı tile katmanı yoktur. */
+.pdfPage{object-fit:fill;transform:none}

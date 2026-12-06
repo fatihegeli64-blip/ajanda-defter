@@ -20,6 +20,7 @@ let basePageRects = [];
 let pointers = new Map(), gesture = null;
 let pinchSession = false;
 let renderVersion = 0, renderTimer = null, tileTasks = [];
+let sharpTasks = [null, null];
 let saveTimer = null;
 let appliedZoom = 1, appliedPanX = 0, appliedPanY = 0;
 let pageFit = [{}, {}];
@@ -496,39 +497,73 @@ function redrawInk() {
   }
 }
 
+/* PDF netleştirme: karo (tile) katmanı yerine sayfanın tamamını aynı PDF
+   koordinat sisteminde yeniden çiz. Böylece zoom sırasında katman kayması olmaz. */
+async function renderSharpPage(index, pageNumber, version) {
+  if (!pdf || version !== renderVersion || pages[index].hidden) return;
+
+  if (sharpTasks[index]) {
+    try { sharpTasks[index].cancel(); } catch (_) {}
+    sharpTasks[index] = null;
+  }
+
+  const page = await pdf.getPage(pageNumber);
+  if (version !== renderVersion) return;
+
+  const canvas = pdfC[index];
+  const size = pageSize(index);
+  const unit = page.getViewport({ scale: 1 });
+  const fit = Math.min(size.width / unit.width, size.height / unit.height);
+  const cssWidth = unit.width * fit;
+  const cssHeight = unit.height * fit;
+  const fx = (size.width - cssWidth) / 2;
+  const fy = (size.height - cssHeight) / 2;
+
+  pageFit[index] = { x: fx, y: fy, w: cssWidth, h: cssHeight };
+  canvas.style.cssText = `position:absolute;left:${fx}px;top:${fy}px;width:${cssWidth}px;height:${cssHeight}px;visibility:visible`;
+
+  /* Tüm sayfayı yeniden çiziyoruz. Mobil belleği korumak için çözünürlük 3x ile sınırlı. */
+  const quality = Math.max(1, Math.min(3, zoom));
+  const scale = fit * dpr() * quality;
+  const viewport = page.getViewport({ scale });
+  const maxPixels = 12_000_000;
+  const pixels = viewport.width * viewport.height;
+  const safeScale = pixels > maxPixels ? scale * Math.sqrt(maxPixels / pixels) : scale;
+  const finalViewport = safeScale === scale ? viewport : page.getViewport({ scale: safeScale });
+
+  canvas.width = Math.max(1, Math.ceil(finalViewport.width));
+  canvas.height = Math.max(1, Math.ceil(finalViewport.height));
+  const task = page.render({ canvasContext: canvas.getContext("2d"), viewport: finalViewport });
+  sharpTasks[index] = task;
+  try {
+    await task.promise;
+    if (version === renderVersion) canvas.style.visibility = "visible";
+  } catch (e) {
+    if (e?.name !== "RenderingCancelledException") console.warn("PDF yeniden çizilemedi", e);
+  } finally {
+    if (sharpTasks[index] === task) sharpTasks[index] = null;
+  }
+}
+
 function scheduleTileRender(delay=320) {
   clearTimeout(renderTimer);
-
-  renderTimer = setTimeout(async()=>{
-    if(!pdf || turning) return;
-
-    /* Parmak hâlâ ekrandaysa vazgeçme, biraz sonra tekrar dene. */
-    if(pointers.size>0 || active) {
-      scheduleTileRender(200);
+  renderTimer = setTimeout(async () => {
+    if (!pdf || turning) return;
+    if (pointers.size > 0 || active) {
+      scheduleTileRender(180);
       return;
     }
 
     const version = ++renderVersion;
     cancelTiles();
 
-    if(zoom<=1.01) {
-      pages.forEach((p,i)=>{
-        const l = p.querySelector(".pdfTiles");
-        if(l) l.replaceChildren();
-        pdfC[i].style.visibility = "visible";
-      });
-      redrawInk();
-      return;
+    for (let i = 0; i < 2; i++) {
+      if (pages[i].hidden) continue;
+      await renderSharpPage(i, current + i, version);
+      if (version !== renderVersion) return;
     }
-
-    for(let i=0;i<2;i++) {
-      if(!pages[i].hidden) {
-        await renderVisibleTiles(i,current+i,version);
-      }
-    }
-
-    if(version===renderVersion) redrawInk();
-  },delay);
+    redrawInk();
+  }, delay);
 }
 
 async function spread() {
@@ -619,25 +654,6 @@ function compositePage(index) {
     x.drawImage(pdfC[index],fr.x*ratio,fr.y*ratio,fr.w*ratio,fr.h*ratio);
   } else {
     x.drawImage(pdfC[index],0,0,c.width,c.height);
-  }
-
-  const layer = pages[index].querySelector(".pdfTiles");
-
-  if(layer) {
-    const tiles = [...layer.querySelectorAll("canvas")];
-
-    tiles.forEach(t=>{
-      const r = t.getBoundingClientRect();
-      const pr = pages[index].getBoundingClientRect();
-
-      x.drawImage(
-        t,
-        (r.left-pr.left)/zoom*ratio,
-        (r.top-pr.top)/zoom*ratio,
-        r.width/zoom*ratio,
-        r.height/zoom*ratio
-      );
-    });
   }
 
   x.drawImage(inkC[index],0,0,c.width,c.height);
