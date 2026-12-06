@@ -131,8 +131,10 @@ function clampPan() {
 function writeTransform() {
   book.style.transformOrigin="0 0";
   book.style.transition="none";
-  book.style.willChange="transform";
-  book.style.transform=`translate3d(${panX}px,${panY}px,0) scale(${zoom})`;
+  // will-change yalnızca parmak/animasyon sürerken açık kalır; dururken kapanır ki tarayıcı
+  // sayfayı yeni ölçekte yeniden çizsin (aksi halde özellikle Safari yakınlaşmış görüntüyü bulanık büyütür).
+  book.style.willChange=(pointers.size>0||settleRaf)?"transform":"auto";
+  book.style.transform=`translate(${panX}px,${panY}px) scale(${zoom})`;
   appliedZoom=zoom; appliedPanX=panX; appliedPanY=panY;
   book.classList.toggle("is-zoomed",zoom>1.01);
 }
@@ -233,6 +235,19 @@ async function renderBase(number,index) {
   pageFit[index]={x:fx,y:fy,w:fw,h:fh};
 }
 
+let hintEl=null,hintTimer=0,tileFailed=false;
+function sharpHint(text,hideAfter) {
+  if(!hintEl){
+    hintEl=document.createElement("div");
+    hintEl.setAttribute("role","status");
+    hintEl.style.cssText="position:fixed;left:50%;bottom:62px;transform:translateX(-50%);z-index:50;background:rgba(73,61,52,.9);color:#fff;font:12px system-ui,sans-serif;padding:6px 14px;border-radius:99px;pointer-events:none;transition:opacity .2s;opacity:0;white-space:nowrap";
+    document.body.appendChild(hintEl);
+  }
+  clearTimeout(hintTimer);
+  if(text){hintEl.textContent=text;hintEl.style.opacity="1";if(hideAfter)hintTimer=setTimeout(()=>{hintEl.style.opacity="0";},hideAfter);}
+  else hintEl.style.opacity="0";
+}
+
 function tileLayer(index) {
   let layer=pages[index].querySelector(".pdfTiles");
   if(!layer){layer=document.createElement("div");layer.className="pdfTiles";pages[index].insertBefore(layer,inkC[index]);}
@@ -267,7 +282,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
     await Promise.all(jobs);if(version!==renderVersion)return;
     const old=pages[index].querySelector(".pdfTiles");
     if(old)old.replaceWith(staging);else pages[index].insertBefore(staging,inkC[index]);
-  }catch(e){if(e?.name!=="RenderingCancelledException")console.warn("Tile çizimi başarısız; temel PDF görünür kalacak.",e);}
+  }catch(e){if(e?.name!=="RenderingCancelledException"){tileFailed=true;console.warn("Tile çizimi başarısız; temel PDF görünür kalacak.",e);}}
 }
 
 function redrawInk(){if(active)return;for(let i=0;i<2;i++)if(!pages[i].hidden)drawInk(i,current+i);}
@@ -301,13 +316,29 @@ function scheduleTileRender(delay=320) {
   renderTimer=setTimeout(async()=>{
     if(!pdf||turning)return;
     if(pointers.size>0||active){scheduleTileRender(180);return;}
-    const version=++renderVersion;cancelTiles();
-    for(let i=0;i<2;i++){
-      if(pages[i].hidden)continue;
-      await renderSharpPage(i,current+i,version);if(version!==renderVersion)return;
-      if(zoom>=TILE_FROM_ZOOM){await renderVisibleTiles(i,current+i,version);if(version!==renderVersion)return;}
+    const version=++renderVersion;cancelTiles();tileFailed=false;
+    const zoomed=zoom>1.01;
+    if(zoomed)sharpHint("Netleştiriliyor…");
+    try{
+      // Yakınlaşmışken önce görünen bölge keskin çizilir; sonra tüm sayfa temel görüntüsü yenilenir.
+      if(zoom>=TILE_FROM_ZOOM){
+        for(let i=0;i<2;i++){
+          if(pages[i].hidden)continue;
+          await renderVisibleTiles(i,current+i,version);if(version!==renderVersion)return;
+        }
+      }
+      for(let i=0;i<2;i++){
+        if(pages[i].hidden)continue;
+        await renderSharpPage(i,current+i,version);if(version!==renderVersion)return;
+      }
+      redrawInk();
+    }finally{
+      if(version===renderVersion){
+        if(tileFailed)sharpHint("Net görünüm çizilemedi",3500);else sharpHint("");
+        // Hareket bitti: will-change kapanır, tarayıcı yeni ölçekte yeniden çizer.
+        if(!pointers.size&&!settleRaf)requestAnimationFrame(()=>{if(!pointers.size&&!settleRaf)writeTransform();});
+      }
     }
-    redrawInk();
   },delay);
 }
 
@@ -590,7 +621,7 @@ function finishTouch(e) {
   pointers.delete(e.pointerId);
   if(pointers.size===0){
     gesture=null;
-    if(pinchWasActive){pinchSession=false;settle();scheduleTileRender(360);}
+    if(pinchWasActive){pinchSession=false;settle();scheduleTileRender(220);}
     else if(swipe&&zoom<=1.01&&Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*1.25)animatePageTurn(dx<0?"next":"prev");
     else scheduleTileRender(140);
     return;
