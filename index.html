@@ -24,99 +24,134 @@ button{font:inherit;border:1px solid var(--line);background:#fffdf9;color:var(--
 @media(max-width:900px){.workspace{grid-template-columns:50px minmax(0,1fr) 260px}.inspector{display:flex}.rail button{width:40px;height:40px}.appbar{padding:0 10px}.docname{display:none}.toolbar{justify-content:flex-start}}
 @media(max-width:650px){.appbar{height:52px}.workspace{height:calc(100dvh - 52px);min-height:0;grid-template-columns:43px minmax(0,1fr)}.inspector{position:fixed;z-index:30;right:0;top:52px;bottom:48px;width:min(310px,86vw);box-shadow:-12px 0 30px #493d3420;transform:translateX(110%);transition:transform .22s ease}.inspector.open{transform:translateX(0)}.brand{font-size:17px}.brandmark{width:29px;height:29px}.toolbar{min-height:58px;padding:5px 6px;gap:2px}.toolbtn{width:35px;height:36px}.palette{gap:4px}.palette button{width:16px;height:16px}.top-size input{width:52px}.bookViewport{min-height:200px}.book{padding:5px}.page{max-height:57dvh}.book.cover .page:first-child{height:60dvh}.bottombar{height:46px}.welcome{margin:9vh 12px}.fileButton{padding:8px 10px}}
 
-/* Notein-inspired compact document header and one-line tool ribbon */
-.notein-header{height:54px;padding:0 14px;gap:9px;background:#faf9f6;border-bottom:1px solid #e5e0d7}
-.top-icon{width:38px;height:38px;border:0;border-radius:50%;background:#f0ece5;color:#51473e;font-size:19px;padding:0;display:grid;place-items:center}
-.top-icon:active{background:#e4d9ca;color:#493d34}
-.doc-heading{display:flex;flex-direction:column;gap:1px;min-width:0}
-.doc-heading .docname{font-size:13px;font-weight:650;color:#51463c}
-.doc-heading small{font-size:9px;color:#a09284;letter-spacing:.7px}
-.edit-top{font-size:21px}
-.notein-header .fileButton{padding:8px 12px;font-size:11px}
-.notein-toolbar{height:55px;min-height:55px;flex-wrap:nowrap;justify-content:flex-start;gap:0;padding:5px 9px;background:#fff;border-bottom:1px solid #e7e2da;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+/* ===== Notein tarzı iki katlı araç çubuğu ===== */
+/* 1. kat: belge çubuğu */
+.notein-header{height:54px;padding:0 10px;gap:2px;background:#faf8f4;border-bottom:1px solid #e8e2d8;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex-wrap:nowrap}
+.notein-header::-webkit-scrollbar{display:none}
+.hbtn{width:40px;height:40px;flex:0 0 auto;padding:0;border:0;border-radius:11px;background:transparent;color:#5b5047;display:grid;place-items:center}
+.hbtn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.hbtn:active{background:#e9dfd1;color:#493d34;border:0}
+.hbtn:disabled{opacity:.3}
+.hsep{width:1px;height:24px;background:#e3dbcf;margin:0 6px;flex:0 0 auto}
+.doc-heading{display:flex;flex-direction:column;gap:1px;min-width:0;margin:0 8px;flex:0 1 auto}
+.doc-heading .docname{font-size:13px;font-weight:650;color:#51463c;white-space:nowrap}
+.doc-heading small{font-size:9px;color:#a09284;letter-spacing:.7px;white-space:nowrap}
+.notein-header .fileButton{flex:0 0 auto;margin-left:6px;padding:8px 12px;font-size:11px}
+/* 2. kat: kalemler, renkler, kalınlık */
+.notein-toolbar{height:60px;min-height:60px;padding:0 10px;gap:0;align-items:flex-end;background:#fff;border-bottom:1px solid #e7e2da;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex-wrap:nowrap}
 .notein-toolbar::-webkit-scrollbar{display:none}
-.notein-toolbar .toolgroup{height:37px;gap:2px;padding:0 7px;border-right:1px solid #e8e3dc}
-.notein-toolbar .toolbtn{height:34px;width:31px;min-width:31px;padding:0;border:0;border-radius:7px;background:transparent;color:#62584e;font-size:17px;flex:0 0 auto}
-.notein-toolbar .toolbtn.active{background:#e9e2d8;color:#584635}
-.notein-toolbar .toolbtn:hover{background:#f4f0e9}
-.notein-toolbar .toolbtn.mini{width:29px;min-width:29px;font-size:16px}
-.notein-toolbar .nib{font-size:20px}
-.notein-toolbar .palette{gap:3px;padding:0 8px;flex:0 0 auto}
-.notein-toolbar .palette button{width:14px;height:14px;min-width:14px;border-radius:4px;border:1px solid #ffffff;box-shadow:0 0 0 1px #d7d0c6;padding:0}
-.notein-toolbar .palette button.active{outline:2px solid #a78b6d;outline-offset:2px}
-.notein-toolbar .color-custom{font-size:13px;padding:0 5px;flex:0 0 auto}
-.notein-toolbar .color-custom input{width:21px;height:21px}
-.notein-toolbar .top-size{font-size:10px;gap:4px;flex:0 0 auto;padding:0 5px}
-.notein-toolbar .top-size input{width:57px;accent-color:#80664f}
-.notein-toolbar .top-size output{min-width:11px;color:#76685a}
+.notein-toolbar .tg{display:flex;align-items:center;height:60px;gap:2px;flex:0 0 auto}
+.notein-toolbar .pens{align-items:flex-end;gap:1px}
+.vsep{width:1px;height:30px;background:#e6dfd4;margin:0 8px 15px;flex:0 0 auto;align-self:flex-end}
+.notein-toolbar .pen{width:34px;height:54px;padding:0;border:0;border-radius:9px 9px 0 0;background:transparent;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;flex:0 0 auto}
+.notein-toolbar .pen svg{width:22px;height:40px;display:block;transform:translateY(11px);transition:transform .14s ease;stroke:#6b5d51;stroke-width:1.1;stroke-linejoin:round;fill:#fffdf9;pointer-events:none}
+.notein-toolbar .pen.active{background:#efe6d9;color:inherit;border:0}
+.notein-toolbar .pen.active svg{transform:translateY(0)}
+.notein-toolbar .pen:active{background:#e9dfd1;color:inherit}
+.notein-toolbar .tbtn{width:38px;height:38px;padding:0;border:0;border-radius:10px;background:transparent;color:#5f554b;display:grid;place-items:center;flex:0 0 auto}
+.notein-toolbar .tbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.notein-toolbar .tbtn.active{background:#e9e0d3;color:#4a3a2c;border:0}
+.notein-toolbar .tbtn:active{background:#e0d5c5;color:#4a3a2c}
+.notein-toolbar .tbtn:disabled{opacity:.3}
+.notein-toolbar .palette{gap:5px;padding:0 4px;align-self:center}
+.notein-toolbar .palette button{width:18px;height:18px;min-width:18px;border-radius:5px;border:1px solid #fff;box-shadow:0 0 0 1px #d4ccc0;padding:0}
+.notein-toolbar .palette button.active{outline:2px solid #8a6c52;outline-offset:2px}
+.notein-toolbar .color-custom{align-self:center;margin-left:4px}
+.notein-toolbar .color-custom input{width:22px;height:22px;border:1px solid #d4ccc0;border-radius:50%;padding:0;background:none;cursor:pointer}
+.notein-toolbar .color-custom input::-webkit-color-swatch-wrapper{padding:0}
+.notein-toolbar .color-custom input::-webkit-color-swatch{border:0;border-radius:50%}
+.notein-toolbar .dotbtn{width:30px;height:30px;padding:0;border:1.5px solid #d3c9bb;border-radius:50%;background:#fff;display:grid;place-items:center;flex:0 0 auto}
+.notein-toolbar .dotbtn i{display:block;border-radius:50%;background:#493d34}
+.notein-toolbar .dotbtn.active{border-color:#8a6c52;background:#fff;box-shadow:0 0 0 1px #8a6c52 inset}
+.notein-toolbar .dotbtn:active{background:#f1e9dd}
+.notein-toolbar .sliderbox{display:flex;align-items:center;gap:5px;font-size:10px;color:#76685a;padding:0 4px}
+.notein-toolbar .sliderbox input{width:64px;accent-color:#80664f}
+.notein-toolbar .sliderbox output{min-width:12px;font-variant-numeric:tabular-nums}
+.notein-toolbar .sliderbox svg{width:16px;height:16px;fill:none;stroke:#76685a;stroke-width:1.8}
 .workspace{height:calc(100dvh - 54px)}
 #inspector{transition:transform .2s ease}
-@media(max-width:900px){.workspace{grid-template-columns:48px minmax(0,1fr) 250px}.inspector{display:flex}.notein-toolbar{justify-content:flex-start}.rail button{width:39px;height:39px}}
+@media(max-width:900px){.workspace{grid-template-columns:48px minmax(0,1fr) 250px}.inspector{display:flex}.rail button{width:39px;height:39px}}
 @media(max-width:650px){
- .notein-header{height:50px;padding:0 8px;gap:6px}
- .top-icon{width:34px;height:34px}
+ .notein-header{height:50px;padding:0 6px}
+ .hbtn{width:34px;height:36px}
+ .hbtn svg{width:21px;height:21px}
  .doc-heading small{display:none}
  .doc-heading .docname{font-size:12px}
  .notein-header .fileButton{padding:7px 9px}
  .workspace{height:calc(100dvh - 50px);grid-template-columns:42px minmax(0,1fr)}
- .notein-toolbar{height:52px;min-height:52px;padding:4px 5px}
- .notein-toolbar .toolgroup{padding:0 5px}
- .notein-toolbar .toolbtn{width:28px;min-width:28px;height:31px;font-size:15px}
- .notein-toolbar .nib{font-size:18px}
- .notein-toolbar .palette{gap:3px;padding:0 5px}
- .notein-toolbar .palette button{width:12px;height:12px;min-width:12px}
- .notein-toolbar .top-size input{width:43px}
+ .notein-toolbar{height:56px;min-height:56px;padding:0 6px}
+ .notein-toolbar .tg{height:56px}
+ .notein-toolbar .pen{width:30px;height:50px}
+ .notein-toolbar .pen svg{width:20px;height:36px}
+ .notein-toolbar .tbtn{width:34px;height:34px}
+ .notein-toolbar .palette button{width:16px;height:16px;min-width:16px}
+ .notein-toolbar .sliderbox input{width:48px}
 }
 button:focus-visible,.fileButton:focus-visible{outline:2px solid #a78a6c;outline-offset:2px}
 </style>
 </head>
 <body>
 <header class="appbar notein-header">
-<button class="top-icon" id="menuToggle" type="button" aria-label="Menü">☰</button>
+<button class="hbtn" id="menuToggle" type="button" title="Menü ve belge" aria-label="Menü"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+<span class="hsep"></span>
+<button class="hbtn" id="undoBtn" type="button" title="Geri al" aria-label="Geri al"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+<button class="hbtn" id="redoBtn" type="button" title="İleri al" aria-label="İleri al"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
 <div class="doc-heading"><span class="docname" id="pageLabel">Ajanda Studio</span><small>Belge çalışma alanı</small></div>
 <div class="spacer"></div>
-<button class="top-icon edit-top" id="quickEdit" type="button" aria-label="Düzenle">▱</button>
-<button class="top-icon" id="moreTop" type="button" aria-label="Diğer işlemler">•••</button>
+<button class="hbtn" id="quickEdit" type="button" title="Kalem ayarları" aria-label="Kalem ayarları"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+<button class="hbtn" id="stickerUploadBtn" type="button" title="Görsel ekle" aria-label="Görsel ekle"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m3 17 5-4 4 3 3-2 6 4"/></svg></button>
+<button class="hbtn" id="projectSaveBtn" type="button" title="Projeyi dışa aktar" aria-label="Projeyi dışa aktar"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+<button class="hbtn" id="clearBtn" type="button" title="Sayfadaki notları temizle" aria-label="Sayfadaki notları temizle"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
 <label class="fileButton">PDF Aç<input id="pdfInput" type="file" accept="application/pdf"></label>
 </header>
 <section id="welcome" class="welcome"><h1>Sayfalarını aç, kendi düzenini kur.</h1><p>PDF ajandanı yükle. Kaleminle yaz, sayfalarını kişiselleştir ve notlarını cihazında sakla.</p><label class="bigButton">AJANDAMI AÇ<input id="welcomeInput" type="file" accept="application/pdf"></label><small>Dosyan cihazında işlenir; sunucuya yüklenmez.</small></section>
 <section id="reader" class="reader" hidden><div class="workspace">
 <aside class="rail"><button class="active" type="button" data-panel="tools" title="Kalem ayarları">✎</button><button type="button" data-panel="stickers" title="Sticker koleksiyonu">✿</button><button type="button" data-panel="pages" title="Sayfa ve belge">▤</button><div class="rail-sep"></div><button type="button" id="projectSaveRail" title="Projeyi kaydet">↓</button><button type="button" id="projectOpenBtn" title="Projeyi aç">↥</button></aside>
 <div class="center">
-<nav class="toolbar notein-toolbar" aria-label="Üst araç çubuğu">
-<div class="toolgroup nib-group">
-<button class="toolbtn nib active" id="penBtn" type="button" title="Dolma kalem">✒</button>
-<button class="toolbtn nib" type="button" data-preset="highlighter" title="Fosforlu kalem">🖍</button>
-<button class="toolbtn nib" type="button" data-preset="pencil" title="Kurşun kalem">✏</button>
-<button class="toolbtn nib" type="button" data-preset="marker" title="İşaretleyici">🖊</button>
-<button class="toolbtn nib" id="eraserBtn" type="button" title="Silgi">▱</button>
+<nav class="toolbar notein-toolbar" aria-label="Kalem ve araç çubuğu">
+<div class="tg pens">
+<button class="pen active" id="penBtn" type="button" data-preset="fountain" data-kind="fountain" title="Dolma kalem" aria-label="Dolma kalem" style="--pc:#4b3f38"><svg viewBox="0 0 24 44" aria-hidden="true"><path d="M12 1.5 18 15l-1.3 6H7.3L6 15z"/><path d="M12 6v9" fill="none"/><circle cx="12" cy="15.5" r="1.2" style="fill:#6b5d51"/><rect x="5.5" y="21" width="13" height="5" rx="1.2" style="fill:var(--pc)"/><rect x="5.5" y="26" width="13" height="18"/></svg></button>
+<button class="pen" type="button" data-preset="ballpoint" data-kind="ballpoint" title="Tükenmez kalem" aria-label="Tükenmez kalem" style="--pc:#5f86b3"><svg viewBox="0 0 24 44" aria-hidden="true"><path d="M11 1.5h2l1.2 6.5H9.8z" style="fill:#6b5d51"/><path d="M9.8 8h4.4L16 21H8z"/><rect x="7" y="21" width="10" height="23" rx="1.5" style="fill:var(--pc)"/></svg></button>
+<button class="pen" type="button" data-preset="pencil" data-kind="pencil" title="Kurşun kalem" aria-label="Kurşun kalem" style="--pc:#d9a84a"><svg viewBox="0 0 24 44" aria-hidden="true"><path d="m12 1.5 2.6 8.5H9.4z" style="fill:#4a4039"/><path d="M9.4 10h5.2L17 19H7z" style="fill:#e8cfa0"/><rect x="7" y="19" width="10" height="25" style="fill:var(--pc)"/></svg></button>
+<button class="pen" type="button" data-preset="marker" data-kind="marker" title="Keçeli kalem" aria-label="Keçeli kalem" style="--pc:#cf5d78"><svg viewBox="0 0 24 44" aria-hidden="true"><path d="M10 1.5h4l1.3 8H8.7z" style="fill:var(--pc)"/><path d="M8.7 9.5h6.6L17 20H7z"/><rect x="7" y="20" width="10" height="24" rx="1.5" style="fill:var(--pc)"/></svg></button>
+<button class="pen" type="button" data-preset="highlighter" data-kind="highlighter" title="Fosforlu kalem" aria-label="Fosforlu kalem" style="--pc:#e4cf3f"><svg viewBox="0 0 24 44" aria-hidden="true"><path d="M8.5 5 15.5 1.5 17 13H7z" style="fill:var(--pc);opacity:.85"/><path d="M7 13h10l1.2 8H5.8z"/><rect x="5.8" y="21" width="12.4" height="23" rx="1.5" style="fill:var(--pc)"/></svg></button>
+<button class="pen" id="eraserBtn" type="button" data-kind="eraser" title="Silgi" aria-label="Silgi"><svg viewBox="0 0 24 44" aria-hidden="true"><rect x="6" y="2" width="12" height="16" rx="3" style="fill:#e9a3ad"/><rect x="6" y="18" width="12" height="26" style="fill:#f7f2e9"/></svg></button>
 </div>
-<div class="toolgroup action-group">
-<button class="toolbtn mini" id="undoBtn" type="button" title="Geri al">↶</button>
-<button class="toolbtn mini" id="clearBtn" type="button" title="Sayfadaki notları temizle">⌫</button>
-<button class="toolbtn mini" id="textAddBtn" type="button" title="Metin ekle">T</button>
-<button class="toolbtn mini" id="shapeAddBtn" type="button" title="Şekil ekle">◇</button>
-<button class="toolbtn mini" id="stickerUploadBtn" type="button" title="Görsel ekle">▧</button>
-<button class="toolbtn mini" id="projectSaveBtn" type="button" title="Projeyi dışa aktar">⇧</button>
+<span class="vsep"></span>
+<div class="tg">
+<button class="tbtn" id="selectBtn" type="button" disabled title="Seçim / lasso (henüz hazır değil)" aria-label="Seçim"><svg viewBox="0 0 24 24"><path d="M12 5c4.4 0 8 1.8 8 4s-3.6 4-8 4-8-1.8-8-4 3.6-4 8-4z" stroke-dasharray="2.5 2.5"/><path d="M9 13c-1 2 0 5 3 6"/></svg></button>
+<button class="tbtn" id="handBtn" type="button" title="El aracı (kalemle sayfayı taşı)" aria-label="El aracı"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></button>
+<button class="tbtn" id="textAddBtn" type="button" title="Metin ekle" aria-label="Metin ekle"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg></button>
+<button class="tbtn" id="shapeAddBtn" type="button" title="Şekil ekle" aria-label="Şekil ekle"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="10" height="10" rx="1.5"/><circle cx="15" cy="9" r="6"/></svg></button>
 </div>
+<span class="vsep"></span>
 <div class="palette notein-palette" aria-label="Kalem renkleri">
 <button type="button" data-color="#29202a" style="background:#29202a" aria-label="Siyah"></button>
-<button type="button" data-color="#243d83" style="background:#243d83" aria-label="Lacivert"></button>
-<button type="button" data-color="#8d5367" style="background:#8d5367" aria-label="Bordo"></button>
+<button type="button" data-color="#2b3a8c" style="background:#2b3a8c" aria-label="Lacivert"></button>
 <button type="button" data-color="#d34d58" style="background:#d34d58" aria-label="Kırmızı"></button>
-<button type="button" data-color="#e58b32" style="background:#e58b32" aria-label="Turuncu"></button>
-<button type="button" data-color="#e1c84b" style="background:#e1c84b" aria-label="Sarı"></button>
-<button type="button" data-color="#398d78" style="background:#398d78" aria-label="Yeşil"></button>
+<button type="button" data-color="#7a5240" style="background:#7a5240" aria-label="Kahverengi"></button>
+<button type="button" data-color="#7a4bb0" style="background:#7a4bb0" aria-label="Mor"></button>
 <button type="button" data-color="#4e8bc1" style="background:#4e8bc1" aria-label="Mavi"></button>
+<button type="button" data-color="#4fa57a" style="background:#4fa57a" aria-label="Yeşil"></button>
+<button type="button" data-color="#e8c230" style="background:#e8c230" aria-label="Sarı"></button>
+<button type="button" data-color="#ef8a2d" style="background:#ef8a2d" aria-label="Turuncu"></button>
+<button type="button" data-color="#ffffff" style="background:#ffffff" aria-label="Beyaz"></button>
 </div>
-<label class="studio-color color-custom" title="Özel renk">＋<input id="studioColor" type="color" value="#29202a"></label>
-<label class="top-size"> <input id="studioSize" type="range" min="1" max="18" value="3"><output id="studioSizeValue">3</output></label>
+<label class="studio-color color-custom" title="Özel renk"><input id="studioColor" type="color" value="#29202a"></label>
+<span class="vsep"></span>
+<div class="tg">
+<button class="dotbtn" type="button" data-size="2" title="İnce" aria-label="İnce"><i style="width:3px;height:3px"></i></button>
+<button class="dotbtn" type="button" data-size="4" title="Orta" aria-label="Orta"><i style="width:6px;height:6px"></i></button>
+<button class="dotbtn" type="button" data-size="8" title="Kalın" aria-label="Kalın"><i style="width:10px;height:10px"></i></button>
+<label class="sliderbox top-size" title="Kalınlık"><input id="studioSize" type="range" min="1" max="18" value="3"><output id="studioSizeValue">3</output></label>
+<label class="sliderbox" title="Saydamlık"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" style="fill:#76685a"/></svg><input id="penOpacity" type="range" min="10" max="100" value="100"></label>
+</div>
 </nav>
 <div class="bookViewport"><div class="book cover" id="book"><article class="page" id="leftPage"><canvas class="pdfPage" aria-label="PDF sayfası"></canvas><canvas class="ink" aria-label="El yazısı alanı"></canvas></article><article class="page" id="rightPage" hidden><canvas class="pdfPage" aria-label="PDF sayfası"></canvas><canvas class="ink" aria-label="El yazısı alanı"></canvas></article></div></div>
 <nav class="bottombar"><button id="prevBtn" type="button" disabled>← Önceki</button><span class="pagecount" id="spreadLabel">1</span><button id="nextBtn" type="button" disabled>Sonraki →</button></nav>
 </div>
 <aside class="inspector" id="inspector"><div class="inspector-head"><span id="inspectorTitle">Kalem ayarları</span><button type="button" id="closeInspector" aria-label="Paneli kapat">×</button></div><div class="inspector-content">
-<section class="panel" id="toolPanel"><div class="panel-title">KALEM TİPLERİ</div><div class="preset-grid"><button type="button" class="preset active" data-preset="pen">✎ Dolma kalem</button><button type="button" class="preset" data-preset="pencil">✏ Kurşun kalem</button><button type="button" class="preset" data-preset="marker">▰ İşaretleyici</button><button type="button" class="preset" data-preset="highlighter">▱ Fosforlu</button></div><div class="panel-title" style="margin-top:15px">RENK KOLEKSİYONU</div><div class="swatches"><button class="swatch" type="button" data-color="#29202a" style="background:#29202a"></button><button class="swatch" type="button" data-color="#795548" style="background:#795548"></button><button class="swatch" type="button" data-color="#8d5367" style="background:#8d5367"></button><button class="swatch" type="button" data-color="#526b83" style="background:#526b83"></button><button class="swatch" type="button" data-color="#6d8060" style="background:#6d8060"></button><button class="swatch" type="button" data-color="#d7b84c" style="background:#d7b84c"></button></div><label class="range-row">Uç kalınlığı <input id="studioSizeMirror" type="range" min="1" max="18" value="3"><output id="sizeMirrorValue">3</output></label><p class="status">Kalem ön ayarları ve renkler üst araç çubuğundan da hızlıca seçilebilir.</p></section>
+<section class="panel" id="toolPanel"><div class="panel-title">KALEM TİPLERİ</div><div class="preset-grid"><button type="button" class="preset active" data-preset="fountain">Dolma kalem</button><button type="button" class="preset" data-preset="ballpoint">Tükenmez kalem</button><button type="button" class="preset" data-preset="pencil">Kurşun kalem</button><button type="button" class="preset" data-preset="marker">Keçeli kalem</button><button type="button" class="preset" data-preset="highlighter">Fosforlu kalem</button></div><div class="panel-title" style="margin-top:15px">RENK KOLEKSİYONU</div><div class="swatches"><button class="swatch" type="button" data-color="#29202a" style="background:#29202a"></button><button class="swatch" type="button" data-color="#795548" style="background:#795548"></button><button class="swatch" type="button" data-color="#8d5367" style="background:#8d5367"></button><button class="swatch" type="button" data-color="#526b83" style="background:#526b83"></button><button class="swatch" type="button" data-color="#6d8060" style="background:#6d8060"></button><button class="swatch" type="button" data-color="#d7b84c" style="background:#d7b84c"></button></div><label class="range-row">Uç kalınlığı <input id="studioSizeMirror" type="range" min="1" max="18" value="3"><output id="sizeMirrorValue">3</output></label><p class="status">Kalem ön ayarları ve renkler üst araç çubuğundan da hızlıca seçilebilir.</p></section>
 <section class="panel" id="stickerPanel"><div class="panel-title">STICKER VE İÇERİK</div><div class="sticker-library"><button type="button" data-sticker="⭐">⭐</button><button type="button" data-sticker="❤️">❤️</button><button type="button" data-sticker="☕">☕</button><button type="button" data-sticker="🌿">🌿</button><button type="button" data-sticker="📌">📌</button><button type="button" data-sticker="✨">✨</button><button type="button" data-sticker="📚">📚</button><button type="button" data-sticker="🌸">🌸</button></div><div class="actions" style="margin-top:10px"><button type="button" id="stickerUploadMirror">＋ Galeriden görsel</button><button type="button" id="deleteObjectBtn" disabled>Seçileni sil</button></div><p class="status">Eklediğin stickerı sürükleyebilir, köşesinden boyutlandırabilir ve seçerek silebilirsin.</p></section>
 <section class="panel" id="pagePanel"><div class="panel-title">SAYFA GEÇİŞİ VE BELGE</div><div class="actions"><button type="button" id="prevMirror">← Önceki</button><button type="button" id="nextMirror">Sonraki →</button><button type="button" id="projectSaveMirror">Projeyi dışa aktar</button><button type="button" id="projectOpenMirror">Projeyi aç</button></div><p class="status">PDF sayfaları arasında geçiş yapabilir, el yazısı ve stickerlarını proje dosyası olarak yedekleyebilirsin.</p></section>
 <section class="panel"><div class="panel-title">KAYIT DURUMU</div><div class="status" id="studioStatus" aria-live="polite">Değişiklikler otomatik saklanır.</div></section>
@@ -125,12 +160,62 @@ button:focus-visible,.fileButton:focus-visible{outline:2px solid #a78a6c;outline
 <script>if(/[?&]debug(?:=|&|$)/.test(location.search)){const u=new URL(location.href);u.searchParams.delete('debug');history.replaceState(null,'',u.pathname+u.search+u.hash);}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="app.js?v=20261206-hd2"></script><script src="studio.js?v=1"></script>
 <script>
-(()=>{const $=id=>document.getElementById(id);const panels={tools:['toolPanel','Kalem ayarları'],stickers:['stickerPanel','Sticker ve içerik'],pages:['pagePanel','Sayfa ve belge yönetimi']};function showPanel(key){Object.entries(panels).forEach(([k,v])=>$(v[0]).style.display=k===key?'block':'none');$('inspectorTitle').textContent=panels[key][1];$('inspector').classList.add('open');document.querySelectorAll('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===key));}document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));$('closeInspector').addEventListener('click',()=>$('inspector').classList.remove('open'));$('stickerUploadMirror').addEventListener('click',()=>$('stickerUploadBtn').click());$('prevMirror').addEventListener('click',()=>$('prevBtn').click());$('nextMirror').addEventListener('click',()=>$('nextBtn').click());$('projectSaveMirror').addEventListener('click',()=>$('projectSaveBtn').click());$('projectOpenMirror').addEventListener('click',()=>$('projectOpenBtn').click());$('studioColorPanel')?.addEventListener('input',e=>{$('studioColor').value=e.target.value;$('studioColor').dispatchEvent(new Event('input',{bubbles:true}));});
-$('studioSizePanel')?.addEventListener('input',e=>{$('studioSize').value=e.target.value;$('studioSize').dispatchEvent(new Event('input',{bubbles:true}));});
-document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{$('studioColor').value=b.dataset.color;$('studioColor').dispatchEvent(new Event('input',{bubbles:true}));if($('studioColorPanel'))$('studioColorPanel').value=b.dataset.color;}));document.querySelectorAll('.palette [data-color]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.palette [data-color]').forEach(x=>x.classList.toggle('active',x===b));}));$('studioSizeMirror').addEventListener('input',e=>{$('studioSize').value=e.target.value;$('studioSize').dispatchEvent(new Event('input',{bubbles:true}));$('sizeMirrorValue').textContent=e.target.value;});$('studioSize').addEventListener('input',e=>{$('studioSizeMirror').value=e.target.value;$('sizeMirrorValue').textContent=e.target.value;});$('menuToggle').addEventListener('click',()=>showPanel('pages'));
-$('quickEdit').addEventListener('click',()=>showPanel('tools'));
-$('moreTop').addEventListener('click',()=>showPanel('pages'));
+(()=>{const $=id=>document.getElementById(id);
+const panels={tools:['toolPanel','Kalem ayarları'],stickers:['stickerPanel','Sticker ve içerik'],pages:['pagePanel','Sayfa ve belge yönetimi']};
+function showPanel(key){Object.entries(panels).forEach(([k,v])=>$(v[0]).style.display=k===key?'block':'none');$('inspectorTitle').textContent=panels[key][1];$('inspector').classList.add('open');document.querySelectorAll('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===key));}
+document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
+$('closeInspector').addEventListener('click',()=>$('inspector').classList.remove('open'));
+$('stickerUploadMirror').addEventListener('click',()=>$('stickerUploadBtn').click());
+$('prevMirror').addEventListener('click',()=>$('prevBtn').click());
+$('nextMirror').addEventListener('click',()=>$('nextBtn').click());
+$('projectSaveMirror').addEventListener('click',()=>$('projectSaveBtn').click());
+$('projectOpenMirror').addEventListener('click',()=>$('projectOpenBtn').click());
 $('projectSaveRail')?.addEventListener('click',()=>$('projectSaveBtn').click());
+$('menuToggle').addEventListener('click',()=>showPanel('pages'));
+$('quickEdit').addEventListener('click',()=>showPanel('tools'));
+
+/* Renk: mevcut yöntem korunur (studioColor'a input olayı gönderilir). */
+const markColor=c=>document.querySelectorAll('.palette [data-color]').forEach(x=>x.classList.toggle('active',x.dataset.color.toLowerCase()===String(c).toLowerCase()));
+document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{
+ $('studioColor').value=b.dataset.color;
+ $('studioColor').dispatchEvent(new Event('input',{bubbles:true}));
+ markColor(b.dataset.color);
+}));
+$('studioColor').addEventListener('input',e=>markColor(e.target.value));
+markColor($('studioColor').value);
+
+/* Kalınlık: mevcut yöntem korunur (studioSize'a input olayı gönderilir). */
+const markSize=v=>document.querySelectorAll('.dotbtn').forEach(x=>x.classList.toggle('active',x.dataset.size===String(v)));
+document.querySelectorAll('.dotbtn').forEach(b=>b.addEventListener('click',()=>{
+ $('studioSize').value=b.dataset.size;
+ $('studioSize').dispatchEvent(new Event('input',{bubbles:true}));
+}));
+$('studioSizeMirror').addEventListener('input',e=>{$('studioSize').value=e.target.value;$('studioSize').dispatchEvent(new Event('input',{bubbles:true}));$('sizeMirrorValue').textContent=e.target.value;});
+$('studioSize').addEventListener('input',e=>{$('studioSizeMirror').value=e.target.value;$('sizeMirrorValue').textContent=e.target.value;markSize(e.target.value);});
+markSize($('studioSize').value);
+
+/* Saydamlık: seçili kalemin profilini günceller. */
+$('penOpacity').addEventListener('input',e=>{try{penProfile={...penProfile,opacity:Number(e.target.value)/100};}catch(_){}});
+
+/* El aracı. (Seçim aracı henüz hazır olmadığı için düğmesi pasif.) */
+$('handBtn').addEventListener('click',()=>{try{setToolMode('hand');}catch(_){}});
+
+/* Etkin araç göstergesi: app.js'teki tool ve penProfile değerlerinden okunur. */
+function syncTools(){
+ try{
+  document.querySelectorAll('.pens .pen, #selectBtn, #handBtn').forEach(b=>b.classList.remove('active'));
+  if(tool==='pen'){
+   document.querySelector('.pens [data-kind="'+penProfile.kind+'"]')?.classList.add('active');
+   $('penOpacity').value=Math.round(penProfile.opacity*100);
+  }else if(tool==='eraser'){$('eraserBtn').classList.add('active');}
+  else if(tool==='hand'){$('handBtn').classList.add('active');}
+  else if(tool==='select'){$('selectBtn').classList.add('active');}
+  document.querySelectorAll('.preset').forEach(b=>b.classList.toggle('active',tool==='pen'&&b.dataset.preset===penProfile.kind));
+ }catch(_){}
+}
+document.addEventListener('click',()=>setTimeout(syncTools,0));
+syncTools();
+
 if(innerWidth<=650)showPanel('tools');})();
 </script>
 </body></html>
