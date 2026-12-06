@@ -586,6 +586,7 @@
       gridEl.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { filterMarks = b.dataset.f === 'marks'; refreshGrid(); }));
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && gridEl && !gridEl.hidden) closeGrid(); });
     }
+    if (window.ajandaGridEnhance) window.ajandaGridEnhance(gridEl);
     if (gridDoc !== pdf) buildGrid();
     gridEl.hidden = false; refreshGrid();
     const cur = gridEl.querySelector('.aj-cell.cur'); if (cur) cur.scrollIntoView({ block: 'center' });

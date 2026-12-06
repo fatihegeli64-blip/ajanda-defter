@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const MAPKEY = 'ajanda-pagemap-v1';
-  const NSK = ['ajanda-ink-v1', 'ajanda-studio-objects-v1', 'ajanda-bookmarks-v1'];
+  const AUDIOKEY = 'ajanda-audio-v1';
 
   /* ---------------------------------------------------------------- kağıt türleri */
   const PAPERS = [
@@ -218,6 +218,7 @@
     // bekleyen otomatik kayıtlar bitsin
     await new Promise(r => setTimeout(r, 1000));
     const J = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (_) { return d; } };
+    const aud = J(AUDIOKEY, {}), na = {};
     const ink = J('ajanda-ink-v1', {}), objs = J('ajanda-studio-objects-v1', {}), marks = J('ajanda-bookmarks-v1', []);
     const ni = {}, no = {}, nm = [], clone = v => JSON.parse(JSON.stringify(v));
     const used = new Set();
@@ -225,6 +226,7 @@
       const n = i + 1; if (!it.from) return;
       if (ink[it.from]) ni[n] = clone(ink[it.from]);
       if (objs[it.from]) no[n] = clone(objs[it.from]);
+      if (aud[it.from]) na[n] = clone(aud[it.from]);
       if (!used.has(it.from) && marks.includes(it.from)) nm.push(n);
       used.add(it.from);
     });
@@ -233,6 +235,7 @@
     localStorage.setItem('ajanda-ink-v1', JSON.stringify(ni));
     localStorage.setItem('ajanda-studio-objects-v1', JSON.stringify(no));
     localStorage.setItem('ajanda-bookmarks-v1', JSON.stringify(nm));
+    localStorage.setItem(AUDIOKEY, JSON.stringify(na));
     if (goto) sessionStorage.setItem('ajanda-goto', String(goto));
     localStorage.setItem('ajanda-skip-lib', '1');
     location.reload();
@@ -254,6 +257,7 @@
     const isCover = e.k === 'c', last = list.length;
     const act = await sheet((box, done) => {
       box.innerHTML = `<h3>Sayfa ${n}</h3>
+      ${isCover ? '<button class="it" data-a="cover">🎨 Kapağı düzenle</button>' : ''}
       <button class="it" data-a="add">➕ Sonrasına boş sayfa ekle</button>
       <button class="it" data-a="addb">⬅️ Öncesine boş sayfa ekle</button>
       <button class="it" data-a="dup" ${isCover ? 'disabled' : ''}>⎘ Çoğalt</button>
@@ -264,6 +268,7 @@
       box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => done(b.dataset.a));
     });
     if (!act) return;
+    if (act === 'cover') { host && host.classList.remove('open'); return window.ajandaEditCover(window.ajandaLib ? window.ajandaLib.docId : 'default'); }
     const L = list.slice();
     const toBlank = p => ({ k: 'b', t: p.t, bg: p.bg });
     if (act === 'add' || act === 'addb') {
@@ -284,6 +289,8 @@
   window.ajandaWizard = function (defaults) {
     const S = Object.assign({ title: 'Yeni defter', sub: '', cstyle: 'gradient', ci: 0, c1: CCOLORS[0][0], c2: CCOLORS[0][1], spiral: true, img: null, imgUrl: null, t: 'lined', bg: '#ffffff', size: 'a5', pages: 40, showTitle: true }, defaults || {});
     const SZ = [['a5', 'A5 dikey'], ['a4', 'A4 dikey'], ['a4l', 'A4 yatay'], ['sq', 'Kare']];
+    const COV = !!S.coverOnly, PK = 'ajanda-wiz-presets';
+    const presets = () => { try { return JSON.parse(localStorage.getItem(PK) || '[]'); } catch (_) { return []; } };
     return sheet((box, done) => {
       const dims = () => ({ a5: [420, 595], a4: [595, 842], a4l: [842, 595], sq: [595, 595] }[S.size]);
       const cvOf = () => ({ style: S.cstyle, c1: S.c1, c2: S.c2, spiral: S.spiral, img: S.img, title: S.showTitle ? S.title : '', sub: S.sub });
@@ -292,19 +299,23 @@
         const x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); await drawCover(x, w, h, cvOf());
       };
       const draw = () => {
-        box.innerHTML = `<h3>Yeni defter</h3>
+        const ps = COV ? [] : presets();
+        box.innerHTML = `<h3>${COV ? 'Kapağı düzenle' : 'Yeni defter'}</h3>
+        ${COV ? '' : `<div class="row" style="margin-bottom:12px">${ps.map((p, i) => `<button class="chip" data-ps="${i}">★ ${esc(p.name)}</button>`).join('')}<button class="chip" id="wsave">＋ Şablon olarak kaydet</button></div>`}
         <div class="pv"><canvas class="pvc" width="220" height="311" style="width:110px"></canvas><div style="flex:1;min-width:0">
           <label style="margin-top:0">Defter adı</label><input type="text" id="wt" value="${esc(S.title)}">
           <label>Alt başlık (isteğe bağlı)</label><input type="text" id="ws" value="${esc(S.sub)}" placeholder="örn. 2027"></div></div>
         <label>Kapak biçimi</label><div class="row">${CSTYLES.map(([k, n]) => `<button class="chip ${S.cstyle === k ? 'on' : ''}" data-cs="${k}">${n}</button>`).join('')}</div>
         ${S.cstyle === 'image' ? `<div style="margin-top:10px"><button class="chip" id="wimg">📷 Görsel seç…</button> <span style="opacity:.7;font-size:12px">${S.img ? 'Görsel seçildi' : 'Henüz görsel seçilmedi'}</span><input type="file" id="wfile" accept="image/*" hidden></div>` : `<label>Kapak rengi</label><div class="row">${CCOLORS.map((c, i) => `<i class="sw ${S.ci === i ? 'on' : ''}" data-ci="${i}" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></i>`).join('')}</div>`}
         <div class="row" style="margin-top:12px"><button class="chip ${S.showTitle ? 'on' : ''}" id="wst">Kapakta başlık</button><button class="chip ${S.spiral ? 'on' : ''}" id="wsp">Spiral halkalar</button></div>
-        <label>Kağıt türü</label><div data-pk></div>
+        ${COV ? '' : `<label>Kağıt türü</label><div data-pk></div>
         <label>Boyut</label><div class="row">${SZ.map(([k, n]) => `<button class="chip ${S.size === k ? 'on' : ''}" data-sz="${k}">${n}</button>`).join('')}</div>
-        <label>Sayfa sayısı</label><input type="text" inputmode="numeric" id="wp" value="${S.pages}">
-        <div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o>Oluştur</button></div>`;
-        const grab = () => { S.title = box.querySelector('#wt').value; S.sub = box.querySelector('#ws').value; S.pages = box.querySelector('#wp').value; };
-        paperPicker(box.querySelector('[data-pk]'), S, () => grab());
+        <label>Sayfa sayısı</label><input type="text" inputmode="numeric" id="wp" value="${S.pages}">`}
+        <div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o>${COV ? 'Kaydet' : 'Oluştur'}</button></div>`;
+        const grab = () => { S.title = box.querySelector('#wt').value; S.sub = box.querySelector('#ws').value; const wp = box.querySelector('#wp'); if (wp) S.pages = wp.value; };
+        if (!COV) paperPicker(box.querySelector('[data-pk]'), S, () => grab());
+        box.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { grab(); const p = presets()[+b.dataset.ps]; if (p) { Object.assign(S, p.s, { title: S.title, sub: S.sub }); draw(); } });
+        const sv = box.querySelector('#wsave'); if (sv) sv.onclick = () => { grab(); const name = (prompt('Şablon adı', 'Şablonum') || '').trim(); if (!name) return; const { title, sub, ...rest } = S; const list = presets(); list.push({ name, s: rest }); localStorage.setItem(PK, JSON.stringify(list.slice(-12))); draw(); };
         box.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { grab(); S.cstyle = b.dataset.cs; draw(); });
         box.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => { grab(); S.ci = +b.dataset.ci; S.c1 = CCOLORS[S.ci][0]; S.c2 = CCOLORS[S.ci][1]; draw(); });
         box.querySelectorAll('[data-sz]').forEach(b => b.onclick = () => { grab(); S.size = b.dataset.sz; draw(); });
@@ -323,6 +334,214 @@
   window.ajandaBuildMap = function (r) {
     const pages = [{ k: 'c' }]; for (let i = 0; i < r.pages; i++) pages.push({ k: 'b', t: r.t, bg: r.bg });
     return { v: 1, pages, cover: { style: r.cstyle, c1: r.c1, c2: r.c2, spiral: r.spiral, img: r.img, title: r.showTitle ? r.title : '', sub: r.sub } };
+  };
+
+  /* ---------------------------------------------------------------- sayfalar ekranı: çoklu seçim + sürükleyip sıralama + arama */
+  const gcss = `
+  .aj-pages .aj-cell,.aj-pages .aj-grid{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .aj-pages .aj-cell .th{touch-action:pan-y}
+  .aj-pages.selmode .star,.aj-pages.selmode .pgm{display:none}
+  .aj-pages .aj-cell.sel .th{border-color:var(--accent,#5b4be0);box-shadow:0 0 0 3px var(--accent,#5b4be0);opacity:.8}
+  .aj-pages .aj-cell.sel::after{content:"✓";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--accent,#5b4be0);color:#fff;font:700 15px/24px system-ui;text-align:center;z-index:3}
+  .aj-pages .aj-cell.dropb .th{box-shadow:-5px 0 0 0 var(--accent,#5b4be0)}
+  .aj-pages .aj-cell.dropa .th{box-shadow:5px 0 0 0 var(--accent,#5b4be0)}
+  .aj-pages .aj-cell.dragsrc{opacity:.35}
+  .aj-ghost{position:fixed;z-index:100002;width:92px;pointer-events:none;opacity:.88;transform:scale(1.04);box-shadow:0 12px 30px rgba(0,0,0,.35);border-radius:8px;overflow:hidden;background:#fff}
+  .aj-ghost canvas{width:100%;display:block}
+  .aj-selbar{position:absolute;left:0;right:0;bottom:0;display:none;gap:6px;flex-wrap:wrap;justify-content:center;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:var(--panel,#fff);border-top:1px solid var(--line,#ddd);box-shadow:0 -6px 20px rgba(0,0,0,.12);z-index:5}
+  .aj-pages.selmode .aj-selbar{display:flex}
+  .aj-selbar button{padding:9px 12px;border-radius:12px;border:0;background:rgba(120,110,160,.15);color:inherit;font:700 13px system-ui;cursor:pointer}
+  .aj-selbar button.bad{color:#d1344f}.aj-selbar .cnt{width:100%;text-align:center;font:700 12px system-ui;opacity:.7}
+  .aj-selbar button[disabled]{opacity:.35;pointer-events:none}
+  `;
+  const gst = document.createElement('style'); gst.textContent = gcss; document.head.appendChild(gst);
+
+  async function movePages(sel, beforeN) {
+    const L = await currentList(), S = new Set(sel);
+    const moved = L.filter((_, i) => S.has(i + 1)), rest = L.filter((_, i) => !S.has(i + 1));
+    const keep = L.filter((_, i) => !S.has(i + 1) && i + 1 < beforeN).length;
+    rest.splice(keep, 0, ...moved);
+    return commit(rest, keep + 1);
+  }
+  const hasCover = async () => { const L = await currentList(); return !!(L[0] && L[0].e.k === 'c'); };
+
+  async function searchSheet() {
+    if (typeof pdf === 'undefined' || !pdf) return;
+    const L = await currentList();
+    const q = await sheet((box, done) => {
+      box.innerHTML = `<h3>Sayfalarda ara</h3><input type="text" id="sq" placeholder="Aranacak kelime…" autocomplete="off"><div id="sr" style="margin-top:12px;max-height:50vh;overflow:auto"></div><div class="btns"><button data-x>Kapat</button></div>`;
+      const inp = box.querySelector('#sq'), out = box.querySelector('#sr'); let tok = 0;
+      box.querySelector('[data-x]').onclick = () => done(null);
+      inp.oninput = async () => {
+        const my = ++tok, term = inp.value.trim().toLocaleLowerCase('tr'); out.innerHTML = '';
+        if (term.length < 2) return;
+        out.innerHTML = '<div style="opacity:.6;padding:6px">Aranıyor…</div>'; let found = 0;
+        const rows = [];
+        for (let i = 0; i < L.length && my === tok; i++) {
+          const e = L[i].e; if (e.k !== 'p') continue;
+          try {
+            const pg = await pdf.getPage(i + 1), tc = await pg.getTextContent(), txt = tc.items.map(t => t.str).join(' ');
+            const at = txt.toLocaleLowerCase('tr').indexOf(term);
+            if (at >= 0) { found++; const sn = txt.slice(Math.max(0, at - 24), at + 48).replace(/\s+/g, ' '); rows.push(`<button class="it" data-n="${i + 1}"><b>${i + 1}</b><span style="opacity:.75;font-weight:500;font-size:13px">…${esc(sn)}…</span></button>`); if (found >= 40) break; }
+          } catch (_) {}
+          if (i % 12 === 0 && my === tok) out.innerHTML = rows.join('') || '<div style="opacity:.6;padding:6px">Aranıyor…</div>';
+        }
+        if (my !== tok) return;
+        out.innerHTML = rows.join('') || '<div style="opacity:.6;padding:6px">Sonuç yok. (Yalnızca PDF metni aranır; el yazısı aranamaz.)</div>';
+        out.querySelectorAll('[data-n]').forEach(b => b.onclick = () => done(+b.dataset.n));
+      };
+      setTimeout(() => inp.focus(), 100);
+    });
+    if (q) { const g = document.querySelector('.aj-pages'); if (g) g.hidden = true; if (window.ajandaGoTo) window.ajandaGoTo(q); }
+  }
+
+  window.ajandaGridEnhance = function (gridEl) {
+    if (gridEl._ajEnh) return; gridEl._ajEnh = true;
+    const header = gridEl.querySelector('header'), closeBtn = header && header.querySelector('[data-close]');
+    const mkChip = (txt, fn) => { const b = document.createElement('button'); b.className = 'aj-chip'; b.type = 'button'; b.textContent = txt; b.addEventListener('click', fn); header.insertBefore(b, closeBtn); return b; };
+    let selMode = false; const sel = new Set();
+    const bar = document.createElement('div'); bar.className = 'aj-selbar'; gridEl.appendChild(bar);
+    const cells = () => [...gridEl.querySelectorAll('.aj-cell')];
+    const paint = () => { cells().forEach(c => c.classList.toggle('sel', sel.has(+c.dataset.n))); renderBar(); };
+    async function renderBar() {
+      const L = await currentList(), arr = [...sel].sort((a, b) => a - b), n = arr.length;
+      const allBlank = n > 0 && arr.every(i => L[i - 1] && L[i - 1].e.k === 'b');
+      bar.innerHTML = `<div class="cnt">${n} sayfa seçili</div>
+        <button data-a="all">Tümü</button><button data-a="dup" ${n ? '' : 'disabled'}>⎘ Çoğalt</button><button data-a="start" ${n ? '' : 'disabled'}>⇤ Başa</button><button data-a="end" ${n ? '' : 'disabled'}>⇥ Sona</button><button data-a="to" ${n ? '' : 'disabled'}>↦ Şuraya…</button><button data-a="paper" ${allBlank ? '' : 'disabled'}>📄 Kağıt</button><button class="bad" data-a="del" ${n && n < L.length ? '' : 'disabled'}>🗑 Sil</button>`;
+      bar.querySelectorAll('[data-a]').forEach(b => b.onclick = () => run(b.dataset.a, arr, L));
+    }
+    async function run(a, arr, L) {
+      const cov = L[0] && L[0].e.k === 'c', minDest = cov ? 2 : 1;
+      if (a === 'all') { const total = L.length; const from = cov ? 2 : 1; if (sel.size >= total - (cov ? 1 : 0)) sel.clear(); else for (let i = from; i <= total; i++) sel.add(i); return paint(); }
+      if (!arr.length) return;
+      if (a === 'dup') { const out = []; L.forEach((it, i) => { out.push(it); if (arr.includes(i + 1)) out.push({ from: it.from, e: { ...it.e } }); }); return commit(out, arr[0] + 1); }
+      if (a === 'start') return movePages(arr, minDest);
+      if (a === 'end') return movePages(arr, L.length + 1);
+      if (a === 'to') { const v = parseInt(prompt('Hangi sayfanın önüne taşınsın? (1–' + (L.length + 1) + ', sona taşımak için ' + (L.length + 1) + ')', String(L.length + 1)), 10); if (!v) return; return movePages(arr, Math.max(minDest, Math.min(L.length + 1, v))); }
+      if (a === 'paper') { const p = await pickPaper('Seçili sayfaların kağıdı', L[arr[0] - 1].e); if (!p) return; const out = L.map((it, i) => arr.includes(i + 1) ? { from: it.from, e: { k: 'b', t: p.t, bg: p.bg } } : it); return commit(out, arr[0]); }
+      if (a === 'del') {
+        const ok = await sheet((box, done) => { box.innerHTML = `<h3>${arr.length} sayfa silinsin mi?</h3><p style="opacity:.75;margin:0 0 6px">Bu sayfalardaki notlar da silinir.</p><div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o style="background:#d1344f">Sil</button></div>`; box.querySelector('[data-x]').onclick = () => done(false); box.querySelector('[data-o]').onclick = () => done(true); });
+        if (!ok) return; return commit(L.filter((_, i) => !arr.includes(i + 1)), Math.max(1, arr[0] - 1));
+      }
+    }
+    mkChip('🔍', searchSheet).setAttribute('aria-label', 'Ara');
+    const selChip = mkChip('☑ Seç', () => { selMode = !selMode; sel.clear(); gridEl.classList.toggle('selmode', selMode); selChip.classList.toggle('on', selMode); selChip.textContent = selMode ? '✕ Bitti' : '☑ Seç'; paint(); });
+    // seçim modunda dokunma
+    gridEl.addEventListener('click', async e => {
+      if (!selMode) return; const c = e.target.closest('.aj-cell'); if (!c) return;
+      e.preventDefault(); e.stopPropagation();
+      const n = +c.dataset.n, L = await currentList(); if (L[n - 1] && L[n - 1].e.k === 'c') return;
+      sel.has(n) ? sel.delete(n) : sel.add(n); paint();
+    }, true);
+    // uzun basıp sürükleyerek sıralama
+    let drag = null;
+    gridEl.addEventListener('pointerdown', e => {
+      if (selMode || e.button > 0) return; const th = e.target.closest('.th'); if (!th) return; const cell = th.closest('.aj-cell'); const n = +cell.dataset.n;
+      const sx = e.clientX, sy = e.clientY; let timer = setTimeout(async () => {
+        const L = await currentList(); if (L[n - 1] && L[n - 1].e.k === 'c') return;
+        const g = document.createElement('div'); g.className = 'aj-ghost'; const cv = th.querySelector('canvas'); if (cv) { const c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height; c2.getContext('2d').drawImage(cv, 0, 0); g.appendChild(c2); } else g.style.height = '130px';
+        document.body.appendChild(g); cell.classList.add('dragsrc'); drag = { n, g, cell, target: null, before: true, cov: !!(L[0] && L[0].e.k === 'c') };
+        g.style.left = (sx - 46) + 'px'; g.style.top = (sy - 60) + 'px'; if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {}
+      }, 380);
+      const cancel = () => { clearTimeout(timer); window.removeEventListener('pointermove', mv, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true); document.removeEventListener('touchmove', tm); };
+      const mv = ev => {
+        if (!drag) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 9) cancel(); return; }
+        drag.g.style.left = (ev.clientX - 46) + 'px'; drag.g.style.top = (ev.clientY - 60) + 'px';
+        gridEl.querySelectorAll('.dropb,.dropa').forEach(x => x.classList.remove('dropb', 'dropa'));
+        const t = document.elementFromPoint(ev.clientX, ev.clientY), tc = t && t.closest && t.closest('.aj-cell');
+        if (tc && tc !== drag.cell) { const r = tc.getBoundingClientRect(); drag.target = +tc.dataset.n; drag.before = ev.clientX < r.left + r.width / 2; tc.classList.add(drag.before ? 'dropb' : 'dropa'); } else drag.target = null;
+        const gr = gridEl.querySelector('.aj-grid').getBoundingClientRect(); const grid = gridEl.querySelector('.aj-grid');
+        if (ev.clientY < gr.top + 60) grid.scrollTop -= 14; else if (ev.clientY > gr.bottom - 60) grid.scrollTop += 14;
+      };
+      const tm = ev => { if (drag) ev.preventDefault(); };
+      const up = async () => {
+        const d = drag; drag = null; cancel(); if (!d) return;
+        d.g.remove(); d.cell.classList.remove('dragsrc'); gridEl.querySelectorAll('.dropb,.dropa').forEach(x => x.classList.remove('dropb', 'dropa'));
+        if (!d.target) return; let dest = d.before ? d.target : d.target + 1; if (d.cov) dest = Math.max(2, dest);
+        if (dest === d.n || dest === d.n + 1) return; movePages([d.n], dest);
+      };
+      window.addEventListener('pointermove', mv, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
+      document.addEventListener('touchmove', tm, { passive: false });
+    });
+  };
+
+
+  /* ---------------------------------------------------------------- ses kaydı (sayfaya bağlı) */
+  const audGet = () => { try { return JSON.parse(localStorage.getItem(AUDIOKEY) || '{}'); } catch (_) { return {}; } };
+  const audSet = o => localStorage.setItem(AUDIOKEY, JSON.stringify(o));
+  const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  async function audioSheet() {
+    const cur = (typeof current !== 'undefined' ? current : 1);
+    const target = cur, nums = [cur];
+    let rec = null, chunks = [], t0 = 0, timer = 0, stream = null;
+    await sheet((box, done) => {
+      const urls = [];
+      const draw = async () => {
+        const all = audGet(), pages = Object.keys(all).map(Number).filter(n => (all[n] || []).length).sort((a, b) => a - b);
+        const mine = pages.sort((a, b) => (a === target ? -1 : b === target ? 1 : a - b));
+        box.innerHTML = `<h3>🎙 Ses kaydı</h3>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><button class="chip ${rec ? 'on' : ''}" id="arec" style="padding:12px 16px;font-size:15px;${rec ? 'background:#d1344f' : ''}">${rec ? '■ Durdur' : '● Kaydet'}</button><span id="atime" style="font:700 15px system-ui;opacity:.8">${rec ? '0:00' : 'Sayfa ' + target + ' için'}</span></div>
+        <div id="alist">${mine.length ? '' : '<p style="opacity:.6;margin:14px 0">Henüz kayıt yok.</p>'}</div><div class="btns"><button data-x>Kapat</button></div>`;
+        const list = box.querySelector('#alist');
+        for (const n of mine) for (const r of all[n]) {
+          const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line,#ddd)';
+          row.innerHTML = `<b style="min-width:54px">Sayfa ${n}</b><audio controls preload="none" style="flex:1;min-width:0;height:34px"></audio><span style="opacity:.6;font-size:12px">${fmtT(r.dur || 0)}</span><button class="chip" data-d style="padding:6px 10px">🗑</button>`;
+          const au = row.querySelector('audio');
+          au.addEventListener('play', async () => { if (au.src) return; const b = await imgGet(r.id); if (b) { const u = URL.createObjectURL(b); urls.push(u); au.src = u; au.play(); } }, { once: false });
+          row.querySelector('[data-d]').onclick = async () => { const a2 = audGet(); a2[n] = (a2[n] || []).filter(x => x.id !== r.id); if (!a2[n].length) delete a2[n]; audSet(a2); draw(); };
+          list.appendChild(row);
+        }
+        box.querySelector('[data-x]').onclick = () => { if (rec) { try { rec.stop(); } catch (_) {} } urls.forEach(u => URL.revokeObjectURL(u)); done(null); };
+        box.querySelector('#arec').onclick = async () => {
+          if (rec) { rec.stop(); return; }
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const mt = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m));
+            rec = new MediaRecorder(stream, mt ? { mimeType: mt } : undefined); chunks = []; t0 = Date.now();
+            rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+            rec.onstop = async () => {
+              clearInterval(timer); stream.getTracks().forEach(t => t.stop());
+              const blob = new Blob(chunks, { type: rec.mimeType || 'audio/mp4' }), dur = (Date.now() - t0) / 1000; rec = null;
+              if (blob.size > 200) { const id = 'au-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); await imgPut(id, blob); const a2 = audGet(); (a2[target] = a2[target] || []).push({ id, t: Date.now(), dur }); audSet(a2); }
+              draw();
+            };
+            rec.start(); draw(); const tt = box.querySelector('#atime'); timer = setInterval(() => { const el2 = box.querySelector('#atime'); if (el2) el2.textContent = fmtT((Date.now() - t0) / 1000); }, 500);
+          } catch (e) { rec = null; alert('Mikrofona erişilemedi. Tarayıcı izin verdi mi?'); }
+        };
+      };
+      draw();
+    });
+  }
+  function addAudioButton() {
+    const iv = setInterval(() => {
+      const box = document.getElementById('ajToolsBox'); if (!box) return;
+      clearInterval(iv); if (document.getElementById('ajAudioBtn')) return;
+      const b = document.createElement('button'); b.id = 'ajAudioBtn'; b.type = 'button'; b.innerHTML = '<span style="font-size:18px">🎙</span><span>Ses kaydı</span>';
+      b.onclick = () => { const set = document.getElementById('ajSet'); if (set) set.classList.remove('open'); audioSheet(); };
+      box.appendChild(b);
+    }, 400); setTimeout(() => clearInterval(iv), 12000);
+  }
+  addAudioButton();
+
+  window.ajandaEditCover = async function (id) {
+    const lib = window.ajandaLib; if (!lib) return;
+    const key = id === 'default' ? MAPKEY : `d:${id}:${MAPKEY}`;
+    let map = null; try { map = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {}
+    if (!map || !map.cover) { alert('Bu defterde ayrı bir kapak sayfası yok.'); return; }
+    const c = map.cover, ci = CCOLORS.findIndex(x => x[0] === c.c1 && x[1] === c.c2);
+    const r = await window.ajandaWizard({ coverOnly: true, cstyle: c.style || 'solid', c1: c.c1, c2: c.c2, ci: Math.max(0, ci), spiral: c.spiral !== false, img: c.img || null, title: c.title || (lib.lib.docs.find(d => d.id === id) || {}).title || '', sub: c.sub || '', showTitle: !!c.title });
+    if (!r) return;
+    map.cover = { style: r.cstyle, c1: r.c1, c2: r.c2, spiral: r.spiral, img: r.img, title: r.showTitle ? r.title : '', sub: r.sub };
+    localStorage.setItem(key, JSON.stringify(map));
+    // kütüphane önizlemesi
+    try {
+      const cv = document.createElement('canvas'); cv.width = 320; cv.height = Math.round(320 * 595 / 420); const x = cv.getContext('2d'); x.scale(320 / 420, 320 / 420);
+      await drawCover(x, 420, 595, map.cover);
+      const b = await new Promise(res => cv.toBlob(res, 'image/jpeg', .85)); if (b && lib.putThumb) await lib.putThumb(id, b);
+      const d = lib.lib.docs.find(d => d.id === id); if (d) { d.color = r.c1; d.coverMode = 'preview'; lib.touch(id); }
+    } catch (_) {}
+    if (id === lib.docId) { await new Promise(r2 => setTimeout(r2, 600)); localStorage.setItem('ajanda-skip-lib', '1'); location.reload(); }
+    else if (lib.refresh) lib.refresh();
   };
   window.ajandaPapers = { PAPERS, PCOLORS, drawPaper, drawCover };
 })();

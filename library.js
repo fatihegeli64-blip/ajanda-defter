@@ -4,7 +4,7 @@
    NOT: Bu dosya app.js'den ÖNCE yüklenmelidir (depolama anahtarlarını belge başına ayırır). */
 (() => {
   'use strict';
-  const NS_KEYS = ['ajanda-ink-v1', 'ajanda-studio-objects-v1', 'ajanda-bookmarks-v1', 'ajanda-pagemap-v1'];
+  const NS_KEYS = ['ajanda-ink-v1', 'ajanda-studio-objects-v1', 'ajanda-bookmarks-v1', 'ajanda-pagemap-v1', 'ajanda-audio-v1'];
   const LIBKEY = 'ajanda-library-v1', ACTIVE = 'ajanda-active-doc';
   const nget = Storage.prototype.getItem, nset = Storage.prototype.setItem, nrem = Storage.prototype.removeItem;
   let DOC = 'default';
@@ -237,7 +237,9 @@
   const api = {
     docId: DOC, getPdf, putPdf,
     touch(id) { const d = docById(id); if (!d) return; d.modified = Date.now(); saveLib(); scheduleSync(); },
-    get lib() { return lib; }
+    get lib() { return lib; },
+    async putThumb(id, b) { await dbPut('thumbs', id, b); const old = thumbUrls.get(id); if (old) URL.revokeObjectURL(old); thumbUrls.delete(id); },
+    refresh() { try { renderAll(); } catch (_) {} }
   };
   window.ajandaLib = api;
 
@@ -489,6 +491,7 @@
   const docMenu = (btn, id) => { const d = docById(id); showMenu(btn, [
     { label: '▶ Aç', fn: () => openDoc(id) }, { label: '✎ Yeniden adlandır', fn: () => renameDoc(id) }, { label: '📁 Klasöre taşı', fn: () => moveDoc(id) },
     { label: d.fav ? '☆ Favoriden çıkar' : '★ Favori yap', fn: () => { d.fav = !d.fav; saveLib(); renderAll(); } },
+    ...(raw.get(docKey(id, 'ajanda-pagemap-v1')) && String(raw.get(docKey(id, 'ajanda-pagemap-v1'))).includes('"cover":{') ? [{ label: '✨ Kapağı düzenle', fn: () => window.ajandaEditCover && window.ajandaEditCover(id) }] : []),
     { label: '🎨 Kapak rengi', fn: () => pickColor(id) }, { label: (d.coverMode === 'color' ? '🖼 Kapakta sayfa önizlemesi' : '🎨 Kapakta renk göster'), fn: () => { d.coverMode = d.coverMode === 'color' ? 'preview' : 'color'; saveLib(); renderAll(); } },
     '-', { label: '⧉ Kopyala', fn: () => dupDoc(id) }, { label: '⬆ Dışa aktar (.ajanda)', fn: () => exportOne(id) }, { label: '⬆ Yalnızca PDF', fn: () => exportPdfOnly(id) },
     '-', { label: '🗑 Sil', fn: () => deleteDoc(id) }]); };
