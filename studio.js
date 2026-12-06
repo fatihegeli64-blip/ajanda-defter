@@ -45,10 +45,10 @@
     } finally { URL.revokeObjectURL(url); }
   }
   const blobAspect=async blob=>{ const u=URL.createObjectURL(blob); try{ const im=new Image(); im.src=u; await im.decode(); return im.naturalWidth/Math.max(1,im.naturalHeight); } finally { URL.revokeObjectURL(u); } };
-  async function addImageBlob(blob){
+  async function addImageBlob(blob,opts){
     const i=pages.findIndex(p=>!p.hidden); if(i<0)return;
     const id=await imgPut(blob), asp=await blobAspect(blob), r=pages[i].getBoundingClientRect();
-    let w=.42, h=w*r.width/(asp*r.height);
+    let w=(opts&&opts.w)||.42, h=w*r.width/(asp*r.height);
     if(h>.5){ h=.5; w=h*asp*r.height/r.width; }
     addItem(i,{type:'image',imgId:id,x:Math.max(0,.5-w/2),y:Math.max(0,.35-h/2),w,h,rotation:0});
   }
@@ -207,6 +207,7 @@
       }
     });
   }
+  window.studioAddEmoji=emoji=>addEmoji(emoji);
   function addEmoji(emoji){ const i=pages.findIndex(p=>!p.hidden); if(i<0)return; addItem(i,{type:'text',text:emoji,x:.42,y:.35,w:.16,h:.13,fontSize:54,color:'#483641'}); }
   $('stickerUploadBtn')?.addEventListener('click',()=>$('stickerFileInput').click());
   async function editImageAsSticker(item,i){

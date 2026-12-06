@@ -320,12 +320,21 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     gl.uniform1f(ls.uW, geo.W);
     gl.frontFace(S.next ? gl.CW : gl.CCW);
     gl.disable(gl.CULL_FACE);
-    const pass = [[0.55, 0.09], [0.22, 0.11]];       // [kayma çarpanı, alfa]
+    const pass = [[0.95, 0.045], [0.55, 0.06], [0.22, 0.09]];       // [kayma çarpanı, alfa]
+    // Gölge yalnızca sayfaların üstüne düşsün (kapağa / arka plana taşmasın)
+    const Lq = geo.Lr, Rq = geo.Rr, rt = S.ratio || 1;
+    let scissor = false;
+    try {
+      const x0 = Math.min(Lq.left, Rq.left), x1 = Math.max(Lq.left + Lq.width, Rq.left + Rq.width), y0 = Rq.top, h0 = Rq.height;
+      const sx = Math.round((x0 - A.left) * rt), sw = Math.round((x1 - x0) * rt), sh = Math.round(h0 * rt), sy = Math.round(cvs.height - (y0 - A.top) * rt - sh);
+      if (sw > 0 && sh > 0) { gl.enable(gl.SCISSOR_TEST); gl.scissor(sx, sy, sw, sh); scissor = true; }
+    } catch (_) {}
     for (const [shift, alpha] of pass) {
       gl.uniform2f(ls.uShift, shift * 0.55, shift * 0.40);
       gl.uniform1f(ls.uAlpha, alpha);
       gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
     }
+    if (scissor) gl.disable(gl.SCISSOR_TEST);
     gl.disableVertexAttribArray(ls.aH);
 
     // 2) Yaprağın kendisi
@@ -370,6 +379,15 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 8);
     ctx.fill();
     ctx.restore();
+    try {
+      if (document.body.classList.contains('pg-details')) {
+        const bkEl = document.querySelector('.book'), cs = bkEl && bkEl.style;
+        const tl = parseInt(cs && cs.getPropertyValue('--tl')) || 2, tr = parseInt(cs && cs.getPropertyValue('--tr')) || 2;
+        const layer = (r, dir, k) => { for (let i = k; i >= 1; i--) { ctx.fillStyle = i % 2 ? '#f6f2e9' : '#d9d1c1'; ctx.fillRect(r.left + dir * i, r.top + i, r.width, r.height); } };
+        if (S.underLImg) layer(Lr, -1, tl);
+        if (S.underRImg) layer(Rr, 1, tr);
+      }
+    } catch (_) {}
     if (S.underLImg) ctx.drawImage(S.underLImg, Lr.left, Lr.top, Lr.width, Lr.height);
     if (S.underRImg) ctx.drawImage(S.underRImg, Rr.left, Rr.top, Rr.width, Rr.height);
     const g = Math.max(14, W * 0.05);

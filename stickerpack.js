@@ -1,0 +1,196 @@
+/* Ajanda Studio — stickerpack.js: gelişmiş sticker seçici (emoji, bant, etiket, simge, planlayıcı parçaları). */
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const PAL = ['#f6b8c4', '#fbe3b8', '#fff3a8', '#d8ecd2', '#cfe3f3', '#e3d6f0', '#f4c9a8', '#c9e8e0'];
+  const STR = ['#e0457b', '#f0a030', '#e8c230', '#4fa57a', '#4e8bc1', '#7a4bb0', '#ef6a2d', '#2aa198'];
+  const SANS = "font-family=\"system-ui,-apple-system,'Segoe UI',Arial,sans-serif\" font-weight=\"700\"";
+  const SERIF = "font-family=\"Georgia,'Times New Roman',serif\" font-weight=\"700\"";
+  const SVG = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+  const uid = () => 'p' + Math.random().toString(36).slice(2, 7);
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+  /* ---- Bantlar ---- */
+  function tape(c, pat) {
+    const id = uid(); let defs = '', fill = c;
+    if (pat === 'stripe') { defs = `<pattern id="${id}" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="16" height="16" fill="${c}"/><rect width="8" height="16" fill="#fff" opacity=".55"/></pattern>`; fill = `url(#${id})`; }
+    else if (pat === 'dots') { defs = `<pattern id="${id}" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="${c}"/><circle cx="9" cy="9" r="3.2" fill="#fff" opacity=".75"/></pattern>`; fill = `url(#${id})`; }
+    else if (pat === 'grid') { defs = `<pattern id="${id}" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="${c}"/><path d="M0 0H14M0 0V14" stroke="#fff" stroke-width="1.6" opacity=".7"/></pattern>`; fill = `url(#${id})`; }
+    let d = 'M7 0H233'; for (let y = 0, i = 0; y < 56; y += 8, i++) d += ` L${i % 2 ? 233 : 240} ${y + 8}`; d += ' H7'; for (let y = 56, i = 0; y > 0; y -= 8, i++) d += ` L${i % 2 ? 7 : 0} ${y - 8}`; d += 'Z';
+    return SVG(240, 56, `<defs>${defs}</defs><path d="${d}" fill="${fill}" opacity=".92"/><path d="${d}" fill="none" stroke="rgba(0,0,0,.08)" stroke-width="1"/>`);
+  }
+  /* ---- Etiketler ---- */
+  const tw = t => Math.max(90, 46 + t.length * 15);
+  function pill(t, c, txt) { const w = tw(t); return SVG(w, 52, `<rect x="2" y="2" width="${w - 4}" height="48" rx="24" fill="${c}"/><text x="${w / 2}" y="34" text-anchor="middle" font-size="24" ${SANS} fill="${txt || '#fff'}">${esc(t)}</text>`); }
+  function ribbon(t, c) { const w = tw(t) + 30; return SVG(w, 60, `<path d="M0 8H${w}L${w - 16} 30 ${w} 52H0L16 30Z" fill="${c}"/><path d="M14 52v6l10-5zM${w - 14} 52v6l-10-5z" fill="rgba(0,0,0,.25)"/><text x="${w / 2}" y="39" text-anchor="middle" font-size="24" ${SERIF} fill="#fff">${esc(t)}</text>`); }
+  function tag(t, c) { const w = tw(t) + 20; return SVG(w, 56, `<path d="M4 6H${w - 22}L${w - 3} 28 ${w - 22} 50H4Z" fill="${c}"/><circle cx="${w - 26}" cy="28" r="5" fill="#fff" opacity=".9"/><text x="16" y="36" font-size="24" ${SANS} fill="#fff">${esc(t)}</text>`); }
+  function box(t, c, tc) { const w = tw(t) + 20; return SVG(w, 64, `<rect x="3" y="3" width="${w - 6}" height="58" rx="10" fill="${c}" opacity=".5"/><rect x="3" y="3" width="${w - 6}" height="58" rx="10" fill="none" stroke="${tc}" stroke-width="3" stroke-dasharray="9 7"/><text x="${w / 2}" y="41" text-anchor="middle" font-size="24" ${SERIF} fill="${tc}">${esc(t)}</text>`); }
+  function bubble(t, c) { const w = tw(t) + 10; return SVG(w, 76, `<path d="M20 4H${w - 20}a16 16 0 0 1 16 16v22a16 16 0 0 1-16 16H44L24 72V58H20A16 16 0 0 1 4 42V20A16 16 0 0 1 20 4Z" fill="${c}"/><text x="${w / 2}" y="40" text-anchor="middle" font-size="24" ${SANS} fill="#fff">${esc(t)}</text>`); }
+  function ticket(t, c) { const w = tw(t) + 30; return SVG(w, 64, `<path d="M6 4H${w - 6}V22a10 10 0 0 0 0 20V60H6V42a10 10 0 0 0 0-20Z" fill="${c}"/><path d="M${w - 52} 8V56" stroke="#fff" stroke-width="3" stroke-dasharray="4 6" opacity=".8"/><text x="${(w - 52) / 2 + 6}" y="40" text-anchor="middle" font-size="22" ${SANS} fill="#fff">${esc(t)}</text>`); }
+  const badge = (t, c) => SVG(70, 70, `<circle cx="35" cy="35" r="32" fill="${c}"/><circle cx="35" cy="35" r="26" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 4" opacity=".8"/><text x="35" y="43" text-anchor="middle" font-size="${t.length > 2 ? 19 : 24}" ${SANS} fill="#fff">${esc(t)}</text>`);
+  const sticky = (c, lines) => SVG(150, 150, `<path d="M8 8H142V112L112 142H8Z" fill="${c}"/><path d="M112 142V112H142Z" fill="rgba(0,0,0,.12)"/><path d="M8 8H142V20H8Z" fill="rgba(0,0,0,.06)"/>${lines ? [44, 66, 88].map(y => `<path d="M24 ${y}H126" stroke="rgba(0,0,0,.18)" stroke-width="2"/>`).join('') : ''}`);
+  const polaroid = () => SVG(150, 176, `<rect x="6" y="6" width="138" height="164" rx="3" fill="#fff" stroke="rgba(0,0,0,.12)"/><rect x="18" y="18" width="114" height="112" fill="#eceef5"/><path d="M18 118l32-34 24 24 20-18 38 36v4H18Z" fill="#c9cfe4"/><circle cx="104" cy="46" r="10" fill="#fff"/>`);
+  /* ---- Simgeler (100x100) ---- */
+  const I = (b) => SVG(100, 100, b);
+  const sk = (f, s) => `fill="${f}" stroke="${s}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"`;
+  const ICONS = {
+    'Yıldız': I(`<path d="M50 8l12 27 29 3-22 20 7 29-26-15-26 15 7-29L9 38l29-3z" ${sk('#ffd24a', '#d99a00')}/>`),
+    'Kalp': I(`<path d="M50 88C20 66 8 48 8 32a22 22 0 0 1 42-9 22 22 0 0 1 42 9c0 16-12 34-42 56z" ${sk('#ff6f91', '#d6336c')}/><path d="M22 30a12 12 0 0 1 12-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/>`),
+    'Onay': I(`<circle cx="50" cy="50" r="42" ${sk('#4fa57a', '#2f7d57')}/><path d="M28 52l16 16 28-34" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`),
+    'Ünlem': I(`<path d="M50 8L94 86H6Z" ${sk('#ffcf44', '#d99a00')}/><path d="M50 36v26" stroke="#5a3b00" stroke-width="8" stroke-linecap="round"/><circle cx="50" cy="73" r="5" fill="#5a3b00"/>`),
+    'Bayrak': I(`<path d="M22 90V10" stroke="#6b5d51" stroke-width="6" stroke-linecap="round"/><path d="M24 14H80L66 36 80 58H24Z" ${sk('#e0457b', '#a82a58')}/>`),
+    'Çan': I(`<path d="M50 10c-18 0-26 14-26 32v16L14 72h72L76 58V42c0-18-8-32-26-32z" ${sk('#ffd24a', '#d99a00')}/><path d="M42 80a8 8 0 0 0 16 0" ${sk('#d99a00', '#a67400')}/>`),
+    'Saat': I(`<circle cx="50" cy="50" r="40" ${sk('#fff', '#4e8bc1')}/><path d="M50 26v26l18 10" fill="none" stroke="#4e8bc1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`),
+    'Konum': I(`<path d="M50 94C28 66 18 52 18 38a32 32 0 0 1 64 0c0 14-10 28-32 56z" ${sk('#ef6a2d', '#b04510')}/><circle cx="50" cy="38" r="12" fill="#fff"/>`),
+    'Ayraç': I(`<path d="M24 8h52v84L50 72 24 92Z" ${sk('#7a4bb0', '#51307a')}/>`),
+    'Ampul': I(`<path d="M50 8a28 28 0 0 0-14 52v10h28V60A28 28 0 0 0 50 8z" ${sk('#ffe680', '#d99a00')}/><path d="M38 80h24M42 90h16" stroke="#6b5d51" stroke-width="6" stroke-linecap="round"/>`),
+    'Güneş': I(`<circle cx="50" cy="50" r="20" ${sk('#ffd24a', '#d99a00')}/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M50 10v10" stroke="#f0a030" stroke-width="6" stroke-linecap="round" transform="rotate(${a} 50 50)"/>`).join('')}`),
+    'Bulut': I(`<path d="M28 76a18 18 0 0 1-2-36 24 24 0 0 1 46-4 18 18 0 0 1 2 40z" ${sk('#e8f1fb', '#7aa5d0')}/>`),
+    'Yağmur': I(`<path d="M28 58a18 18 0 0 1-2-36 24 24 0 0 1 46-4 18 18 0 0 1 2 40z" ${sk('#e8f1fb', '#7aa5d0')}/><path d="M32 70l-6 14M52 70l-6 14M72 70l-6 14" stroke="#4e8bc1" stroke-width="6" stroke-linecap="round"/>`),
+    'Ay': I(`<path d="M68 12A40 40 0 1 0 90 66 34 34 0 0 1 68 12z" ${sk('#ffe680', '#d99a00')}/>`),
+    'Damla': I(`<path d="M50 8C34 32 22 46 22 62a28 28 0 0 0 56 0C78 46 66 32 50 8z" ${sk('#6fb6ee', '#2e7fc0')}/><path d="M36 62a14 14 0 0 0 10 14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/>`),
+    'Kahve': I(`<path d="M14 36h56v30a24 24 0 0 1-24 24h-8A24 24 0 0 1 14 66z" ${sk('#fff', '#8a5a3c')}/><path d="M70 44h8a10 10 0 0 1 0 22h-8" fill="none" stroke="#8a5a3c" stroke-width="5"/><path d="M30 14c-6 6 6 10 0 18M46 14c-6 6 6 10 0 18" fill="none" stroke="#b89a85" stroke-width="4" stroke-linecap="round"/>`),
+    'Yaprak': I(`<path d="M12 88C8 40 40 12 90 10c2 50-26 80-72 78z" ${sk('#6cc070', '#2f7d57')}/><path d="M12 88C34 62 52 44 78 24" fill="none" stroke="#2f7d57" stroke-width="4" stroke-linecap="round"/>`),
+    'Hediye': I(`<rect x="12" y="38" width="76" height="52" rx="4" ${sk('#ff6f91', '#d6336c')}/><rect x="8" y="26" width="84" height="16" rx="4" ${sk('#ffa3ba', '#d6336c')}/><path d="M50 26v64" stroke="#ffd24a" stroke-width="10"/><path d="M50 26C36 10 22 14 30 24c6 6 20 2 20 2zM50 26c14-16 28-12 20-2-6 6-20 2-20 2z" ${sk('#ffd24a', '#d99a00')}/>`),
+    'Kitap': I(`<path d="M10 20c14-6 28-6 40 4 12-10 26-10 40-4v62c-14-6-28-6-40 4-12-10-26-10-40-4z" ${sk('#cfe3f3', '#4e8bc1')}/><path d="M50 24v62" stroke="#4e8bc1" stroke-width="4"/>`),
+    'Kalem': I(`<path d="M18 82l6-22L66 18a10 10 0 0 1 14 0l2 2a10 10 0 0 1 0 14L40 76z" ${sk('#ffd24a', '#d99a00')}/><path d="M18 82l6-22 16 16z" ${sk('#f3d9ae', '#a67400')}/>`),
+    'Telefon': I(`<rect x="26" y="8" width="48" height="84" rx="10" ${sk('#e3d6f0', '#7a4bb0')}/><circle cx="50" cy="80" r="4" fill="#7a4bb0"/>`),
+    'Araba': I(`<path d="M10 62l8-22a10 10 0 0 1 9-6h46a10 10 0 0 1 9 6l8 22v16H10z" ${sk('#ef6a2d', '#b04510')}/><circle cx="30" cy="80" r="10" ${sk('#444', '#222')}/><circle cx="70" cy="80" r="10" ${sk('#444', '#222')}/>`),
+    'Kupa': I(`<path d="M26 10h48v26a24 24 0 0 1-48 0z" ${sk('#ffd24a', '#d99a00')}/><path d="M26 18H10c0 16 6 24 18 26M74 18h16c0 16-6 24-18 26" fill="none" stroke="#d99a00" stroke-width="5"/><path d="M40 62h20v14H40zM28 76h44v12H28z" ${sk('#ffd24a', '#d99a00')}/>`)
+  };
+  /* ---- Ruh hali ---- */
+  const FACE = (mouth, brow) => I(`<circle cx="50" cy="50" r="42" ${sk('#ffd24a', '#d99a00')}/><circle cx="36" cy="42" r="5" fill="#5a3b00"/><circle cx="64" cy="42" r="5" fill="#5a3b00"/>${mouth}${brow || ''}`);
+  const MOODS = {
+    'Harika': FACE('<path d="M28 58q22 28 44 0" fill="#5a3b00" stroke="#5a3b00" stroke-width="3" stroke-linejoin="round"/>'),
+    'İyi': FACE('<path d="M30 62q20 14 40 0" fill="none" stroke="#5a3b00" stroke-width="5" stroke-linecap="round"/>'),
+    'Idare': FACE('<path d="M32 66h36" stroke="#5a3b00" stroke-width="5" stroke-linecap="round"/>'),
+    'Kötü': FACE('<path d="M30 72q20-14 40 0" fill="none" stroke="#5a3b00" stroke-width="5" stroke-linecap="round"/>', '<path d="M28 32l16 4M72 32l-16 4" stroke="#5a3b00" stroke-width="4" stroke-linecap="round"/>'),
+    'Yorgun': FACE('<path d="M34 68h32" stroke="#5a3b00" stroke-width="5" stroke-linecap="round"/>', '').replace(/<circle cx="36" cy="42" r="5" fill="#5a3b00"\/><circle cx="64" cy="42" r="5" fill="#5a3b00"\/>/, '<path d="M28 44h16M56 44h16" stroke="#5a3b00" stroke-width="5" stroke-linecap="round"/>')
+  };
+  /* ---- Planlayıcı parçaları ---- */
+  const DAYS = ['PZT', 'SAL', 'ÇAR', 'PER', 'CUM', 'CMT', 'PAZ'];
+  const habit = (n, c) => SVG(n * 50 + 6, 56, Array.from({ length: n }, (_, i) => `<circle cx="${28 + i * 50}" cy="28" r="20" fill="#fff" stroke="${c}" stroke-width="4"/>`).join(''));
+  const habitDays = c => SVG(7 * 50 + 6, 74, DAYS.map((d, i) => `<text x="${28 + i * 50}" y="14" text-anchor="middle" font-size="13" ${SANS} fill="${c}">${d}</text><circle cx="${28 + i * 50}" cy="46" r="20" fill="#fff" stroke="${c}" stroke-width="4"/>`).join(''));
+  const water = n => SVG(n * 44 + 6, 58, Array.from({ length: n }, (_, i) => `<path d="M${25 + i * 44} 6C${15 + i * 44} 22 ${8 + i * 44} 30 ${8 + i * 44} 38a17 17 0 0 0 34 0c0-8-7-16-17-32z" fill="#fff" stroke="#4e8bc1" stroke-width="3.5"/>`).join(''));
+  const bar = (c) => SVG(240, 40, `<rect x="3" y="8" width="234" height="24" rx="12" fill="#fff" stroke="${c}" stroke-width="3.5"/>${[1, 2, 3, 4].map(i => `<path d="M${3 + i * 47} 8v24" stroke="${c}" stroke-width="2" opacity=".5"/>`).join('')}`);
+  const checklist = c => SVG(200, 150, [0, 1, 2, 3].map(i => `<rect x="6" y="${8 + i * 36}" width="22" height="22" rx="5" fill="#fff" stroke="${c}" stroke-width="3.5"/><path d="M38 ${25 + i * 36}H194" stroke="${c}" stroke-width="2.5" opacity=".55"/>`).join(''));
+  const arrow = c => SVG(160, 70, `<path d="M8 50C40 6 100 6 140 40" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/><path d="M122 20l22 22-30 6" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`);
+  const underline = c => SVG(200, 30, `<path d="M6 18C40 6 70 26 104 14s60 6 90-4" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`);
+  const marker = c => SVG(220, 44, `<path d="M8 10C60 6 150 8 210 12L206 34C150 38 60 36 6 32Z" fill="${c}" opacity=".5"/>`);
+  const burst = (c, t) => SVG(120, 120, `<path d="${(() => { let d = ''; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = i % 2 ? 40 : 58; d += (i ? 'L' : 'M') + (60 + Math.cos(a) * r).toFixed(1) + ' ' + (60 + Math.sin(a) * r).toFixed(1); } return d + 'Z'; })()}" fill="${c}"/><text x="60" y="68" text-anchor="middle" font-size="22" ${SANS} fill="#fff">${esc(t)}</text>`);
+  const bracket = c => SVG(60, 150, `<path d="M44 8H20a8 8 0 0 0-8 8v118a8 8 0 0 0 8 8h24" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`);
+  const frame = c => SVG(200, 200, `<rect x="8" y="8" width="184" height="184" rx="14" fill="none" stroke="${c}" stroke-width="5"/><rect x="20" y="20" width="160" height="160" rx="8" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="6 6"/>`);
+  const doodleStar = c => SVG(90, 90, `<path d="M45 6l10 26 28 2-22 18 8 28-24-16-24 16 8-28L7 34l28-2z" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="1 8"/>`);
+
+  const EMOJI = {
+    'Yüzler': '😀😁😂🥹😊😍🥰😎🤩🤔😴🥳😇🙃😭😡🤗😬🫶👍👏🙌💪',
+    'Kalp & yıldız': '❤️🧡💛💚💙💜🖤🤍💖💝✨⭐🌟💫🔥💥🎉🎊🏆🥇🎯💎🔔',
+    'Doğa': '🌸🌷🌹🌻🌼🌿🍀🍃🌱🌵🌴🍂🍁🌈☀️🌙⭐☁️⛅🌧️❄️⚡🌊🦋🐝🐞',
+    'Yiyecek': '☕🍵🥐🍞🥞🍳🥗🍕🍔🍜🍣🍰🧁🍩🍪🍫🍎🍓🍌🍇🍉🥑🥕🍷',
+    'Aktivite': '📚📖✏️🖊️📝📌📍📎🗓️⏰💻📱🎧🎵🎬🎨🏃🚴🧘🏋️⚽🎮✈️🚗',
+    'Semboller': '✅❌⚠️❗❓💡🔒🔑📣💬💭➡️⬅️⬆️⬇️🔁➕➖💯🆕🔖🏷️💰📅'
+  };
+  const splitEmoji = s => (typeof Intl !== 'undefined' && Intl.Segmenter) ? [...new Intl.Segmenter('tr', { granularity: 'grapheme' }).segment(s)].map(x => x.segment) : [...s];
+
+  function build() {
+    const T = [], L = [], X = {};
+    // Bant
+    const tapes = []; ['solid', 'stripe', 'dots', 'grid'].forEach((p, pi) => PAL.slice(0, pi === 0 ? 8 : 6).forEach((c, ci) => tapes.push({ n: p + ci, svg: tape(pi === 0 ? PAL[ci] : STR[ci], p), w: .46 })));
+    X.bant = tapes;
+    const labels = [];
+    ['Önemli!', 'Yapılacaklar', 'Notlar', 'Alışveriş', 'Doğum günü', 'Toplantı', 'Ödev', 'Sınav'].forEach((t, i) => labels.push({ n: t, svg: pill(t, STR[i % 8]), w: .3 }));
+    ['Bugün', 'Hedefler', 'Fikirler', 'Hatırlat'].forEach((t, i) => labels.push({ n: t, svg: ribbon(t, STR[(i + 2) % 8]), w: .32 }));
+    ['Acil', 'Plan', 'Proje', 'Tatil'].forEach((t, i) => labels.push({ n: t, svg: tag(t, STR[(i + 4) % 8]), w: .26 }));
+    ['Not', 'Dikkat', 'İpucu', 'Soru'].forEach((t, i) => labels.push({ n: t, svg: box(t, PAL[i * 2 % 8], STR[i * 2 % 8]), w: .28 }));
+    ['Merhaba!', 'Harika', 'Teşekkürler'].forEach((t, i) => labels.push({ n: t, svg: bubble(t, STR[(i + 1) % 8]), w: .3 }));
+    ['Bilet', 'Etkinlik', 'Randevu'].forEach((t, i) => labels.push({ n: t, svg: ticket(t, STR[(i + 5) % 8]), w: .3 }));
+    DAYS.forEach((d, i) => labels.push({ n: d, svg: badge(d, STR[i % 8]), w: .13 }));
+    ['1', '2', '3', '4', '5', '!'].forEach((d, i) => labels.push({ n: d, svg: badge(d, STR[(i + 3) % 8]), w: .1 }));
+    X.etiket = labels;
+    X.simge = Object.entries(ICONS).map(([n, svg]) => ({ n, svg, w: .16 })).concat(Object.entries(MOODS).map(([n, svg]) => ({ n: 'Ruh: ' + n, svg, w: .15 })));
+    const plan = [];
+    STR.slice(0, 5).forEach(c => plan.push({ n: 'Alışkanlık 7', svg: habitDays(c), w: .5 }));
+    [5, 7].forEach((k, i) => plan.push({ n: 'Alışkanlık ' + k, svg: habit(k, STR[i + 3]), w: k === 5 ? .4 : .5 }));
+    [6, 8].forEach(k => plan.push({ n: 'Su ' + k, svg: water(k), w: k === 6 ? .38 : .46 }));
+    STR.slice(0, 3).forEach(c => plan.push({ n: 'İlerleme', svg: bar(c), w: .42 }));
+    STR.slice(0, 4).forEach(c => plan.push({ n: 'Kontrol listesi', svg: checklist(c), w: .38 }));
+    PAL.slice(0, 5).forEach(c => plan.push({ n: 'Not kâğıdı', svg: sticky(c, true), w: .3 }));
+    plan.push({ n: 'Fotoğraf çerçevesi', svg: polaroid(), w: .3 });
+    STR.slice(0, 4).forEach(c => plan.push({ n: 'Çerçeve', svg: frame(c), w: .34 }));
+    X.plan = plan;
+    const doodle = [];
+    STR.forEach(c => doodle.push({ n: 'Ok', svg: arrow(c), w: .24 }));
+    STR.slice(0, 6).forEach(c => doodle.push({ n: 'Alt çizgi', svg: underline(c), w: .3 }));
+    PAL.slice(0, 6).forEach(c => doodle.push({ n: 'Fosforlu', svg: marker(c), w: .36 }));
+    [['YENİ', STR[0]], ['%100', STR[3]], ['WOW', STR[1]], ['TOP', STR[5]]].forEach(([t, c]) => doodle.push({ n: t, svg: burst(c, t), w: .2 }));
+    STR.slice(0, 3).forEach(c => doodle.push({ n: 'Ayraç', svg: bracket(c), w: .08 }));
+    STR.slice(0, 4).forEach(c => doodle.push({ n: 'Yıldız çizimi', svg: doodleStar(c), w: .12 }));
+    X.karalama = doodle;
+    return X;
+  }
+
+  const css = `
+  #ajStk{position:fixed;inset:0;z-index:99700;display:none;background:rgba(10,12,30,.35)}
+  #ajStk.open{display:block}
+  #ajStk .sheet{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(560px,100%);height:min(78vh,640px);background:var(--panel);color:var(--ink);border-radius:20px 20px 0 0;box-shadow:var(--shadow);display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;animation:ajUp .2s ease}
+  @keyframes ajUp{from{transform:translate(-50%,30px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+  @media(min-width:900px){#ajStk .sheet{left:auto;right:16px;bottom:16px;transform:none;border-radius:20px;height:min(70vh,640px);animation:none}}
+  #ajStk .hd{display:flex;align-items:center;gap:8px;padding:12px 14px 4px}
+  #ajStk .hd h3{margin:0;flex:1;font:700 17px system-ui}
+  #ajStk .hd button{width:36px;height:36px;border-radius:50%;padding:0}
+  #ajStk .tabs{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;scrollbar-width:none}
+  #ajStk .tabs button{flex:0 0 auto;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px}
+  #ajStk .tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  #ajStk .body{flex:1;overflow:auto;padding:6px 14px 20px;-webkit-overflow-scrolling:touch}
+  #ajStk .body h4{margin:14px 0 6px;font:600 12px system-ui;letter-spacing:.7px;text-transform:uppercase;color:var(--muted)}
+  #ajStk .eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:4px}
+  #ajStk .eg button{height:50px;font-size:30px;padding:0;border:0;background:transparent;border-radius:12px;line-height:1}
+  #ajStk .eg button:active{background:var(--soft)}
+  #ajStk .sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--m,96px),1fr));gap:10px}
+  #ajStk .sg button{display:grid;place-items:center;padding:8px;min-height:70px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+  #ajStk .sg button:active{background:var(--soft);border-color:var(--accent)}
+  #ajStk .sg img{max-width:100%;max-height:64px;display:block;pointer-events:none}
+  #ajStk .mine{display:flex;flex-direction:column;gap:10px;padding-top:8px}
+  #ajStk .mine button{padding:14px;border-radius:14px;text-align:left;font-size:15px}
+  `;
+  function init() {
+    if (!window.studioAddEmoji || !window.studioImages) { setTimeout(init, 400); return; }
+    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    const X = build();
+    const w = document.createElement('div'); w.id = 'ajStk';
+    w.innerHTML = '<div class="sheet"><div class="hd"><h3>Sticker\'lar</h3><button type="button" id="ajStkX" aria-label="Kapat">✕</button></div><div class="tabs" id="ajStkTabs"></div><div class="body" id="ajStkBody"></div></div>';
+    document.body.appendChild(w);
+    const TABS = [['emoji', 'Emoji'], ['bant', 'Bant'], ['etiket', 'Etiket'], ['simge', 'Simge'], ['plan', 'Planlayıcı'], ['karalama', 'Çizim'], ['mine', 'Benimkiler']];
+    let cur = 'emoji'; const body = $('ajStkBody'), tabs = $('ajStkTabs');
+    const close = () => w.classList.remove('open');
+    const urlOf = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    async function addSvg(item) { close(); try { await window.studioImages.addImageBlob(new Blob([item.svg], { type: 'image/svg+xml' }), { w: item.w }); } catch (e) { console.warn(e); } }
+    function render() {
+      tabs.innerHTML = ''; TABS.forEach(([k, n]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.className = k === cur ? 'on' : ''; b.onclick = () => { cur = k; render(); body.scrollTop = 0; }; tabs.appendChild(b); });
+      body.innerHTML = '';
+      if (cur === 'emoji') {
+        for (const [g, s] of Object.entries(EMOJI)) { const h = document.createElement('h4'); h.textContent = g; const grid = document.createElement('div'); grid.className = 'eg'; splitEmoji(s).forEach(e => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.onclick = () => { close(); window.studioAddEmoji(e); }; grid.appendChild(b); }); body.append(h, grid); }
+      } else if (cur === 'mine') {
+        const d = document.createElement('div'); d.className = 'mine';
+        d.innerHTML = '<button type="button" id="ajMine1">📷 Fotoğraf ekle / fotoğraftan sticker yap</button><p style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.5">Galerinden bir fotoğraf seç; istersen arka planını silip sticker\'a çevirirsin. Eklediğin sticker\'ı sayfaya kilitleyebilir, büyütüp küçültebilirsin.</p>';
+        body.appendChild(d); $('ajMine1').onclick = () => { close(); $('stickerUploadBtn') && $('stickerUploadBtn').click(); };
+      } else {
+        const list = X[cur] || [], grid = document.createElement('div'); grid.className = 'sg';
+        grid.style.setProperty('--m', (cur === 'bant' || cur === 'plan' ? 130 : cur === 'simge' ? 76 : 100) + 'px');
+        list.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.title = it.n; b.setAttribute('aria-label', it.n); const im = document.createElement('img'); im.src = urlOf(it.svg); im.alt = it.n; im.loading = 'lazy'; b.appendChild(im); b.onclick = () => addSvg(it); grid.appendChild(b); });
+        body.appendChild(grid);
+      }
+    }
+    $('ajStkX').onclick = close; w.addEventListener('pointerdown', e => { if (e.target === w) close(); });
+    // araç çubuğu düğmesi: şekil düğmesinin yanında
+    const shapeBtn = $('shapeAddBtn');
+    if (shapeBtn && !$('ajStickerBtn')) {
+      const b = document.createElement('button'); b.className = 'tbtn'; b.id = 'ajStickerBtn'; b.type = 'button'; b.title = 'Sticker ekle'; b.setAttribute('aria-label', 'Sticker ekle');
+      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8l-6 6H6a2 2 0 0 1-2-2z"/><path d="M14 20v-4a2 2 0 0 1 2-2h4"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="14.5" cy="10" r="1" fill="currentColor"/><path d="M8.5 14c1 1.2 2.2 1.7 3.5 1.5"/></svg>';
+      b.onclick = () => { render(); w.classList.add('open'); };
+      shapeBtn.insertAdjacentElement('afterend', b);
+    }
+    window.ajandaStickers = { open: () => { render(); w.classList.add('open'); } };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
