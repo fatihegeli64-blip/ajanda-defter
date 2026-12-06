@@ -110,11 +110,23 @@
     refresh();
     status('Seçili sticker/nesne silindi.');
   }
-  function renderPage(i){ const layer=ensureLayer(i); layer.replaceChildren(); const n=pageNumber(i); getItems(n).forEach(item=>{ const el=document.createElement('div'); el.className='studio-object'; el.dataset.id=item.id; el.style.left=(item.x*100)+'%'; el.style.top=(item.y*100)+'%'; el.style.width=(item.w*100)+'%'; el.style.height=(item.h*100)+'%'; el.style.transform=`rotate(${item.rotation||0}deg)`; el.style.fontSize=(item.fontSize||36)+'px';
+  function renderPage(i){ const layer=ensureLayer(i); layer.replaceChildren(); const n=pageNumber(i); getItems(n).forEach(item=>{ const el=document.createElement('div'); el.className='studio-object'+(item.locked?' locked':''); el.dataset.id=item.id; el.style.left=(item.x*100)+'%'; el.style.top=(item.y*100)+'%'; el.style.width=(item.w*100)+'%'; el.style.height=(item.h*100)+'%'; el.style.transform=`rotate(${item.rotation||0}deg)`; el.style.fontSize=(item.fontSize||36)+'px';
       if(item.type==='image'){ const img=document.createElement('img'); img.alt='Sticker'; img.decoding='async'; const u=itemSrc(item); if(u) img.src=u; else if(item.imgId) ensureUrl(item.imgId).then(url=>{ if(url) img.src=url; }); el.appendChild(img); }
       else if(item.type==='shape'){ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 100 100'); svg.setAttribute('width','100%'); svg.setAttribute('height','100%'); const isPath=!!SHAPE_PATHS[item.shape]; const shape=document.createElementNS('http://www.w3.org/2000/svg',isPath?'path':(item.shape==='circle'?'circle':'rect')); if(isPath){shape.setAttribute('d',SHAPE_PATHS[item.shape]);shape.setAttribute('stroke-linejoin','round');} else if(item.shape==='circle'){shape.setAttribute('cx','50');shape.setAttribute('cy','50');shape.setAttribute('r','43');} else {shape.setAttribute('x','7');shape.setAttribute('y','7');shape.setAttribute('width','86');shape.setAttribute('height','86');shape.setAttribute('rx','7');} shape.setAttribute('fill',item.fill||'#f3d8df'); shape.setAttribute('stroke',item.stroke||'#a66e87'); shape.setAttribute('stroke-width','4'); svg.appendChild(shape); el.appendChild(svg); }
       else { const t=document.createElement('div'); t.className='sticker-text'; t.textContent=item.text||''; t.style.color=item.color||'#483641'; t.style.fontSize='100%'; el.appendChild(t); }
       const handle=document.createElement('span'); handle.className='resize-handle'; el.appendChild(handle);
+      const lk=document.createElement('button'); lk.type='button'; lk.className='lock-handle';
+      lk.textContent=item.locked?'🔓':'🔒'; lk.title=item.locked?'Kilidi aç':'Sayfaya kilitle'; lk.setAttribute('aria-label',lk.title);
+      lk.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();});
+      lk.addEventListener('click',e=>{
+        e.stopPropagation();
+        const next=!item.locked;
+        pushHist({t:'mod',n:pageNumber(i),id:item.id,before:{locked:!!item.locked},after:{locked:next}});
+        item.locked=next; persist(); renderPage(i);
+        if(next&&!book.classList.contains('edit-locked')) deselect(); else selectById(item.id);
+        status(next?'Sayfaya kilitlendi':'Kilit açıldı');
+      });
+      el.appendChild(lk);
       if(item.type==='image'&&window.ajandaStickerMaker){
         const cut=document.createElement('button'); cut.type='button'; cut.className='cut-handle'; cut.textContent='✂'; cut.title='Sticker yap (arka planı sil)'; cut.setAttribute('aria-label','Sticker yap');
         cut.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();});

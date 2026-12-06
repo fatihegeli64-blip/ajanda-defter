@@ -26,10 +26,12 @@ let sharpKey = [null, null];
 let hdCanvas=null,hdState=null;
 window.ajandaHDDrop=()=>dropHD();
 window.ajandaHDRefresh=(d)=>{if(hdState||zoom>1.01)scheduleTileRender(d||300);};
-window.ajandaHDChange=()=>{if(hdState){dropHD();scheduleTileRender(450);}};
+window.ajandaHDChange=()=>{if(hdState){book.classList.add("hd-stale");scheduleTileRender(450);}};
 function dropHD(){
+  const wasLive=book.classList.contains("hd-live");
+  if(wasLive){book.classList.remove("hd-live");if(!active)redrawInk();}
   if(!hdState)return;
-  hdState=null;book.classList.remove("hd-on");
+  hdState=null;book.classList.remove("hd-on","hd-stale");
   if(hdCanvas)hdCanvas.style.visibility="hidden";
 }
 let saveTimer = null;
@@ -365,7 +367,9 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if(version!==renderVersion||z!==zoom||px0!==panX||py0!==panY)return;
   hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.getContext("2d").drawImage(st,0,0);
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
-  hdState={z,x:px0,y:py0};window.__tileErr="";window.__tileInfo=st.width+"x"+st.height+" r"+ratio;
+  hdState={z,x:px0,y:py0};book.classList.remove("hd-stale");
+  if(book.classList.contains("hd-live")){book.classList.remove("hd-live");redrawInk();}
+  window.__tileErr="";window.__tileInfo=st.width+"x"+st.height+" r"+ratio;
 }
 
 function redrawInk(){if(active)return;for(let i=0;i<2;i++)if(!pages[i].hidden)drawInk(i,current+i);}
@@ -585,7 +589,12 @@ inkC.forEach((canvas,index)=>{
     if(!pdf||turning||pages[index].hidden)return;
     canvas.setPointerCapture(e.pointerId);
     const number=current+index;
-    dropHD();
+    if(tool==="eraser")dropHD();
+    else if(hdState){
+      // Keskin katman açıkken yazı yazılırsa katman kalkmaz (görüntü bozulmaz): yalnızca canlı çizgi üstte çizilir.
+      book.classList.add("hd-live");
+      for(let k=0;k<2;k++){const c=inkC[k];c.getContext("2d").clearRect(0,0,c.width,c.height);}
+    }
     active={
       erase:tool==="eraser",
       color:$("penColor").value,
@@ -620,7 +629,7 @@ inkC.forEach((canvas,index)=>{
     const done=active,doneNumber=activePage.number;active=null;activePage=null;
     // Yarı saydam kesik/fırça uçlarında üst üste binen parçalar koyulaşmasın diye çizgi bir kez yeniden çizilir.
     if(done.tip==="chisel"||done.tip==="brush")redrawHistoryPage(doneNumber);
-    if(zoom>TILE_FROM_ZOOM)scheduleTileRender(350);
+    if(zoom>TILE_FROM_ZOOM)scheduleTileRender(650);
   }
   canvas.addEventListener("pointerup",endPen);
   canvas.addEventListener("pointercancel",endPen);

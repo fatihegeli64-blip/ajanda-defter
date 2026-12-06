@@ -58,6 +58,11 @@
 .aj-sm .sl span{min-width:62px}
 .aj-sm .sl input[type=range]{flex:1;accent-color:#8a6a55}
 .aj-sm .hint{font-size:12px;color:#8a7766;min-height:16px}
+.studio-object.locked{pointer-events:none!important}
+.book.edit-locked .studio-object.locked{pointer-events:auto!important;outline:1.5px dotted #a66e87;outline-offset:2px}
+.studio-object .lock-handle{position:absolute;left:0;bottom:0;width:30px;height:30px;padding:0;border-radius:50%;background:#fffdf9;border:2px solid #a66e87;font-size:14px;line-height:1;display:none;transform:translate(-50%,50%) scale(var(--aj-inv,1))}
+.studio-object.selected .lock-handle{display:block}
+.bottombar .aj-mini.lockon{background:#8a6a55;border-color:#8a6a55;color:#fff}
 /* kalem uçları */
 .pop-tips{display:flex;gap:6px;flex:1;justify-content:flex-end}
 .pop-tips button{width:38px;height:34px;border:1px solid #e3dacd;border-radius:9px;background:#fffdf9;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
@@ -512,6 +517,13 @@
     gridBtn = el('button', 'aj-mini', '▦'); gridBtn.type = 'button'; gridBtn.title = 'Sayfalar'; gridBtn.setAttribute('aria-label', 'Sayfalar');
     starBtn = el('button', 'aj-mini', '☆'); starBtn.type = 'button'; starBtn.setAttribute('aria-label', 'Yer imi');
     label.insertAdjacentElement('afterend', starBtn); bottom.insertBefore(gridBtn, $('prevBtn'));
+    const lockBtn = el('button', 'aj-mini', '🔒'); lockBtn.type = 'button'; lockBtn.title = 'Kilitli nesneleri düzenle';
+    lockBtn.setAttribute('aria-label', 'Kilitli nesneleri düzenle');
+    starBtn.insertAdjacentElement('afterend', lockBtn);
+    lockBtn.addEventListener('click', () => {
+      const on = book.classList.toggle('edit-locked'); lockBtn.classList.toggle('lockon', on); lockBtn.textContent = on ? '🔓' : '🔒';
+      if (window.ajandaHDChange) window.ajandaHDChange();
+    });
     starBtn.addEventListener('click', () => {
       const nums = spreadNumbers(), on = nums.some(n => marks.has(n));
       nums.forEach(n => on ? marks.delete(n) : marks.add(n)); saveMarks(); syncStar();
