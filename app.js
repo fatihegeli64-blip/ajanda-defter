@@ -16,6 +16,7 @@ const TILE_QUALITY = 0.86;
 let pdf = null, current = 1, strokes = {}, undo = [];
 let tool = "pen", active = null, activePage = null, turning = false;
 let zoom = 1, panX = 0, panY = 0, baseRect = null;
+let basePageRects = [];
 let pointers = new Map(), gesture = null;
 let renderVersion = 0, renderTimer = null, tileTasks = [];
 let saveTimer = null;
@@ -41,6 +42,7 @@ function captureBaseRect() {
   const old = book.style.transform;
   book.style.transform = "none";
   baseRect = book.getBoundingClientRect();
+  basePageRects = pages.map(page => page.getBoundingClientRect());
   book.style.transform = old;
 }
 function cancelTiles() {
@@ -73,8 +75,18 @@ function screenToBook(x,y) {
 }
 
 function inkPoint(e,index) {
-  const r = pages[index].getBoundingClientRect();
-  return { x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)), y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)) };
+  // Kalem koordinatlarını zoom uygulanmamış sayfa düzlemine geri dönüştür.
+  // Böylece zoom/pan sonrasında yazı PDF üzerindeki aynı noktada kalır.
+  if (!baseRect || !basePageRects[index]?.width) captureBaseRect();
+  const r = basePageRects[index];
+  const left = baseRect.left + panX + (r.left - baseRect.left) * zoom;
+  const top = baseRect.top + panY + (r.top - baseRect.top) * zoom;
+  const width = r.width * zoom;
+  const height = r.height * zoom;
+  return {
+    x: Math.max(0, Math.min(1, (e.clientX - left) / width)),
+    y: Math.max(0, Math.min(1, (e.clientY - top) / height))
+  };
 }
 function inkCanvasSetup(index) {
   const c = inkC[index], s = pageSize(index), ratio = dpr();
@@ -266,7 +278,7 @@ async function animatePageTurn(direction) {
       {transform:"rotateY(0deg) translateZ(0px)",boxShadow:"0 2px 5px rgba(50,25,40,.08)"},
       {transform:`rotateY(${sign*65}deg) translateZ(18px)`,boxShadow:"0 10px 24px rgba(50,25,40,.18)",offset:.55},
       {transform:`rotateY(${sign*180}deg) translateZ(0px)`,boxShadow:"0 1px 3px rgba(50,25,40,.05)"}
-    ],{duration:720,easing:"cubic-bezier(.35,.02,.22,1)",fill:"forwards"});
+    ],{duration:560,easing:"cubic-bezier(.35,.02,.22,1)",fill:"forwards"});
     await anim.finished;
     current=destination; resetZoom(); await spread();
   } catch(e) {
