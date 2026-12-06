@@ -23,6 +23,12 @@ let pinchSession = false;
 let renderVersion = 0, renderTimer = null, tileTasks = [];
 let sharpTasks = [null, null];
 let sharpKey = [null, null];
+let hdCanvas=null,hdState=null;
+function dropHD(){
+  if(!hdState)return;
+  hdState=null;book.classList.remove("hd-on");
+  if(hdCanvas)hdCanvas.style.visibility="hidden";
+}
 let saveTimer = null;
 let appliedZoom = 1, appliedPanX = 0, appliedPanY = 0;
 let pageFit = [{}, {}];
@@ -73,6 +79,7 @@ function liveBase() {
 }
 
 function captureBaseRect() {
+  dropHD();
   const r = liveBase();
   if (r.width > 0 && r.height > 0) baseRect = r;
 }
@@ -89,6 +96,7 @@ function cancelTiles() {
 }
 
 function resetZoom() {
+  dropHD();
   cancelAnimationFrame(settleRaf);
   settleRaf = 0;
   clearTimeout(renderTimer);
@@ -135,6 +143,7 @@ function writeTransform() {
   // sayfayı yeni ölçekte yeniden çizsin (aksi halde özellikle Safari yakınlaşmış görüntüyü bulanık büyütür).
   book.style.willChange=(pointers.size>0||settleRaf)?"transform":"auto";
   book.style.transform=`translate(${panX}px,${panY}px) scale(${zoom})`;
+  if(hdState&&(hdState.z!==zoom||hdState.x!==panX||hdState.y!==panY))dropHD();
   appliedZoom=zoom; appliedPanX=panX; appliedPanY=panY;
   book.classList.toggle("is-zoomed",zoom>1.01);
 }
@@ -218,6 +227,7 @@ function drawLiveSegment(index,from,to,stroke) {
 }
 
 async function renderBase(number,index) {
+  dropHD();
   const canvas=pdfC[index];sharpKey[index]=null;
   if(number<1||number>pdf.numPages){
     canvas.width=canvas.height=1;canvas.getContext("2d").clearRect(0,0,1,1);return;
@@ -255,46 +265,37 @@ function tileLayer(index) {
 }
 
 async function renderVisibleTiles(index,pageNumber,version) {
-  // Tek, ekran boyutunda keskin katman: piksel sayısı yakınlaşmadan bağımsız (≈ ekran × DPR), iPhone belleğini zorlamaz.
-  if(!pdf||version!==renderVersion)return;
-  const fr=pageFit[index];if(!fr||!fr.w)return;
-  const rect=pages[index].getBoundingClientRect(),v=viewRect(),mx=(v.right-v.left)*.12,my=(v.bottom-v.top)*.12;
-  const left=Math.max(0,(v.left-mx-rect.left)/zoom-fr.x),top=Math.max(0,(v.top-my-rect.top)/zoom-fr.y);
-  const right=Math.min(fr.w,(v.right+mx-rect.left)/zoom-fr.x),bottom=Math.min(fr.h,(v.bottom+my-rect.top)/zoom-fr.y);
-  if(right<=left||bottom<=top){const o=pages[index].querySelector(".pdfTiles");if(o)o.remove();return;}
-  const page=await pdf.getPage(pageNumber);if(version!==renderVersion)return;
-  const v0=page.getViewport({scale:1}),fit=fr.w/v0.width;
-  if(/[?&]debug/.test(location.search)&&!page.__chk){page.__chk=1;page.getOperatorList().then(l=>{const O=pdfjsLib.OPS;let n=0;l.fnArray.forEach(f=>{if(f===O.paintImageXObject||f===O.paintInlineImageXObject||f===O.paintImageMaskXObject)n++;});window.__imgInfo="p"+pageNumber+":"+n+" resim, "+l.fnArray.length+" islem";}).catch(()=>{});}
-  const want=Math.min(window.devicePixelRatio||1,3)*Math.min(zoom,MAX_ZOOM);
-  // iOS'ta büyük tuval sessizce boş kalabilir: boşsa daha düşük çözünürlükle tekrar dene.
-  for(const f of [1,.7,.5,.35]){
-    if(version!==renderVersion)return;
-    const dens=want*f,viewport=page.getViewport({scale:fit*dens});
-    let w=Math.max(1,Math.ceil((right-left)*dens)),h=Math.max(1,Math.ceil((bottom-top)*dens));
-    if(w*h>9e6)continue;
-    const staging=document.createElement("div");staging.className="pdfTiles";
-    staging.style.cssText=`position:absolute;left:${fr.x}px;top:${fr.y}px;width:${fr.w}px;height:${fr.h}px;pointer-events:none;overflow:hidden`;
-    const c=document.createElement("canvas");c.width=w;c.height=h;
-    c.style.cssText=`position:absolute;left:${left}px;top:${top}px;width:${w/dens}px;height:${h/dens}px`;
-    staging.appendChild(c);
-    const task=page.render({canvasContext:c.getContext("2d"),viewport,transform:[1,0,0,1,-left*dens,-top*dens]});
-    tileTasks.push(task);
-    try{
-      await task.promise;if(version!==renderVersion)return;
-      // Boş mu? Küçültüp piksellere bak.
-      const t=document.createElement("canvas");t.width=t.height=32;const tc=t.getContext("2d");tc.drawImage(c,0,0,32,32);
-      const d=tc.getImageData(0,0,32,32).data;let any=false;for(let i=3;i<d.length;i+=4)if(d[i]>0){any=true;break;}
-      if(!any){window.__tileErr="bos tuval x"+f.toFixed(2)+" "+w+"x"+h;continue;}
-      window.__tileErr="";window.__tileInfo=w+"x"+h+" x"+f.toFixed(2);
-      const old=pages[index].querySelector(".pdfTiles");
-      if(old)old.replaceWith(staging);else pages[index].insertBefore(staging,inkC[index]);
-      return;
-    }catch(e){
-      if(e?.name==="RenderingCancelledException")return;
-      window.__tileErr=String(e&&e.message||e).slice(0,60)+" x"+f.toFixed(2);
-    }
+  // Ekran çözünürlüğünde, ölçeklenmeyen tek katman: iOS'ta CSS ile büyütülen tuval bulanık kaldığı için
+  // yakınlaşmış sayfa doğrudan ekran pikseli başına çizilir (her iki sayfa birlikte, index==0 iken).
+  if(index!==0||!pdf||version!==renderVersion)return;
+  const vp=book.parentElement,vr=vp.getBoundingClientRect();
+  if(!hdCanvas){
+    hdCanvas=document.createElement("canvas");
+    hdCanvas.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;visibility:hidden";
+    vp.insertBefore(hdCanvas,vp.firstChild);
   }
-  tileFailed=true;
+  let ratio=Math.min(window.devicePixelRatio||1,3);
+  while(vr.width*vr.height*ratio*ratio>9e6&&ratio>1)ratio-=.25;
+  const st=document.createElement("canvas");st.width=Math.max(1,Math.ceil(vr.width*ratio));st.height=Math.max(1,Math.ceil(vr.height*ratio));
+  const ctx=st.getContext("2d"),br=book.getBoundingClientRect();
+  ctx.fillStyle="#e2d9cc";ctx.fillRect((br.left-vr.left)*ratio,(br.top-vr.top)*ratio,br.width*ratio,br.height*ratio);
+  const z=zoom,px0=panX,py0=panY;
+  for(let i=0;i<2;i++){
+    if(pages[i].hidden)continue;
+    const fr=pageFit[i];if(!fr||!fr.w)continue;
+    const r=pages[i].getBoundingClientRect();
+    const x=(r.left-vr.left+fr.x*z)*ratio,y=(r.top-vr.top+fr.y*z)*ratio,w=fr.w*z*ratio,h=fr.h*z*ratio;
+    const page=await pdf.getPage(current+i);if(version!==renderVersion)return;
+    const sc=w/page.getViewport({scale:1}).width,viewport=page.getViewport({scale:sc});
+    ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+    const task=page.render({canvasContext:ctx,viewport,transform:[1,0,0,1,x,y]});tileTasks.push(task);
+    try{await task.promise;}catch(e){ctx.restore();if(e?.name==="RenderingCancelledException")return;window.__tileErr=String(e&&e.message||e).slice(0,60);tileFailed=true;return;}
+    ctx.restore();
+  }
+  if(version!==renderVersion||z!==zoom||px0!==panX||py0!==panY)return;
+  hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.getContext("2d").drawImage(st,0,0);
+  hdCanvas.style.visibility="visible";book.classList.add("hd-on");
+  hdState={z,x:px0,y:py0};window.__tileErr="";window.__tileInfo=st.width+"x"+st.height+" r"+ratio;
 }
 
 function redrawInk(){if(active)return;for(let i=0;i<2;i++)if(!pages[i].hidden)drawInk(i,current+i);}
@@ -677,7 +678,7 @@ if(/[?&]debug/.test(location.search)){
       "zoom "+f(zoom)+"  pan "+f(panX)+","+f(panY),
       "parmak "+pointers.size+"  hareket "+(gesture?gesture.type:"-"),
       "pencere "+innerWidth+"x"+innerHeight+"  kaydırma "+f(scrollX)+","+f(scrollY),
-      "hata "+(window.__tileErr||"-")+" tuval "+(window.__tileInfo||"-")+"\nkeskin "+((()=>{const c=document.querySelector(".pdfTiles canvas");return c?c.width+"x"+c.height+" css "+f(parseFloat(c.style.width))+" hata "+tileFailed:"yok (hata "+tileFailed+")";})())+"  resim "+(window.__imgInfo||"?"),
+      "hd "+(hdState?"acik":"kapali")+" "+(window.__tileInfo||"-")+" hata "+(window.__tileErr||"-"),
       vv?"vv olcek "+f(vv.scale)+"  ofset "+f(vv.offsetLeft)+","+f(vv.offsetTop)+"  boyut "+f(vv.width)+"x"+f(vv.height):"vv yok",
       baseRect?"taban "+f(baseRect.left)+","+f(baseRect.top)+"  "+f(baseRect.width)+"x"+f(baseRect.height):"taban yok",
       (()=>{const r=book.getBoundingClientRect(),cs=getComputedStyle(book).transform,dx=baseRect?r.left-(baseRect.left+panX):0,dw=baseRect?r.width-baseRect.width*zoom:0;
