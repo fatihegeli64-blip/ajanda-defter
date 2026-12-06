@@ -30,7 +30,7 @@
       root.innerHTML = '<header><button type="button" data-x>İptal</button><b>Sticker yap</b><button type="button" class="go" data-ok>Bitti ✓</button></header>' +
         '<div class="stage"><div class="cv"><canvas></canvas><svg class="ov" viewBox="0 0 1 1" preserveAspectRatio="none"><polyline points=""/></svg><img alt="" style="display:none;max-width:100%;max-height:calc(100dvh - 330px)"></div></div>' +
         '<div class="panel"><div class="hint"></div>' +
-        '<div class="modes"><button type="button" data-m="obj">🎯 Nesne</button><button type="button" data-m="objn">➖ Çıkar</button><button type="button" data-m="wand">🪄 Değnek</button><button type="button" data-m="lasso">✂ Kement</button><button type="button" data-m="erase">🧽 Sil</button><button type="button" data-m="restore">↺ Geri getir</button></div>' +
+        '<div class="modes"><button type="button" data-m="wand">🪄 Değnek</button><button type="button" data-m="lasso">✂ Kement</button><button type="button" data-m="erase">🧽 Sil</button><button type="button" data-m="restore">↺ Geri getir</button></div>' +
         '<div class="sl" data-for="wand"><span>Hassasiyet</span><input type="range" min="6" max="90" value="30" data-tol></div>' +
         '<div class="sl" data-for="brush" hidden><span>Fırça</span><input type="range" min="1" max="14" value="4" data-br></div>' +
         '<div class="sl"><span>Beyaz kenar</span><input type="range" min="0" max="12" value="5" data-ol></div>' +
@@ -53,10 +53,8 @@
       const renderSoon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); };
       render();
 
-      let mode = 'obj', previewUrl = null, finished = false;
+      let mode = 'wand', previewUrl = null, finished = false;
       const HINTS = {
-        obj: 'Sticker olacak nesneye dokun; yapay zekâ nesneyi seçer. Eksik kalan parçalara tekrar dokunarak ekleyebilirsin.',
-        objn: 'Seçime yanlışlıkla dahil olan yere dokun; o parça çıkarılır.',
         wand: 'Silinecek arka plana dokun. Sonuç yetmiyorsa hassasiyeti artır.',
         lasso: 'Korumak istediğin nesnenin etrafını çiz; dışarısı silinir.',
         erase: 'Silinecek yerleri parmağınla boya.',
@@ -107,50 +105,6 @@
         render(); hint.textContent = total ? 'Arka plan silindi. Kalan yerler için değnek veya kement kullan.' : 'Kenarlarda silinecek tek renkli arka plan bulunamadı; kement ile nesnenin etrafını çiz.';
       });
 
-      /* ------------------------------------------------ yapay zekâ nesne seçimi (MediaPipe, cihazda çalışır) */
-      const objStrokes = []; let segBusy = false, segImageSet = false;
-      async function getSegmenter() {
-        if (window.__ajSegP) return window.__ajSegP;
-        window.__ajSegP = (async () => {
-          const mod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/vision_bundle.mjs');
-          const vision = await mod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm');
-          const urls = ['https://huggingface.co/litert-community/MediaPipe-InteractiveSegmenter-MagicTouch/resolve/main/interactive_segmentation.task', 'https://storage.googleapis.com/mediapipe-models/interactive_segmenter_v2/magic_touch/int8/latest/interactive_segmentation.task'];
-          let last;
-          for (const u of urls) for (const delegate of ['GPU', 'CPU']) {
-            try { return await mod.InteractiveSegmenter.createFromOptions(vision, { baseOptions: { modelAssetPath: u, delegate }, outputConfidenceMasks: true, outputCategoryMask: false }); } catch (e) { last = e; }
-          }
-          throw last || new Error('model');
-        })();
-        window.__ajSegP.catch(() => { window.__ajSegP = null; });
-        return window.__ajSegP;
-      }
-      async function objTap(nx, ny, positive) {
-        if (segBusy) return; segBusy = true;
-        hint.textContent = window.__ajSegP ? 'Nesne seçiliyor…' : 'Yapay zekâ modeli yükleniyor… (ilk seferde internet gerekir, sonra tarayıcı hatırlar)';
-        try {
-          const seg = await getSegmenter();
-          if (!segImageSet) { seg.setImage(oc); segImageSet = true; }
-          objStrokes.push({ brushMode: positive ? 1 : 2, point: [{ x: nx, y: ny }], isCompleted: true });
-          let res;
-          try { res = seg.segment(objStrokes); } catch (e1) {
-            res = seg.segment(objStrokes.map(s => ({ brushMode: s.brushMode, points: s.point, isCompleted: true })));
-          }
-          const m = res && (res.confidenceMasks ? res.confidenceMasks[0] : res);
-          const arr = m.getAsFloat32Array(), mw = m.width, mh = m.height;
-          pushHist();
-          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const sx = Math.min(mw - 1, (x * mw / w) | 0), sy = Math.min(mh - 1, (y * mh / h) | 0);
-            const v = arr[sy * mw + sx]; mask[y * w + x] = clamp(Math.round((v - 0.35) / 0.3 * 255), 0, 255);
-          }
-          try { m.close && m.close(); if (res.confidenceMasks) res.confidenceMasks.slice(1).forEach(z => z.close && z.close()); } catch (_) {}
-          render(); hint.textContent = 'Nesne seçildi. Eksik/fazla yerler için "Nesne" veya "Çıkar" ile tekrar dokun, sonra Bitti de.';
-        } catch (e) {
-          console.warn(e); objStrokes.pop();
-          hint.textContent = 'Yapay zekâ modeli yüklenemedi (internet gerekir). Değnek veya Kement ile devam edebilirsin.';
-          setMode('lasso'); hint.textContent = 'Yapay zekâ modeli yüklenemedi (internet gerekir). Kement ile nesnenin etrafını çiz.';
-        } finally { segBusy = false; }
-      }
-
       /* ---------------------------------------------- işaretçi (değnek/kement/fırça) */
       const toImg = e => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * w, y: (e.clientY - r.top) / r.height * h, nx: clamp((e.clientX - r.left) / r.width, 0, 1), ny: clamp((e.clientY - r.top) / r.height, 0, 1) }; };
       let drag = null;
@@ -183,8 +137,7 @@
         if (!drag || drag.id !== e.pointerId) return;
         const d = drag; drag = null; poly.setAttribute('points', '');
         if (e.type === 'pointercancel') return;
-        if ((mode === 'obj' || mode === 'objn') && !d.moved) { objTap(d.last.nx, d.last.ny, mode === 'obj'); }
-        else if (mode === 'wand' && !d.moved) {
+        if (mode === 'wand' && !d.moved) {
           pushHist(); const n = wand(d.last.x, d.last.y, Number(tolEl.value));
           if (!n) { hist.pop(); undoBtn.disabled = !hist.length; hint.textContent = 'Burası zaten silinmiş. Başka bir yere dokun.'; } else render();
         } else if (mode === 'lasso' && d.pts.length > 5) {
@@ -261,7 +214,7 @@
         try { window.ajandaSaveSticker && window.ajandaSaveSticker(b); } catch (_) {}
         done({ blob: b, aspect: res.canvas.width / res.canvas.height });
       });
-      setMode('obj');
+      setMode('wand');
     });
   }
 

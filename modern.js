@@ -79,7 +79,7 @@
 
   /* sayfa detayları: kapak, sayfa yığını kenarları, orta kıvrım gölgesi */
   body.pg-details{--cover:color-mix(in srgb,var(--accent) 42%,#12121c)}
-  body.pg-details .book{background-color:var(--cover)!important;background-image:none!important;border-radius:10px;box-shadow:0 0 0 7px var(--cover)!important}
+  body.pg-details .book{background-color:var(--cover)!important;background-image:none!important;border-radius:10px;box-shadow:0 0 0 7px var(--cover),0 6px 34px rgba(30,20,40,.24)!important}
   body.pg-details .book::before,body.pg-details .book::after{content:"";position:absolute;top:var(--bt,11px);bottom:var(--bb,11px);height:auto;pointer-events:none;z-index:1;background:repeating-linear-gradient(90deg,#fdfaf3 0 1px,#cbc3b3 1px 2px)}
   body.pg-details .book::before{left:calc(var(--bp,12px) - var(--tl,3px));right:auto;width:var(--tl,3px);border-radius:2px 0 0 2px;box-shadow:-1px 0 2px rgba(0,0,0,.35)}
   body.pg-details .book::after{left:auto;right:calc(var(--bp,12px) - var(--tr,3px));width:var(--tr,3px);border-radius:0 2px 2px 0;box-shadow:1px 0 2px rgba(0,0,0,.35)}
@@ -182,6 +182,11 @@
   .notein-toolbar .tbtn svg,.notein-toolbar #ajStickerBtn svg,.notein-toolbar #stickerUploadBtn svg{overflow:visible}
   .notein-toolbar .tbtn:active,.notein-toolbar #ajStickerBtn:active,.notein-toolbar #stickerUploadBtn:active{background:var(--soft)!important}
   .notein-toolbar .tbtn.active{background:var(--soft)!important;color:var(--accent)!important}
+
+  /* ===== v8: açılışta yalnız kalemler, diğer araçlar kaydırınca ===== */
+  .notein-toolbar .tg.pens,.notein-toolbar .pens{flex:0 0 calc(100% - 4px)!important;min-width:calc(100% - 4px);justify-content:space-around!important;margin-right:24px!important}
+  .notein-toolbar{scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+  .notein-toolbar .pens{scroll-snap-align:start}
   /* ayarlar */
   #ajSet{position:fixed;inset:0;z-index:99990;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajSet.open{display:block}
@@ -500,7 +505,7 @@
     }
   }
 
-  function init() { build(); relocate(); readingUi(); stackTick(); hookPicker(); drawPens(); modernIcons(); setTimeout(modernIcons, 700); applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
+  function init() { build(); relocate(); readingUi(); stackTick(); hookPicker(); drawPens();  applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   // Tema, ilk boyamadan önce uygulansın (kısa titreme olmasın)
   try { if (S.dark) document.documentElement.setAttribute('data-theme', 'dark'); else if (S.theme !== 'indigo') document.documentElement.setAttribute('data-theme', S.theme); } catch (_) {}

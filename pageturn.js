@@ -374,7 +374,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     ctx.setTransform(ratio, 0, 0, ratio, -area.left * ratio, -area.top * ratio);
     const { Lr, Rr, bk, W, H, cx, ty } = geo;
     ctx.save();
-    if (document.body.classList.contains("pg-details")) { ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; } else { ctx.shadowColor = "rgba(81,67,51,0.12)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12; }
+    if (document.body.classList.contains("pg-details")) { ctx.shadowColor = "rgba(30,20,40,0.24)"; ctx.shadowBlur = 34 * ratio; ctx.shadowOffsetY = 6 * ratio; ctx.fillStyle = "#3a2f55"; try { const c0 = getComputedStyle(document.querySelector(".book")).getPropertyValue("--cover").trim(); if (c0) ctx.fillStyle = c0; } catch (_) {} roundRectPath(ctx, bk.left - 7, bk.top - 7, bk.width + 14, bk.height + 14, 17); ctx.fill(); ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; } else { ctx.shadowColor = "rgba(81,67,51,0.12)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12; }
     ctx.fillStyle = (function () { try { return getComputedStyle(document.querySelector('.book') || document.body).backgroundColor || BOOK_BG; } catch (_) { return BOOK_BG; } })();
     roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 8);
     ctx.fill();
