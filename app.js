@@ -10,7 +10,9 @@ const STORAGE_KEY = "ajanda-ink-v1";
 const MAX_ZOOM = 10;
 const TILE_SIZE = 640;
 const MAX_DPR = 2.5;
-const TILE_QUALITY = 0.86;
+const TILE_QUALITY = 1.3;          // kutular biraz fazla örneklenir; yakınlaştırmada kenarlar keskin kalır
+const TILE_FROM_ZOOM = 1.9;      // bu yakınlaştırmadan sonra görünen bölge ayrıca keskin çizilir
+const INK_PIXEL_BUDGET = 10e6;   // tek bir el yazısı tuvali için en fazla piksel (bellek koruması)
 
 let pdf = null, current = 1, strokes = {}, undo = [], redoStack = [];
 let tool = "pen", active = null, activePage = null, turning = false;
@@ -20,6 +22,7 @@ let pointers = new Map(), gesture = null;
 let pinchSession = false;
 let renderVersion = 0, renderTimer = null, tileTasks = [];
 let sharpTasks = [null, null];
+let sharpKey = [null, null];
 let saveTimer = null;
 let appliedZoom = 1, appliedPanX = 0, appliedPanY = 0;
 let pageFit = [{}, {}];
@@ -28,7 +31,12 @@ let settleRaf = 0;
 let penProfile = { kind:"fountain", opacity:1, widthFactor:1 };
 
 const dpr = () => Math.min(window.devicePixelRatio || 1, MAX_DPR);
-const inkRatio = () => Math.min(dpr() * Math.max(1, zoom), 3.5);
+// El yazısı tuvali: yakınlaştırdıkça çözünürlük artar; piksel bütçesi ile sınırlıdır.
+const inkRatio = size => {
+  const wanted = dpr() * Math.max(1, zoom);
+  const budget = size && size.width > 0 && size.height > 0 ? Math.sqrt(INK_PIXEL_BUDGET / (size.width * size.height)) : 3.5;
+  return Math.max(1, Math.min(wanted, 8, budget));
+};
 const pageSize = i => ({ width: pages[i].clientWidth, height: pages[i].clientHeight });
 const pos = e => ({ x: e.clientX, y: e.clientY });
 const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
@@ -165,7 +173,7 @@ function inkPoint(e,index) {
 }
 
 function inkCanvasSetup(index) {
-  const c=inkC[index],s=pageSize(index),ratio=inkRatio();
+  const c=inkC[index],s=pageSize(index),ratio=inkRatio(s);
   const w=Math.max(1,Math.round(s.width*ratio)),h=Math.max(1,Math.round(s.height*ratio));
   if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
   const ctx=c.getContext("2d",{alpha:true});
@@ -208,7 +216,7 @@ function drawLiveSegment(index,from,to,stroke) {
 }
 
 async function renderBase(number,index) {
-  const canvas=pdfC[index];
+  const canvas=pdfC[index];sharpKey[index]=null;
   if(number<1||number>pdf.numPages){
     canvas.width=canvas.height=1;canvas.getContext("2d").clearRect(0,0,1,1);return;
   }
@@ -240,7 +248,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if(right<=left||bottom<=top)return;
   const page=await pdf.getPage(pageNumber);if(version!==renderVersion)return;
   const v0=page.getViewport({scale:1}),fit=fr.w/v0.width,resolution=fit*dpr()*Math.min(zoom,MAX_ZOOM)*TILE_QUALITY;
-  const viewport=page.getViewport({scale:resolution}),cssTile=TILE_SIZE/resolution;
+  const viewport=page.getViewport({scale:resolution}),unit=resolution/fit,cssTile=TILE_SIZE/unit;   // unit: yakınlaştırılmamış 1 CSS pikseli kaç cihaz pikseli ediyor
   const sx=Math.floor(left/cssTile),sy=Math.floor(top/cssTile),ex=Math.ceil(right/cssTile),ey=Math.ceil(bottom/cssTile);
   const staging=document.createElement("div");staging.className="pdfTiles";
   staging.style.cssText=`position:absolute;left:${fr.x}px;top:${fr.y}px;width:${fr.w}px;height:${fr.h}px;pointer-events:none;overflow:hidden`;
@@ -250,7 +258,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
     const px=x*TILE_SIZE,py=y*TILE_SIZE,w=Math.min(TILE_SIZE,Math.ceil(viewport.width-px)),h=Math.min(TILE_SIZE,Math.ceil(viewport.height-py));
     if(w<=0||h<=0)continue;
     const c=document.createElement("canvas");c.width=w;c.height=h;
-    c.style.cssText=`position:absolute;left:${px/resolution}px;top:${py/resolution}px;width:${w/resolution}px;height:${h/resolution}px`;
+    c.style.cssText=`position:absolute;left:${px/unit}px;top:${py/unit}px;width:${w/unit+.6}px;height:${h/unit+.6}px`;   // +0.6: kutular arasında ince çizgi kalmasın
     staging.appendChild(c);
     const task=page.render({canvasContext:c.getContext("2d"),viewport,transform:[1,0,0,1,-px,-py]});
     tileTasks.push(task);jobs.push(task.promise);
@@ -271,7 +279,9 @@ async function renderSharpPage(index,pageNumber,version) {
   const canvas=pdfC[index],size=pageSize(index),unit=page.getViewport({scale:1});
   const fit=Math.min(size.width/unit.width,size.height/unit.height),cssWidth=unit.width*fit,cssHeight=unit.height*fit;
   const fx=(size.width-cssWidth)/2,fy=(size.height-cssHeight)/2;
-  const quality=Math.max(1.5,Math.min(4.5,zoom*1.5)),scale=fit*dpr()*quality,pixels=page.getViewport({scale}).width*page.getViewport({scale}).height;
+  const quality=Math.max(1.5,Math.min(2.2,zoom*1.5)),key=pageNumber+'|'+size.width+'x'+size.height+'|'+quality.toFixed(2)+'|'+dpr();
+  if(sharpKey[index]===key)return;
+  const scale=fit*dpr()*quality,pixels=page.getViewport({scale}).width*page.getViewport({scale}).height;
   const safeScale=pixels>20000000?scale*Math.sqrt(20000000/pixels):scale,finalViewport=page.getViewport({scale:safeScale});
   const staging=document.createElement("canvas");staging.width=Math.max(1,Math.ceil(finalViewport.width));staging.height=Math.max(1,Math.ceil(finalViewport.height));
   const task=page.render({canvasContext:staging.getContext("2d"),viewport:finalViewport});sharpTasks[index]=task;
@@ -280,7 +290,7 @@ async function renderSharpPage(index,pageNumber,version) {
     if(version===renderVersion){
       canvas.width=staging.width;canvas.height=staging.height;
       canvas.style.cssText=`position:absolute;left:${fx}px;top:${fy}px;width:${cssWidth}px;height:${cssHeight}px;visibility:visible`;
-      canvas.getContext("2d").drawImage(staging,0,0);pageFit[index]={x:fx,y:fy,w:cssWidth,h:cssHeight};
+      canvas.getContext("2d").drawImage(staging,0,0);pageFit[index]={x:fx,y:fy,w:cssWidth,h:cssHeight};sharpKey[index]=key;
     }
   }catch(e){if(e?.name!=="RenderingCancelledException")console.warn("PDF yeniden çizilemedi",e);}
   finally{if(sharpTasks[index]===task)sharpTasks[index]=null;}
@@ -292,7 +302,11 @@ function scheduleTileRender(delay=320) {
     if(!pdf||turning)return;
     if(pointers.size>0||active){scheduleTileRender(180);return;}
     const version=++renderVersion;cancelTiles();
-    for(let i=0;i<2;i++){if(pages[i].hidden)continue;await renderSharpPage(i,current+i,version);if(version!==renderVersion)return;}
+    for(let i=0;i<2;i++){
+      if(pages[i].hidden)continue;
+      await renderSharpPage(i,current+i,version);if(version!==renderVersion)return;
+      if(zoom>=TILE_FROM_ZOOM){await renderVisibleTiles(i,current+i,version);if(version!==renderVersion)return;}
+    }
     redrawInk();
   },delay);
 }
