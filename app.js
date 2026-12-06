@@ -11,7 +11,7 @@ const STORAGE_KEY = "ajanda-ink-v1";
 const MAX_ZOOM = 10;
 const TILE_SIZE = 640;
 const MAX_DPR = 2.5;
-const TILE_QUALITY = 1.15;
+const TILE_QUALITY = 0.86;
 
 let pdf = null, current = 1, strokes = {}, undo = [];
 let tool = "pen", active = null, activePage = null, turning = false;
@@ -457,11 +457,8 @@ async function renderVisibleTiles(index,pageNumber,version) {
       c.width = w;
       c.height = h;
 
-      /* Tile canvas koordinatları PDF noktalarından sayfanın CSS px
-         koordinatlarına çevrilir. resolution içinde fit de bulunduğu için
-         CSS ölçülerinde fit çarpanı geri uygulanmalıdır. */
       c.style.cssText =
-        `position:absolute;left:${px*fit/resolution}px;top:${py*fit/resolution}px;width:${w*fit/resolution}px;height:${h*fit/resolution}px`;
+        `position:absolute;left:${px/resolution}px;top:${py/resolution}px;width:${w/resolution}px;height:${h/resolution}px`;
 
       staging.appendChild(c);
 
@@ -567,10 +564,7 @@ function scheduleTileRender(delay=320) {
 
     for (let i = 0; i < 2; i++) {
       if (pages[i].hidden) continue;
-      /* Önceki tam sayfa düşük çözünürlüklü taban korunur.
-         Yalnızca ekranda görünen bölüm, gerçek zoom x cihaz DPR ile
-         PDF.js'ten yeniden çizilir; böylece tüm sayfayı 20 MP'ye sıkıştırmayız. */
-      await renderVisibleTiles(i, current + i, version);
+      await renderSharpPage(i, current + i, version);
       if (version !== renderVersion) return;
     }
     redrawInk();
@@ -667,21 +661,6 @@ function compositePage(index) {
     x.drawImage(pdfC[index],0,0,c.width,c.height);
   }
 
-  /* Sayfa geçişi görüntüsüne yüksek çözünürlüklü tile katmanını da kat.
-     Böylece geçişte yalnızca düşük çözünürlüklü taban görüntüsü görünmez. */
-  const tileLayer = pages[index].querySelector(".pdfTiles");
-  if (tileLayer) {
-    for (const tile of tileLayer.querySelectorAll("canvas")) {
-      const left = parseFloat(tile.style.left) || 0;
-      const top = parseFloat(tile.style.top) || 0;
-      const width = parseFloat(tile.style.width) || 0;
-      const height = parseFloat(tile.style.height) || 0;
-      if (width > 0 && height > 0) {
-        x.drawImage(tile, left*ratio, top*ratio, width*ratio, height*ratio);
-      }
-    }
-  }
-
   x.drawImage(inkC[index],0,0,c.width,c.height);
   return c;
 }
@@ -765,16 +744,25 @@ async function animatePageTurn(direction) {
     overlay.appendChild(sheet);
     document.body.appendChild(overlay);
 
-    /* Sabit ölçekli sayfa geçişi:
-       3D rotateY/translateZ perspektifinden kaynaklanan yapay yakınlaşma kaldırıldı.
-       PDF render, gerçek pinch zoom ve pan hesapları aynen korunur. */
+    const sign = direction==="next" ? -1 : 1;
+
     const anim = sheet.animate([
-      { transform:"translate3d(0,0,0)", opacity:1 },
-      { transform:"translate3d(0,0,0)", opacity:0.94, offset:0.5 },
-      { transform:"translate3d(0,0,0)", opacity:1 }
+      {
+        transform:"rotateY(0deg) translateZ(0px)",
+        boxShadow:"0 2px 5px rgba(50,25,40,.08)"
+      },
+      {
+        transform:`rotateY(${sign*65}deg) translateZ(18px)`,
+        boxShadow:"0 10px 24px rgba(50,25,40,.18)",
+        offset:.55
+      },
+      {
+        transform:`rotateY(${sign*180}deg) translateZ(0px)`,
+        boxShadow:"0 1px 3px rgba(50,25,40,.05)"
+      }
     ],{
-      duration:220,
-      easing:"ease-in-out",
+      duration:560,
+      easing:"cubic-bezier(.35,.02,.22,1)",
       fill:"forwards"
     });
 
