@@ -23,6 +23,7 @@ let saveTimer = null;
 let appliedZoom = 1, appliedPanX = 0, appliedPanY = 0;
 let pageFit = [{}, {}];
 let lastW = window.innerWidth, lastH = window.innerHeight;
+let settleRaf = 0;
 
 const dpr = () => Math.min(window.devicePixelRatio || 1, MAX_DPR);
 const inkRatio = () => Math.min(dpr() * Math.max(1, zoom), 3.5);
@@ -94,6 +95,8 @@ function cancelTiles() {
 }
 
 function resetZoom() {
+  cancelAnimationFrame(settleRaf);
+  settleRaf = 0;
   clearTimeout(renderTimer);
   renderVersion++;
   cancelTiles();
@@ -113,43 +116,58 @@ function resetZoom() {
   requestAnimationFrame(captureBaseRect);
 }
 
-/* Zoom sırasında kitap, görünür alanın dışına kaçmasın. */
-function applyTransform() {
-  if (baseRect && zoom > 1.01) {
-    const v = viewRect();
-    const vw = v.right - v.left;
-    const vh = v.bottom - v.top;
-    const sw = baseRect.width * zoom;
-    const sh = baseRect.height * zoom;
+/* Pan sınırları: sayfa büyükse çerçeveyi örter, küçükse çerçevenin içinde kalır. */
+function panBounds(z) {
+  const v = viewRect();
+  const vw = v.right - v.left;
+  const vh = v.bottom - v.top;
+  const sw = baseRect.width * z;
+  const sh = baseRect.height * z;
+  let minX, maxX, minY, maxY;
 
-    let minX, maxX, minY, maxY;
-
-    if (sw >= vw) {
-      minX = v.right - baseRect.left - sw;
-      maxX = v.left - baseRect.left;
-    } else {
-      /* Sayfa görünür alandan küçükse zorla ortalama: parmakla konumlansın. */
-      minX = v.left - baseRect.left;
-      maxX = v.right - baseRect.left - sw;
-    }
-
-    if (sh >= vh) {
-      minY = v.bottom - baseRect.top - sh;
-      maxY = v.top - baseRect.top;
-    } else {
-      minY = v.top - baseRect.top;
-      maxY = v.bottom - baseRect.top - sh;
-    }
-
-    panX = Math.max(minX, Math.min(maxX, panX));
-    panY = Math.max(minY, Math.min(maxY, panY));
+  if (sw >= vw) {
+    minX = v.right - baseRect.left - sw;
+    maxX = v.left - baseRect.left;
+  } else {
+    minX = v.left - baseRect.left;
+    maxX = v.right - baseRect.left - sw;
   }
 
+  if (sh >= vh) {
+    minY = v.bottom - baseRect.top - sh;
+    maxY = v.top - baseRect.top;
+  } else {
+    minY = v.top - baseRect.top;
+    maxY = v.bottom - baseRect.top - sh;
+  }
+
+  return { minX, maxX, minY, maxY };
+}
+
+function clampPan() {
+  if (!baseRect) return;
+
+  if (zoom <= 1.01) {
+    panX = 0;
+    panY = 0;
+    return;
+  }
+
+  const b = panBounds(zoom);
+  panX = Math.max(b.minX, Math.min(b.maxX, panX));
+  panY = Math.max(b.minY, Math.min(b.maxY, panY));
+}
+
+function writeTransform() {
   book.style.transformOrigin = "0 0";
   book.style.transition = "none";
   book.style.willChange = "transform";
   book.style.transform =
     `translate3d(${panX}px,${panY}px,0) scale(${zoom})`;
+
+  appliedZoom = zoom;
+  appliedPanX = panX;
+  appliedPanY = panY;
 
   const host = book.parentElement;
   if (host) {
@@ -162,11 +180,67 @@ function applyTransform() {
     }
   }
 
-  appliedZoom = zoom;
-  appliedPanX = panX;
-  appliedPanY = panY;
-
   book.classList.toggle("is-zoomed", zoom > 1.01);
+}
+
+/* free=true: iki parmakla yakınlaştırırken sınır uygulanmaz, parmak altındaki
+   nokta sabit kalır. Sınır, parmaklar kalkınca yumuşakça uygulanır (settle). */
+function applyTransform(free = false) {
+  if (!free) clampPan();
+  writeTransform();
+}
+
+/* Parmaklar kalkınca sayfayı sınırların içine kısa bir animasyonla oturtur.
+   Sınır içindeyse hiçbir şey hareket etmez. */
+function settle() {
+  cancelAnimationFrame(settleRaf);
+  settleRaf = 0;
+  if (!baseRect) return { x: panX, y: panY };
+
+  const fromZ = zoom, fromX = panX, fromY = panY;
+  let toZ = zoom <= 1.01 ? 1 : zoom, toX, toY;
+
+  if (toZ === 1) {
+    toX = 0;
+    toY = 0;
+  } else {
+    const b = panBounds(toZ);
+    toX = Math.max(b.minX, Math.min(b.maxX, fromX));
+    toY = Math.max(b.minY, Math.min(b.maxY, fromY));
+  }
+
+  if (
+    Math.abs(toX - fromX) < 0.5 &&
+    Math.abs(toY - fromY) < 0.5 &&
+    Math.abs(toZ - fromZ) < 0.001
+  ) {
+    return { x: panX, y: panY };
+  }
+
+  const t0 = performance.now();
+  const dur = 170;
+
+  const step = now => {
+    const k = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - k, 3);
+
+    zoom = fromZ + (toZ - fromZ) * e;
+    panX = fromX + (toX - fromX) * e;
+    panY = fromY + (toY - fromY) * e;
+    applyTransform(true);
+
+    if (k < 1) {
+      settleRaf = requestAnimationFrame(step);
+    } else {
+      settleRaf = 0;
+      zoom = toZ; panX = toX; panY = toY;
+      applyTransform(true);
+      scheduleTileRender(120);
+    }
+  };
+
+  settleRaf = requestAnimationFrame(step);
+  return { x: toX, y: toY };
 }
 
 function screenToBook(x,y) {
@@ -862,6 +936,8 @@ book.addEventListener("pointerdown",e=>{
     book.setPointerCapture(e.pointerId);
   } catch(_) {}
 
+  cancelAnimationFrame(settleRaf);
+  settleRaf = 0;
   pointers.set(e.pointerId,pos(e));
   captureBaseRect();
 
@@ -920,18 +996,21 @@ book.addEventListener("pointermove",e=>{
     panX = m.x-baseRect.left-gesture.anchorX*zoom;
     panY = m.y-baseRect.top-gesture.anchorY*zoom;
 
-    if(zoom<=1.01) {
-      zoom = 1;
-      panX = 0;
-      panY = 0;
-    }
-
-    applyTransform();
+    applyTransform(true);
     return;
   }
 
   if(pointers.size===1 && gesture.type==="pan" && zoom>1.01) {
     const p = pos(e);
+
+    if(settleRaf) {
+      cancelAnimationFrame(settleRaf);
+      settleRaf = 0;
+      gesture.startX = p.x;
+      gesture.startY = p.y;
+      gesture.startPanX = panX;
+      gesture.startPanY = panY;
+    }
 
     panX = gesture.startPanX+p.x-gesture.startX;
     panY = gesture.startPanY+p.y-gesture.startY;
@@ -956,7 +1035,11 @@ function finishTouch(e) {
     dy = p.y-gesture.startY;
   }
 
+  const wasPinch = gesture?.type==="pinch";
+
   pointers.delete(e.pointerId);
+
+  const target = (wasPinch && pointers.size<2) ? settle() : null;
 
   if(pointers.size===0) {
     gesture = null;
@@ -969,7 +1052,7 @@ function finishTouch(e) {
     ) {
       animatePageTurn(dx<0 ? "next" : "prev");
     } else {
-      scheduleTileRender(140);
+      scheduleTileRender(wasPinch ? 360 : 140);
     }
   } else if(pointers.size===1) {
     const p = [...pointers.values()][0];
@@ -978,8 +1061,8 @@ function finishTouch(e) {
       type:zoom>1.01 ? "pan" : "swipe",
       startX:p.x,
       startY:p.y,
-      startPanX:panX,
-      startPanY:panY
+      startPanX:target ? target.x : panX,
+      startPanY:target ? target.y : panY
     };
   }
 }
