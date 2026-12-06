@@ -29,7 +29,6 @@
   button{background:var(--card);color:var(--ink);border-color:var(--line)}
   button:not([data-color]):not(.dotbtn):not(.pen):active,button:not([data-color]):not(.dotbtn):not(.pen).active{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
   .palette button.active,.pop-colors button.active{outline:3px solid var(--accent);outline-offset:2px}
-  #popColorRow,#popCustomColor{display:none!important}
   .fileButton,.bigButton{background:linear-gradient(135deg,var(--accent),var(--accent2))!important;color:#fff!important;border:0!important;box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 35%,transparent)}
   .bookViewport,.reader,.center{background:var(--stage)!important}
   .book{filter:drop-shadow(0 14px 30px rgba(20,22,50,.22))}
@@ -80,7 +79,7 @@
 
   /* sayfa detayları: kapak, sayfa yığını kenarları, orta kıvrım gölgesi */
   body.pg-details{--cover:color-mix(in srgb,var(--accent) 42%,#12121c)}
-  body.pg-details .book{background-color:var(--cover)!important;background-image:none!important;border-radius:10px;box-shadow:0 0 0 7px var(--cover),0 12px 30px rgba(20,20,40,.28)!important}
+  body.pg-details .book{background-color:var(--cover)!important;background-image:none!important;border-radius:10px;box-shadow:0 0 0 7px var(--cover)!important}
   body.pg-details .book::before,body.pg-details .book::after{content:"";position:absolute;top:var(--bt,11px);bottom:var(--bb,11px);height:auto;pointer-events:none;z-index:1;background:repeating-linear-gradient(90deg,#fdfaf3 0 1px,#cbc3b3 1px 2px)}
   body.pg-details .book::before{left:calc(var(--bp,12px) - var(--tl,3px));right:auto;width:var(--tl,3px);border-radius:2px 0 0 2px;box-shadow:-1px 0 2px rgba(0,0,0,.35)}
   body.pg-details .book::after{left:auto;right:calc(var(--bp,12px) - var(--tr,3px));width:var(--tr,3px);border-radius:0 2px 2px 0;box-shadow:1px 0 2px rgba(0,0,0,.35)}
@@ -176,6 +175,13 @@
   .notein-toolbar .pen svg{height:78px!important;width:41px!important}
   .notein-toolbar .tbtn,.notein-toolbar #ajStickerBtn,.notein-toolbar #stickerUploadBtn,.notein-toolbar #shapeAddBtn{width:52px!important;height:52px!important;border-radius:15px!important}
   .notein-toolbar .tbtn svg,.notein-toolbar #ajStickerBtn svg,.notein-toolbar #stickerUploadBtn svg,.notein-toolbar #shapeAddBtn svg{width:32px!important;height:32px!important}
+
+  /* ===== v7: renkler kalem penceresinde, modern simgeler ===== */
+  .notein-toolbar .palette,.notein-toolbar .color-custom{display:none!important}
+  .pen-pop{top:106px!important}
+  .notein-toolbar .tbtn svg,.notein-toolbar #ajStickerBtn svg,.notein-toolbar #stickerUploadBtn svg{overflow:visible}
+  .notein-toolbar .tbtn:active,.notein-toolbar #ajStickerBtn:active,.notein-toolbar #stickerUploadBtn:active{background:var(--soft)!important}
+  .notein-toolbar .tbtn.active{background:var(--soft)!important;color:var(--accent)!important}
   /* ayarlar */
   #ajSet{position:fixed;inset:0;z-index:99990;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajSet.open{display:block}
@@ -469,6 +475,22 @@
   }
   function stackTick() {}
 
+
+  /* ---------- modern araç simgeleri (çift tonlu) ---------- */
+  const IC = (b) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${b}</svg>`;
+  const SOFT = 'fill="var(--accent)" fill-opacity=".2" stroke="none"';
+  const TOOL_ICONS = {
+    selectBtn: IC(`<ellipse cx="12" cy="10.5" rx="7.5" ry="5.8" ${SOFT}/><path d="M12 4.7c-4.1 0-7.5 2.6-7.5 5.8 0 2.2 1.6 4.1 4 5.1" stroke-dasharray="2.4 2.8"/><path d="M12 4.7c4.1 0 7.5 2.6 7.5 5.8s-3.4 5.8-7.5 5.8" stroke-dasharray="2.4 2.8"/><path d="M10 16.4c-.9 1.3-.7 3 .9 3.8"/>`),
+    handBtn: IC(`<circle cx="12" cy="12" r="3" ${SOFT}/><path d="M12 3.5v17M3.5 12h17"/><path d="M9.6 5.9 12 3.5l2.4 2.4M9.6 18.1 12 20.5l2.4-2.4M5.9 9.6 3.5 12l2.4 2.4M18.1 9.6 20.5 12l-2.4 2.4"/>`),
+    textAddBtn: IC(`<rect x="3.5" y="3.5" width="17" height="17" rx="5.5" ${SOFT}/><path d="M7.8 8.6V8h8.4v.6M12 8v8.2M10.2 16.2h3.6"/>`),
+    shapeAddBtn: IC(`<rect x="3.5" y="10" width="10.5" height="10.5" rx="3" ${SOFT}/><circle cx="14.5" cy="9.5" r="6"/><rect x="3.5" y="10" width="10.5" height="10.5" rx="3"/>`),
+    ajStickerBtn: IC(`<path d="M5.5 3.5h13A2 2 0 0 1 20.5 5.5v8.2L13.7 20.5H5.5A2 2 0 0 1 3.5 18.5v-13A2 2 0 0 1 5.5 3.5Z" ${SOFT}/><path d="M5.5 3.5h13A2 2 0 0 1 20.5 5.5v8.2L13.7 20.5H5.5A2 2 0 0 1 3.5 18.5v-13A2 2 0 0 1 5.5 3.5Z"/><path d="M20.4 13.7h-4.9a1.9 1.9 0 0 0-1.9 1.9v4.9"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="14" cy="10" r=".9" fill="currentColor"/><path d="M8.6 13.4c1.2 1.4 3 1.6 4.2.7"/>`),
+    stickerUploadBtn: IC(`<rect x="3.5" y="4.5" width="17" height="15" rx="4" ${SOFT}/><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.7"/><path d="m4.5 17.6 4.6-4.2 3.4 3 2.6-2.2 4.4 3.8"/>`)
+  };
+  function modernIcons() {
+    Object.entries(TOOL_ICONS).forEach(([id, svg]) => { const b = $(id); if (!b) return; const old = b.querySelector('svg'); if (old) old.outerHTML = svg; else b.insertAdjacentHTML('afterbegin', svg); });
+  }
+
   /* ---------- PWA ---------- */
   function pwa() {
     const sa = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
@@ -478,7 +500,7 @@
     }
   }
 
-  function init() { build(); relocate(); readingUi(); stackTick(); hookPicker(); drawPens(); applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
+  function init() { build(); relocate(); readingUi(); stackTick(); hookPicker(); drawPens(); modernIcons(); setTimeout(modernIcons, 700); applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   // Tema, ilk boyamadan önce uygulansın (kısa titreme olmasın)
   try { if (S.dark) document.documentElement.setAttribute('data-theme', 'dark'); else if (S.theme !== 'indigo') document.documentElement.setAttribute('data-theme', S.theme); } catch (_) {}

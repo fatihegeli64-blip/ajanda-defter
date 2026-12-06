@@ -36,32 +36,32 @@
   const I = (b) => SVG(100, 100, b);
   const sk = (f, s) => `fill="${f}" stroke="${s}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"`;
   const ICONS = {
-    'Yıldız': I(`<path d="M50 8l12 27 29 3-22 20 7 29-26-15-26 15 7-29L9 38l29-3z" ${sk('#ffd24a', '#d99a00')}/>`),
-    'Kalp': I(`<path d="M50 88C20 66 8 48 8 32a22 22 0 0 1 42-9 22 22 0 0 1 42 9c0 16-12 34-42 56z" ${sk('#ff6f91', '#d6336c')}/><path d="M22 30a12 12 0 0 1 12-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/>`),
-    'Onay': I(`<circle cx="50" cy="50" r="42" ${sk('#4fa57a', '#2f7d57')}/><path d="M28 52l16 16 28-34" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`),
-    'Ünlem': I(`<path d="M50 8L94 86H6Z" ${sk('#ffcf44', '#d99a00')}/><path d="M50 36v26" stroke="#5a3b00" stroke-width="8" stroke-linecap="round"/><circle cx="50" cy="73" r="5" fill="#5a3b00"/>`),
-    'Bayrak': I(`<path d="M22 90V10" stroke="#6b5d51" stroke-width="6" stroke-linecap="round"/><path d="M24 14H80L66 36 80 58H24Z" ${sk('#e0457b', '#a82a58')}/>`),
-    'Çan': I(`<path d="M50 10c-18 0-26 14-26 32v16L14 72h72L76 58V42c0-18-8-32-26-32z" ${sk('#ffd24a', '#d99a00')}/><path d="M42 80a8 8 0 0 0 16 0" ${sk('#d99a00', '#a67400')}/>`),
-    'Saat': I(`<circle cx="50" cy="50" r="40" ${sk('#fff', '#4e8bc1')}/><path d="M50 26v26l18 10" fill="none" stroke="#4e8bc1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`),
-    'Konum': I(`<path d="M50 94C28 66 18 52 18 38a32 32 0 0 1 64 0c0 14-10 28-32 56z" ${sk('#ef6a2d', '#b04510')}/><circle cx="50" cy="38" r="12" fill="#fff"/>`),
-    'Ayraç': I(`<path d="M24 8h52v84L50 72 24 92Z" ${sk('#7a4bb0', '#51307a')}/>`),
-    'Ampul': I(`<path d="M50 8a28 28 0 0 0-14 52v10h28V60A28 28 0 0 0 50 8z" ${sk('#ffe680', '#d99a00')}/><path d="M38 80h24M42 90h16" stroke="#6b5d51" stroke-width="6" stroke-linecap="round"/>`),
-    'Güneş': I(`<circle cx="50" cy="50" r="20" ${sk('#ffd24a', '#d99a00')}/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M50 10v10" stroke="#f0a030" stroke-width="6" stroke-linecap="round" transform="rotate(${a} 50 50)"/>`).join('')}`),
+    'Yıldız': I(`<path d="M50 8l12 27 29 3-22 20 7 29-26-15-26 15 7-29L9 38l29-3z" ${sk('#fcd34d', '#d97706')}/>`),
+    'Kalp': I(`<path d="M50 88C20 66 8 48 8 32a22 22 0 0 1 42-9 22 22 0 0 1 42 9c0 16-12 34-42 56z" ${sk('#f472b6', '#db2777')}/><path d="M22 30a12 12 0 0 1 12-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/>`),
+    'Onay': I(`<circle cx="50" cy="50" r="42" ${sk('#34d399', '#059669')}/><path d="M28 52l16 16 28-34" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`),
+    'Ünlem': I(`<path d="M50 8L94 86H6Z" ${sk('#ffcf44', '#d97706')}/><path d="M50 36v26" stroke="#5a3b00" stroke-width="8" stroke-linecap="round"/><circle cx="50" cy="73" r="5" fill="#5a3b00"/>`),
+    'Bayrak': I(`<path d="M22 90V10" stroke="#6b5d51" stroke-width="6" stroke-linecap="round"/><path d="M24 14H80L66 36 80 58H24Z" ${sk('#ec4899', '#be185d')}/>`),
+    'Çan': I(`<path d="M50 10c-18 0-26 14-26 32v16L14 72h72L76 58V42c0-18-8-32-26-32z" ${sk('#fcd34d', '#d97706')}/><path d="M42 80a8 8 0 0 0 16 0" ${sk('#d97706', '#a67400')}/>`),
+    'Saat': I(`<circle cx="50" cy="50" r="40" ${sk('#fff', '#60a5fa')}/><path d="M50 26v26l18 10" fill="none" stroke="#60a5fa" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`),
+    'Konum': I(`<path d="M50 94C28 66 18 52 18 38a32 32 0 0 1 64 0c0 14-10 28-32 56z" ${sk('#fb923c', '#ea580c')}/><circle cx="50" cy="38" r="12" fill="#fff"/>`),
+    'Ayraç': I(`<path d="M24 8h52v84L50 72 24 92Z" ${sk('#818cf8', '#4f46e5')}/>`),
+    'Ampul': I(`<path d="M50 8a28 28 0 0 0-14 52v10h28V60A28 28 0 0 0 50 8z" ${sk('#fde68a', '#d97706')}/><path d="M38 80h24M42 90h16" stroke="#6b5d51" stroke-width="6" stroke-linecap="round"/>`),
+    'Güneş': I(`<circle cx="50" cy="50" r="20" ${sk('#fcd34d', '#d97706')}/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M50 10v10" stroke="#f0a030" stroke-width="6" stroke-linecap="round" transform="rotate(${a} 50 50)"/>`).join('')}`),
     'Bulut': I(`<path d="M28 76a18 18 0 0 1-2-36 24 24 0 0 1 46-4 18 18 0 0 1 2 40z" ${sk('#e8f1fb', '#7aa5d0')}/>`),
-    'Yağmur': I(`<path d="M28 58a18 18 0 0 1-2-36 24 24 0 0 1 46-4 18 18 0 0 1 2 40z" ${sk('#e8f1fb', '#7aa5d0')}/><path d="M32 70l-6 14M52 70l-6 14M72 70l-6 14" stroke="#4e8bc1" stroke-width="6" stroke-linecap="round"/>`),
-    'Ay': I(`<path d="M68 12A40 40 0 1 0 90 66 34 34 0 0 1 68 12z" ${sk('#ffe680', '#d99a00')}/>`),
-    'Damla': I(`<path d="M50 8C34 32 22 46 22 62a28 28 0 0 0 56 0C78 46 66 32 50 8z" ${sk('#6fb6ee', '#2e7fc0')}/><path d="M36 62a14 14 0 0 0 10 14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/>`),
+    'Yağmur': I(`<path d="M28 58a18 18 0 0 1-2-36 24 24 0 0 1 46-4 18 18 0 0 1 2 40z" ${sk('#e8f1fb', '#7aa5d0')}/><path d="M32 70l-6 14M52 70l-6 14M72 70l-6 14" stroke="#60a5fa" stroke-width="6" stroke-linecap="round"/>`),
+    'Ay': I(`<path d="M68 12A40 40 0 1 0 90 66 34 34 0 0 1 68 12z" ${sk('#fde68a', '#d97706')}/>`),
+    'Damla': I(`<path d="M50 8C34 32 22 46 22 62a28 28 0 0 0 56 0C78 46 66 32 50 8z" ${sk('#7dd3fc', '#0284c7')}/><path d="M36 62a14 14 0 0 0 10 14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/>`),
     'Kahve': I(`<path d="M14 36h56v30a24 24 0 0 1-24 24h-8A24 24 0 0 1 14 66z" ${sk('#fff', '#8a5a3c')}/><path d="M70 44h8a10 10 0 0 1 0 22h-8" fill="none" stroke="#8a5a3c" stroke-width="5"/><path d="M30 14c-6 6 6 10 0 18M46 14c-6 6 6 10 0 18" fill="none" stroke="#b89a85" stroke-width="4" stroke-linecap="round"/>`),
-    'Yaprak': I(`<path d="M12 88C8 40 40 12 90 10c2 50-26 80-72 78z" ${sk('#6cc070', '#2f7d57')}/><path d="M12 88C34 62 52 44 78 24" fill="none" stroke="#2f7d57" stroke-width="4" stroke-linecap="round"/>`),
-    'Hediye': I(`<rect x="12" y="38" width="76" height="52" rx="4" ${sk('#ff6f91', '#d6336c')}/><rect x="8" y="26" width="84" height="16" rx="4" ${sk('#ffa3ba', '#d6336c')}/><path d="M50 26v64" stroke="#ffd24a" stroke-width="10"/><path d="M50 26C36 10 22 14 30 24c6 6 20 2 20 2zM50 26c14-16 28-12 20-2-6 6-20 2-20 2z" ${sk('#ffd24a', '#d99a00')}/>`),
-    'Kitap': I(`<path d="M10 20c14-6 28-6 40 4 12-10 26-10 40-4v62c-14-6-28-6-40 4-12-10-26-10-40-4z" ${sk('#cfe3f3', '#4e8bc1')}/><path d="M50 24v62" stroke="#4e8bc1" stroke-width="4"/>`),
-    'Kalem': I(`<path d="M18 82l6-22L66 18a10 10 0 0 1 14 0l2 2a10 10 0 0 1 0 14L40 76z" ${sk('#ffd24a', '#d99a00')}/><path d="M18 82l6-22 16 16z" ${sk('#f3d9ae', '#a67400')}/>`),
-    'Telefon': I(`<rect x="26" y="8" width="48" height="84" rx="10" ${sk('#e3d6f0', '#7a4bb0')}/><circle cx="50" cy="80" r="4" fill="#7a4bb0"/>`),
-    'Araba': I(`<path d="M10 62l8-22a10 10 0 0 1 9-6h46a10 10 0 0 1 9 6l8 22v16H10z" ${sk('#ef6a2d', '#b04510')}/><circle cx="30" cy="80" r="10" ${sk('#444', '#222')}/><circle cx="70" cy="80" r="10" ${sk('#444', '#222')}/>`),
-    'Kupa': I(`<path d="M26 10h48v26a24 24 0 0 1-48 0z" ${sk('#ffd24a', '#d99a00')}/><path d="M26 18H10c0 16 6 24 18 26M74 18h16c0 16-6 24-18 26" fill="none" stroke="#d99a00" stroke-width="5"/><path d="M40 62h20v14H40zM28 76h44v12H28z" ${sk('#ffd24a', '#d99a00')}/>`)
+    'Yaprak': I(`<path d="M12 88C8 40 40 12 90 10c2 50-26 80-72 78z" ${sk('#6cc070', '#059669')}/><path d="M12 88C34 62 52 44 78 24" fill="none" stroke="#059669" stroke-width="4" stroke-linecap="round"/>`),
+    'Hediye': I(`<rect x="12" y="38" width="76" height="52" rx="4" ${sk('#f472b6', '#db2777')}/><rect x="8" y="26" width="84" height="16" rx="4" ${sk('#f9a8d4', '#db2777')}/><path d="M50 26v64" stroke="#fcd34d" stroke-width="10"/><path d="M50 26C36 10 22 14 30 24c6 6 20 2 20 2zM50 26c14-16 28-12 20-2-6 6-20 2-20 2z" ${sk('#fcd34d', '#d97706')}/>`),
+    'Kitap': I(`<path d="M10 20c14-6 28-6 40 4 12-10 26-10 40-4v62c-14-6-28-6-40 4-12-10-26-10-40-4z" ${sk('#cfe3f3', '#60a5fa')}/><path d="M50 24v62" stroke="#60a5fa" stroke-width="4"/>`),
+    'Kalem': I(`<path d="M18 82l6-22L66 18a10 10 0 0 1 14 0l2 2a10 10 0 0 1 0 14L40 76z" ${sk('#fcd34d', '#d97706')}/><path d="M18 82l6-22 16 16z" ${sk('#f3d9ae', '#a67400')}/>`),
+    'Telefon': I(`<rect x="26" y="8" width="48" height="84" rx="10" ${sk('#e3d6f0', '#818cf8')}/><circle cx="50" cy="80" r="4" fill="#818cf8"/>`),
+    'Araba': I(`<path d="M10 62l8-22a10 10 0 0 1 9-6h46a10 10 0 0 1 9 6l8 22v16H10z" ${sk('#fb923c', '#ea580c')}/><circle cx="30" cy="80" r="10" ${sk('#444', '#222')}/><circle cx="70" cy="80" r="10" ${sk('#444', '#222')}/>`),
+    'Kupa': I(`<path d="M26 10h48v26a24 24 0 0 1-48 0z" ${sk('#fcd34d', '#d97706')}/><path d="M26 18H10c0 16 6 24 18 26M74 18h16c0 16-6 24-18 26" fill="none" stroke="#d97706" stroke-width="5"/><path d="M40 62h20v14H40zM28 76h44v12H28z" ${sk('#fcd34d', '#d97706')}/>`)
   };
   /* ---- Ruh hali ---- */
-  const FACE = (mouth, brow) => I(`<circle cx="50" cy="50" r="42" ${sk('#ffd24a', '#d99a00')}/><circle cx="36" cy="42" r="5" fill="#5a3b00"/><circle cx="64" cy="42" r="5" fill="#5a3b00"/>${mouth}${brow || ''}`);
+  const FACE = (mouth, brow) => I(`<circle cx="50" cy="50" r="42" ${sk('#fcd34d', '#d97706')}/><circle cx="36" cy="42" r="5" fill="#5a3b00"/><circle cx="64" cy="42" r="5" fill="#5a3b00"/>${mouth}${brow || ''}`);
   const MOODS = {
     'Harika': FACE('<path d="M28 58q22 28 44 0" fill="#5a3b00" stroke="#5a3b00" stroke-width="3" stroke-linejoin="round"/>'),
     'İyi': FACE('<path d="M30 62q20 14 40 0" fill="none" stroke="#5a3b00" stroke-width="5" stroke-linecap="round"/>'),
@@ -73,7 +73,7 @@
   const DAYS = ['PZT', 'SAL', 'ÇAR', 'PER', 'CUM', 'CMT', 'PAZ'];
   const habit = (n, c) => SVG(n * 50 + 6, 56, Array.from({ length: n }, (_, i) => `<circle cx="${28 + i * 50}" cy="28" r="20" fill="#fff" stroke="${c}" stroke-width="4"/>`).join(''));
   const habitDays = c => SVG(7 * 50 + 6, 74, DAYS.map((d, i) => `<text x="${28 + i * 50}" y="14" text-anchor="middle" font-size="13" ${SANS} fill="${c}">${d}</text><circle cx="${28 + i * 50}" cy="46" r="20" fill="#fff" stroke="${c}" stroke-width="4"/>`).join(''));
-  const water = n => SVG(n * 44 + 6, 58, Array.from({ length: n }, (_, i) => `<path d="M${25 + i * 44} 6C${15 + i * 44} 22 ${8 + i * 44} 30 ${8 + i * 44} 38a17 17 0 0 0 34 0c0-8-7-16-17-32z" fill="#fff" stroke="#4e8bc1" stroke-width="3.5"/>`).join(''));
+  const water = n => SVG(n * 44 + 6, 58, Array.from({ length: n }, (_, i) => `<path d="M${25 + i * 44} 6C${15 + i * 44} 22 ${8 + i * 44} 30 ${8 + i * 44} 38a17 17 0 0 0 34 0c0-8-7-16-17-32z" fill="#fff" stroke="#60a5fa" stroke-width="3.5"/>`).join(''));
   const bar = (c) => SVG(240, 40, `<rect x="3" y="8" width="234" height="24" rx="12" fill="#fff" stroke="${c}" stroke-width="3.5"/>${[1, 2, 3, 4].map(i => `<path d="M${3 + i * 47} 8v24" stroke="${c}" stroke-width="2" opacity=".5"/>`).join('')}`);
   const checklist = c => SVG(200, 150, [0, 1, 2, 3].map(i => `<rect x="6" y="${8 + i * 36}" width="22" height="22" rx="5" fill="#fff" stroke="${c}" stroke-width="3.5"/><path d="M38 ${25 + i * 36}H194" stroke="${c}" stroke-width="2.5" opacity=".55"/>`).join(''));
   const arrow = c => SVG(160, 70, `<path d="M8 50C40 6 100 6 140 40" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/><path d="M122 20l22 22-30 6" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`);
@@ -93,6 +93,18 @@
     'Semboller': '✅❌⚠️❗❓💡🔒🔑📣💬💭➡️⬅️⬆️⬇️🔁➕➖💯🆕🔖🏷️💰📅'
   };
   const splitEmoji = s => (typeof Intl !== 'undefined' && Intl.Segmenter) ? [...new Intl.Segmenter('tr', { granularity: 'grapheme' }).segment(s)].map(x => x.segment) : [...s];
+
+  /* ---- Yaptığım sticker'lar (IndexedDB) ---- */
+  const MY = (() => {
+    const open = () => new Promise((res, rej) => { const r = indexedDB.open('ajanda-mystickers', 1); r.onupgradeneeded = () => r.result.createObjectStore('s', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('s', mode), st = t.objectStore('s'), rq = fn(st); t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error); }); };
+    return {
+      add: blob => tx('readwrite', st => st.put({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), blob, t: Date.now() })),
+      all: async () => ((await tx('readonly', st => st.getAll())) || []).sort((a, b) => b.t - a.t),
+      del: id => tx('readwrite', st => st.delete(id))
+    };
+  })();
+  window.ajandaSaveSticker = blob => MY.add(blob).catch(e => console.warn('sticker kaydedilemedi', e));
 
   function build() {
     const T = [], L = [], X = {};
@@ -174,8 +186,21 @@
         for (const [g, s] of Object.entries(EMOJI)) { const h = document.createElement('h4'); h.textContent = g; const grid = document.createElement('div'); grid.className = 'eg'; splitEmoji(s).forEach(e => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.onclick = () => { close(); window.studioAddEmoji(e); }; grid.appendChild(b); }); body.append(h, grid); }
       } else if (cur === 'mine') {
         const d = document.createElement('div'); d.className = 'mine';
-        d.innerHTML = '<button type="button" id="ajMine1">📷 Fotoğraf ekle / fotoğraftan sticker yap</button><p style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.5">Galerinden bir fotoğraf seç; istersen arka planını silip sticker\'a çevirirsin. Eklediğin sticker\'ı sayfaya kilitleyebilir, büyütüp küçültebilirsin.</p>';
+        d.innerHTML = '<button type="button" id="ajMine1">📷 Fotoğraftan sticker yap</button><div class="sg" id="ajMineGrid" style="--m:96px"></div><p id="ajMineEmpty" style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.5">Yaptığın stickerlar burada saklanır; istediğin zaman tekrar ekleyebilirsin. Silmek için üzerindeki ✕ işaretine dokun.</p>';
         body.appendChild(d); $('ajMine1').onclick = () => { close(); $('stickerUploadBtn') && $('stickerUploadBtn').click(); };
+        MY.all().then(list => {
+          const g = $('ajMineGrid'); if (!g) return; if (list.length) $('ajMineEmpty').style.display = 'none';
+          list.forEach(it => {
+            const wrap = document.createElement('div'); wrap.style.cssText = 'position:relative';
+            const b = document.createElement('button'); b.type = 'button'; b.style.width = '100%';
+            const im = document.createElement('img'); const u = URL.createObjectURL(it.blob); im.src = u; im.onload = () => setTimeout(() => URL.revokeObjectURL(u), 3000); b.appendChild(im);
+            b.onclick = async () => { close(); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } };
+            const x = document.createElement('span'); x.textContent = '✕'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Sil');
+            x.style.cssText = 'position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;cursor:pointer';
+            x.onclick = async e => { e.stopPropagation(); await MY.del(it.id); render(); };
+            wrap.append(b, x); g.appendChild(wrap);
+          });
+        });
       } else {
         const list = X[cur] || [], grid = document.createElement('div'); grid.className = 'sg';
         grid.style.setProperty('--m', (cur === 'bant' || cur === 'plan' ? 130 : cur === 'simge' ? 76 : 100) + 'px');
