@@ -9,7 +9,60 @@
   <meta name="description" content="2027 dijital ajanda. PDF üzerinde kalemle yaz, notlarını kaydet ve sayfalarını çevir.">
   <title>Ajanda Defter 2027</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=20261206-studio2">
+  <style>
+:root{--pink:#bd5b8b;--paper:#fffafc;--ink:#483641;--spine:#e4d5dc}
+*{box-sizing:border-box}
+html{min-height:100%;overscroll-behavior:none}
+body{margin:0;min-height:100vh;background:#f5edf1;color:var(--ink);font-family:system-ui,sans-serif;overflow-x:hidden}
+[hidden]{display:none!important}
+.toolbar{min-height:58px;background:#9b426f;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:10px}
+.toolbar strong{font-size:17px}.toolbar span{font-size:12px}
+.fileButton,.bigButton{background:#fff;color:#813b62;border-radius:22px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer}
+input[type=file]{display:none}
+main{max-width:1200px;margin:auto;padding:18px}
+.welcome{max-width:480px;margin:12vh auto;background:#fff;border:1px solid #eadbe3;border-radius:24px;padding:34px 24px;text-align:center;box-shadow:0 12px 40px #60334b12}
+.welcome h1{color:#a84978}.welcome p{line-height:1.6;color:#6c5964}.bigButton{display:inline-block;margin:18px 0;background:#b95182;color:#fff;padding:14px 22px}.welcome small{display:block;color:#927e89}
+.reader{width:100%;overflow:visible}
+.bookViewport{position:relative;display:flex;align-items:center;justify-content:center;width:100%;max-width:1050px;height:min(68dvh,760px);min-height:300px;margin:10px auto 0;overflow:hidden;touch-action:none;contain:layout paint;isolation:isolate}
+.book{position:relative;flex:0 0 auto;display:flex;justify-content:center;align-items:center;width:100%;max-width:none;margin:0;padding:12px;background:#eee5e9;border-radius:8px;box-shadow:0 12px 30px rgba(70,42,56,.10);transform-origin:0 0;transform-style:preserve-3d;overflow:visible;transition:none;will-change:transform;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.page{position:relative;isolation:isolate;background:var(--paper);width:50%;flex-shrink:0;aspect-ratio:800/1280;max-height:calc(100dvh - 220px);overflow:hidden;touch-action:none;box-shadow:none}
+.page:first-child{border-right:0}
+.pdfPage{position:absolute;inset:0;z-index:0;width:100%;height:100%;display:block;pointer-events:none}
+.ink{position:absolute;inset:0;z-index:2;width:100%;height:100%;display:block;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.book.cover{justify-content:center}.book.cover .page:first-child{width:auto;height:min(65dvh,760px);max-height:none;aspect-ratio:800/1280;flex:0 1 auto;border:0;box-shadow:5px 5px 14px #40253520}
+.book.is-zoomed{z-index:10;position:relative;transform-origin:0 0}.book.is-zoomed .page{overflow:hidden}
+.book:not(.cover)::after{content:"";position:absolute;top:12px;bottom:12px;left:50%;width:1px;background:rgba(110,80,95,.10);pointer-events:none;z-index:4}.book.cover::after{display:none}
+.controls,.tools{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin:14px auto}
+button{border:1px solid #e2cbd7;background:#fff;color:#743b5c;border-radius:20px;padding:9px 15px;font-weight:650;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.4}.tools button.active{background:#b95182;color:#fff}
+.tools label{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #eadbe3;border-radius:18px;padding:5px 10px;font-size:12px}
+.hint{text-align:center;color:#866f7b;font-size:12px}
+.turnOverlay{position:fixed;inset:0;z-index:999999;pointer-events:none;perspective:1800px;overflow:hidden}
+.turnSheet{position:absolute;transform-style:preserve-3d;transform-origin:left center;will-change:transform;background:var(--paper)}
+.turnFace{position:absolute;inset:0;overflow:hidden;background:var(--paper);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.turnFace canvas{display:block;width:100%;height:100%}.turnBack{transform:rotateY(180deg)}
+@media(max-width:650px){.bookViewport{height:66dvh;min-height:280px}main{padding:8px}.book{padding:5px}.page{max-height:58dvh}.book.cover .page:first-child{height:65dvh;max-height:760px;width:auto}.toolbar{padding:0 10px}.toolbar span{display:none}.tools{gap:6px}.tools button{padding:8px 10px;font-size:12px}.book:not(.cover)::after{top:5px;bottom:5px}}
+.book { contain: layout style; }
+.page { contain: layout paint; }
+.ink { touch-action: none !important; }
+.pdfTiles { contain: strict; }
+.turnSheet { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+
+/* PDF artık tek bir yüksek çözünürlüklü canvas olarak çizilir; ayrı tile katmanı yoktur. */
+.pdfPage{object-fit:fill;transform:none}
+
+
+/* Double Buffer v5 — Defter Atölyesi eklenti katmanı */
+.studio{max-width:1050px;margin:12px auto 8px;padding:12px 14px;background:#fffaf7;border:1px solid #ead9cf;border-radius:16px;box-shadow:0 5px 18px #6c46300c;color:#59463f}
+.studio-top,.studio-actions,.studio-tools,.studio-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.studio-top{justify-content:space-between;margin-bottom:10px}.studio-brand{font-size:11px;letter-spacing:1.4px;font-weight:800;color:#98745f;display:flex;align-items:center;gap:7px}.studio-dot{width:8px;height:8px;border-radius:50%;background:#b98768}
+.studio button{border:1px solid #e7d8ce;background:#fff;color:#715746;border-radius:10px;padding:7px 10px;font-size:12px;font-weight:650}
+.studio button:active,.studio button.active{background:#805b48;color:white;border-color:#805b48}
+.studio-tools{align-items:stretch;gap:12px}.studio-group{padding:9px;background:#f8f0e9;border-radius:12px;flex:1 1 340px}.studio-label{width:100%;font-size:9px;letter-spacing:1.2px;font-weight:800;color:#a17d67}.studio-color,.studio-size{display:flex;align-items:center;gap:6px;font-size:11px}.studio-color input{width:28px;height:26px;border:0;background:transparent;padding:0}.studio-size input{width:90px}.studio-size output{min-width:14px;font-weight:700}.sticker-library button{font-size:18px;padding:5px 8px;min-width:34px}.studio-help{font-size:10px;color:#9a8273;flex-basis:100%}.studio-status{font-size:10px;color:#9b8476;padding:7px 2px 0}
+.sticker-layer{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}.studio-object{position:absolute;pointer-events:auto;touch-action:none;user-select:none;cursor:move;transform-origin:center center}.studio-object.selected{outline:1.5px dashed #a66e87;outline-offset:3px}.studio-object img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}.studio-object .sticker-emoji{width:100%;height:100%;display:grid;place-items:center;font-size:100%;line-height:1}.studio-object .sticker-text{width:100%;height:100%;overflow:hidden;white-space:pre-wrap;line-height:1.2;color:#483641;font-weight:600}.studio-object .resize-handle{position:absolute;width:13px;height:13px;right:-7px;bottom:-7px;border-radius:50%;background:#fff;border:2px solid #a66e87;display:none;touch-action:none}.studio-object.selected .resize-handle{display:block}
+@media(max-width:650px){.studio{margin:8px 2px;padding:9px}.studio-top{align-items:flex-start}.studio-actions{gap:5px}.studio button{padding:7px 8px;font-size:11px}.studio-group{flex-basis:100%;gap:6px}.studio-help{font-size:9px}}
+
+</style>
 </head>
 <body>
   <header class="toolbar">
@@ -86,6 +139,6 @@
   </main>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="app.js?v=20261206-hd2"></script>
-  <script src="studio.js?v=2"></script>
+  <script src="studio.js?v=1"></script>
 </body>
 </html>
