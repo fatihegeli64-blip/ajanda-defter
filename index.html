@@ -23,21 +23,94 @@ button{font:inherit;border:1px solid var(--line);background:#fffdf9;color:var(--
 .legacy-controls{display:none!important}
 @media(max-width:900px){.workspace{grid-template-columns:50px minmax(0,1fr) 260px}.inspector{display:flex}.rail button{width:40px;height:40px}.appbar{padding:0 10px}.docname{display:none}.toolbar{justify-content:flex-start}}
 @media(max-width:650px){.appbar{height:52px}.workspace{height:calc(100dvh - 52px);min-height:0;grid-template-columns:43px minmax(0,1fr)}.inspector{position:fixed;z-index:30;right:0;top:52px;bottom:48px;width:min(310px,86vw);box-shadow:-12px 0 30px #493d3420;transform:translateX(110%);transition:transform .22s ease}.inspector.open{transform:translateX(0)}.brand{font-size:17px}.brandmark{width:29px;height:29px}.toolbar{min-height:58px;padding:5px 6px;gap:2px}.toolbtn{width:35px;height:36px}.palette{gap:4px}.palette button{width:16px;height:16px}.top-size input{width:52px}.bookViewport{min-height:200px}.book{padding:5px}.page{max-height:57dvh}.book.cover .page:first-child{height:60dvh}.bottombar{height:46px}.welcome{margin:9vh 12px}.fileButton{padding:8px 10px}}
+
+/* Notein-inspired compact document header and one-line tool ribbon */
+.notein-header{height:54px;padding:0 14px;gap:9px;background:#faf9f6;border-bottom:1px solid #e5e0d7}
+.top-icon{width:38px;height:38px;border:0;border-radius:50%;background:#f0ece5;color:#51473e;font-size:19px;padding:0;display:grid;place-items:center}
+.top-icon:active{background:#e4d9ca;color:#493d34}
+.doc-heading{display:flex;flex-direction:column;gap:1px;min-width:0}
+.doc-heading .docname{font-size:13px;font-weight:650;color:#51463c}
+.doc-heading small{font-size:9px;color:#a09284;letter-spacing:.7px}
+.edit-top{font-size:21px}
+.notein-header .fileButton{padding:8px 12px;font-size:11px}
+.notein-toolbar{height:55px;min-height:55px;flex-wrap:nowrap;justify-content:flex-start;gap:0;padding:5px 9px;background:#fff;border-bottom:1px solid #e7e2da;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.notein-toolbar::-webkit-scrollbar{display:none}
+.notein-toolbar .toolgroup{height:37px;gap:2px;padding:0 7px;border-right:1px solid #e8e3dc}
+.notein-toolbar .toolbtn{height:34px;width:31px;min-width:31px;padding:0;border:0;border-radius:7px;background:transparent;color:#62584e;font-size:17px;flex:0 0 auto}
+.notein-toolbar .toolbtn.active{background:#e9e2d8;color:#584635}
+.notein-toolbar .toolbtn:hover{background:#f4f0e9}
+.notein-toolbar .toolbtn.mini{width:29px;min-width:29px;font-size:16px}
+.notein-toolbar .nib{font-size:20px}
+.notein-toolbar .palette{gap:3px;padding:0 8px;flex:0 0 auto}
+.notein-toolbar .palette button{width:14px;height:14px;min-width:14px;border-radius:4px;border:1px solid #ffffff;box-shadow:0 0 0 1px #d7d0c6;padding:0}
+.notein-toolbar .palette button.active{outline:2px solid #a78b6d;outline-offset:2px}
+.notein-toolbar .color-custom{font-size:13px;padding:0 5px;flex:0 0 auto}
+.notein-toolbar .color-custom input{width:21px;height:21px}
+.notein-toolbar .top-size{font-size:10px;gap:4px;flex:0 0 auto;padding:0 5px}
+.notein-toolbar .top-size input{width:57px;accent-color:#80664f}
+.notein-toolbar .top-size output{min-width:11px;color:#76685a}
+.workspace{height:calc(100dvh - 54px)}
+#inspector{transition:transform .2s ease}
+@media(max-width:900px){.workspace{grid-template-columns:48px minmax(0,1fr) 250px}.inspector{display:flex}.notein-toolbar{justify-content:flex-start}.rail button{width:39px;height:39px}}
+@media(max-width:650px){
+ .notein-header{height:50px;padding:0 8px;gap:6px}
+ .top-icon{width:34px;height:34px}
+ .doc-heading small{display:none}
+ .doc-heading .docname{font-size:12px}
+ .notein-header .fileButton{padding:7px 9px}
+ .workspace{height:calc(100dvh - 50px);grid-template-columns:42px minmax(0,1fr)}
+ .notein-toolbar{height:52px;min-height:52px;padding:4px 5px}
+ .notein-toolbar .toolgroup{padding:0 5px}
+ .notein-toolbar .toolbtn{width:28px;min-width:28px;height:31px;font-size:15px}
+ .notein-toolbar .nib{font-size:18px}
+ .notein-toolbar .palette{gap:3px;padding:0 5px}
+ .notein-toolbar .palette button{width:12px;height:12px;min-width:12px}
+ .notein-toolbar .top-size input{width:43px}
+}
 button:focus-visible,.fileButton:focus-visible{outline:2px solid #a78a6c;outline-offset:2px}
 </style>
 </head>
 <body>
-<header class="appbar"><div class="brandmark">A</div><div class="brand">Ajanda Studio<small>DİJİTAL DEFTERİN</small></div><div class="spacer"></div><span class="docname" id="pageLabel">Belge açılmadı</span><label class="fileButton">PDF Aç<input id="pdfInput" type="file" accept="application/pdf"></label></header>
+<header class="appbar notein-header">
+<button class="top-icon" id="menuToggle" type="button" aria-label="Menü">☰</button>
+<div class="doc-heading"><span class="docname" id="pageLabel">Ajanda Studio</span><small>Belge çalışma alanı</small></div>
+<div class="spacer"></div>
+<button class="top-icon edit-top" id="quickEdit" type="button" aria-label="Düzenle">▱</button>
+<button class="top-icon" id="moreTop" type="button" aria-label="Diğer işlemler">•••</button>
+<label class="fileButton">PDF Aç<input id="pdfInput" type="file" accept="application/pdf"></label>
+</header>
 <section id="welcome" class="welcome"><h1>Sayfalarını aç, kendi düzenini kur.</h1><p>PDF ajandanı yükle. Kaleminle yaz, sayfalarını kişiselleştir ve notlarını cihazında sakla.</p><label class="bigButton">AJANDAMI AÇ<input id="welcomeInput" type="file" accept="application/pdf"></label><small>Dosyan cihazında işlenir; sunucuya yüklenmez.</small></section>
 <section id="reader" class="reader" hidden><div class="workspace">
-<aside class="rail"><button class="active" type="button" data-panel="tools" title="Kalem ayarları">✎</button><button type="button" data-panel="stickers" title="Sticker koleksiyonu">✿</button><button type="button" data-panel="pages" title="Sayfa ve belge">▤</button><div class="rail-sep"></div><button type="button" id="projectSaveBtn" title="Projeyi kaydet">↓</button><button type="button" id="projectOpenBtn" title="Projeyi aç">↥</button></aside>
+<aside class="rail"><button class="active" type="button" data-panel="tools" title="Kalem ayarları">✎</button><button type="button" data-panel="stickers" title="Sticker koleksiyonu">✿</button><button type="button" data-panel="pages" title="Sayfa ve belge">▤</button><div class="rail-sep"></div><button type="button" id="projectSaveRail" title="Projeyi kaydet">↓</button><button type="button" id="projectOpenBtn" title="Projeyi aç">↥</button></aside>
 <div class="center">
-<nav class="toolbar" aria-label="Üst araç çubuğu">
-<div class="toolgroup"><button class="toolbtn active" id="penBtn" type="button" title="Kalem">✎</button><button class="toolbtn" type="button" data-preset="highlighter" title="Fosforlu">▰</button><button class="toolbtn" type="button" data-preset="pencil" title="Kurşun kalem">✏</button><button class="toolbtn" id="eraserBtn" type="button" title="Silgi">▱</button></div>
-<div class="toolgroup"><button class="toolbtn small" id="undoBtn" type="button" title="Geri al">↶</button><button class="toolbtn small" id="clearBtn" type="button" title="Sayfayı temizle">⌫</button></div>
-<div class="toolgroup"><button class="toolbtn small" id="textAddBtn" type="button" title="Metin ekle">T</button><button class="toolbtn small" id="shapeAddBtn" type="button" title="Şekil ekle">◇</button><button class="toolbtn small" id="stickerUploadBtn" type="button" title="Fotoğraf / sticker ekle">▧</button></div>
-<div class="palette" aria-label="Hızlı renkler"><button type="button" data-color="#29202a" style="background:#29202a" aria-label="Siyah"></button><button type="button" data-color="#795548" style="background:#795548" aria-label="Kahverengi"></button><button type="button" data-color="#8d5367" style="background:#8d5367" aria-label="Bordo"></button><button type="button" data-color="#526b83" style="background:#526b83" aria-label="Mavi"></button><button type="button" data-color="#6d8060" style="background:#6d8060" aria-label="Yeşil"></button><button type="button" data-color="#d7b84c" style="background:#d7b84c" aria-label="Sarı"></button></div>
-<label class="studio-color" title="Özel renk">＋<input id="studioColor" type="color" value="#29202a"></label><label class="top-size">Uç <input id="studioSize" type="range" min="1" max="18" value="3"><output id="studioSizeValue">3</output></label>
+<nav class="toolbar notein-toolbar" aria-label="Üst araç çubuğu">
+<div class="toolgroup nib-group">
+<button class="toolbtn nib active" id="penBtn" type="button" title="Dolma kalem">✒</button>
+<button class="toolbtn nib" type="button" data-preset="highlighter" title="Fosforlu kalem">🖍</button>
+<button class="toolbtn nib" type="button" data-preset="pencil" title="Kurşun kalem">✏</button>
+<button class="toolbtn nib" type="button" data-preset="marker" title="İşaretleyici">🖊</button>
+<button class="toolbtn nib" id="eraserBtn" type="button" title="Silgi">▱</button>
+</div>
+<div class="toolgroup action-group">
+<button class="toolbtn mini" id="undoBtn" type="button" title="Geri al">↶</button>
+<button class="toolbtn mini" id="clearBtn" type="button" title="Sayfadaki notları temizle">⌫</button>
+<button class="toolbtn mini" id="textAddBtn" type="button" title="Metin ekle">T</button>
+<button class="toolbtn mini" id="shapeAddBtn" type="button" title="Şekil ekle">◇</button>
+<button class="toolbtn mini" id="stickerUploadBtn" type="button" title="Görsel ekle">▧</button>
+<button class="toolbtn mini" id="projectSaveBtn" type="button" title="Projeyi dışa aktar">⇧</button>
+</div>
+<div class="palette notein-palette" aria-label="Kalem renkleri">
+<button type="button" data-color="#29202a" style="background:#29202a" aria-label="Siyah"></button>
+<button type="button" data-color="#243d83" style="background:#243d83" aria-label="Lacivert"></button>
+<button type="button" data-color="#8d5367" style="background:#8d5367" aria-label="Bordo"></button>
+<button type="button" data-color="#d34d58" style="background:#d34d58" aria-label="Kırmızı"></button>
+<button type="button" data-color="#e58b32" style="background:#e58b32" aria-label="Turuncu"></button>
+<button type="button" data-color="#e1c84b" style="background:#e1c84b" aria-label="Sarı"></button>
+<button type="button" data-color="#398d78" style="background:#398d78" aria-label="Yeşil"></button>
+<button type="button" data-color="#4e8bc1" style="background:#4e8bc1" aria-label="Mavi"></button>
+</div>
+<label class="studio-color color-custom" title="Özel renk">＋<input id="studioColor" type="color" value="#29202a"></label>
+<label class="top-size"> <input id="studioSize" type="range" min="1" max="18" value="3"><output id="studioSizeValue">3</output></label>
 </nav>
 <div class="bookViewport"><div class="book cover" id="book"><article class="page" id="leftPage"><canvas class="pdfPage" aria-label="PDF sayfası"></canvas><canvas class="ink" aria-label="El yazısı alanı"></canvas></article><article class="page" id="rightPage" hidden><canvas class="pdfPage" aria-label="PDF sayfası"></canvas><canvas class="ink" aria-label="El yazısı alanı"></canvas></article></div></div>
 <nav class="bottombar"><button id="prevBtn" type="button" disabled>← Önceki</button><span class="pagecount" id="spreadLabel">1</span><button id="nextBtn" type="button" disabled>Sonraki →</button></nav>
@@ -52,6 +125,12 @@ button:focus-visible,.fileButton:focus-visible{outline:2px solid #a78a6c;outline
 <script>if(/[?&]debug(?:=|&|$)/.test(location.search)){const u=new URL(location.href);u.searchParams.delete('debug');history.replaceState(null,'',u.pathname+u.search+u.hash);}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="app.js?v=20261206-hd2"></script><script src="studio.js?v=1"></script>
 <script>
-(()=>{const $=id=>document.getElementById(id);const panels={tools:['toolPanel','Kalem ayarları'],stickers:['stickerPanel','Sticker ve içerik'],pages:['pagePanel','Sayfa ve belge yönetimi']};function showPanel(key){Object.entries(panels).forEach(([k,v])=>$(v[0]).style.display=k===key?'block':'none');$('inspectorTitle').textContent=panels[key][1];$('inspector').classList.add('open');document.querySelectorAll('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===key));}document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));$('closeInspector').addEventListener('click',()=>$('inspector').classList.remove('open'));$('stickerUploadMirror').addEventListener('click',()=>$('stickerUploadBtn').click());$('prevMirror').addEventListener('click',()=>$('prevBtn').click());$('nextMirror').addEventListener('click',()=>$('nextBtn').click());$('projectSaveMirror').addEventListener('click',()=>$('projectSaveBtn').click());$('projectOpenMirror').addEventListener('click',()=>$('projectOpenBtn').click());document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{$('studioColor').value=b.dataset.color;$('studioColor').dispatchEvent(new Event('input',{bubbles:true}));}));document.querySelectorAll('.palette [data-color]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.palette [data-color]').forEach(x=>x.classList.toggle('active',x===b));}));$('studioSizeMirror').addEventListener('input',e=>{$('studioSize').value=e.target.value;$('studioSize').dispatchEvent(new Event('input',{bubbles:true}));$('sizeMirrorValue').textContent=e.target.value;});$('studioSize').addEventListener('input',e=>{$('studioSizeMirror').value=e.target.value;$('sizeMirrorValue').textContent=e.target.value;});if(innerWidth<=650)showPanel('tools');})();
+(()=>{const $=id=>document.getElementById(id);const panels={tools:['toolPanel','Kalem ayarları'],stickers:['stickerPanel','Sticker ve içerik'],pages:['pagePanel','Sayfa ve belge yönetimi']};function showPanel(key){Object.entries(panels).forEach(([k,v])=>$(v[0]).style.display=k===key?'block':'none');$('inspectorTitle').textContent=panels[key][1];$('inspector').classList.add('open');document.querySelectorAll('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===key));}document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));$('closeInspector').addEventListener('click',()=>$('inspector').classList.remove('open'));$('stickerUploadMirror').addEventListener('click',()=>$('stickerUploadBtn').click());$('prevMirror').addEventListener('click',()=>$('prevBtn').click());$('nextMirror').addEventListener('click',()=>$('nextBtn').click());$('projectSaveMirror').addEventListener('click',()=>$('projectSaveBtn').click());$('projectOpenMirror').addEventListener('click',()=>$('projectOpenBtn').click());$('studioColorPanel')?.addEventListener('input',e=>{$('studioColor').value=e.target.value;$('studioColor').dispatchEvent(new Event('input',{bubbles:true}));});
+$('studioSizePanel')?.addEventListener('input',e=>{$('studioSize').value=e.target.value;$('studioSize').dispatchEvent(new Event('input',{bubbles:true}));});
+document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{$('studioColor').value=b.dataset.color;$('studioColor').dispatchEvent(new Event('input',{bubbles:true}));if($('studioColorPanel'))$('studioColorPanel').value=b.dataset.color;}));document.querySelectorAll('.palette [data-color]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.palette [data-color]').forEach(x=>x.classList.toggle('active',x===b));}));$('studioSizeMirror').addEventListener('input',e=>{$('studioSize').value=e.target.value;$('studioSize').dispatchEvent(new Event('input',{bubbles:true}));$('sizeMirrorValue').textContent=e.target.value;});$('studioSize').addEventListener('input',e=>{$('studioSizeMirror').value=e.target.value;$('sizeMirrorValue').textContent=e.target.value;});$('menuToggle').addEventListener('click',()=>showPanel('pages'));
+$('quickEdit').addEventListener('click',()=>showPanel('tools'));
+$('moreTop').addEventListener('click',()=>showPanel('pages'));
+$('projectSaveRail')?.addEventListener('click',()=>$('projectSaveBtn').click());
+if(innerWidth<=650)showPanel('tools');})();
 </script>
 </body></html>
