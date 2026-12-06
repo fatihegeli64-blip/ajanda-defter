@@ -24,6 +24,9 @@ let renderVersion = 0, renderTimer = null, tileTasks = [];
 let sharpTasks = [null, null];
 let sharpKey = [null, null];
 let hdCanvas=null,hdState=null;
+window.ajandaHDDrop=()=>dropHD();
+window.ajandaHDRefresh=(d)=>{if(hdState||zoom>1.01)scheduleTileRender(d||300);};
+window.ajandaHDChange=()=>{if(hdState){dropHD();scheduleTileRender(450);}};
 function dropHD(){
   if(!hdState)return;
   hdState=null;book.classList.remove("hd-on");
@@ -227,10 +230,8 @@ function inkCanvasSetup(index) {
   return{ctx,width:s.width,height:s.height,ratio};
 }
 
-function drawInk(index,pageNumber) {
-  const{ctx,width,height}=inkCanvasSetup(index);
-  ctx.clearRect(0,0,width,height);
-  for(const st of(strokes[pageNumber]||[])){
+function paintStrokes(ctx,list,width,height) {
+  for(const st of list){
     if(!st.points?.length)continue;
     ctx.save();
     ctx.globalCompositeOperation=st.erase?"destination-out":"source-over";
@@ -252,6 +253,12 @@ function drawInk(index,pageNumber) {
     }
     ctx.restore();
   }
+}
+
+function drawInk(index,pageNumber) {
+  const{ctx,width,height}=inkCanvasSetup(index);
+  ctx.clearRect(0,0,width,height);
+  paintStrokes(ctx,strokes[pageNumber]||[],width,height);
 }
 
 function drawLiveSegment(index,from,to,stroke) {
@@ -336,6 +343,25 @@ async function renderVisibleTiles(index,pageNumber,version) {
     try{await task.promise;}catch(e){ctx.restore();if(e?.name==="RenderingCancelledException")return;window.__tileErr=String(e&&e.message||e).slice(0,60);tileFailed=true;return;}
     ctx.restore();
   }
+  // El yazısı ve çıkartmalar/metinler/şekiller de aynı keskin katmana çizilir (DOM'daki kopyaları gizlenir).
+  try{
+    const nums=[0,1].filter(i=>!pages[i].hidden).map(i=>current+i);
+    if(window.studioPrepare)await window.studioPrepare(nums);
+    if(version!==renderVersion)return;
+    const layer=document.createElement("canvas");layer.width=st.width;layer.height=st.height;
+    const lc=layer.getContext("2d"),skip=window.studioSelectedId?window.studioSelectedId():null;
+    for(let i=0;i<2;i++){
+      if(pages[i].hidden)continue;
+      const r=pages[i].getBoundingClientRect(),size=pageSize(i),n=current+i;
+      lc.save();
+      lc.beginPath();lc.rect((r.left-vr.left)*ratio,(r.top-vr.top)*ratio,r.width*ratio,r.height*ratio);lc.clip();
+      lc.translate((r.left-vr.left)*ratio,(r.top-vr.top)*ratio);lc.scale(z*ratio,z*ratio);
+      paintStrokes(lc,strokes[n]||[],size.width,size.height);
+      if(window.studioPaintObjects)window.studioPaintObjects(lc,n,size.width,size.height,skip);
+      lc.restore();
+    }
+    ctx.drawImage(layer,0,0);
+  }catch(e){console.warn("Keskin katmana not çizilemedi",e);window.__tileErr="notlar: "+String(e&&e.message||e).slice(0,50);return;}
   if(version!==renderVersion||z!==zoom||px0!==panX||py0!==panY)return;
   hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.getContext("2d").drawImage(st,0,0);
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
@@ -482,6 +508,7 @@ function setToolMode(mode) {
 }
 
 function redrawHistoryPage(number) {
+  if(hdState){dropHD();scheduleTileRender(450);}
   const i=number-current;
   if(i>=0&&i<2&&!pages[i].hidden)drawInk(i,number);
 }
@@ -558,6 +585,7 @@ inkC.forEach((canvas,index)=>{
     if(!pdf||turning||pages[index].hidden)return;
     canvas.setPointerCapture(e.pointerId);
     const number=current+index;
+    dropHD();
     active={
       erase:tool==="eraser",
       color:$("penColor").value,
@@ -592,6 +620,7 @@ inkC.forEach((canvas,index)=>{
     const done=active,doneNumber=activePage.number;active=null;activePage=null;
     // Yarı saydam kesik/fırça uçlarında üst üste binen parçalar koyulaşmasın diye çizgi bir kez yeniden çizilir.
     if(done.tip==="chisel"||done.tip==="brush")redrawHistoryPage(doneNumber);
+    if(zoom>TILE_FROM_ZOOM)scheduleTileRender(350);
   }
   canvas.addEventListener("pointerup",endPen);
   canvas.addEventListener("pointercancel",endPen);

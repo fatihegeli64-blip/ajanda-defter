@@ -32,6 +32,32 @@
 .aj-shape.on{border-color:#8a6a55;box-shadow:0 0 0 2px #8a6a5544}
 .aj-shape svg{width:100%;height:100%}
 .aj-preview{margin-top:10px;padding:8px 10px;border:1px dashed #e3dacd;border-radius:10px;min-height:34px;overflow:hidden;word-break:break-word}
+/* görsel/sticker tutamaçları: yakınlaşmada büyümesin, dokunması kolay olsun */
+.studio-object .resize-handle{width:26px!important;height:26px!important;right:0!important;bottom:0!important;border-width:3px!important;transform:translate(50%,50%) scale(var(--aj-inv,1))!important}
+.studio-object .delete-handle{right:0!important;top:0!important;width:30px!important;height:30px!important;font-size:19px!important;transform:translate(50%,-50%) scale(var(--aj-inv,1))!important}
+.studio-object .cut-handle{position:absolute;left:0;top:0;width:30px;height:30px;padding:0;border-radius:50%;background:#fffdf9;color:#8a6a55;border:2px solid #a66e87;font-size:15px;line-height:1;display:none;transform:translate(-50%,-50%) scale(var(--aj-inv,1))}
+.studio-object.selected .cut-handle{display:block}
+.studio-object.selected{outline-width:calc(2px*var(--aj-inv,1))!important;outline-offset:calc(3px*var(--aj-inv,1))!important}
+/* sticker yapıcı */
+.aj-sm{position:fixed;inset:0;z-index:100001;background:#f6f1e9;display:flex;flex-direction:column;color:#493d34;font:14px system-ui,-apple-system,sans-serif;touch-action:none}
+.aj-sm header{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:#fbf8f3;border-bottom:1px solid #e3dacd}
+.aj-sm header b{flex:1;font-size:16px}
+.aj-sm .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px;overflow:hidden;position:relative}
+.aj-sm .cv{position:relative;max-width:100%;max-height:100%;background-color:#fff;background-image:linear-gradient(45deg,#e8e2d8 25%,transparent 25%,transparent 75%,#e8e2d8 75%),linear-gradient(45deg,#e8e2d8 25%,transparent 25%,transparent 75%,#e8e2d8 75%);background-size:20px 20px;background-position:0 0,10px 10px;box-shadow:0 4px 18px rgba(60,40,30,.18);touch-action:none}
+.aj-sm canvas{display:block;max-width:100%;max-height:calc(100dvh - 330px);width:auto;height:auto;touch-action:none}
+.aj-sm .ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.aj-sm .ov polyline{fill:rgba(138,106,85,.15);stroke:#8a6a55;stroke-width:2;stroke-dasharray:7 5;vector-effect:non-scaling-stroke}
+.aj-sm .panel{background:#fbf8f3;border-top:1px solid #e3dacd;padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.aj-sm .modes,.aj-sm .acts{display:flex;gap:6px;flex-wrap:wrap}
+.aj-sm .modes button{flex:1;min-width:0;padding:8px 4px}
+.aj-sm button{font:inherit;border:1px solid #d9cfc2;background:#fffdf9;color:#493d34;border-radius:10px;padding:8px 11px;cursor:pointer}
+.aj-sm button.on{background:#8a6a55;border-color:#8a6a55;color:#fff}
+.aj-sm button.go{background:#8a6a55;border-color:#8a6a55;color:#fff;font-weight:600}
+.aj-sm button:disabled{opacity:.4}
+.aj-sm .sl{display:flex;align-items:center;gap:8px;font-size:12px;color:#6d5d50}
+.aj-sm .sl span{min-width:62px}
+.aj-sm .sl input[type=range]{flex:1;accent-color:#8a6a55}
+.aj-sm .hint{font-size:12px;color:#8a7766;min-height:16px}
 /* kalem uçları */
 .pop-tips{display:flex;gap:6px;flex:1;justify-content:flex-end}
 .pop-tips button{width:38px;height:34px;border:1px solid #e3dacd;border-radius:9px;background:#fffdf9;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
@@ -314,6 +340,8 @@
   };
   book.addEventListener('pointerup', tapEnd, true);
   book.addEventListener('pointercancel', tapEnd, true);
+
+  book.style.setProperty('--aj-inv', '1');
 
   /* ------------------------------------------------------------------ kement */
   let sel = null, lassoState = null, selRaf = 0;

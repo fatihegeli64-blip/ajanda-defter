@@ -22,6 +22,47 @@
     arrow:'M8 38 H58 V16 L94 50 L58 84 V62 H8 Z'
   };
   const dlg = () => window.ajandaDialogs;
+  // ---- Görseller IndexedDB'de tutulur (localStorage kotası küçük olduğu için) ----
+  const IMG_DB='ajanda-images-db', IMG_STORE='images';
+  let imgDbP=null; const imgUrls=new Map();
+  const imgDb=()=>imgDbP||(imgDbP=new Promise((res,rej)=>{ const r=indexedDB.open(IMG_DB,1); r.onupgradeneeded=()=>r.result.createObjectStore(IMG_STORE); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }));
+  const idbReq=async(mode,fn)=>{ const db=await imgDb(); return new Promise((res,rej)=>{ const tx=db.transaction(IMG_STORE,mode), rq=fn(tx.objectStore(IMG_STORE)); tx.oncomplete=()=>res(rq&&rq.result); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }); };
+  const newId=()=>'img-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+  async function imgPut(blob){ const id=newId(); await idbReq('readwrite',st=>st.put(blob,id)); imgUrls.set(id,URL.createObjectURL(blob)); return id; }
+  async function imgBlob(id){ return idbReq('readonly',st=>st.get(id)); }
+  async function ensureUrl(id){ if(imgUrls.has(id))return imgUrls.get(id); const b=await imgBlob(id); if(!b)return null; const u=URL.createObjectURL(b); imgUrls.set(id,u); return u; }
+  const itemSrc=it=>it.imgId?imgUrls.get(it.imgId):it.src;
+  const blobToDataURL=b=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(b); });
+  async function fileToBlob(file, max){
+    const url=URL.createObjectURL(file);
+    try{
+      const im=new Image(); im.src=url; await im.decode();
+      const W=im.naturalWidth,H=im.naturalHeight,k=Math.min(1,(max||2400)/Math.max(W,H));
+      const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(W*k)); c.height=Math.max(1,Math.round(H*k));
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      const png=/png|webp|gif/.test(file.type);
+      return await new Promise(r=>c.toBlob(b=>r(b),png?'image/png':'image/jpeg',.92));
+    } finally { URL.revokeObjectURL(url); }
+  }
+  const blobAspect=async blob=>{ const u=URL.createObjectURL(blob); try{ const im=new Image(); im.src=u; await im.decode(); return im.naturalWidth/Math.max(1,im.naturalHeight); } finally { URL.revokeObjectURL(u); } };
+  async function addImageBlob(blob){
+    const i=pages.findIndex(p=>!p.hidden); if(i<0)return;
+    const id=await imgPut(blob), asp=await blobAspect(blob), r=pages[i].getBoundingClientRect();
+    let w=.42, h=w*r.width/(asp*r.height);
+    if(h>.5){ h=.5; w=h*asp*r.height/r.width; }
+    addItem(i,{type:'image',imgId:id,x:Math.max(0,.5-w/2),y:Math.max(0,.35-h/2),w,h,rotation:0});
+  }
+  window.studioImages={ put:imgPut, getBlob:imgBlob, ensureUrl, fileToBlob, addImageBlob, aspect:blobAspect };
+  // Eski (veri adresi olarak saklanan) görselleri IndexedDB'ye taşı; localStorage küçülsün.
+  async function migrateLegacy(){
+    let changed=false;
+    for(const list of Object.values(objects)) for(const it of list){
+      if(it.type==='image'&&!it.imgId&&typeof it.src==='string'&&it.src.startsWith('data:')&&it.src.length>60000){
+        try{ const b=await (await fetch(it.src)).blob(); it.imgId=await imgPut(b); delete it.src; changed=true; }catch(_){}
+      }
+    }
+    if(changed){ persist(); refresh(); }
+  }
   const strokeCount = () => { try { return Array.isArray(undo) ? undo.length : 0; } catch (_) { return 0; } };
   const clearStrokeRedo = () => { try { redoStack = []; } catch (_) {} };
   function pushHist(action){
@@ -34,7 +75,7 @@
   window.studioPushHist = action => pushHist(action);
   const status = (message) => { const el=$('studioStatus'); if(el) el.textContent=message; };
   function loadObjects(){ try { return JSON.parse(localStorage.getItem(STORE)||'{}'); } catch { return {}; } }
-  function persist(){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ try { localStorage.setItem(STORE,JSON.stringify(objects)); status('✓ Otomatik kaydedildi'); } catch(e){ status('Kayıt alanı dolu olabilir. Projeyi dışa aktarın.'); } },180); }
+  function persist(){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ try { localStorage.setItem(STORE,JSON.stringify(objects)); status('✓ Otomatik kaydedildi'); if(window.ajandaHDRefresh)window.ajandaHDRefresh(120); } catch(e){ status('Kayıt alanı dolu olabilir. Projeyi dışa aktarın.'); } },180); }
   function pageNumber(i){
     // app.js owns the real PDF page cursor. Use it directly so sticker data
     // is stored under the actual PDF page, never under the spread label.
@@ -50,7 +91,9 @@
     if(button) button.disabled=!selected;
   }
   function deselect(){
+    const was=selected;
     selected=null;
+    if(was&&window.ajandaHDChange)window.ajandaHDChange();
     document.querySelectorAll('.studio-object.selected').forEach(x=>x.classList.remove('selected'));
     updateDeleteButton();
   }
@@ -68,10 +111,16 @@
     status('Seçili sticker/nesne silindi.');
   }
   function renderPage(i){ const layer=ensureLayer(i); layer.replaceChildren(); const n=pageNumber(i); getItems(n).forEach(item=>{ const el=document.createElement('div'); el.className='studio-object'; el.dataset.id=item.id; el.style.left=(item.x*100)+'%'; el.style.top=(item.y*100)+'%'; el.style.width=(item.w*100)+'%'; el.style.height=(item.h*100)+'%'; el.style.transform=`rotate(${item.rotation||0}deg)`; el.style.fontSize=(item.fontSize||36)+'px';
-      if(item.type==='image'){ const img=document.createElement('img'); img.src=item.src; img.alt='Sticker'; el.appendChild(img); }
+      if(item.type==='image'){ const img=document.createElement('img'); img.alt='Sticker'; img.decoding='async'; const u=itemSrc(item); if(u) img.src=u; else if(item.imgId) ensureUrl(item.imgId).then(url=>{ if(url) img.src=url; }); el.appendChild(img); }
       else if(item.type==='shape'){ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 100 100'); svg.setAttribute('width','100%'); svg.setAttribute('height','100%'); const isPath=!!SHAPE_PATHS[item.shape]; const shape=document.createElementNS('http://www.w3.org/2000/svg',isPath?'path':(item.shape==='circle'?'circle':'rect')); if(isPath){shape.setAttribute('d',SHAPE_PATHS[item.shape]);shape.setAttribute('stroke-linejoin','round');} else if(item.shape==='circle'){shape.setAttribute('cx','50');shape.setAttribute('cy','50');shape.setAttribute('r','43');} else {shape.setAttribute('x','7');shape.setAttribute('y','7');shape.setAttribute('width','86');shape.setAttribute('height','86');shape.setAttribute('rx','7');} shape.setAttribute('fill',item.fill||'#f3d8df'); shape.setAttribute('stroke',item.stroke||'#a66e87'); shape.setAttribute('stroke-width','4'); svg.appendChild(shape); el.appendChild(svg); }
       else { const t=document.createElement('div'); t.className='sticker-text'; t.textContent=item.text||''; t.style.color=item.color||'#483641'; t.style.fontSize='100%'; el.appendChild(t); }
       const handle=document.createElement('span'); handle.className='resize-handle'; el.appendChild(handle);
+      if(item.type==='image'&&window.ajandaStickerMaker){
+        const cut=document.createElement('button'); cut.type='button'; cut.className='cut-handle'; cut.textContent='✂'; cut.title='Sticker yap (arka planı sil)'; cut.setAttribute('aria-label','Sticker yap');
+        cut.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();});
+        cut.addEventListener('click',e=>{e.stopPropagation();editImageAsSticker(item,i);});
+        el.appendChild(cut);
+      }
       const remove=document.createElement('button'); remove.type='button'; remove.className='delete-handle'; remove.textContent='×'; remove.setAttribute('aria-label','Stickerı sil');
       remove.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();});
       remove.addEventListener('click',e=>{e.stopPropagation();selectById(item.id);deleteSelected();});
@@ -83,6 +132,7 @@
   function selectById(id){
     deselect();
     selected=id;
+    if(window.ajandaHDChange)window.ajandaHDChange();
     const el=document.querySelector(`.studio-object[data-id="${CSS.escape(id)}"]`);
     if(el) el.classList.add('selected');
     updateDeleteButton();
@@ -91,6 +141,7 @@
     const snap=()=>({x:item.x,y:item.y,w:item.w,h:item.h});
     el.addEventListener('pointerdown',e=>{
       const base={kind:e.target.classList.contains('resize-handle')?'resize':'move',el,item,i,n:pageNumber(i),x:e.clientX,y:e.clientY,x0:item.x,y0:item.y,w0:item.w,h0:item.h,before:snap()};
+      if(window.ajandaHDDrop)window.ajandaHDDrop();
       activeGesture=base; selectById(item.id); el.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
     });
     el.addEventListener('pointermove',e=>{
@@ -102,8 +153,16 @@
         el.style.left=item.x*100+'%'; el.style.top=item.y*100+'%';
       } else {
         // Boyut sayfa oranı olarak tutulur; yakınlaştırma açıkken de doğru çalışır.
-        item.w=Math.max(.035,Math.min(.9,g.w0+(e.clientX-g.x)/r.width));
-        item.h=Math.max(.035,Math.min(.9,g.h0+(e.clientY-g.y)/r.height));
+        if(item.type==='text'){
+          item.w=Math.max(.035,Math.min(.9,g.w0+(e.clientX-g.x)/r.width));
+          item.h=Math.max(.035,Math.min(.9,g.h0+(e.clientY-g.y)/r.height));
+        } else {
+          // Görsel ve şekillerde oran korunur.
+          const asp=(g.w0*r.width)/Math.max(1,g.h0*r.height);
+          let w=g.w0+(e.clientX-g.x)/r.width; w=Math.max(.05,Math.min(.95,w));
+          let h=w*r.width/(asp*r.height); if(h>.95){h=.95;w=h*asp*r.height/r.width;} if(h<.04){h=.04;w=h*asp*r.height/r.width;}
+          item.w=w; item.h=h;
+        }
         el.style.width=item.w*100+'%'; el.style.height=item.h*100+'%';
       }
       e.preventDefault();
@@ -135,7 +194,37 @@
   }
   function addEmoji(emoji){ const i=pages.findIndex(p=>!p.hidden); if(i<0)return; addItem(i,{type:'text',text:emoji,x:.42,y:.35,w:.16,h:.13,fontSize:54,color:'#483641'}); }
   $('stickerUploadBtn')?.addEventListener('click',()=>$('stickerFileInput').click());
-  $('stickerFileInput')?.addEventListener('change',async e=>{ const files=[...e.target.files||[]]; const i=pages.findIndex(p=>!p.hidden); for(const file of files){ if(!file.type.startsWith('image/'))continue; const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);}); addItem(i,{type:'image',src,x:.36,y:.3,w:.25,h:.22,rotation:0}); } e.target.value=''; });
+  async function editImageAsSticker(item,i){
+    const maker=window.ajandaStickerMaker; if(!maker)return;
+    let blob=null;
+    if(item.imgId) blob=await imgBlob(item.imgId); else if(item.src) blob=await (await fetch(item.src)).blob();
+    if(!blob)return;
+    const res=await maker.open(blob); if(!res)return;
+    const id=await imgPut(res.blob), r=pages[i].getBoundingClientRect();
+    const before={imgId:item.imgId||null,src:item.src||null,w:item.w,h:item.h};
+    const cx=item.x+item.w/2, cy=item.y+item.h/2;
+    let w=item.w, h=w*r.width/(res.aspect*r.height); if(h>.95){h=.95;w=h*res.aspect*r.height/r.width;}
+    const after={imgId:id,src:null,w,h,x:Math.max(0,Math.min(1-w,cx-w/2)),y:Math.max(0,Math.min(1-h,cy-h/2))};
+    before.x=item.x; before.y=item.y;
+    pushHist({t:'mod',n:pageNumber(i),id:item.id,before,after}); Object.assign(item,after);
+    persist(); renderPage(i); selectById(item.id);
+  }
+  $('stickerFileInput')?.addEventListener('change',async e=>{
+    const files=[...e.target.files||[]].filter(f=>f.type.startsWith('image/')); e.target.value='';
+    if(!files.length)return;
+    let makeSticker=false;
+    if(files.length===1&&dlg()&&window.ajandaStickerMaker){
+      const v=await dlg().choice({title:'Görsel nasıl eklensin?',options:[{label:'📷 Fotoğraf olarak ekle',value:'photo'},{label:'✂ Sticker yap (arka planı sil)',value:'sticker'}]});
+      if(!v)return; makeSticker=v==='sticker';
+    }
+    for(const file of files){
+      try{
+        const blob=await fileToBlob(file,2400);
+        if(makeSticker){ const res=await window.ajandaStickerMaker.open(blob); if(!res)continue; await addImageBlob(res.blob); }
+        else await addImageBlob(blob);
+      }catch(err){ console.warn(err); status('Görsel eklenemedi.'); }
+    }
+  });
   document.querySelectorAll('[data-sticker]').forEach(b=>b.addEventListener('click',()=>addEmoji(b.dataset.sticker)));
   $('textAddBtn')?.addEventListener('click',async()=>{
     let r;
@@ -157,7 +246,7 @@
   $('studioSize')?.addEventListener('input',e=>{ $('studioSizeValue').textContent=e.target.value; const s=$('penSize'); if(s){s.value=Math.min(12,e.target.value);s.dispatchEvent(new Event('input',{bubbles:true}));} });
   // Kalem ön ayarları artık index.html içindeki kalem profilleri tarafından yönetiliyor.
   function download(name,blob){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
-  $('projectSaveBtn')?.addEventListener('click',()=>{ const payload={format:'ajanda-defter-project',version:PROJECT_VERSION,createdAt:new Date().toISOString(),notes:localStorage.getItem('ajanda-ink-v1')||'{}',studioObjects:objects}; download('ajanda-projem.json',new Blob([JSON.stringify(payload)],{type:'application/json'}));status('Proje dosyası indirildi. PDF dosyanı ayrıca sakla.'); });
+  $('projectSaveBtn')?.addEventListener('click',async()=>{ const exp=clone(objects); for(const list of Object.values(exp)) for(const it of list) if(it.imgId){ try{ const b=await imgBlob(it.imgId); if(b){ it.src=await blobToDataURL(b); } }catch(_){} delete it.imgId; } const payload={format:'ajanda-defter-project',version:PROJECT_VERSION,createdAt:new Date().toISOString(),notes:localStorage.getItem('ajanda-ink-v1')||'{}',studioObjects:exp}; download('ajanda-projem.json',new Blob([JSON.stringify(payload)],{type:'application/json'}));status('Proje dosyası indirildi. PDF dosyanı ayrıca sakla.'); });
   $('projectOpenBtn')?.addEventListener('click',()=>$('projectFileInput').click());
   $('projectFileInput')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{const p=JSON.parse(await file.text());if(p.format!=='ajanda-defter-project')throw new Error('Bu dosya Ajanda proje dosyası değil.');if(p.notes)localStorage.setItem('ajanda-ink-v1',p.notes);objects=p.studioObjects||{};hist.undo.length=0;hist.redo.length=0;localStorage.setItem(STORE,JSON.stringify(objects));status('Proje açıldı. Notları yenilemek için sayfayı yenile.');refresh();}catch(err){alert('Proje açılamadı: '+err.message);}e.target.value='';});
   $('deleteObjectBtn')?.addEventListener('click',deleteSelected);
@@ -169,6 +258,12 @@
     }
   });
   pages.forEach((p,i)=>p.addEventListener('click',e=>{if(e.target===p||e.target.classList.contains('pdfPage'))deselect();}));
+  // Görselin dışına dokununca seçim bırakılır (kitap alanında).
+  document.addEventListener('pointerdown',e=>{
+    if(!selected)return; const t=e.target; if(!t||!t.closest)return;
+    if(t.closest('.studio-object')||!t.closest('.bookViewport'))return;
+    deselect();
+  },true);
   // Existing spread() updates the visible pages; observe hidden state without modifying v5 code.
   const observer=new MutationObserver(()=>refresh()); pages.forEach(p=>observer.observe(p,{attributes:true,attributeFilter:['hidden']}));
   // Sayfa çevrilince (spread() etiketi güncellenir) stickerlar yeni sayfalara göre yenilenir.
@@ -205,17 +300,19 @@
   const getImg=src=>{ let im=imgCache.get(src); if(!im){ im=new Image(); im.src=src; imgCache.set(src,im); } return im; };
   window.studioPrepare=async numbers=>{
     const jobs=[];
-    for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='image'){ const im=getImg(it.src); if(!im.complete||!im.naturalWidth) jobs.push((im.decode?im.decode():Promise.resolve()).catch(()=>{})); }
+    for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='image'){ if(it.imgId&&!imgUrls.has(it.imgId)) await ensureUrl(it.imgId); const im=getImg(itemSrc(it)||''); if(!im.complete||!im.naturalWidth) jobs.push((im.decode?im.decode():Promise.resolve()).catch(()=>{})); }
     await Promise.all(jobs);
   };
-  window.studioPaintObjects=(ctx,n,W,H)=>{
+  window.studioSelectedId=()=>selected;
+  window.studioPaintObjects=(ctx,n,W,H,skipId)=>{
     const family=getComputedStyle(document.body).fontFamily||'sans-serif';
     for(const it of (objects[n]||[])){
+      if(skipId&&it.id===skipId)continue;
       const w=it.w*W, h=it.h*H, x=it.x*W, y=it.y*H;
       ctx.save();
       ctx.translate(x+w/2,y+h/2); ctx.rotate((it.rotation||0)*Math.PI/180); ctx.translate(-w/2,-h/2);
       if(it.type==='image'){
-        const im=getImg(it.src);
+        const im=getImg(itemSrc(it)||'');
         if(im.complete&&im.naturalWidth){ const k=Math.min(w/im.naturalWidth,h/im.naturalHeight), dw=im.naturalWidth*k, dh=im.naturalHeight*k; ctx.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh); }
       } else if(it.type==='shape'){
         const k=Math.min(w,h)/100; ctx.translate((w-100*k)/2,(h-100*k)/2); ctx.scale(k,k);
@@ -244,4 +341,5 @@
   };
   refresh();
   updateDeleteButton();
+  migrateLegacy();
 })();
