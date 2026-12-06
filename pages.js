@@ -120,6 +120,7 @@
     let base = { width: 420, height: 595 };
     try { const p1 = await inner.getPage(1), v = p1.getViewport({ scale: 1 }); base = { width: v.width, height: v.height }; } catch (_) {}
     window.ajandaPageMap = map;
+    document.documentElement.style.setProperty('--pg-ar', (base.width / base.height).toFixed(5)); document.body.classList.add('aj-ar');
     const fake = e => ({
       getViewport: ({ scale = 1 } = {}) => ({ width: base.width * scale, height: base.height * scale, scale, rotation: 0, viewBox: [0, 0, base.width, base.height] }),
       getAnnotations: async () => [],
@@ -177,7 +178,27 @@
   .pgw .btns .pri{background:var(--accent,#5b4be0);color:#fff}
   .aj-cell .pgm{position:absolute;bottom:22px;right:2px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,253,249,.92);font-size:17px;line-height:30px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25);color:#333}
   `;
-  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const arcss = 'body.aj-ar .page{aspect-ratio:var(--pg-ar)!important}body.aj-ar .book.cover .page:first-child{aspect-ratio:var(--pg-ar)!important}.aj-cell .th{aspect-ratio:var(--pg-ar,800/1280)!important}.pgw .mi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;vertical-align:-4px}.pgw .it .mi{margin-right:2px}.aj-selbar .mi{width:16px;height:16px;vertical-align:-3px;margin-right:4px}';
+  const st = document.createElement('style'); st.textContent = css + arcss; document.head.appendChild(st);
+
+  const PI_P = {
+    plus: '<path d="M12 5v14M5 12h14"/>', before: '<path d="M4 5v14"/><path d="M9 12h11M13 8l-4 4 4 4"/>', copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8"/>',
+    left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', paper: '<path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M14 3.5V8h4M9 13h6M9 16.5h6"/>',
+    trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/><path d="M10 11v6M14 11v6"/>', palette: '<path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.2-1-1.5-1-2.7 0-.9.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>',
+    mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', check: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.5 2.5 4.5-5"/>',
+    tostart: '<path d="M5 5v14M19 12H9M13 8l-4 4 4 4"/>', toend: '<path d="M19 5v14M5 12h10M11 8l4 4-4 4"/>', moveto: '<path d="M4 12h13M13 7l5 5-5 5"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', all: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8M12 8v8"/>'
+  };
+  const EMO = { '➕': 'plus', '⬅️': 'before', '⬅': 'before', '⎘': 'copy', '◀': 'left', '▶': 'right', '📄': 'paper', '🗑': 'trash', '🎨': 'palette', '🎙': 'mic', '🔍': 'search', '☑': 'check', '⇤': 'tostart', '⇥': 'toend', '↦': 'moveto', '✕': 'close' };
+  const PI = n => '<svg class="mi" viewBox="0 0 24 24">' + PI_P[n] + '</svg>';
+  function fixEmoji(root) {
+    root.querySelectorAll('button').forEach(b => {
+      const t = b.firstChild; if (!t || t.nodeType !== 3) return;
+      const m = Object.keys(EMO).find(k => t.nodeValue.trimStart().startsWith(k)); if (!m) return;
+      const rest = t.nodeValue.trimStart().slice(m.length).trim(); const span = document.createElement('span'); span.innerHTML = PI(EMO[m]);
+      b.insertBefore(span.firstChild, t); t.nodeValue = rest ? ' ' + rest : '';
+      if (b.classList.contains('it')) b.style.gap = '10px';
+    });
+  }
   let host = null;
   function sheet(build) {
     return new Promise(resolve => {
@@ -185,7 +206,7 @@
       host.innerHTML = '<div class="sheet pgw"></div>'; const box = host.firstChild;
       const done = v => { host.classList.remove('open'); resolve(v); };
       host.onclick = e => { if (e.target === host) done(null); };
-      build(box, done); host.classList.add('open');
+      build(box, done); fixEmoji(box); host.classList.add('open');
     });
   }
   const el = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.firstElementChild; };
@@ -408,7 +429,7 @@
       const allBlank = n > 0 && arr.every(i => L[i - 1] && L[i - 1].e.k === 'b');
       bar.innerHTML = `<div class="cnt">${n} sayfa seçili</div>
         <button data-a="all">Tümü</button><button data-a="dup" ${n ? '' : 'disabled'}>⎘ Çoğalt</button><button data-a="start" ${n ? '' : 'disabled'}>⇤ Başa</button><button data-a="end" ${n ? '' : 'disabled'}>⇥ Sona</button><button data-a="to" ${n ? '' : 'disabled'}>↦ Şuraya…</button><button data-a="paper" ${allBlank ? '' : 'disabled'}>📄 Kağıt</button><button class="bad" data-a="del" ${n && n < L.length ? '' : 'disabled'}>🗑 Sil</button>`;
-      bar.querySelectorAll('[data-a]').forEach(b => b.onclick = () => run(b.dataset.a, arr, L));
+      fixEmoji(bar); bar.querySelectorAll('[data-a]').forEach(b => b.onclick = () => run(b.dataset.a, arr, L));
     }
     async function run(a, arr, L) {
       const cov = L[0] && L[0].e.k === 'c', minDest = cov ? 2 : 1;
@@ -424,8 +445,9 @@
         if (!ok) return; return commit(L.filter((_, i) => !arr.includes(i + 1)), Math.max(1, arr[0] - 1));
       }
     }
-    mkChip('🔍', searchSheet).setAttribute('aria-label', 'Ara');
-    const selChip = mkChip('☑ Seç', () => { selMode = !selMode; sel.clear(); gridEl.classList.toggle('selmode', selMode); selChip.classList.toggle('on', selMode); selChip.textContent = selMode ? '✕ Bitti' : '☑ Seç'; paint(); });
+    const sch = mkChip('🔍', searchSheet); sch.setAttribute('aria-label', 'Ara'); fixEmoji(header);
+    const selChip = mkChip('☑ Seç', () => { selMode = !selMode; sel.clear(); gridEl.classList.toggle('selmode', selMode); selChip.classList.toggle('on', selMode); selChip.textContent = selMode ? '✕ Bitti' : '☑ Seç'; fixEmoji(header); paint(); });
+    fixEmoji(header);
     // seçim modunda dokunma
     gridEl.addEventListener('click', async e => {
       if (!selMode) return; const c = e.target.closest('.aj-cell'); if (!c) return;
@@ -516,7 +538,7 @@
     const iv = setInterval(() => {
       const box = document.getElementById('ajToolsBox'); if (!box) return;
       clearInterval(iv); if (document.getElementById('ajAudioBtn')) return;
-      const b = document.createElement('button'); b.id = 'ajAudioBtn'; b.type = 'button'; b.innerHTML = '<span style="font-size:18px">🎙</span><span>Ses kaydı</span>';
+      const b = document.createElement('button'); b.id = 'ajAudioBtn'; b.type = 'button'; b.innerHTML = PI('mic') + '<span>Ses kaydı</span>';
       b.onclick = () => { const set = document.getElementById('ajSet'); if (set) set.classList.remove('open'); audioSheet(); };
       box.appendChild(b);
     }, 400); setTimeout(() => clearInterval(iv), 12000);

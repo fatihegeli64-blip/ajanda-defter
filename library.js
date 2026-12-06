@@ -24,11 +24,11 @@
   /* ---------- Veri ---------- */
   const COLORS = ['#4f46e5', '#0b7fd6', '#0f9d74', '#e0457b', '#f08a24', '#8b5cf6', '#475569', '#b45309'];
   const uid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const PREF0 = { view: 'grid', sort: 'modified', dir: -1, size: 170, dates: true, pages: true, where: true, dense: false, cover: 'auto', startLib: false };
+  const PREF0 = { view: 'grid', sort: 'modified', dir: -1, size: 170, dates: true, pages: true, where: true, dense: false, cover: 'auto', startLib: true };
   let lib;
   function loadLib() {
     try { lib = JSON.parse(raw.get(LIBKEY)) || {}; } catch (_) { lib = {}; }
-    lib.docs = lib.docs || []; lib.folders = lib.folders || []; lib.prefs = { ...PREF0, ...(lib.prefs || {}) };
+    lib.docs = lib.docs || []; lib.folders = lib.folders || []; lib.prefs = { ...PREF0, ...(lib.prefs || {}) }; if (!lib.prefs.homeSet) { lib.prefs.startLib = true; lib.prefs.homeSet = 1; }
     if (!lib.prefs._v2) { lib.prefs.startLib = true; lib.prefs._v2 = true; }
     if (!lib.docs.find(d => d.id === 'default')) lib.docs.unshift({ id: 'default', title: 'Ajanda', folder: null, created: Date.now() - 1, modified: Date.now() - 1, pages: 0, color: COLORS[0], type: 'pdf', fav: true });
   }
@@ -259,6 +259,8 @@
     star: '<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'
   };
+  const MIP = {"play": "<path d=\"M8 5.5l11 6.5-11 6.5z\"/>", "edit": "<path d=\"M4 20h4L19 9l-4-4L4 16z\"/><path d=\"M13.5 6.5l4 4\"/>", "folder": "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "star": "<path d=\"m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z\"/>", "sparkle": "<path d=\"M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z\"/><path d=\"M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z\"/>", "palette": "<path d=\"M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.2-1-1.5-1-2.7 0-.9.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z\"/><circle cx=\"7.5\" cy=\"11\" r=\"1\"/><circle cx=\"10\" cy=\"7.5\" r=\"1\"/><circle cx=\"14.5\" cy=\"7.5\" r=\"1\"/>", "image": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M4 17l5-4.5 4 3.5 3-2.5 4 3.5\"/>", "copy": "<rect x=\"8.5\" y=\"8.5\" width=\"11\" height=\"11\" rx=\"2.2\"/><path d=\"M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8\"/>", "upload": "<path d=\"M12 16V4M7 9l5-5 5 5\"/><path d=\"M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3\"/>", "download": "<path d=\"M12 4v12M7 11l5 5 5-5\"/><path d=\"M5 20h14\"/>", "trash": "<path d=\"M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13\"/><path d=\"M10 11v6M14 11v6\"/>", "down": "<path d=\"M12 5v14M6 13l6 6 6-6\"/>", "up": "<path d=\"M12 19V5M6 11l6-6 6 6\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "book": "<rect x=\"5\" y=\"3.5\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 3.5v17M12 8h4\"/>"};
+  const MI = n => '<svg class="mi" viewBox="0 0 24 24">' + MIP[n] + '</svg>';
   const VIEWS = [['grid', 'Izgara'], ['gallery', 'Galeri'], ['list', 'Liste'], ['column', 'Sütun'], ['time', 'Zaman çizelgesi']];
 
   const css = `
@@ -270,8 +272,12 @@
   #ajLib .lb-top h2{margin:0 6px 0 2px;font:700 19px system-ui}
   #ajLib .ib{width:40px;height:40px;padding:0;border-radius:12px;display:grid;place-items:center;border:0;background:transparent;color:var(--ink2)}
   #ajLib .ib.on{background:var(--soft);color:var(--accent)}
-  #ajLib .seg{display:flex;background:var(--bg);border-radius:14px;padding:3px;gap:2px}
-  #ajLib .seg .ib{width:38px;height:34px;border-radius:11px}
+  #ajLib .lb-row{display:flex;flex:1;min-height:0}
+  #ajLib .lb-col{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+  #ajLib .seg{display:flex;flex-direction:column;gap:4px;padding:10px 6px;background:var(--panel);border-right:1px solid var(--line);align-self:stretch;flex:0 0 auto}
+  #ajLib .seg .ib{width:32px;height:32px;border-radius:9px}
+  #ajLib .seg .ib svg{width:17px;height:17px}
+  body.aj-lib-open #ajRailTab,body.aj-lib-open .rail{display:none!important}
   #ajLib .search{flex:1;min-width:140px;max-width:340px;height:38px;border-radius:12px;padding:0 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px}
   #ajLib .primary{height:38px;padding:0 16px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:600;display:flex;align-items:center;gap:6px}
   #ajLib .primary svg{width:18px;height:18px;stroke-width:2.4}
@@ -335,6 +341,8 @@
   #ajLib .tl .ev .t{flex:1;min-width:0}#ajLib .tl .ev b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #ajLib .tl .ev small{color:var(--muted)}
   #ajLib .menu{position:fixed;z-index:99500;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;max-height:80vh;overflow:auto}
+  #ajLib .mi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;margin-right:11px;vertical-align:-4px;opacity:.85}
+  #ajLib .menu button span{display:flex;align-items:center}
   #ajLib .menu button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:var(--ink);font-size:15px}
   #ajLib .menu button:active{background:var(--soft)}
   #ajLib .menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
@@ -489,14 +497,14 @@
   const outside = e => { const m = document.getElementById('ajMenu'); if (m && !m.contains(e.target)) closeMenu(); };
   function closeMenu() { document.getElementById('ajMenu')?.remove(); document.removeEventListener('pointerdown', outside, true); }
   const docMenu = (btn, id) => { const d = docById(id); showMenu(btn, [
-    { label: '▶ Aç', fn: () => openDoc(id) }, { label: '✎ Yeniden adlandır', fn: () => renameDoc(id) }, { label: '📁 Klasöre taşı', fn: () => moveDoc(id) },
-    { label: d.fav ? '☆ Favoriden çıkar' : '★ Favori yap', fn: () => { d.fav = !d.fav; saveLib(); renderAll(); } },
-    ...(raw.get(docKey(id, 'ajanda-pagemap-v1')) && String(raw.get(docKey(id, 'ajanda-pagemap-v1'))).includes('"cover":{') ? [{ label: '✨ Kapağı düzenle', fn: () => window.ajandaEditCover && window.ajandaEditCover(id) }] : []),
-    { label: '🎨 Kapak rengi', fn: () => pickColor(id) }, { label: (d.coverMode === 'color' ? '🖼 Kapakta sayfa önizlemesi' : '🎨 Kapakta renk göster'), fn: () => { d.coverMode = d.coverMode === 'color' ? 'preview' : 'color'; saveLib(); renderAll(); } },
-    '-', { label: '⧉ Kopyala', fn: () => dupDoc(id) }, { label: '⬆ Dışa aktar (.ajanda)', fn: () => exportOne(id) }, { label: '⬆ Yalnızca PDF', fn: () => exportPdfOnly(id) },
-    '-', { label: '🗑 Sil', fn: () => deleteDoc(id) }]); };
-  const folderMenu = (btn, id) => { showMenu(btn, [{ label: '📂 Aç', fn: () => { ui.cwd = id; ui.sel = null; renderAll(); } }, { label: '✎ Yeniden adlandır', fn: () => renameFolder(id) },
-    { label: '🎨 Renk', fn: () => pickColor(id, true) }, '-', { label: '🗑 Sil', fn: () => deleteFolder(id) }]); };
+    { label: MI('play') + 'Aç', fn: () => openDoc(id) }, { label: MI('edit') + 'Yeniden adlandır', fn: () => renameDoc(id) }, { label: MI('folder') + 'Klasöre taşı', fn: () => moveDoc(id) },
+    { label: MI('star') + (d.fav ? 'Favoriden çıkar' : 'Favori yap'), fn: () => { d.fav = !d.fav; saveLib(); renderAll(); } },
+    ...(raw.get(docKey(id, 'ajanda-pagemap-v1')) && String(raw.get(docKey(id, 'ajanda-pagemap-v1'))).includes('"cover":{') ? [{ label: MI('sparkle') + 'Kapağı düzenle', fn: () => window.ajandaEditCover && window.ajandaEditCover(id) }] : []),
+    { label: MI('palette') + 'Kapak rengi', fn: () => pickColor(id) },
+    '-', { label: MI('copy') + 'Kopyala', fn: () => dupDoc(id) }, { label: MI('upload') + 'Dışa aktar (.ajanda)', fn: () => exportOne(id) }, { label: MI('upload') + 'Yalnızca PDF', fn: () => exportPdfOnly(id) },
+    '-', { label: MI('trash') + 'Sil', fn: () => deleteDoc(id) }]); };
+  const folderMenu = (btn, id) => { showMenu(btn, [{ label: MI('folder') + 'Aç', fn: () => { ui.cwd = id; ui.sel = null; renderAll(); } }, { label: MI('edit') + 'Yeniden adlandır', fn: () => renameFolder(id) },
+    { label: MI('palette') + 'Renk', fn: () => pickColor(id, true) }, '-', { label: MI('trash') + 'Sil', fn: () => deleteFolder(id) }]); };
   function pickColor(id, isFolder) {
     modal((box, done) => { box.innerHTML = `<h3>Renk seç</h3><div class="chips">${COLORS.map(c => `<i data-c="${c}" style="--c:${c}"></i>`).join('')}</div><div class="btns"><button data-x>Kapat</button></div>`;
       box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { (isFolder ? folderById(id) : docById(id)).color = b.dataset.c; saveLib(); renderAll(); done(1); }); box.querySelector('[data-x]').onclick = () => done(null); });
@@ -589,23 +597,22 @@
   function optionsMenu(btn) {
     const p = P(), set = (k, v) => { p[k] = v; saveLib(); renderAll(); };
     const sortItems = [['modified', 'Değiştirilme tarihi'], ['created', 'Oluşturulma tarihi'], ['name', 'Ad'], ['pages', 'Sayfa sayısı'], ['type', 'Tür']].map(([k, n]) => ({ label: n, chk: p.sort === k, keep: false, fn: () => set('sort', k) }));
-    showMenu(btn, [{ label: 'Sırala' }, ...sortItems, { label: p.dir < 0 ? '↓ Yeniden eskiye / Z→A' : '↑ Eskiden yeniye / A→Z', fn: () => set('dir', -p.dir) }, '-', { label: 'Görünüm özellikleri' },
+    showMenu(btn, [{ label: 'Sırala' }, ...sortItems, { label: (p.dir < 0 ? MI('down') : MI('up')) + (p.dir < 0 ? 'Yeniden eskiye / Z→A' : 'Eskiden yeniye / A→Z'), fn: () => set('dir', -p.dir) }, '-', { label: 'Görünüm özellikleri' },
       { label: 'Kart boyutu', html: `<div class="rg">küçük<input type="range" min="110" max="280" step="10" value="${p.size}">büyük</div>`, bind: d => d.querySelector('input').oninput = e => { p.size = +e.target.value; saveLib(); ui.root.style.setProperty('--cs', p.size + 'px'); const c = ui.root.querySelector('.cards'); if (c) c.style.setProperty('--cs', p.size + 'px'); } },
       { label: 'Tarihi göster', chk: p.dates, keep: true, fn: () => { set('dates', !p.dates); optionsMenu(btn); } }, { label: 'Sayfa sayısını göster', chk: p.pages, keep: true, fn: () => { set('pages', !p.pages); optionsMenu(btn); } },
       { label: 'Klasör adını göster', chk: p.where, keep: true, fn: () => { set('where', !p.where); optionsMenu(btn); } }, { label: 'Sıkışık liste', chk: p.dense, keep: true, fn: () => { set('dense', !p.dense); optionsMenu(btn); } },
       { label: p.cover === 'color' ? 'Kapaklar: renkli' : 'Kapaklar: sayfa önizlemesi', fn: () => set('cover', p.cover === 'color' ? 'auto' : 'color') },
       { label: 'Açılışta kütüphane göster', chk: p.startLib, keep: true, fn: () => { set('startLib', !p.startLib); optionsMenu(btn); } }, '-',
-      { label: '＋ Klasör oluştur', fn: newFolder }, { label: '⬇ Dosya içe aktar (.ajanda / PDF)', fn: () => ui.root.querySelector('#ajImp').click() }]);
+      { label: MI('plus') + 'Klasör oluştur', fn: newFolder }, { label: MI('download') + 'Dosya içe aktar (.ajanda / PDF)', fn: () => ui.root.querySelector('#ajImp').click() }]);
   }
   function build() {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     const r = document.createElement('div'); r.id = 'ajLib';
     r.innerHTML = `<div class="lb-top"><button class="ib" data-act="close" aria-label="Kapat">${ICON.back}</button><h2>Kütüphane</h2>
       <input class="search" type="search" placeholder="Ara…" aria-label="Ara">
-      <div class="seg">${VIEWS.map(([k, n]) => `<button class="ib" data-view="${k}" title="${n}" aria-label="${n}">${ICON[k === 'time' ? 'time' : k]}</button>`).join('')}</div>
       <button class="ib" data-act="opts" title="Seçenekler">${ICON.more}</button>
       <button class="primary" data-act="new">${ICON.plus}Yeni</button></div>
-      <div class="crumbs"></div><div class="sync"></div><div class="body"></div>
+      <div class="lb-row"><div class="seg">${VIEWS.map(([k, n]) => `<button class="ib" data-view="${k}" title="${n}" aria-label="${n}">${ICON[k === 'time' ? 'time' : k]}</button>`).join('')}</div><div class="lb-col"><div class="crumbs"></div><div class="sync"></div><div class="body"></div></div></div>
       <input type="file" id="ajImp" accept=".ajanda,.json,application/pdf,.pdf,application/json" multiple hidden>`;
     document.body.appendChild(r); ui.root = r;
     r.addEventListener('click', async e => {
@@ -615,7 +622,7 @@
       const a = q('[data-act]');
       if (a) {
         const k = a.dataset.act;
-        if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: '📓 Yeni defter', fn: newNotebook }, { label: '📁 Yeni klasör', fn: newFolder }, { label: '⬇ PDF / .ajanda içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
+        if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: MI('book') + 'Yeni defter', fn: newNotebook }, { label: MI('folder') + 'Yeni klasör', fn: newFolder }, { label: MI('download') + 'PDF / .ajanda içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
         else if (k === 'opts') optionsMenu(a); else if (k === 'pickdir') pickFolder();
         else if (k === 'perm') { await checkPerm(true); if (sync.state === 'ready') { await scanFolder(); await syncAll(false); } renderAll(); }
         else if (k === 'syncnow') { await syncAll(true); renderAll(); } else if (k === 'scan') { await scanFolder(); await syncAll(false); renderAll(); } else if (k === 'unlink') unlinkFolder();
@@ -654,8 +661,8 @@
       const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .8)); if (b) { await dbPut('thumbs', DOC, b); const old = thumbUrls.get(DOC); if (old) URL.revokeObjectURL(old); thumbUrls.delete(DOC); }
     } catch (_) {}
   }
-  async function openLib() { ui.root.classList.add('open'); ui.cwd = ui.cwd || null; renderAll(); await makeThumb(); renderBody(); }
-  function closeLib() { closeMenu(); ui.root.classList.remove('open'); }
+  async function openLib() { document.body.classList.add('aj-lib-open'); ui.root.classList.add('open'); ui.cwd = ui.cwd || null; renderAll(); await makeThumb(); renderBody(); }
+  function closeLib() { closeMenu(); document.body.classList.remove('aj-lib-open'); ui.root.classList.remove('open'); }
   api.open = openLib; api.close = closeLib;
 
   function init() {
