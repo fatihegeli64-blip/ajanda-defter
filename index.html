@@ -101,6 +101,13 @@ button{font:inherit;border:1px solid var(--line);background:#fffdf9;color:var(--
 .turnFace{position:absolute;inset:0;overflow:hidden;background:var(--paper);backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .turnFace canvas{display:block;width:100%;height:100%}
 .turnBack{transform:rotateY(180deg)}
+/* Sağ panel her ekranda kapalı başlar; çekmece gibi açılır */
+.workspace{grid-template-columns:58px minmax(0,1fr)}
+@media(max-width:900px){.workspace{grid-template-columns:48px minmax(0,1fr)}}
+@media(max-width:650px){.workspace{grid-template-columns:42px minmax(0,1fr)}}
+.inspector{position:fixed;z-index:30;right:0;top:54px;bottom:0;width:min(310px,86vw);box-shadow:-12px 0 30px #493d3420;transform:translateX(110%);visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s}
+.inspector.open{transform:none;visibility:visible;transition:transform .22s ease,visibility 0s}
+@media(max-width:650px){.inspector{top:50px}}
 button:focus-visible,.fileButton:focus-visible{outline:2px solid #a78a6c;outline-offset:2px}
 </style>
 </head>
@@ -119,7 +126,7 @@ button:focus-visible,.fileButton:focus-visible{outline:2px solid #a78a6c;outline
 </header>
 <section id="welcome" class="welcome"><h1>Sayfalarını aç, kendi düzenini kur.</h1><p>PDF ajandanı yükle. Kaleminle yaz, sayfalarını kişiselleştir ve notlarını cihazında sakla.</p><label class="bigButton">AJANDAMI AÇ<input id="welcomeInput" type="file" accept="application/pdf"></label><small>Dosyan cihazında işlenir; sunucuya yüklenmez.</small></section>
 <section id="reader" class="reader" hidden><div class="workspace">
-<aside class="rail"><button class="active" type="button" data-panel="tools" title="Kalem ayarları">✎</button><button type="button" data-panel="stickers" title="Sticker koleksiyonu">✿</button><button type="button" data-panel="pages" title="Sayfa ve belge">▤</button><div class="rail-sep"></div><button type="button" id="projectSaveRail" title="Projeyi kaydet">↓</button><button type="button" id="projectOpenBtn" title="Projeyi aç">↥</button></aside>
+<aside class="rail"><button type="button" data-panel="tools" title="Kalem ayarları">✎</button><button type="button" data-panel="stickers" title="Sticker koleksiyonu">✿</button><button type="button" data-panel="pages" title="Sayfa ve belge">▤</button><div class="rail-sep"></div><button type="button" id="projectSaveRail" title="Projeyi kaydet">↓</button><button type="button" id="projectOpenBtn" title="Projeyi aç">↥</button></aside>
 <div class="center">
 <nav class="toolbar notein-toolbar" id="toolNav" aria-label="Kalem ve araç çubuğu">
 <div class="tg pens">
@@ -174,13 +181,14 @@ button:focus-visible,.fileButton:focus-visible{outline:2px solid #a78a6c;outline
 </div></aside></div>
 <div class="legacy-controls"><label>Renk<input id="penColor" type="color" value="#29202a"></label><label>Kalınlık<input id="penSize" type="range" min="1" max="12" value="3"></label><input id="stickerFileInput" type="file" accept="image/*" multiple hidden><input id="projectFileInput" type="file" accept="application/json,.json" hidden></div></section>
 <script>if(/[?&]debug(?:=|&|$)/.test(location.search)){const u=new URL(location.href);u.searchParams.delete('debug');history.replaceState(null,'',u.pathname+u.search+u.hash);}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="app.js?v=20261206-hd2"></script><script src="studio.js?v=1"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="app.js?v=20261206-hd2"></script><script src="studio.js?v=1"></script><script src="pageturn.js?v=1"></script>
 <script>
 (()=>{const $=id=>document.getElementById(id);
 const panels={tools:['toolPanel','Kalem ayarları'],stickers:['stickerPanel','Sticker ve içerik'],pages:['pagePanel','Sayfa ve belge yönetimi']};
-function showPanel(key){Object.entries(panels).forEach(([k,v])=>$(v[0]).style.display=k===key?'block':'none');$('inspectorTitle').textContent=panels[key][1];$('inspector').classList.add('open');document.querySelectorAll('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===key));}
+let curPanel=null;
+function showPanel(key){if(curPanel===key&&$('inspector').classList.contains('open')){$('inspector').classList.remove('open');curPanel=null;document.querySelectorAll('[data-panel]').forEach(b=>b.classList.remove('active'));return;}curPanel=key;Object.entries(panels).forEach(([k,v])=>$(v[0]).style.display=k===key?'block':'none');$('inspectorTitle').textContent=panels[key][1];$('inspector').classList.add('open');document.querySelectorAll('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===key));}
 document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
-$('closeInspector').addEventListener('click',()=>$('inspector').classList.remove('open'));
+$('closeInspector').addEventListener('click',()=>{$('inspector').classList.remove('open');curPanel=null;document.querySelectorAll('[data-panel]').forEach(b=>b.classList.remove('active'));});
 $('stickerUploadMirror').addEventListener('click',()=>$('stickerUploadBtn').click());
 $('prevMirror').addEventListener('click',()=>$('prevBtn').click());
 $('nextMirror').addEventListener('click',()=>$('nextBtn').click());
@@ -312,6 +320,6 @@ document.addEventListener('pointerdown',e=>{if(pop.hidden)return;if(e.target.clo
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop();});
 syncTools(true);
 
-if(innerWidth<=650)showPanel('tools');})();
+})();
 </script>
 </body></html>
