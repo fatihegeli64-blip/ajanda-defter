@@ -14,6 +14,14 @@
   // Her kayıt, o sırada kaç çizgi olduğunu da saklar; böylece düğme sırayla doğru işlemi geri alır.
   const hist = { undo: [], redo: [] };
   const clone = o => JSON.parse(JSON.stringify(o));
+  const SHAPE_PATHS = {
+    triangle:'M50 8 L93 90 L7 90 Z',
+    diamond:'M50 6 L94 50 L50 94 L6 50 Z',
+    star:'M50 6 L61.8 36.5 L94.5 38.2 L69 58.7 L77.6 90.3 L50 72.4 L22.4 90.3 L31 58.7 L5.5 38.2 L38.2 36.5 Z',
+    heart:'M50 88 C20 66 8 48 8 32 C8 18 19 9 31 9 C40 9 47 14 50 21 C53 14 60 9 69 9 C81 9 92 18 92 32 C92 48 80 66 50 88 Z',
+    arrow:'M8 38 H58 V16 L94 50 L58 84 V62 H8 Z'
+  };
+  const dlg = () => window.ajandaDialogs;
   const strokeCount = () => { try { return Array.isArray(undo) ? undo.length : 0; } catch (_) { return 0; } };
   const clearStrokeRedo = () => { try { redoStack = []; } catch (_) {} };
   function pushHist(action){
@@ -23,6 +31,7 @@
     hist.redo.length = 0;
     clearStrokeRedo();
   }
+  window.studioPushHist = action => pushHist(action);
   const status = (message) => { const el=$('studioStatus'); if(el) el.textContent=message; };
   function loadObjects(){ try { return JSON.parse(localStorage.getItem(STORE)||'{}'); } catch { return {}; } }
   function persist(){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ try { localStorage.setItem(STORE,JSON.stringify(objects)); status('✓ Otomatik kaydedildi'); } catch(e){ status('Kayıt alanı dolu olabilir. Projeyi dışa aktarın.'); } },180); }
@@ -60,7 +69,7 @@
   }
   function renderPage(i){ const layer=ensureLayer(i); layer.replaceChildren(); const n=pageNumber(i); getItems(n).forEach(item=>{ const el=document.createElement('div'); el.className='studio-object'; el.dataset.id=item.id; el.style.left=(item.x*100)+'%'; el.style.top=(item.y*100)+'%'; el.style.width=(item.w*100)+'%'; el.style.height=(item.h*100)+'%'; el.style.transform=`rotate(${item.rotation||0}deg)`; el.style.fontSize=(item.fontSize||36)+'px';
       if(item.type==='image'){ const img=document.createElement('img'); img.src=item.src; img.alt='Sticker'; el.appendChild(img); }
-      else if(item.type==='shape'){ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 100 100'); svg.setAttribute('width','100%'); svg.setAttribute('height','100%'); const shape=document.createElementNS('http://www.w3.org/2000/svg',item.shape==='circle'?'circle':'rect'); if(item.shape==='circle'){shape.setAttribute('cx','50');shape.setAttribute('cy','50');shape.setAttribute('r','43');} else {shape.setAttribute('x','7');shape.setAttribute('y','7');shape.setAttribute('width','86');shape.setAttribute('height','86');shape.setAttribute('rx','7');} shape.setAttribute('fill',item.fill||'#f3d8df'); shape.setAttribute('stroke',item.stroke||'#a66e87'); shape.setAttribute('stroke-width','4'); svg.appendChild(shape); el.appendChild(svg); }
+      else if(item.type==='shape'){ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 100 100'); svg.setAttribute('width','100%'); svg.setAttribute('height','100%'); const isPath=!!SHAPE_PATHS[item.shape]; const shape=document.createElementNS('http://www.w3.org/2000/svg',isPath?'path':(item.shape==='circle'?'circle':'rect')); if(isPath){shape.setAttribute('d',SHAPE_PATHS[item.shape]);shape.setAttribute('stroke-linejoin','round');} else if(item.shape==='circle'){shape.setAttribute('cx','50');shape.setAttribute('cy','50');shape.setAttribute('r','43');} else {shape.setAttribute('x','7');shape.setAttribute('y','7');shape.setAttribute('width','86');shape.setAttribute('height','86');shape.setAttribute('rx','7');} shape.setAttribute('fill',item.fill||'#f3d8df'); shape.setAttribute('stroke',item.stroke||'#a66e87'); shape.setAttribute('stroke-width','4'); svg.appendChild(shape); el.appendChild(svg); }
       else { const t=document.createElement('div'); t.className='sticker-text'; t.textContent=item.text||''; t.style.color=item.color||'#483641'; t.style.fontSize='100%'; el.appendChild(t); }
       const handle=document.createElement('span'); handle.className='resize-handle'; el.appendChild(handle);
       const remove=document.createElement('button'); remove.type='button'; remove.className='delete-handle'; remove.textContent='×'; remove.setAttribute('aria-label','Stickerı sil');
@@ -112,8 +121,15 @@
     el.addEventListener('dblclick',e=>{
       e.stopPropagation();
       if(item.type==='text'){
-        const v=prompt('Metni düzenle:',item.text||'');
-        if(v!==null&&v!==item.text){ pushHist({t:'mod',n:pageNumber(i),id:item.id,before:{text:item.text||''},after:{text:v}}); item.text=v;persist();renderPage(i);selectById(item.id); }
+        (async()=>{
+          let r;
+          if(dlg()) r=await dlg().text({title:'Metni düzenle',value:item.text||'',color:item.color||'#483641',size:item.fontSize||22,okText:'Kaydet'});
+          else { const v=prompt('Metni düzenle:',item.text||''); r=v===null?null:{text:v,color:item.color,size:item.fontSize}; }
+          if(!r||(r.text===item.text&&r.color===item.color&&r.size===item.fontSize))return;
+          const before={text:item.text||'',color:item.color,fontSize:item.fontSize},after={text:r.text,color:r.color,fontSize:r.size};
+          pushHist({t:'mod',n:pageNumber(i),id:item.id,before,after}); Object.assign(item,after);
+          persist();renderPage(i);selectById(item.id);
+        })();
       }
     });
   }
@@ -121,8 +137,22 @@
   $('stickerUploadBtn')?.addEventListener('click',()=>$('stickerFileInput').click());
   $('stickerFileInput')?.addEventListener('change',async e=>{ const files=[...e.target.files||[]]; const i=pages.findIndex(p=>!p.hidden); for(const file of files){ if(!file.type.startsWith('image/'))continue; const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);}); addItem(i,{type:'image',src,x:.36,y:.3,w:.25,h:.22,rotation:0}); } e.target.value=''; });
   document.querySelectorAll('[data-sticker]').forEach(b=>b.addEventListener('click',()=>addEmoji(b.dataset.sticker)));
-  $('textAddBtn')?.addEventListener('click',()=>{const text=prompt('Sayfaya eklenecek metin:'); if(text){const i=pages.findIndex(p=>!p.hidden);addItem(i,{type:'text',text,x:.25,y:.3,w:.42,h:.12,fontSize:22,color:$('studioColor').value});}});
-  $('shapeAddBtn')?.addEventListener('click',()=>{const choice=prompt('Şekil: daire veya kare','daire'); if(!choice)return;const i=pages.findIndex(p=>!p.hidden);addItem(i,{type:'shape',shape:choice.toLowerCase().includes('kare')?'square':'circle',x:.4,y:.35,w:.18,h:.18,fill:'#f3d8df',stroke:$('studioColor').value});});
+  $('textAddBtn')?.addEventListener('click',async()=>{
+    let r;
+    if(dlg()) r=await dlg().text({title:'Metin ekle',value:'',color:$('studioColor').value,size:22,okText:'Ekle'});
+    else { const t=prompt('Sayfaya eklenecek metin:'); r=t?{text:t,color:$('studioColor').value,size:22}:null; }
+    if(!r||!r.text)return;
+    const i=pages.findIndex(p=>!p.hidden); if(i<0)return;
+    addItem(i,{type:'text',text:r.text,x:.25,y:.3,w:.42,h:.12,fontSize:r.size,color:r.color});
+  });
+  $('shapeAddBtn')?.addEventListener('click',async()=>{
+    let r;
+    if(dlg()) r=await dlg().shape({stroke:$('studioColor').value});
+    else { const c=prompt('Şekil: daire veya kare','daire'); r=c?{shape:c.toLowerCase().includes('kare')?'square':'circle',fill:'#f3d8df',stroke:$('studioColor').value}:null; }
+    if(!r)return;
+    const i=pages.findIndex(p=>!p.hidden); if(i<0)return;
+    addItem(i,{type:'shape',shape:r.shape,x:.4,y:.35,w:.18,h:.18,fill:r.fill,stroke:r.stroke});
+  });
   $('studioColor')?.addEventListener('input',e=>{const c=$('penColor'); if(c){c.value=e.target.value;c.dispatchEvent(new Event('input',{bubbles:true}));}});
   $('studioSize')?.addEventListener('input',e=>{ $('studioSizeValue').textContent=e.target.value; const s=$('penSize'); if(s){s.value=Math.min(12,e.target.value);s.dispatchEvent(new Event('input',{bubbles:true}));} });
   // Kalem ön ayarları artık index.html içindeki kalem profilleri tarafından yönetiliyor.
@@ -151,6 +181,7 @@
   function applyAction(a,forward){
     if(a.t==='add'){ forward?insertAt(a.n,a.item,a.index):removeById(a.n,a.item.id); }
     else if(a.t==='del'){ forward?removeById(a.n,a.item.id):insertAt(a.n,a.item,a.index); }
+    else if(a.t==='fn'){ try{ forward?a.redo():a.undo(); }catch(e){ console.warn(e); } }
     else if(a.t==='mod'){ const k=findIndex(a.n,a.id); if(k>=0) Object.assign(getItems(a.n)[k],clone(forward?a.after:a.before)); }
     persist(); refresh(); updateDeleteButton();
   }
@@ -190,7 +221,8 @@
         const k=Math.min(w,h)/100; ctx.translate((w-100*k)/2,(h-100*k)/2); ctx.scale(k,k);
         ctx.fillStyle=it.fill||'#f3d8df'; ctx.strokeStyle=it.stroke||'#a66e87'; ctx.lineWidth=4;
         ctx.beginPath();
-        if(it.shape==='circle') ctx.arc(50,50,43,0,Math.PI*2);
+        if(SHAPE_PATHS[it.shape]){ const p=new Path2D(SHAPE_PATHS[it.shape]); ctx.lineJoin='round'; ctx.fill(p); ctx.stroke(p); ctx.restore(); continue; }
+        else if(it.shape==='circle') ctx.arc(50,50,43,0,Math.PI*2);
         else if(ctx.roundRect) ctx.roundRect(7,7,86,86,7); else ctx.rect(7,7,86,86);
         ctx.fill(); ctx.stroke();
       } else {

@@ -175,12 +175,47 @@ function screenToBook(x,y) {
   return{x:(x-baseRect.left-panX)/zoom,y:(y-baseRect.top-panY)/zoom};
 }
 
-function inkPoint(e,index) {
+function inkPoint(e,index,withPressure) {
   const r=pages[index].getBoundingClientRect();
-  return{
+  const p={
     x:Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width))),
     y:Math.max(0,Math.min(1,(e.clientY-r.top)/Math.max(1,r.height)))
   };
+  if(withPressure&&e.pressure>0)p.pr=Math.round(e.pressure*100)/100;
+  return p;
+}
+
+/* Kalem uçları: yuvarlak (varsayılan), kare, kesik (kaligrafi) ve fırça (basınca duyarlı). */
+function tipSegment(st,a,b,w,h,add) {
+  const base=Math.max(.5,Number(st.width)||3),ax=a.x*w,ay=a.y*h,bx=b.x*w,by=b.y*h;
+  if(st.tip==="chisel"){
+    const L=base*1.15,th=-0.7,ox=Math.cos(th)*L,oy=Math.sin(th)*L,nx=-Math.sin(th)*base*.16,ny=Math.cos(th)*base*.16;
+    add([[ax+ox+nx,ay+oy+ny],[ax+ox-nx,ay+oy-ny],[ax-ox-nx,ay-oy-ny],[ax-ox+nx,ay-oy+ny]]);
+    add([[bx+ox+nx,by+oy+ny],[bx+ox-nx,by+oy-ny],[bx-ox-nx,by-oy-ny],[bx-ox+nx,by-oy+ny]]);
+    add([[ax+ox,ay+oy],[bx+ox,by+oy],[bx-ox,by-oy],[ax-ox,ay-oy]]);
+    return;
+  }
+  // brush
+  const dist=Math.hypot(bx-ax,by-ay);
+  const speed=Math.max(.45,Math.min(1.25,1.3-dist/16));
+  const wa=a.pr!=null?base*(.3+1.5*a.pr):base*speed,wb=b.pr!=null?base*(.3+1.5*b.pr):base*speed;
+  const circle=(x,y,r)=>{const arr=[];for(let k=0;k<14;k++){const t=k/14*Math.PI*2;arr.push([x+Math.cos(t)*r,y+Math.sin(t)*r]);}add(arr);};
+  circle(ax,ay,wa/2);circle(bx,by,wb/2);
+  if(dist>.01){const nx=-(by-ay)/dist,ny=(bx-ax)/dist;add([[ax+nx*wa/2,ay+ny*wa/2],[bx+nx*wb/2,by+ny*wb/2],[bx-nx*wb/2,by-ny*wb/2],[ax-nx*wa/2,ay-ny*wa/2]]);}
+}
+function tipPolyAdder(ctx) {
+  return arr=>{
+    let area=0;for(let i=0;i<arr.length;i++){const p=arr[i],q=arr[(i+1)%arr.length];area+=p[0]*q[1]-q[0]*p[1];}
+    if(area<0)arr=arr.slice().reverse();
+    ctx.moveTo(arr[0][0],arr[0][1]);for(let i=1;i<arr.length;i++)ctx.lineTo(arr[i][0],arr[i][1]);ctx.closePath();
+  };
+}
+function paintTipStroke(ctx,st,w,h) {
+  const pts=st.points,add=tipPolyAdder(ctx);
+  ctx.beginPath();
+  if(pts.length===1)tipSegment(st,pts[0],pts[0],w,h,add);
+  for(let k=1;k<pts.length;k++)tipSegment(st,pts[k-1],pts[k],w,h,add);
+  ctx.fill();
 }
 
 function inkCanvasSetup(index) {
@@ -204,6 +239,10 @@ function drawInk(index,pageNumber) {
     ctx.lineWidth=Math.max(.5,Number(st.width)||3)*(st.erase?4:1);
     ctx.lineCap="round";ctx.lineJoin="round";
     const first=st.points[0];
+    if((st.tip==="chisel"||st.tip==="brush")&&!st.erase){
+      paintTipStroke(ctx,st,width,height);ctx.restore();continue;
+    }
+    if(st.tip==="square"&&!st.erase){ctx.lineCap="square";ctx.lineJoin="miter";}
     if(st.points.length===1){
       ctx.beginPath();ctx.arc(first.x*width,first.y*height,ctx.lineWidth/2,0,Math.PI*2);ctx.fill();
     }else{
@@ -223,6 +262,11 @@ function drawLiveSegment(index,from,to,stroke) {
   ctx.strokeStyle=stroke.color||"#29202a";
   ctx.lineWidth=Math.max(.5,stroke.width)*(stroke.erase?4:1);
   ctx.lineCap="round";ctx.lineJoin="round";
+  if((stroke.tip==="chisel"||stroke.tip==="brush")&&!stroke.erase){
+    ctx.fillStyle=stroke.color||"#29202a";ctx.beginPath();
+    tipSegment(stroke,from,to,s.width,s.height,tipPolyAdder(ctx));ctx.fill();ctx.restore();return;
+  }
+  if(stroke.tip==="square"&&!stroke.erase){ctx.lineCap="square";ctx.lineJoin="miter";}
   ctx.beginPath();ctx.moveTo(from.x*s.width,from.y*s.height);ctx.lineTo(to.x*s.width,to.y*s.height);ctx.stroke();ctx.restore();
 }
 
@@ -520,10 +564,11 @@ inkC.forEach((canvas,index)=>{
       width:Number($("penSize").value)*penProfile.widthFactor,
       opacity:penProfile.opacity,
       profile:penProfile.kind,
+      tip:tool==="eraser"?"round":(window.penTipFor?window.penTipFor(penProfile.kind):"round"),
       points:[]
     };
     activePage={index,number};
-    const p=inkPoint(e,index);active.points.push(p);
+    const p=inkPoint(e,index,active.tip==="brush");active.points.push(p);
     if(!strokes[number])strokes[number]=[];
     strokes[number].push(active);undo.push(number);redoStack=[];
     drawLiveSegment(index,p,p,active);
@@ -534,7 +579,7 @@ inkC.forEach((canvas,index)=>{
     e.stopPropagation();
     const samples=e.getCoalescedEvents?e.getCoalescedEvents():[e];
     for(const sample of samples){
-      const p=inkPoint(sample,index),previous=active.points[active.points.length-1];
+      const p=inkPoint(sample,index,active.tip==="brush"),previous=active.points[active.points.length-1];
       active.points.push(p);drawLiveSegment(index,previous,p,active);
     }
   };
@@ -543,7 +588,10 @@ inkC.forEach((canvas,index)=>{
 
   function endPen(e){
     if(e.pointerType!=="pen"||!active||activePage?.index!==index)return;
-    e.stopPropagation();save();active=null;activePage=null;
+    e.stopPropagation();save();
+    const done=active,doneNumber=activePage.number;active=null;activePage=null;
+    // Yarı saydam kesik/fırça uçlarında üst üste binen parçalar koyulaşmasın diye çizgi bir kez yeniden çizilir.
+    if(done.tip==="chisel"||done.tip==="brush")redrawHistoryPage(doneNumber);
   }
   canvas.addEventListener("pointerup",endPen);
   canvas.addEventListener("pointercancel",endPen);
