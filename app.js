@@ -24,6 +24,7 @@ let renderVersion = 0, renderTimer = null, tileTasks = [];
 let sharpTasks = [null, null];
 let sharpKey = [null, null];
 let hdCanvas=null,hdState=null;
+window.ajandaCover=()=>{try{if(!document.body.classList.contains('pg-details'))return null;const t=document.createElement('div');t.style.cssText='position:absolute;width:0;height:0;background-color:var(--cover)';document.body.appendChild(t);const c=getComputedStyle(t).backgroundColor;t.remove();return c&&c!=='rgba(0, 0, 0, 0)'?c:null;}catch(e){return null;}};
 window.ajandaHDDrop=()=>dropHD();
 window.ajandaHDRefresh=(d)=>{if(hdState||zoom>1.01)scheduleTileRender(d||300);};
 window.ajandaHDChange=()=>{if(hdState){book.classList.add("hd-stale");scheduleTileRender(450);}};
@@ -431,7 +432,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   while(vr.width*vr.height*ratio*ratio>9e6&&ratio>1)ratio-=.25;
   const st=document.createElement("canvas");st.width=Math.max(1,Math.ceil(vr.width*ratio));st.height=Math.max(1,Math.ceil(vr.height*ratio));
   const ctx=st.getContext("2d"),br=book.getBoundingClientRect();
-  ctx.fillStyle="#e2d9cc";ctx.fillRect((br.left-vr.left)*ratio,(br.top-vr.top)*ratio,br.width*ratio,br.height*ratio);
+  ctx.fillStyle=(window.ajandaCover&&window.ajandaCover())||"#e2d9cc";ctx.fillRect((br.left-vr.left)*ratio,(br.top-vr.top)*ratio,br.width*ratio,br.height*ratio);
   const z=zoom,px0=panX,py0=panY;
   for(let i=0;i<2;i++){
     if(pages[i].hidden)continue;

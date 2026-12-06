@@ -31,7 +31,8 @@
   .palette button.active,.pop-colors button.active{outline:3px solid var(--accent);outline-offset:2px}
   .fileButton,.bigButton{background:linear-gradient(135deg,var(--accent),var(--accent2))!important;color:#fff!important;border:0!important;box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 35%,transparent)}
   .bookViewport,.reader,.center{background:var(--stage)!important}
-  .book{filter:drop-shadow(0 14px 30px rgba(20,22,50,.22))}
+  .book{filter:none}
+  body:not(.pg-details) .book{filter:drop-shadow(0 14px 30px rgba(20,22,50,.22))}
   .welcome{background:var(--bg)!important;color:var(--ink)!important}
   .pen-pop,.aj-dlg,.aj-sheet,.panel,aside{background:var(--panel)!important;color:var(--ink)!important;border-color:var(--line)!important}
   .palette button,.dotbtn{box-shadow:0 0 0 1px var(--line)!important}
@@ -79,7 +80,7 @@
 
   /* sayfa detayları: kapak, sayfa yığını kenarları, orta kıvrım gölgesi */
   body.pg-details{--cover:color-mix(in srgb,var(--accent) 42%,#12121c)}
-  body.pg-details .book{background-color:var(--cover)!important;background-image:none!important;border-radius:10px;box-shadow:0 0 0 7px var(--cover),0 6px 34px rgba(30,20,40,.24)!important}
+  body.pg-details .book{background-color:var(--cover)!important;background-image:none!important;border-radius:10px;box-shadow:0 0 0 7px var(--cover)!important}
   body.pg-details .book::before,body.pg-details .book::after{content:"";position:absolute;top:var(--bt,11px);bottom:var(--bb,11px);height:auto;pointer-events:none;z-index:1;background:repeating-linear-gradient(90deg,#fdfaf3 0 1px,#cbc3b3 1px 2px)}
   body.pg-details .book::before{left:calc(var(--bp,12px) - var(--tl,3px));right:auto;width:var(--tl,3px);border-radius:2px 0 0 2px;box-shadow:-1px 0 2px rgba(0,0,0,.35)}
   body.pg-details .book::after{left:auto;right:calc(var(--bp,12px) - var(--tr,3px));width:var(--tr,3px);border-radius:0 2px 2px 0;box-shadow:1px 0 2px rgba(0,0,0,.35)}
@@ -90,8 +91,8 @@
   body.reading .notein-toolbar,body.reading .rail{display:none!important}
   body.reading .workspace{grid-template-columns:minmax(0,1fr)!important}
   body.reading .studio-object{pointer-events:none!important}
-  body.reading.tone-warm .book{filter:sepia(.28) brightness(.97) drop-shadow(0 14px 30px rgba(20,22,50,.22))}
-  body.reading.tone-night .book{filter:invert(.9) hue-rotate(180deg) brightness(.9) drop-shadow(0 14px 30px rgba(0,0,0,.4))}
+  body.reading.tone-warm .book{filter:sepia(.28) brightness(.97)}
+  body.reading.tone-night .book{filter:invert(.9) hue-rotate(180deg) brightness(.9)}
   body.reading.tone-night .bookViewport,body.reading.tone-night .center{background:#0b0c10!important}
   #ajReadExit{position:fixed;top:10px;right:10px;z-index:99985;display:none;width:42px;height:42px;border-radius:50%;padding:0;opacity:.6;place-items:center}
   #ajReadExit svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -159,7 +160,6 @@
 
   /* ===== v5 ===== */
   body.pg-details .book.hd-on{background:transparent!important;background-image:none!important;box-shadow:none!important}
-  body.pg-details .bookViewport:has(.book.hd-on){background:var(--cover)!important}
   body.pg-details .book.hd-on .page{box-shadow:none!important;background:transparent!important}
   .notein-toolbar{height:100px!important;min-height:100px!important}
   .notein-toolbar .tg{height:100px!important;align-items:center!important}
@@ -184,9 +184,11 @@
   .notein-toolbar .tbtn.active{background:var(--soft)!important;color:var(--accent)!important}
 
   /* ===== v8: açılışta yalnız kalemler, diğer araçlar kaydırınca ===== */
-  .notein-toolbar .tg.pens,.notein-toolbar .pens{flex:0 0 calc(100% - 4px)!important;min-width:calc(100% - 4px);justify-content:space-around!important;margin-right:24px!important}
+  .notein-toolbar .tg.pens,.notein-toolbar .pens{flex:0 0 100%!important;min-width:100%;justify-content:space-evenly!important;margin-right:0!important}
   .notein-toolbar{scroll-snap-type:x proximity;overscroll-behavior-x:contain}
   .notein-toolbar .pens{scroll-snap-align:start}
+  .notein-toolbar{padding:0!important}
+  .notein-toolbar::after{content:"";flex:0 0 18px}
   /* ayarlar */
   #ajSet{position:fixed;inset:0;z-index:99990;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajSet.open{display:block}
