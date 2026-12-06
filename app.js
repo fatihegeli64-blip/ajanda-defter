@@ -18,6 +18,7 @@ let tool = "pen", active = null, activePage = null, turning = false;
 let zoom = 1, panX = 0, panY = 0, baseRect = null;
 let basePageRects = [];
 let pointers = new Map(), gesture = null;
+let pinchSession = false;
 let renderVersion = 0, renderTimer = null, tileTasks = [];
 let saveTimer = null;
 let appliedZoom = 1, appliedPanX = 0, appliedPanY = 0;
@@ -921,7 +922,7 @@ $("clearBtn").addEventListener("click",()=>{
   }
 });
 
-/* Parmak hareketleri: kalem bu akışa girmez. */
+/* Parmak hareketleri: kalem bu akışa girmez. Pinch hareketi küçük dokunuşlardan ayrılır. */
 book.addEventListener("pointerdown",e=>{
   if(
     e.pointerType!=="touch" ||
@@ -938,6 +939,9 @@ book.addEventListener("pointerdown",e=>{
 
   cancelAnimationFrame(settleRaf);
   settleRaf = 0;
+
+  if(pointers.size===0) pinchSession = false;
+
   pointers.set(e.pointerId,pos(e));
   captureBaseRect();
 
@@ -954,14 +958,13 @@ book.addEventListener("pointerdown",e=>{
   } else if(pointers.size===2) {
     const a = [...pointers.values()];
     const m = mid(a[0],a[1]);
-    const anchor = screenToBook(m.x,m.y);
 
     gesture = {
-      type:"pinch",
+      type:"pinch-gate",
       startDistance:dist(a[0],a[1]),
+      startMid:m,
       startZoom:zoom,
-      anchorX:anchor.x,
-      anchorY:anchor.y
+      anchor:null
     };
   }
 },{passive:false});
@@ -977,26 +980,45 @@ book.addEventListener("pointermove",e=>{
 
   if(!gesture) return;
 
-  if(pointers.size>=2 && gesture.type==="pinch") {
+  if(pointers.size>=2) {
     const a = [...pointers.values()].slice(0,2);
     const m = mid(a[0],a[1]);
+    const gap = dist(a[0],a[1]);
 
-    const nextZoom = Math.max(
-      1,
-      Math.min(
-        MAX_ZOOM,
-        gesture.startZoom *
-        dist(a[0],a[1]) /
-        Math.max(1,gesture.startDistance)
-      )
-    );
+    if(gesture.type==="pinch-gate") {
+      const distanceMoved = Math.abs(gap-gesture.startDistance);
+      const midpointMoved = dist(m,gesture.startMid);
 
-    zoom = nextZoom;
+      /* İki parmağın ekrana konmasını zoom olarak algılama. */
+      if(distanceMoved<10 && midpointMoved<10) return;
 
-    panX = m.x-baseRect.left-gesture.anchorX*zoom;
-    panY = m.y-baseRect.top-gesture.anchorY*zoom;
+      pinchSession = true;
+      gesture = {
+        type:"pinch",
+        startDistance:Math.max(1,gap),
+        startZoom:zoom,
+        anchor:screenToBook(m.x,m.y)
+      };
+      return;
+    }
 
-    applyTransform(true);
+    if(gesture.type==="pinch") {
+      const nextZoom = Math.max(
+        1,
+        Math.min(
+          MAX_ZOOM,
+          gesture.startZoom *
+          gap /
+          Math.max(1,gesture.startDistance)
+        )
+      );
+
+      zoom = nextZoom;
+      panX = m.x-baseRect.left-gesture.anchor.x*zoom;
+      panY = m.y-baseRect.top-gesture.anchor.y*zoom;
+
+      applyTransform(true);
+    }
     return;
   }
 
@@ -1022,29 +1044,35 @@ book.addEventListener("pointermove",e=>{
 function finishTouch(e) {
   if(e.pointerType!=="touch") return;
 
+  const oldGesture = gesture;
   const swipe =
     pointers.size===1 &&
-    gesture?.type==="swipe";
+    oldGesture?.type==="swipe";
 
   let dx = 0;
   let dy = 0;
 
   if(swipe) {
     const p = pos(e);
-    dx = p.x-gesture.startX;
-    dy = p.y-gesture.startY;
+    dx = p.x-oldGesture.startX;
+    dy = p.y-oldGesture.startY;
   }
 
-  const wasPinch = gesture?.type==="pinch";
+  const pinchWasActive =
+    pinchSession ||
+    oldGesture?.type==="pinch" ||
+    oldGesture?.type==="pinch-gate";
 
   pointers.delete(e.pointerId);
-
-  const target = (wasPinch && pointers.size<2) ? settle() : null;
 
   if(pointers.size===0) {
     gesture = null;
 
-    if(
+    if(pinchWasActive) {
+      pinchSession = false;
+      settle();
+      scheduleTileRender(360);
+    } else if(
       swipe &&
       zoom<=1.01 &&
       Math.abs(dx)>75 &&
@@ -1052,17 +1080,22 @@ function finishTouch(e) {
     ) {
       animatePageTurn(dx<0 ? "next" : "prev");
     } else {
-      scheduleTileRender(wasPinch ? 360 : 140);
+      scheduleTileRender(140);
     }
-  } else if(pointers.size===1) {
+    return;
+  }
+
+  if(pointers.size===1) {
     const p = [...pointers.values()][0];
 
+    /* Pinch sırasında bir parmak kalkarsa diğeriyle pan yapılabilir.
+       Pinch oturumu, son parmak da kalkana kadar korunur. */
     gesture = {
-      type:zoom>1.01 ? "pan" : "swipe",
+      type:zoom>1.01 ? "pan" : "hold",
       startX:p.x,
       startY:p.y,
-      startPanX:target ? target.x : panX,
-      startPanY:target ? target.y : panY
+      startPanX:panX,
+      startPanY:panY
     };
   }
 }
