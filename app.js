@@ -71,20 +71,13 @@ function captureBaseRect() {
 
 /* Zoom çerçevesi: ekranda gerçekten görünen alan (CSS'te kapsayıcı kırpmıyor). */
 function viewRect() {
-  const vv = window.visualViewport;
-  if (vv) {
-    return {
-      left: vv.offsetLeft,
-      top: vv.offsetTop,
-      right: vv.offsetLeft + vv.width,
-      bottom: vv.offsetTop + vv.height
-    };
-  }
+  const viewport = book.parentElement;
+  const r = viewport.getBoundingClientRect();
   return {
-    left: 0,
-    top: 0,
-    right: document.documentElement.clientWidth,
-    bottom: window.innerHeight
+    left: r.left,
+    top: r.top,
+    right: r.right,
+    bottom: r.bottom
   };
 }
 
@@ -169,17 +162,6 @@ function writeTransform() {
   appliedZoom = zoom;
   appliedPanX = panX;
   appliedPanY = panY;
-
-  const host = book.parentElement;
-  if (host) {
-    if (zoom > 1.01) {
-      host.style.overflow = "hidden";
-      host.scrollLeft = 0;
-      host.scrollTop = 0;
-    } else {
-      host.style.overflow = "";
-    }
-  }
 
   book.classList.toggle("is-zoomed", zoom > 1.01);
 }

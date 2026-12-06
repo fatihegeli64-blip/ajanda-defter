@@ -9,7 +9,7 @@
   <meta name="description" content="2027 dijital ajanda. PDF üzerinde kalemle yaz, notlarını kaydet ve sayfalarını çevir.">
   <title>Ajanda Defter 2027</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=20261206-7">
+  <link rel="stylesheet" href="style.css?v=20261206-8">
 </head>
 <body>
   <header class="toolbar">
@@ -25,15 +25,17 @@
       <small>PDF dosyan cihazında işlenir. Sunucuya yüklenmez.</small>
     </section>
     <section id="reader" class="reader" hidden>
-      <div class="book cover" id="book">
-        <article class="page" id="leftPage">
-          <canvas class="pdfPage" aria-label="PDF sayfası"></canvas>
-          <canvas class="ink" aria-label="El yazısı alanı"></canvas>
-        </article>
-        <article class="page" id="rightPage" hidden>
-          <canvas class="pdfPage" aria-label="PDF sayfası"></canvas>
-          <canvas class="ink" aria-label="El yazısı alanı"></canvas>
-        </article>
+      <div class="bookViewport">
+        <div class="book cover" id="book">
+          <article class="page" id="leftPage">
+            <canvas class="pdfPage" aria-label="PDF sayfası"></canvas>
+            <canvas class="ink" aria-label="El yazısı alanı"></canvas>
+          </article>
+          <article class="page" id="rightPage" hidden>
+            <canvas class="pdfPage" aria-label="PDF sayfası"></canvas>
+            <canvas class="ink" aria-label="El yazısı alanı"></canvas>
+          </article>
+        </div>
       </div>
       <nav class="controls" aria-label="Sayfa kontrolleri">
         <button id="prevBtn" type="button" disabled>‹ Önceki</button>
@@ -52,6 +54,6 @@
     </section>
   </main>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="app.js?v=20261206-10"></script>
+  <script src="app.js?v=20261206-11"></script>
 </body>
 </html>
