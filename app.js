@@ -11,7 +11,7 @@ const MAX_ZOOM = 10;
 const TILE_SIZE = 640;
 const MAX_DPR = 2.5;
 const TILE_QUALITY = 1.3;          // kutular biraz fazla örneklenir; yakınlaştırmada kenarlar keskin kalır
-const TILE_FROM_ZOOM = 1.9;      // bu yakınlaştırmadan sonra görünen bölge ayrıca keskin çizilir
+const TILE_FROM_ZOOM = 1.12;      // bu yakınlaştırmadan sonra görünen bölge ayrıca keskin çizilir
 const INK_PIXEL_BUDGET = 10e6;   // tek bir el yazısı tuvali için en fazla piksel (bellek koruması)
 
 let pdf = null, current = 1, strokes = {}, undo = [], redoStack = [];
@@ -255,34 +255,30 @@ function tileLayer(index) {
 }
 
 async function renderVisibleTiles(index,pageNumber,version) {
+  // Tek, ekran boyutunda keskin katman: piksel sayısı yakınlaşmadan bağımsız (≈ ekran × DPR), iPhone belleğini zorlamaz.
   if(!pdf||version!==renderVersion)return;
   const fr=pageFit[index];if(!fr||!fr.w)return;
-  const rect=pages[index].getBoundingClientRect(),v=viewRect(),mx=(v.right-v.left)*.25,my=(v.bottom-v.top)*.25;
+  const rect=pages[index].getBoundingClientRect(),v=viewRect(),mx=(v.right-v.left)*.12,my=(v.bottom-v.top)*.12;
   const left=Math.max(0,(v.left-mx-rect.left)/zoom-fr.x),top=Math.max(0,(v.top-my-rect.top)/zoom-fr.y);
   const right=Math.min(fr.w,(v.right+mx-rect.left)/zoom-fr.x),bottom=Math.min(fr.h,(v.bottom+my-rect.top)/zoom-fr.y);
-  if(right<=left||bottom<=top)return;
+  if(right<=left||bottom<=top){const o=pages[index].querySelector(".pdfTiles");if(o)o.remove();return;}
   const page=await pdf.getPage(pageNumber);if(version!==renderVersion)return;
-  const v0=page.getViewport({scale:1}),fit=fr.w/v0.width,resolution=fit*dpr()*Math.min(zoom,MAX_ZOOM)*TILE_QUALITY;
-  const viewport=page.getViewport({scale:resolution}),unit=resolution/fit,cssTile=TILE_SIZE/unit;   // unit: yakınlaştırılmamış 1 CSS pikseli kaç cihaz pikseli ediyor
-  const sx=Math.floor(left/cssTile),sy=Math.floor(top/cssTile),ex=Math.ceil(right/cssTile),ey=Math.ceil(bottom/cssTile);
+  const v0=page.getViewport({scale:1}),fit=fr.w/v0.width;
+  const dens=Math.min(window.devicePixelRatio||1,3)*Math.min(zoom,MAX_ZOOM);   // CSS pikseli başına cihaz pikseli
+  const resolution=fit*dens,viewport=page.getViewport({scale:resolution});
+  const w=Math.max(1,Math.ceil((right-left)*dens)),h=Math.max(1,Math.ceil((bottom-top)*dens));
   const staging=document.createElement("div");staging.className="pdfTiles";
   staging.style.cssText=`position:absolute;left:${fr.x}px;top:${fr.y}px;width:${fr.w}px;height:${fr.h}px;pointer-events:none;overflow:hidden`;
-  const jobs=[];
-  for(let y=sy;y<ey;y++)for(let x=sx;x<ex;x++){
-    if(version!==renderVersion)return;
-    const px=x*TILE_SIZE,py=y*TILE_SIZE,w=Math.min(TILE_SIZE,Math.ceil(viewport.width-px)),h=Math.min(TILE_SIZE,Math.ceil(viewport.height-py));
-    if(w<=0||h<=0)continue;
-    const c=document.createElement("canvas");c.width=w;c.height=h;
-    c.style.cssText=`position:absolute;left:${px/unit}px;top:${py/unit}px;width:${w/unit+.6}px;height:${h/unit+.6}px`;   // +0.6: kutular arasında ince çizgi kalmasın
-    staging.appendChild(c);
-    const task=page.render({canvasContext:c.getContext("2d"),viewport,transform:[1,0,0,1,-px,-py]});
-    tileTasks.push(task);jobs.push(task.promise);
-  }
+  const c=document.createElement("canvas");c.width=w;c.height=h;
+  c.style.cssText=`position:absolute;left:${left}px;top:${top}px;width:${w/dens}px;height:${h/dens}px`;
+  staging.appendChild(c);
+  const task=page.render({canvasContext:c.getContext("2d"),viewport,transform:[1,0,0,1,-left*dens,-top*dens]});
+  tileTasks.push(task);
   try{
-    await Promise.all(jobs);if(version!==renderVersion)return;
+    await task.promise;if(version!==renderVersion)return;
     const old=pages[index].querySelector(".pdfTiles");
     if(old)old.replaceWith(staging);else pages[index].insertBefore(staging,inkC[index]);
-  }catch(e){if(e?.name!=="RenderingCancelledException"){tileFailed=true;console.warn("Tile çizimi başarısız; temel PDF görünür kalacak.",e);}}
+  }catch(e){if(e?.name!=="RenderingCancelledException"){tileFailed=true;console.warn("Keskin katman çizilemedi",e);}}
 }
 
 function redrawInk(){if(active)return;for(let i=0;i<2;i++)if(!pages[i].hidden)drawInk(i,current+i);}
@@ -327,9 +323,12 @@ function scheduleTileRender(delay=320) {
           await renderVisibleTiles(i,current+i,version);if(version!==renderVersion)return;
         }
       }
-      for(let i=0;i<2;i++){
-        if(pages[i].hidden)continue;
-        await renderSharpPage(i,current+i,version);if(version!==renderVersion)return;
+      if(zoom<TILE_FROM_ZOOM){
+        document.querySelectorAll(".pdfTiles").forEach(n=>n.remove());
+        for(let i=0;i<2;i++){
+          if(pages[i].hidden)continue;
+          await renderSharpPage(i,current+i,version);if(version!==renderVersion)return;
+        }
       }
       redrawInk();
     }finally{
