@@ -137,6 +137,13 @@
   body.reading .rail #ajNav .pagecount{white-space:nowrap;padding:0 6px}
   /* sayfa detayları: üst üste binen sayfa yığını */
   body.pg-details .book::before,body.pg-details .book::after{display:none!important}
+
+  /* ===== v3: oval araç çubuğu, sol çubuk üstte ===== */
+  .rail,#ajRailTab{z-index:2147483300!important}
+  .notein-toolbar{margin:8px 10px 6px!important;border-radius:34px!important;border:1px solid var(--line)!important;background:var(--panel)!important;box-shadow:0 6px 22px rgba(30,32,70,.14)!important;height:62px!important;min-height:62px!important;padding:0 14px!important;position:relative;z-index:5}
+  .notein-toolbar #ajStickerBtn,.notein-toolbar #stickerUploadBtn{width:40px;height:40px;padding:0;border:0;background:transparent;color:var(--ink2);display:grid;place-items:center;flex:0 0 auto;align-self:center;border-radius:12px;cursor:pointer}
+  .notein-toolbar #stickerUploadBtn svg,.notein-toolbar #ajStickerBtn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .notein-toolbar #stickerUploadBtn span{display:none}
   /* ayarlar */
   #ajSet{position:fixed;inset:0;z-index:99990;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajSet.open{display:block}
@@ -332,7 +339,9 @@
     if (!rail || $('ajTop')) return;
     const top = document.createElement('div'); top.id = 'ajTop';
     const lib = $('ajLibBtn'), img = $('stickerUploadBtn');
-    [lib, img].forEach(x => x && top.appendChild(x));
+    [lib].forEach(x => x && top.appendChild(x));
+    if (img) { img.classList.add('tbtn'); img.title = 'Fotoğraf ekle'; const anchor = $('ajStickerBtn') || $('shapeAddBtn'); if (anchor) anchor.insertAdjacentElement('afterend', img); }
+    if (document.querySelector('.bottombar')) [...document.querySelectorAll('.bottombar .aj-mini')].slice(1).forEach(b => b.style.setProperty('display', 'none', 'important'));
     const nav = document.querySelector('.bottombar'); if (nav) nav.id = 'ajNav';
     // Ayarlar sayfasındaki "Araçlar" bölümü
     const box = $('ajToolsBox');
@@ -431,11 +440,11 @@
       const pgs = [...bk.querySelectorAll(':scope > .page')].filter(x => !x.hidden && x.offsetWidth);
       const on = document.body.classList.contains('pg-details');
       const n = pdf.numPages, p = n > 1 ? Math.min(1, Math.max(0, (current - 1) / (n - 1))) : 0;
-      const pad = pgs[0] ? Math.max(2, pgs[0].offsetLeft) : 5, maxD = Math.max(2, Math.min(9, Math.round(pad * 1.5)));
+      const pad = pgs[0] ? Math.max(2, pgs[0].offsetLeft) : 5, maxD = Math.max(2, Math.min(5, Math.round(pad * 0.8)));
       const tl = 1 + Math.round(p * (maxD - 1)), tr = 1 + Math.round((1 - p) * (maxD - 1));
       bk.style.setProperty('--tl', tl + 'px'); bk.style.setProperty('--tr', tr + 'px');
       const key = on + ':' + tl + ':' + tr + ':' + pgs.length; if (key === lastStack) return; lastStack = key;
-      const stack = (dir, k) => { const out = []; for (let i = k; i >= 1; i--) out.push(`${dir * i}px ${i}px 0 ${i % 2 ? '#f6f2e9' : '#d9d1c1'}`); return out.join(','); };
+      const stack = (dir, k) => { const out = []; for (let i = k; i >= 1; i--) out.push(`${dir * i}px ${i}px 0 ${i % 2 ? '#f7f3ea' : '#cfc6b3'}`); return out.join(','); };
       pgs.forEach((pg, i) => {
         if (!on) { pg.style.removeProperty('box-shadow'); return; }
         const left = pgs.length === 2 ? i === 0 : false;
@@ -453,7 +462,7 @@
     }
   }
 
-  function init() { build(); relocate(); readingUi(); setInterval(stackTick, 500); hookPicker(); drawPens(); applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
+  function init() { build(); relocate(); readingUi(); (function loop(){ stackTick(); requestAnimationFrame(loop); })(); hookPicker(); drawPens(); applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   // Tema, ilk boyamadan önce uygulansın (kısa titreme olmasın)
   try { if (S.dark) document.documentElement.setAttribute('data-theme', 'dark'); else if (S.theme !== 'indigo') document.documentElement.setAttribute('data-theme', S.theme); } catch (_) {}
