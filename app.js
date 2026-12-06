@@ -20,8 +20,12 @@ let basePageRects = [];
 let pointers = new Map(), gesture = null;
 let renderVersion = 0, renderTimer = null, tileTasks = [];
 let saveTimer = null;
+let appliedZoom = 1, appliedPanX = 0, appliedPanY = 0;
+let pageFit = [{}, {}];
+let lastW = window.innerWidth, lastH = window.innerHeight;
 
 const dpr = () => Math.min(window.devicePixelRatio || 1, MAX_DPR);
+const inkRatio = () => Math.min(dpr() * Math.max(1, zoom), 3.5);
 const pageSize = i => ({ width: pages[i].clientWidth, height: pages[i].clientHeight });
 const pos = e => ({ x: e.clientX, y: e.clientY });
 const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
@@ -47,12 +51,31 @@ function loadNotes() {
   }
 }
 
+/* Kitabın zoom'suz konumu: anlık ölçümden türetilir, bayat kalmaz. */
+function liveBase() {
+  const r = book.getBoundingClientRect();
+  return {
+    left: r.left - appliedPanX,
+    top: r.top - appliedPanY,
+    width: r.width / appliedZoom,
+    height: r.height / appliedZoom
+  };
+}
+
 function captureBaseRect() {
-  const old = book.style.transform;
-  book.style.transform = "none";
-  baseRect = book.getBoundingClientRect();
-  basePageRects = pages.map(page => page.getBoundingClientRect());
-  book.style.transform = old;
+  const r = liveBase();
+  if (r.width > 0 && r.height > 0) baseRect = r;
+}
+
+/* Kitabın görünebildiği gerçek alan (üst kapsayıcı), pencere değil. */
+function viewRect() {
+  const p = (book.parentElement || document.body).getBoundingClientRect();
+  return {
+    left: Math.max(0, p.left),
+    top: Math.max(0, p.top),
+    right: Math.min(window.innerWidth, p.right),
+    bottom: Math.min(window.innerHeight, p.bottom)
+  };
 }
 
 function cancelTiles() {
@@ -70,6 +93,7 @@ function resetZoom() {
   panX = 0;
   panY = 0;
   book.style.transform = "none";
+  appliedZoom = 1; appliedPanX = 0; appliedPanY = 0;
   book.classList.remove("is-zoomed");
 
   pages.forEach((p,i) => {
@@ -81,30 +105,30 @@ function resetZoom() {
   requestAnimationFrame(captureBaseRect);
 }
 
-/* YENİ: Zoom sırasında ekran sınırlarını koru. */
+/* Zoom sırasında kitap, görünür alanın dışına kaçmasın. */
 function applyTransform() {
   if (baseRect && zoom > 1.01) {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const v = viewRect();
+    const vw = v.right - v.left;
+    const vh = v.bottom - v.top;
+    const sw = baseRect.width * zoom;
+    const sh = baseRect.height * zoom;
 
-    const scaledWidth = baseRect.width * zoom;
-    const scaledHeight = baseRect.height * zoom;
+    let minX, maxX, minY, maxY;
 
-    const minX = scaledWidth >= vw
-      ? vw - baseRect.left - scaledWidth
-      : (vw - scaledWidth) / 2 - baseRect.left;
+    if (sw >= vw) {
+      minX = v.right - baseRect.left - sw;
+      maxX = v.left - baseRect.left;
+    } else {
+      minX = maxX = (v.left + v.right - sw) / 2 - baseRect.left;
+    }
 
-    const maxX = scaledWidth >= vw
-      ? -baseRect.left
-      : minX;
-
-    const minY = scaledHeight >= vh
-      ? vh - baseRect.top - scaledHeight
-      : (vh - scaledHeight) / 2 - baseRect.top;
-
-    const maxY = scaledHeight >= vh
-      ? -baseRect.top
-      : minY;
+    if (sh >= vh) {
+      minY = v.bottom - baseRect.top - sh;
+      maxY = v.top - baseRect.top;
+    } else {
+      minY = maxY = (v.top + v.bottom - sh) / 2 - baseRect.top;
+    }
 
     panX = Math.max(minX, Math.min(maxX, panX));
     panY = Math.max(minY, Math.min(maxY, panY));
@@ -113,6 +137,10 @@ function applyTransform() {
   book.style.transformOrigin = "0 0";
   book.style.transform =
     `translate3d(${panX}px,${panY}px,0) scale(${zoom})`;
+
+  appliedZoom = zoom;
+  appliedPanX = panX;
+  appliedPanY = panY;
 
   book.classList.toggle("is-zoomed", zoom > 1.01);
 }
@@ -143,7 +171,7 @@ function inkPoint(e,index) {
 function inkCanvasSetup(index) {
   const c = inkC[index];
   const s = pageSize(index);
-  const ratio = dpr();
+  const ratio = inkRatio();
 
   const w = Math.max(1,Math.round(s.width*ratio));
   const h = Math.max(1,Math.round(s.height*ratio));
@@ -216,7 +244,7 @@ function drawInk(index, pageNumber) {
 function drawLiveSegment(index, from, to, stroke) {
   const c = inkC[index];
   const s = pageSize(index);
-  const ratio = dpr();
+  const ratio = c.width / Math.max(1, s.width);
   const ctx = c.getContext("2d");
 
   ctx.save();
@@ -258,9 +286,16 @@ async function renderBase(number,index) {
 
   const viewport = page.getViewport({scale:fit*dpr()});
 
+  const fw = v0.width * fit;
+  const fh = v0.height * fit;
+  const fx = (size.width - fw) / 2;
+  const fy = (size.height - fh) / 2;
+  pageFit[index] = { x:fx, y:fy, w:fw, h:fh };
+
   canvas.width = Math.ceil(viewport.width);
   canvas.height = Math.ceil(viewport.height);
-  canvas.style.visibility = "visible";
+  canvas.style.cssText =
+    `position:absolute;left:${fx}px;top:${fy}px;width:${fw}px;height:${fh}px;visibility:visible`;
 
   await page.render({
     canvasContext:canvas.getContext("2d"),
@@ -283,19 +318,19 @@ function tileLayer(index) {
 async function renderVisibleTiles(index,pageNumber,version) {
   if (!pdf || version!==renderVersion) return;
 
-  const rect = pages[index].getBoundingClientRect();
-  const size = pageSize(index);
+  const fr = pageFit[index];
+  if (!fr || !fr.w) return;
 
-  const left = Math.max(0,(0-rect.left)/zoom);
-  const top = Math.max(0,(0-rect.top)/zoom);
-  const right = Math.min(
-    size.width,
-    (window.innerWidth-rect.left)/zoom
-  );
-  const bottom = Math.min(
-    size.height,
-    (window.innerHeight-rect.top)/zoom
-  );
+  const rect = pages[index].getBoundingClientRect();
+  const v = viewRect();
+  const mx = (v.right-v.left)*0.25;
+  const my = (v.bottom-v.top)*0.25;
+
+  /* Görünür bölge (+kenar payı), PDF alanına göre CSS px. */
+  const left = Math.max(0,(v.left-mx-rect.left)/zoom - fr.x);
+  const top = Math.max(0,(v.top-my-rect.top)/zoom - fr.y);
+  const right = Math.min(fr.w,(v.right+mx-rect.left)/zoom - fr.x);
+  const bottom = Math.min(fr.h,(v.bottom+my-rect.top)/zoom - fr.y);
 
   if (right<=left || bottom<=top) return;
 
@@ -303,10 +338,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if (version!==renderVersion) return;
 
   const v0 = page.getViewport({scale:1});
-  const fit = Math.min(
-    size.width/v0.width,
-    size.height/v0.height
-  );
+  const fit = fr.w / v0.width;
 
   const resolution =
     fit*dpr()*Math.min(zoom,MAX_ZOOM)*TILE_QUALITY;
@@ -321,6 +353,8 @@ async function renderVisibleTiles(index,pageNumber,version) {
 
   const staging = document.createElement("div");
   staging.className = "pdfTiles";
+  staging.style.cssText =
+    `position:absolute;left:${fr.x}px;top:${fr.y}px;width:${fr.w}px;height:${fr.h}px;pointer-events:none;overflow:hidden`;
 
   const jobs = [];
 
@@ -331,15 +365,8 @@ async function renderVisibleTiles(index,pageNumber,version) {
       const px = x*TILE_SIZE;
       const py = y*TILE_SIZE;
 
-      const w = Math.min(
-        TILE_SIZE,
-        Math.ceil(viewport.width-px)
-      );
-
-      const h = Math.min(
-        TILE_SIZE,
-        Math.ceil(viewport.height-py)
-      );
+      const w = Math.min(TILE_SIZE,Math.ceil(viewport.width-px));
+      const h = Math.min(TILE_SIZE,Math.ceil(viewport.height-py));
 
       if(w<=0 || h<=0) continue;
 
@@ -373,14 +400,18 @@ async function renderVisibleTiles(index,pageNumber,version) {
     if(old) old.replaceWith(staging);
     else pages[index].insertBefore(staging,inkC[index]);
 
-    pdfC[index].style.visibility = "hidden";
+    /* Taban canvas görünür kalır: karo dışı alan boş değil, bulanık görünür. */
   } catch(e) {
     if(e?.name!=="RenderingCancelledException") {
-      console.warn(
-        "Tile çizimi başarısız; temel PDF görünür kalacak.",
-        e
-      );
+      console.warn("Tile çizimi başarısız; temel PDF görünür kalacak.",e);
     }
+  }
+}
+
+function redrawInk() {
+  if (active) return;
+  for (let i=0;i<2;i++) {
+    if (!pages[i].hidden) drawInk(i,current+i);
   }
 }
 
@@ -388,7 +419,13 @@ function scheduleTileRender(delay=320) {
   clearTimeout(renderTimer);
 
   renderTimer = setTimeout(async()=>{
-    if(!pdf || turning || pointers.size>0) return;
+    if(!pdf || turning) return;
+
+    /* Parmak hâlâ ekrandaysa vazgeçme, biraz sonra tekrar dene. */
+    if(pointers.size>0 || active) {
+      scheduleTileRender(200);
+      return;
+    }
 
     const version = ++renderVersion;
     cancelTiles();
@@ -399,6 +436,7 @@ function scheduleTileRender(delay=320) {
         if(l) l.replaceChildren();
         pdfC[i].style.visibility = "visible";
       });
+      redrawInk();
       return;
     }
 
@@ -407,6 +445,8 @@ function scheduleTileRender(delay=320) {
         await renderVisibleTiles(i,current+i,version);
       }
     }
+
+    if(version===renderVersion) redrawInk();
   },delay);
 }
 
@@ -493,7 +533,12 @@ function compositePage(index) {
   c.height = Math.max(1,Math.round(s.height*ratio));
 
   const x = c.getContext("2d");
-  x.drawImage(pdfC[index],0,0,c.width,c.height);
+  const fr = pageFit[index];
+  if (fr && fr.w) {
+    x.drawImage(pdfC[index],fr.x*ratio,fr.y*ratio,fr.w*ratio,fr.h*ratio);
+  } else {
+    x.drawImage(pdfC[index],0,0,c.width,c.height);
+  }
 
   const layer = pages[index].querySelector(".pdfTiles");
 
@@ -794,6 +839,7 @@ book.addEventListener("pointerdown",e=>{
   } catch(_) {}
 
   pointers.set(e.pointerId,pos(e));
+  captureBaseRect();
 
   if(pointers.size===1) {
     const p = pos(e);
@@ -920,6 +966,16 @@ book.addEventListener("pointercancel",finishTouch);
 window.addEventListener("resize",async()=>{
   if(!pdf || turning) return;
 
+  const w = window.innerWidth, h = window.innerHeight;
+  const small = w===lastW && Math.abs(h-lastH)<150;
+  lastW = w; lastH = h;
+
+  if (small) {
+    captureBaseRect();
+    applyTransform();
+    return;
+  }
+
   resetZoom();
   await spread();
 });
@@ -927,3 +983,17 @@ window.addEventListener("resize",async()=>{
 window.addEventListener("load",()=>{
   requestAnimationFrame(captureBaseRect);
 });
+
+
+/* Başlangıç: tarayıcının kendi zoom/kaydırması karışmasın, katmanlar hizalı olsun. */
+pages.forEach((p,i)=>{
+  if (getComputedStyle(p).position === "static") p.style.position = "relative";
+  const c = inkC[i];
+  c.style.position = "absolute";
+  c.style.left = "0";
+  c.style.top = "0";
+  c.style.width = "100%";
+  c.style.height = "100%";
+  c.style.touchAction = "none";
+});
+book.style.touchAction = "none";
