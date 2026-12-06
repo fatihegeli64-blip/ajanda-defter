@@ -67,14 +67,22 @@ function captureBaseRect() {
   if (r.width > 0 && r.height > 0) baseRect = r;
 }
 
-/* Kitabın görünebildiği gerçek alan (üst kapsayıcı), pencere değil. */
+/* Zoom çerçevesi: ekranda gerçekten görünen alan (CSS'te kapsayıcı kırpmıyor). */
 function viewRect() {
-  const p = (book.parentElement || document.body).getBoundingClientRect();
+  const vv = window.visualViewport;
+  if (vv) {
+    return {
+      left: vv.offsetLeft,
+      top: vv.offsetTop,
+      right: vv.offsetLeft + vv.width,
+      bottom: vv.offsetTop + vv.height
+    };
+  }
   return {
-    left: Math.max(0, p.left),
-    top: Math.max(0, p.top),
-    right: Math.min(window.innerWidth, p.right),
-    bottom: Math.min(window.innerHeight, p.bottom)
+    left: 0,
+    top: 0,
+    right: document.documentElement.clientWidth,
+    bottom: window.innerHeight
   };
 }
 
@@ -120,14 +128,17 @@ function applyTransform() {
       minX = v.right - baseRect.left - sw;
       maxX = v.left - baseRect.left;
     } else {
-      minX = maxX = (v.left + v.right - sw) / 2 - baseRect.left;
+      /* Sayfa görünür alandan küçükse zorla ortalama: parmakla konumlansın. */
+      minX = v.left - baseRect.left;
+      maxX = v.right - baseRect.left - sw;
     }
 
     if (sh >= vh) {
       minY = v.bottom - baseRect.top - sh;
       maxY = v.top - baseRect.top;
     } else {
-      minY = maxY = (v.top + v.bottom - sh) / 2 - baseRect.top;
+      minY = v.top - baseRect.top;
+      maxY = v.bottom - baseRect.top - sh;
     }
 
     panX = Math.max(minX, Math.min(maxX, panX));
@@ -135,8 +146,21 @@ function applyTransform() {
   }
 
   book.style.transformOrigin = "0 0";
+  book.style.transition = "none";
+  book.style.willChange = "transform";
   book.style.transform =
     `translate3d(${panX}px,${panY}px,0) scale(${zoom})`;
+
+  const host = book.parentElement;
+  if (host) {
+    if (zoom > 1.01) {
+      host.style.overflow = "hidden";
+      host.scrollLeft = 0;
+      host.scrollTop = 0;
+    } else {
+      host.style.overflow = "";
+    }
+  }
 
   appliedZoom = zoom;
   appliedPanX = panX;
@@ -877,8 +901,8 @@ book.addEventListener("pointermove",e=>{
 
   if(!gesture) return;
 
-  if(pointers.size===2 && gesture.type==="pinch") {
-    const a = [...pointers.values()];
+  if(pointers.size>=2 && gesture.type==="pinch") {
+    const a = [...pointers.values()].slice(0,2);
     const m = mid(a[0],a[1]);
 
     const nextZoom = Math.max(
@@ -997,3 +1021,27 @@ pages.forEach((p,i)=>{
   c.style.touchAction = "none";
 });
 book.style.touchAction = "none";
+
+document.documentElement.style.overscrollBehavior = "none";
+document.body.style.overscrollBehavior = "none";
+
+
+/* Sorun giderme: adresin sonuna ?debug ekleyince ekranın altında canlı değerler görünür. */
+if (/[?&]debug/.test(location.search)) {
+  const box = document.createElement("pre");
+  box.style.cssText = "position:fixed;left:6px;bottom:6px;z-index:2147483647;margin:0;padding:6px 8px;background:rgba(0,0,0,.75);color:#9ff;font:11px/1.35 monospace;pointer-events:none;max-width:92vw;white-space:pre-wrap";
+  document.body.appendChild(box);
+  const f = n => (typeof n === "number" ? n.toFixed(1) : n);
+  const tick = () => {
+    const vv = window.visualViewport;
+    box.textContent = [
+      "zoom " + f(zoom) + "  pan " + f(panX) + "," + f(panY),
+      "parmak " + pointers.size + "  hareket " + (gesture ? gesture.type : "-"),
+      "pencere " + innerWidth + "x" + innerHeight + "  kaydırma " + f(scrollX) + "," + f(scrollY),
+      vv ? "vv olcek " + f(vv.scale) + "  ofset " + f(vv.offsetLeft) + "," + f(vv.offsetTop) + "  boyut " + f(vv.width) + "x" + f(vv.height) : "vv yok",
+      baseRect ? "taban " + f(baseRect.left) + "," + f(baseRect.top) + "  " + f(baseRect.width) + "x" + f(baseRect.height) : "taban yok"
+    ].join("\n");
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
