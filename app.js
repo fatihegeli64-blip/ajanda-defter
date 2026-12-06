@@ -264,6 +264,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if(right<=left||bottom<=top){const o=pages[index].querySelector(".pdfTiles");if(o)o.remove();return;}
   const page=await pdf.getPage(pageNumber);if(version!==renderVersion)return;
   const v0=page.getViewport({scale:1}),fit=fr.w/v0.width;
+  if(/[?&]debug/.test(location.search)&&!page.__chk){page.__chk=1;page.getOperatorList().then(l=>{const O=pdfjsLib.OPS;let n=0;l.fnArray.forEach(f=>{if(f===O.paintImageXObject||f===O.paintInlineImageXObject||f===O.paintImageMaskXObject)n++;});window.__imgInfo="p"+pageNumber+":"+n+" resim, "+l.fnArray.length+" islem";}).catch(()=>{});}
   const dens=Math.min(window.devicePixelRatio||1,3)*Math.min(zoom,MAX_ZOOM);   // CSS pikseli başına cihaz pikseli
   const resolution=fit*dens,viewport=page.getViewport({scale:resolution});
   const w=Math.max(1,Math.ceil((right-left)*dens)),h=Math.max(1,Math.ceil((bottom-top)*dens));
@@ -314,7 +315,6 @@ function scheduleTileRender(delay=320) {
     if(pointers.size>0||active){scheduleTileRender(180);return;}
     const version=++renderVersion;cancelTiles();tileFailed=false;
     const zoomed=zoom>1.01;
-    if(zoomed)sharpHint("Netleştiriliyor…");
     try{
       // Yakınlaşmışken önce görünen bölge keskin çizilir; sonra tüm sayfa temel görüntüsü yenilenir.
       if(zoom>=TILE_FROM_ZOOM){
@@ -333,7 +333,6 @@ function scheduleTileRender(delay=320) {
       redrawInk();
     }finally{
       if(version===renderVersion){
-        if(tileFailed)sharpHint("Net görünüm çizilemedi",3500);else sharpHint("");
         // Hareket bitti: will-change kapanır, tarayıcı yeni ölçekte yeniden çizer.
         if(!pointers.size&&!settleRaf)requestAnimationFrame(()=>{if(!pointers.size&&!settleRaf)writeTransform();});
       }
@@ -663,6 +662,7 @@ if(/[?&]debug/.test(location.search)){
       "zoom "+f(zoom)+"  pan "+f(panX)+","+f(panY),
       "parmak "+pointers.size+"  hareket "+(gesture?gesture.type:"-"),
       "pencere "+innerWidth+"x"+innerHeight+"  kaydırma "+f(scrollX)+","+f(scrollY),
+      "keskin "+((()=>{const c=document.querySelector(".pdfTiles canvas");return c?c.width+"x"+c.height+" css "+f(parseFloat(c.style.width))+" hata "+tileFailed:"yok (hata "+tileFailed+")";})())+"  resim "+(window.__imgInfo||"?"),
       vv?"vv olcek "+f(vv.scale)+"  ofset "+f(vv.offsetLeft)+","+f(vv.offsetTop)+"  boyut "+f(vv.width)+"x"+f(vv.height):"vv yok",
       baseRect?"taban "+f(baseRect.left)+","+f(baseRect.top)+"  "+f(baseRect.width)+"x"+f(baseRect.height):"taban yok",
       (()=>{const r=book.getBoundingClientRect(),cs=getComputedStyle(book).transform,dx=baseRect?r.left-(baseRect.left+panX):0,dw=baseRect?r.width-baseRect.width*zoom:0;
