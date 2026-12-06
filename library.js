@@ -285,6 +285,11 @@
   #ajLib .sortb .sl{display:flex;align-items:center;gap:10px}
   #ajLib .sortb .mi{margin:0;width:22px;height:22px;opacity:1}
   #ajLib .sortb b{font-weight:500;white-space:nowrap}
+  #ajLib .selbar{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--panel);border-radius:20px;box-shadow:0 8px 30px rgba(20,22,50,.25);border:1px solid var(--line)}
+  #ajLib .selbar .cnt{flex:1;font-weight:600}
+  #ajLib .selbar button{border:0;background:var(--soft);color:var(--ink);padding:10px 16px;border-radius:12px;font-weight:600}
+  #ajLib .selbar button.bad{color:#d1344f}#ajLib .selbar button:disabled{opacity:.35}
+  #ajLib .picked{outline:3px solid var(--accent);outline-offset:2px;border-radius:12px}
   #ajLib .seg{display:none!important;display:flex;flex-direction:column;gap:4px;padding:10px 6px;background:var(--panel);border-right:1px solid var(--line);align-self:stretch;flex:0 0 auto}
   #ajLib .seg .ib{width:32px;height:32px;border-radius:9px}
   #ajLib .seg .ib svg{width:17px;height:17px}
@@ -448,11 +453,15 @@
   }
 
   /* belge / klasör işlemleri */
+  function bootCover(t, c) {
+    try { sessionStorage.setItem('ajanda-boot', JSON.stringify({ t: t || '', c: c || '#4f46e5' })); } catch (_) {}
+    if (window.ajandaBootShow) window.ajandaBootShow();
+  }
   async function openDoc(id) {
     if (id === DOC) { closeLib(); return; }
-    ui.root.classList.remove('open');
-    toast('Defter açılıyor…');
-    await new Promise(r => setTimeout(r, 900)); // bekleyen otomatik kayıtlar tamamlansın
+    const d = docById(id); bootCover(d && d.title, d && d.color);
+    ui.root.classList.remove('open'); document.body.classList.remove('aj-lib-open');
+    await new Promise(r => setTimeout(r, 350)); // bekleyen otomatik kayıtlar tamamlansın
     raw.set(ACTIVE, id); raw.set('ajanda-skip-lib', '1'); location.reload();
   }
   async function renameDoc(id) { const d = docById(id), n = await askText('Defter adı', d.title); if (n) { d.title = n; d.modified = Date.now(); saveLib(); scheduleSync(); renderAll(); } }
@@ -463,19 +472,23 @@
     const pdf = await getPdf(id); if (pdf) await dbPut('pdfs', nid, pdf);
     lib.docs.push(c); saveLib(); scheduleSync(); renderAll(); toast('Kopya oluşturuldu');
   }
-  async function deleteDoc(id) {
+  async function deleteDoc(id, quiet) {
     const d = docById(id); if (!d) return;
     if (id === 'default') { toast('Ana ajanda silinemez; ama başka defter oluşturabilirsin.'); return; }
-    if (!(await askConfirm('Defter silinsin mi?', `“${d.title}” ve üzerindeki tüm notlar bu cihazdan silinecek.${sync.handle ? ' Bağlı klasördeki dosyalar da silinir.' : ''}`))) return;
+    if (!quiet && !(await askConfirm('Defter silinsin mi?', `“${d.title}” ve üzerindeki tüm notlar bu cihazdan silinecek.${sync.handle ? ' Bağlı klasördeki dosyalar da silinir.' : ''}`))) return;
     if (sync.handle && d.syncRel) { try { const parts = d.syncRel.split('/'), nm = parts.pop(); let od = sync.handle; for (const p of parts) od = await od.getDirectoryHandle(p); await od.removeEntry(nm + '.ajanda').catch(() => {}); await od.removeEntry(nm + '.pdf').catch(() => {}); } catch (_) {} }
     for (const k of NS_KEYS) raw.del(docKey(id, k));
     await dbDel('pdfs', id); await dbDel('thumbs', id); thumbUrls.delete(id);
     lib.docs = lib.docs.filter(x => x.id !== id); saveLib();
-    if (id === DOC) { raw.set(ACTIVE, 'default'); raw.set('ajanda-skip-lib', '1'); location.reload(); return; }
+    if (id === DOC) { bootCover('Ajanda', '#4f46e5'); raw.set(ACTIVE, 'default'); raw.set('ajanda-skip-lib', '1'); location.reload(); return; }
     if (ui.sel === id) ui.sel = null; renderAll();
   }
   async function exportOne(id) {
     try { toast('Hazırlanıyor…'); const { payload } = await exportDoc(id); const d = docById(id); const r = await shareOrDownload(safeName(d.title) + '.ajanda', new Blob([JSON.stringify(payload)], { type: 'application/json' })); if (r !== 'cancel') toast(r === 'share' ? 'Paylaşım menüsü açıldı — “Dosyalara Kaydet” ile istediğin klasöre koy' : 'Dosya indirildi'); } catch (e) { toast('Dışa aktarılamadı: ' + e.message); }
+  }
+  async function exportPdfDoc(id) {
+    if (id === DOC && window.ajandaExportPdf) { closeLib(); return window.ajandaExportPdf(); }
+    toast('Önce defteri aç, sonra üstteki dışa aktar düğmesine bas'); openDoc(id);
   }
   async function exportPdfOnly(id) { const b = await getPdf(id); if (!b) return toast('PDF bulunamadı'); await shareOrDownload(safeName(docById(id).title) + '.pdf', b); }
   async function newFolder() { const n = await askText('Yeni klasör adı'); if (!n) return; lib.folders.push({ id: uid(), name: n, parent: ui.cwd || null, color: COLORS[lib.folders.length % COLORS.length] }); saveLib(); scheduleSync(); renderAll(); }
@@ -512,7 +525,7 @@
     { label: MI('star') + (d.fav ? 'Favoriden çıkar' : 'Favori yap'), fn: () => { d.fav = !d.fav; saveLib(); renderAll(); } },
     ...(raw.get(docKey(id, 'ajanda-pagemap-v1')) && String(raw.get(docKey(id, 'ajanda-pagemap-v1'))).includes('"cover":{') ? [{ label: MI('sparkle') + 'Kapağı düzenle', fn: () => window.ajandaEditCover && window.ajandaEditCover(id) }] : []),
     { label: MI('palette') + 'Kapak rengi', fn: () => pickColor(id) },
-    '-', { label: MI('copy') + 'Kopyala', fn: () => dupDoc(id) }, { label: MI('upload') + 'Dışa aktar (.ajanda)', fn: () => exportOne(id) }, { label: MI('upload') + 'Yalnızca PDF', fn: () => exportPdfOnly(id) },
+    '-', { label: MI('copy') + 'Kopyala', fn: () => dupDoc(id) }, { label: MI('upload') + 'PDF olarak dışa aktar', fn: () => exportPdfDoc(id) },
     '-', { label: MI('trash') + 'Sil', fn: () => deleteDoc(id) }]); };
   const folderMenu = (btn, id) => { showMenu(btn, [{ label: MI('folder') + 'Aç', fn: () => { ui.cwd = id; ui.sel = null; renderAll(); } }, { label: MI('edit') + 'Yeniden adlandır', fn: () => renameFolder(id) },
     { label: MI('palette') + 'Renk', fn: () => pickColor(id, true) }, '-', { label: MI('trash') + 'Sil', fn: () => deleteFolder(id) }]); };
@@ -605,16 +618,30 @@
     ui.root.querySelector('.crumbs').style.display = ui.cwd ? '' : 'none';
     ui.root.querySelector('.crumbs').innerHTML = crumbs.map((c, i) => `<button data-go="${c.id ?? ''}">${esc(c.name)}</button>${i < crumbs.length - 1 ? '<span>›</span>' : ''}`).join('');
     ui.root.querySelector('.sync').innerHTML = `<div id="ajLibSync" style="display:contents">${syncLabel()}</div>`;
-    await renderBody();
+    await renderBody(); markPicked();
   }
-  function sortOnly(btn) {
-    const p = P(), set = (k, v) => { p[k] = v; saveLib(); renderAll(); };
-    showMenu(btn, [...SORTS.map(([k, n]) => ({ label: n, chk: p.sort === k, fn: () => set('sort', k) })), '-',
-      { label: (p.dir < 0 ? MI('down') : MI('up')) + (p.dir < 0 ? 'Yeniden eskiye / Z→A' : 'Eskiden yeniye / A→Z'), fn: () => set('dir', -p.dir) }]);
+  function markPicked() {
+    ui.root.querySelectorAll('[data-doc],[data-open]').forEach(e => e.classList.toggle('picked', !!(ui.picked && ui.picked.has(e.dataset.doc || e.dataset.open))));
+    const bar = ui.root.querySelector('.selbar'); bar.style.display = ui.selMode ? 'flex' : 'none';
+    bar.querySelector('.cnt').textContent = (ui.picked ? ui.picked.size : 0) + ' seçili';
+    bar.querySelectorAll('[data-act=selDel],[data-act=selMove]').forEach(b => b.disabled = !(ui.picked && ui.picked.size));
   }
-  function viewMenu(btn) {
-    const p = P(), vi = s => s.replace('<svg ', '<svg class="mi" ');
-    showMenu(btn, VIEWS.map(([k, n]) => ({ label: vi(ICON[k]) + n, chk: p.view === k, fn: () => { p.view = k; saveLib(); renderAll(); } })));
+  async function delPicked() {
+    const ids = [...ui.picked]; if (!ids.length) return;
+    if (!(await askConfirm(ids.length + ' defter silinsin mi?', 'Notlar ve sayfalar da silinir.'))) return;
+    for (const id of ids) { try { await deleteDoc(id, true); } catch (_) {} }
+    ui.selMode = false; ui.picked = new Set(); renderAll();
+  }
+  async function movePicked() {
+    const ids = [...ui.picked]; if (!ids.length) return; const r = await askFolder('Klasöre taşı', ui.cwd); if (!r) return;
+    ids.forEach(id => { const d = docById(id); if (d) d.folder = r.id; }); saveLib(); scheduleSync(); ui.selMode = false; ui.picked = new Set(); renderAll();
+  }
+  function mainMenu(btn) {
+    const p = P(), vi = s => s.replace('<svg ', '<svg class="mi" '), set = (k, v) => { p[k] = v; saveLib(); renderAll(); };
+    if (p.view !== 'grid' && p.view !== 'list') p.view = 'grid';
+    showMenu(btn, [{ label: vi(ICON.check) + (ui.selMode ? 'Seçimi bitir' : 'Ögeleri seç'), fn: () => { ui.selMode = !ui.selMode; ui.picked = new Set(); renderAll(); } }, '-',
+      ...['grid', 'list'].map(k => ({ label: vi(ICON[k]) + (k === 'grid' ? 'Izgara' : 'Liste'), chk: p.view === k, fn: () => set('view', k) })), '-',
+      ...SORTS.filter(s => s[0] !== 'pages').map(([k, n]) => ({ label: (p.sort === k ? (p.dir < 0 ? MI('down') : MI('up')) : '<span class="mi" style="margin-right:11px"></span>') + n, chk: p.sort === k, fn: () => { if (p.sort === k) set('dir', -p.dir); else { p.sort = k; p.dir = k === 'name' ? 1 : -1; saveLib(); renderAll(); } } }))]);
   }
   function optionsMenu(btn) {
     const p = P(), set = (k, v) => { p[k] = v; saveLib(); renderAll(); };
@@ -625,7 +652,7 @@
       { label: 'Klasör adını göster', chk: p.where, keep: true, fn: () => { set('where', !p.where); optionsMenu(btn); } }, { label: 'Sıkışık liste', chk: p.dense, keep: true, fn: () => { set('dense', !p.dense); optionsMenu(btn); } },
       { label: p.cover === 'color' ? 'Kapaklar: renkli' : 'Kapaklar: sayfa önizlemesi', fn: () => set('cover', p.cover === 'color' ? 'auto' : 'color') },
       { label: 'Açılışta kütüphane göster', chk: p.startLib, keep: true, fn: () => { set('startLib', !p.startLib); optionsMenu(btn); } }, '-',
-      { label: MI('plus') + 'Klasör oluştur', fn: newFolder }, { label: MI('download') + 'Dosya içe aktar (.ajanda / PDF)', fn: () => ui.root.querySelector('#ajImp').click() }]);
+      { label: MI('plus') + 'Klasör oluştur', fn: newFolder }, { label: MI('download') + 'PDF içe aktar', fn: () => ui.root.querySelector('#ajImp').click() }]);
   }
   function build() {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -634,7 +661,8 @@
       <h1 class="lb-title">Belgeler</h1>
       <div class="lb-tools"><button class="sortb" data-act="sort"><span class="sl">${MI('sort')}<b></b></span></button><span class="sp"></span><button class="primary" data-act="new">${ICON.plus}Yeni</button><button class="ib" data-act="view" title="Görünüm"></button></div></div>
       <div class="lb-row"><div class="lb-col"><div class="crumbs"></div><div class="sync"></div><div class="body"></div></div></div>
-      <input type="file" id="ajImp" accept=".ajanda,.json,application/pdf,.pdf,application/json" multiple hidden>`;
+      <div class="selbar" style="display:none"><span class="cnt">0 seçili</span><button data-act="selMove" disabled>Taşı</button><button data-act="selDel" class="bad" disabled>Sil</button><button data-act="selEnd">Bitti</button></div>
+      <input type="file" id="ajImp" accept="application/pdf,.pdf" multiple hidden>`;
     document.body.appendChild(r); ui.root = r;
     r.addEventListener('click', async e => {
       const t = e.target, q = s => t.closest(s);
@@ -643,14 +671,15 @@
       const a = q('[data-act]');
       if (a) {
         const k = a.dataset.act;
-        if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: MI('book') + 'Yeni defter', fn: newNotebook }, { label: MI('folder') + 'Yeni klasör', fn: newFolder }, { label: MI('download') + 'PDF / .ajanda içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
-        else if (k === 'opts') optionsMenu(a); else if (k === 'sort') sortOnly(a); else if (k === 'view') viewMenu(a); else if (k === 'pickdir') pickFolder();
+        if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: MI('book') + 'Yeni defter', fn: newNotebook }, { label: MI('folder') + 'Yeni klasör', fn: newFolder }, { label: MI('download') + 'PDF içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
+        else if (k === 'opts') optionsMenu(a); else if (k === 'sort' || k === 'view') mainMenu(a); else if (k === 'selDel') delPicked(); else if (k === 'selMove') movePicked(); else if (k === 'selEnd') { ui.selMode = false; ui.picked = new Set(); renderAll(); } else if (k === 'pickdir') pickFolder();
         else if (k === 'perm') { await checkPerm(true); if (sync.state === 'ready') { await scanFolder(); await syncAll(false); } renderAll(); }
         else if (k === 'syncnow') { await syncAll(true); renderAll(); } else if (k === 'scan') { await scanFolder(); await syncAll(false); renderAll(); } else if (k === 'unlink') unlinkFolder();
         return;
       }
       const go = q('[data-go]'); if (go) { ui.cwd = go.dataset.go || null; ui.sel = null; return renderAll(); }
       const sort = q('[data-sort]'); if (sort) { const k = sort.dataset.sort; if (P().sort === k) P().dir = -P().dir; else { P().sort = k; P().dir = k === 'name' ? 1 : -1; } saveLib(); return renderAll(); }
+      if (ui.selMode) { const t2 = q('[data-doc],[data-open]'); if (t2) { const id = t2.dataset.doc || t2.dataset.open; ui.picked.has(id) ? ui.picked.delete(id) : ui.picked.add(id); return markPicked(); } }
       const op = q('[data-open]'); if (op) return openDoc(op.dataset.open);
       const pk = q('[data-pick]'); if (pk) { ui.sel = pk.dataset.pick; return renderAll(); }
       const fo = q('[data-folder]'); if (fo) { ui.cwd = fo.dataset.folder; ui.sel = null; return renderAll(); }

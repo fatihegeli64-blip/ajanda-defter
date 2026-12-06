@@ -350,7 +350,7 @@
   window.ajandaWizard = function (defaults) {
     const S = Object.assign({ title: '', sub: '', cstyle: 'gradient', ci: 0, c1: CCOLORS[0][0], c2: CCOLORS[0][1], spiral: true, img: null, t: 'lined', bg: '#fbf6ea', size: 'std', land: false, cw: 148, ch: 210, pages: 40, showTitle: true, cover: true, tab: 'cover' }, defaults || {});
     const COV = !!S.coverOnly, PK = 'ajanda-wiz-presets', U = { ci: false, bg: false };
-    if (COV) S.cover = true; if (!S.cover) S.tab = 'paper'; if (COV) S.tab = 'cover';
+    S.cover = true; if (COV) S.tab = 'cover';
     const presets = () => { try { return JSON.parse(localStorage.getItem(PK) || '[]'); } catch (_) { return []; } };
     const dimsOf = () => { let w, h; if (S.size === 'custom') { w = 595; h = Math.round(595 * Math.max(40, S.ch) / Math.max(40, S.cw)); h = Math.max(240, Math.min(1500, h)); } else { const z = SIZES.find(x => x[0] === S.size) || SIZES[0]; w = z[2]; h = z[3]; } return S.land ? [h, w] : [w, h]; };
     const sizeName = () => { const z = SIZES.find(x => x[0] === S.size) || SIZES[0]; return (S.size === 'custom' ? `Özel ${S.cw}×${S.ch} mm` : z[1]) + ', ' + (S.land ? 'Yatay' : 'Portre'); };
@@ -387,7 +387,7 @@
         }
         box.innerHTML = `<div class="wh"><button class="rb" data-x>${WI.x}</button><b>${COV ? 'Kapağı Düzenle' : 'Yeni Not Defteri'}</b><button class="rb pri" data-o>${WI.ok}</button></div>
         <div class="wbody">${ps.length ? `<div class="chips2">${ps.map((p, i) => `<button data-ps="${i}">${esc(p.name)}</button>`).join('')}</div>` : ''}<div class="tabs">${tabs}</div>
-        <div class="card"><div class="rw"><span>Ad</span><input type="text" id="wt" value="${esc(S.title)}" placeholder="Adsız Not Defteri"></div>${COV ? '' : `<div class="rw"><span>Kapak</span><i class="tg ${S.cover ? 'on' : ''}" id="wcv"></i></div>`}</div>
+        <div class="card"><div class="rw"><span>Ad</span><input type="text" id="wt" value="${esc(S.title)}" placeholder="Adsız Not Defteri"></div></div>
         ${tpl}${COV ? '' : `<div class="chips2" style="margin-top:14px"><button id="wsave">Şablon olarak kaydet</button></div>`}</div>`;
         const nb = box.querySelector('.wbody'); nb.scrollTop = st;
         // önizlemeler
