@@ -11,7 +11,7 @@ const STORAGE_KEY = "ajanda-ink-v1";
 const MAX_ZOOM = 10;
 const TILE_SIZE = 640;
 const MAX_DPR = 2.5;
-const TILE_QUALITY = 0.86;
+const TILE_QUALITY = 1.15;
 
 let pdf = null, current = 1, strokes = {}, undo = [];
 let tool = "pen", active = null, activePage = null, turning = false;
@@ -564,7 +564,10 @@ function scheduleTileRender(delay=320) {
 
     for (let i = 0; i < 2; i++) {
       if (pages[i].hidden) continue;
-      await renderSharpPage(i, current + i, version);
+      /* Önceki tam sayfa düşük çözünürlüklü taban korunur.
+         Yalnızca ekranda görünen bölüm, gerçek zoom x cihaz DPR ile
+         PDF.js'ten yeniden çizilir; böylece tüm sayfayı 20 MP'ye sıkıştırmayız. */
+      await renderVisibleTiles(i, current + i, version);
       if (version !== renderVersion) return;
     }
     redrawInk();
