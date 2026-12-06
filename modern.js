@@ -159,6 +159,16 @@
   .notein-toolbar .pen.active svg{transform:scaleY(-1) translateY(-8px)!important}
   .notein-toolbar .palette,.notein-toolbar .color-custom{align-self:center}
   .notein-toolbar #ajStickerBtn,.notein-toolbar #stickerUploadBtn,.notein-toolbar #shapeAddBtn{align-self:center}
+
+  /* ===== v5 ===== */
+  body.pg-details .book.hd-on{background:transparent!important;background-image:none!important;box-shadow:none!important}
+  body.pg-details .book.hd-on .page{box-shadow:none!important;background:transparent!important}
+  .notein-toolbar{height:100px!important;min-height:100px!important}
+  .notein-toolbar .tg{height:100px!important;align-items:center!important}
+  .notein-toolbar .tg.pens,.notein-toolbar .pens{align-items:flex-start!important;align-self:flex-start}
+  .notein-toolbar .pen{width:48px!important;height:94px!important}
+  .notein-toolbar .pen svg{width:44px!important;height:84px!important;transform:scaleY(-1) translateY(14px)!important}
+  .notein-toolbar .pen.active svg{transform:scaleY(-1) translateY(-6px)!important}
   /* ayarlar */
   #ajSet{position:fixed;inset:0;z-index:99990;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajSet.open{display:block}
