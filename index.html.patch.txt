@@ -1,0 +1,18 @@
+AJANDA STUDIO — index.html PATCH
+
+`<nav class="toolbar notein-toolbar"` içindeki `<div class="toolgroup action-group">` alanını bul.
+
+Geri al ve temizle düğmeleri arasına aşağıdaki iki düğmeyi ekle:
+<button class="toolbtn mini" id="redoBtn" type="button" title="İleri al">↷</button>
+<button class="toolbtn mini" id="selectBtn" type="button" title="Seçim aracı">⌖</button>
+<button class="toolbtn mini" id="handBtn" type="button" title="El / sayfayı taşı">✋</button>
+
+Yani action-group içinde sıralama şöyle olsun:
+- undoBtn
+- redoBtn
+- selectBtn
+- handBtn
+- clearBtn
+- ardından mevcut metin, şekil, görsel ve dışa aktarma düğmeleri.
+
+Mevcut kapanış `</div>` ve diğer düğmeleri koru. ID'ler büyük/küçük harfe duyarlıdır.

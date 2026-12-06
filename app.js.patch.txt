@@ -1,0 +1,109 @@
+AJANDA STUDIO — app.js PATCH
+
+1) ŞUNU:
+let pdf = null, current = 1, strokes = {}, undo = [];
+
+ŞUNUNLA DEĞİŞTİR:
+let pdf = null, current = 1, strokes = {}, undo = [], redoStack = [];
+
+
+2) Kalem canvas'ındaki pointerdown olayında:
+if(e.pointerType!=="pen") return;
+
+e.preventDefault();
+
+ŞÖYLE OLMALI:
+if(e.pointerType!=="pen") return;
+if(tool==="select" || tool==="hand") return;
+
+e.preventDefault();
+
+
+3) ŞUNU:
+strokes[number].push(active);
+undo.push(number);
+
+ŞUNUNLA DEĞİŞTİR:
+strokes[number].push(active);
+undo.push(number);
+redoStack = [];
+
+
+4) ŞU TAM BLOĞU BULUP DEĞİŞTİR:
+$("undoBtn").addEventListener("click",()=>{
+  const number = undo.pop();
+
+  if(number===undefined || !strokes[number]?.length) return;
+
+  strokes[number].pop();
+  save();
+
+  const i = number-current;
+
+  if(i>=0 && i<2 && !pages[i].hidden) {
+    drawInk(i,number);
+  }
+});
+
+YERİNE:
+function redrawHistoryPage(number) {
+  const i = number-current;
+  if(i>=0 && i<2 && !pages[i].hidden) drawInk(i,number);
+}
+
+$("undoBtn").addEventListener("click",()=>{
+  const number = undo.pop();
+  if(number===undefined || !strokes[number]?.length) return;
+  const stroke = strokes[number].pop();
+  redoStack.push({number,stroke});
+  save();
+  redrawHistoryPage(number);
+});
+
+$("redoBtn")?.addEventListener("click",()=>{
+  const entry = redoStack.pop();
+  if(!entry) return;
+  if(!strokes[entry.number]) strokes[entry.number]=[];
+  strokes[entry.number].push(entry.stroke);
+  undo.push(entry.number);
+  save();
+  redrawHistoryPage(entry.number);
+});
+
+function setToolMode(mode) {
+  tool=mode;
+  ["penBtn","eraserBtn","selectBtn","handBtn"].forEach(id=>{
+    const el=$(id);
+    if(!el) return;
+    el.classList.toggle("active",
+      (mode==="pen"&&id==="penBtn") ||
+      (mode==="eraser"&&id==="eraserBtn") ||
+      (mode==="select"&&id==="selectBtn") ||
+      (mode==="hand"&&id==="handBtn"));
+  });
+}
+$("selectBtn")?.addEventListener("click",()=>setToolMode("select"));
+$("handBtn")?.addEventListener("click",()=>setToolMode("hand"));
+
+
+5) ŞU SATIRI BUL:
+book.addEventListener("pointerdown",e=>{
+
+HEMEN ÜSTÜNE EKLE:
+let stylusPan = null;
+book.addEventListener("pointerdown",e=>{
+  if(e.pointerType!=="pen" || tool!=="hand" || !pdf || turning) return;
+  stylusPan={id:e.pointerId,x:e.clientX,y:e.clientY,panX,panY};
+  try{book.setPointerCapture(e.pointerId);}catch(_){}
+  e.preventDefault();
+});
+book.addEventListener("pointermove",e=>{
+  if(!stylusPan || stylusPan.id!==e.pointerId) return;
+  panX=stylusPan.panX+(e.clientX-stylusPan.x);
+  panY=stylusPan.panY+(e.clientY-stylusPan.y);
+  applyTransform();
+  e.preventDefault();
+});
+function endStylusPan(e){if(stylusPan?.id===e.pointerId) stylusPan=null;}
+book.addEventListener("pointerup",endStylusPan);
+book.addEventListener("pointercancel",endStylusPan);

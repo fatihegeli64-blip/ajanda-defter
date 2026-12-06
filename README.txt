@@ -1,13 +1,15 @@
-AJANDA DEFTER – HD PDF RENDER GÜNCELLEMESİ
+Ajanda Studio — Notein araçları kurulum paketi
 
-Bu paket mevcut kamera zoom davranışını değiştirmez. PDF taban çizimi ve yakınlaştırma sonrası yeniden çizim daha yüksek çözünürlükte yapılır.
+Bu paket GitHub depoya otomatik yazılamadığı için iki dosyada uygulanacak kontrollü düzenlemeleri içerir.
+Önce GitHub'da app.js ve index.html dosyalarının yedeğini al.
 
-Değişiklikler:
-- Maksimum cihaz piksel oranı 1.5x -> 2.5x
-- PDF render supersampling: zoom seviyesinin 1.5 katı, 4.5x üst sınır
-- Sayfa başına canvas piksel bütçesi 12 MP -> 20 MP
-- CSS/JS önbellek sürümleri yenilendi
+1) app.js.patch.txt içindeki değişiklikleri sırayla uygula.
+2) index.html.patch.txt içindeki araç düğmelerini ekle.
+3) Commit et ve uygulamayı yenile.
 
-GitHub deposunun ana dizininde app.js, index.html ve style.css dosyalarını aynı adlı dosyaların üzerine yazın. PDF ve manifest.json dosyalarına dokunmayın.
+El yazısı kayıt anahtarı ajanda-ink-v1 olarak kalır; localStorage temizlenmez.
 
-Not: Daha yüksek çözünürlük daha fazla RAM ve işlem gücü kullanır. Gerçek cihaz testi gereklidir.
+Sınırlamalar:
+- İleri al, aynı oturumda geri alınan çizgileri yeniden uygular. Yenileme sonrası undo/redo geçmişi sıfırlanır; kayıtlı çizimler kalır.
+- Seçim düğmesi şimdilik kalem çizimini devre dışı bırakır. Gerçek lasso/nesne seçimi sonraki geliştirmedir.
+- El aracı stylus ile sayfayı sürükler; mevcut parmak pinch zoom davranışı korunur.
