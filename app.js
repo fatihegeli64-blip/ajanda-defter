@@ -1039,7 +1039,16 @@ if (/[?&]debug/.test(location.search)) {
       "parmak " + pointers.size + "  hareket " + (gesture ? gesture.type : "-"),
       "pencere " + innerWidth + "x" + innerHeight + "  kaydırma " + f(scrollX) + "," + f(scrollY),
       vv ? "vv olcek " + f(vv.scale) + "  ofset " + f(vv.offsetLeft) + "," + f(vv.offsetTop) + "  boyut " + f(vv.width) + "x" + f(vv.height) : "vv yok",
-      baseRect ? "taban " + f(baseRect.left) + "," + f(baseRect.top) + "  " + f(baseRect.width) + "x" + f(baseRect.height) : "taban yok"
+      baseRect ? "taban " + f(baseRect.left) + "," + f(baseRect.top) + "  " + f(baseRect.width) + "x" + f(baseRect.height) : "taban yok",
+      (() => {
+        const r = book.getBoundingClientRect();
+        const cs = getComputedStyle(book).transform;
+        const dx = baseRect ? r.left - (baseRect.left + panX) : 0;
+        const dw = baseRect ? r.width - baseRect.width * zoom : 0;
+        return "ekrandaki kitap " + f(r.left) + "," + f(r.top) + "  " + f(r.width) + "x" + f(r.height) +
+          "\nfark x " + f(dx) + "  genislik " + f(dw) +
+          "\ncss " + (cs && cs !== "none" ? cs.slice(0, 44) : "none");
+      })()
     ].join("\n");
     requestAnimationFrame(tick);
   };
