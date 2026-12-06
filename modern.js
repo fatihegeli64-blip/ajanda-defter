@@ -167,7 +167,7 @@
   .notein-toolbar .tg.pens,.notein-toolbar .pens{align-items:flex-start!important;align-self:flex-start}
   .notein-toolbar .pen{width:48px!important;height:94px!important}
   .notein-toolbar .pen svg{width:44px!important;height:84px!important;transform:scaleY(-1) translateY(14px)!important}
-  .notein-toolbar .pen.active svg{transform:scaleY(-1) translateY(-6px)!important}
+  .notein-toolbar .pen.active svg{transform:scaleY(-1) translateY(3px)!important}
 
   /* ===== v6 ===== */
   .notein-toolbar{height:92px!important;min-height:92px!important}
