@@ -69,6 +69,10 @@ button{font:inherit;border:1px solid var(--line);background:#fffdf9;color:var(--
 .pop-title{font-size:12px;font-weight:700;color:#5a4a3c}
 .pop-preview{height:42px;border-radius:9px;background:#f6f1e8;display:flex;align-items:center;padding:0 12px;overflow:hidden}
 .pop-preview span{display:block;width:100%;height:3px;border-radius:99px;background:#29202a}
+.pop-colors{display:grid;grid-template-columns:repeat(6,1fr);gap:10px 6px;justify-items:center}
+.pop-colors button{width:28px;height:28px;padding:0;border-radius:8px;border:1px solid #fff;box-shadow:0 0 0 1px #d4ccc0}
+.pop-colors button.active{outline:2px solid #8a6c52;outline-offset:2px}
+.pop-colors .custom{background:conic-gradient(#d34d58,#e8c230,#4fa57a,#4e8bc1,#7a4bb0,#d34d58)}
 .pop-row{display:flex;align-items:center;gap:8px;font-size:11px;color:#76685a}
 .pop-row input[type=range]{flex:1;min-width:0;accent-color:#80664f}
 .pop-row output{min-width:24px;text-align:right;font-variant-numeric:tabular-nums}
@@ -145,6 +149,7 @@ button:focus-visible,.fileButton:focus-visible{outline:2px solid #a78a6c;outline
 <div class="pen-pop" id="penPopover" role="dialog" aria-label="Kalem ayarları" hidden>
 <div class="pop-title" id="popTitle">Dolma kalem</div>
 <div class="pop-preview"><span id="penPreview"></span></div>
+<div class="pop-colors" id="popColorRow" aria-label="Renkler"><button type="button" data-color="#29202a" style="background:#29202a" aria-label="Siyah"></button><button type="button" data-color="#2b3a8c" style="background:#2b3a8c" aria-label="Lacivert"></button><button type="button" data-color="#d34d58" style="background:#d34d58" aria-label="Kırmızı"></button><button type="button" data-color="#7a5240" style="background:#7a5240" aria-label="Kahverengi"></button><button type="button" data-color="#7a4bb0" style="background:#7a4bb0" aria-label="Mor"></button><button type="button" data-color="#4e8bc1" style="background:#4e8bc1" aria-label="Mavi"></button><button type="button" data-color="#4fa57a" style="background:#4fa57a" aria-label="Yeşil"></button><button type="button" data-color="#e8c230" style="background:#e8c230" aria-label="Sarı"></button><button type="button" data-color="#ef8a2d" style="background:#ef8a2d" aria-label="Turuncu"></button><button type="button" data-color="#ffffff" style="background:#ffffff" aria-label="Beyaz"></button><button type="button" class="custom" id="popCustomColor" aria-label="Özel renk" title="Özel renk"></button></div>
 <div class="pop-row"><span>Kalınlık</span><div class="pop-dots">
 <button class="dotbtn" type="button" data-size="2" title="İnce" aria-label="İnce"><i style="width:3px;height:3px"></i></button>
 <button class="dotbtn" type="button" data-size="4" title="Orta" aria-label="Orta"><i style="width:6px;height:6px"></i></button>
@@ -196,7 +201,7 @@ let curKey=null,applying=false,popKey=null,wasActive=false;
 const fire=el=>el.dispatchEvent(new Event('input',{bubbles:true}));
 const pop=$('penPopover'),nav=$('toolNav');
 
-const markColor=c=>document.querySelectorAll('.palette [data-color]').forEach(x=>x.classList.toggle('active',x.dataset.color.toLowerCase()===String(c).toLowerCase()));
+const markColor=c=>document.querySelectorAll('.palette [data-color],.pop-colors [data-color]').forEach(x=>x.classList.toggle('active',x.dataset.color.toLowerCase()===String(c).toLowerCase()));
 const markSize=v=>document.querySelectorAll('.dotbtn').forEach(x=>x.classList.toggle('active',x.dataset.size===String(v)));
 
 function renderPop(){
@@ -209,6 +214,7 @@ function renderPop(){
  s.style.background=eraser?'#e9a3ad':p.color;
  $('popTitle').textContent=NAMES[popKey];
  $('popOpacityRow').style.display=eraser?'none':'flex';
+ $('popColorRow').style.display=eraser?'none':'grid';
  $('penOpacityValue').textContent=p.opacity;
 }
 function openPop(key,btn){
@@ -246,6 +252,8 @@ $('studioColor').addEventListener('input',e=>{
  renderPop();
 });
 markColor($('studioColor').value);
+
+$('popCustomColor').addEventListener('click',()=>$('studioColor').click());
 
 /* Kalınlık */
 document.querySelectorAll('.dotbtn').forEach(b=>b.addEventListener('click',()=>{
