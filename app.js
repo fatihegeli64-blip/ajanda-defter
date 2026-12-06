@@ -8,6 +8,7 @@ const pdfC = pages.map(p => p.querySelector(".pdfPage"));
 const inkC = pages.map(p => p.querySelector(".ink"));
 const STORAGE_KEY = "ajanda-ink-v1";
 const MAX_ZOOM = 10;
+const MIN_ZOOM = 0.75;
 const TILE_SIZE = 640;
 const MAX_DPR = 2.5;
 const TILE_QUALITY = 1.3;          // kutular biraz fazla örneklenir; yakınlaştırmada kenarlar keskin kalır
@@ -136,6 +137,7 @@ function panBounds(z) {
 
 function clampPan() {
   if(!baseRect)return;
+  if(zoom<0.99){panX=(1-zoom)*baseRect.width/2;panY=(1-zoom)*baseRect.height/2;return;}
   if(zoom<=1.01){panX=0;panY=0;return;}
   const b=panBounds(zoom);
   panX=Math.max(b.minX,Math.min(b.maxX,panX));
@@ -160,8 +162,9 @@ function settle() {
   cancelAnimationFrame(settleRaf); settleRaf=0;
   if(!baseRect)return{x:panX,y:panY};
   const fromZ=zoom,fromX=panX,fromY=panY;
-  let toZ=zoom<=1.01?1:zoom,toX,toY;
-  if(toZ===1){toX=0;toY=0;}
+  let toZ=zoom<0.99?Math.max(MIN_ZOOM,zoom):(zoom<=1.01?1:zoom),toX,toY;
+  if(toZ<0.99){toX=(1-toZ)*baseRect.width/2;toY=(1-toZ)*baseRect.height/2;}
+  else if(toZ===1){toX=0;toY=0;}
   else{const b=panBounds(toZ);toX=Math.max(b.minX,Math.min(b.maxX,fromX));toY=Math.max(b.minY,Math.min(b.maxY,fromY));}
   if(Math.abs(toX-fromX)<.5&&Math.abs(toY-fromY)<.5&&Math.abs(toZ-fromZ)<.001)return{x:panX,y:panY};
   const t0=performance.now(),dur=170;
@@ -834,7 +837,7 @@ book.addEventListener("pointermove",e=>{
       return;
     }
     if(gesture.type==="pinch"){
-      const nextZoom=Math.max(1,Math.min(MAX_ZOOM,gesture.startZoom*gap/Math.max(1,gesture.startDistance)));
+      const nextZoom=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,gesture.startZoom*gap/Math.max(1,gesture.startDistance)));
       zoom=nextZoom;panX=m.x-baseRect.left-gesture.anchor.x*zoom;panY=m.y-baseRect.top-gesture.anchor.y*zoom;
       applyTransform(true);
     }
