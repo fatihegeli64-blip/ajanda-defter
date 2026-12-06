@@ -387,8 +387,6 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         ctx.lineWidth = 14; roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 10); ctx.stroke();
         ctx.restore();
         const layer = (r, dir) => { for (let i = 3; i >= 1; i--) { ctx.fillStyle = i === 2 ? '#cfc6b3' : '#f7f3ea'; ctx.fillRect(r.left + dir * i, r.top + i, r.width, r.height); } };
-        if (S.underLImg) layer(Lr, -1);
-        if (S.underRImg) layer(Rr, 1);
       }
     } catch (_) {}
     if (S.underLImg) ctx.drawImage(S.underLImg, Lr.left, Lr.top, Lr.width, Lr.height);

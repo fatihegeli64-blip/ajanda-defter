@@ -83,9 +83,6 @@
   body.pg-details .book::before,body.pg-details .book::after{content:"";position:absolute;top:var(--bt,11px);bottom:var(--bb,11px);height:auto;pointer-events:none;z-index:1;background:repeating-linear-gradient(90deg,#fdfaf3 0 1px,#cbc3b3 1px 2px)}
   body.pg-details .book::before{left:calc(var(--bp,12px) - var(--tl,3px));right:auto;width:var(--tl,3px);border-radius:2px 0 0 2px;box-shadow:-1px 0 2px rgba(0,0,0,.35)}
   body.pg-details .book::after{left:auto;right:calc(var(--bp,12px) - var(--tr,3px));width:var(--tr,3px);border-radius:0 2px 2px 0;box-shadow:1px 0 2px rgba(0,0,0,.35)}
-  body.pg-details .book .page:first-of-type{box-shadow:-1px 1px 0 #f7f3ea,-2px 2px 0 #cfc6b3,-3px 3px 0 #f7f3ea!important}
-  body.pg-details .book .page:last-of-type{box-shadow:1px 1px 0 #f7f3ea,2px 2px 0 #cfc6b3,3px 3px 0 #f7f3ea!important}
-  body.pg-details .book .page:only-of-type{box-shadow:-1px 1px 0 #f7f3ea,-2px 2px 0 #cfc6b3,1px 1px 0 #f7f3ea,2px 2px 0 #cfc6b3!important}
   body.pg-details .book .page::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4}
   body.pg-details .book .page:first-of-type::after{background:linear-gradient(to left,rgba(40,30,20,.16),rgba(40,30,20,0) 7%)}
   body.pg-details .book .page:last-of-type::after{background:linear-gradient(to right,rgba(40,30,20,.16),rgba(40,30,20,0) 7%)}
@@ -169,6 +166,14 @@
   .notein-toolbar .pen{width:48px!important;height:94px!important}
   .notein-toolbar .pen svg{width:44px!important;height:84px!important;transform:scaleY(-1) translateY(14px)!important}
   .notein-toolbar .pen.active svg{transform:scaleY(-1) translateY(-6px)!important}
+
+  /* ===== v6 ===== */
+  .notein-toolbar{height:92px!important;min-height:92px!important}
+  .notein-toolbar .tg{height:92px!important}
+  .notein-toolbar .pen{height:86px!important}
+  .notein-toolbar .pen svg{height:78px!important;width:41px!important}
+  .notein-toolbar .tbtn,.notein-toolbar #ajStickerBtn,.notein-toolbar #stickerUploadBtn,.notein-toolbar #shapeAddBtn{width:52px!important;height:52px!important;border-radius:15px!important}
+  .notein-toolbar .tbtn svg,.notein-toolbar #ajStickerBtn svg,.notein-toolbar #stickerUploadBtn svg,.notein-toolbar #shapeAddBtn svg{width:32px!important;height:32px!important}
   /* ayarlar */
   #ajSet{position:fixed;inset:0;z-index:99990;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajSet.open{display:block}
