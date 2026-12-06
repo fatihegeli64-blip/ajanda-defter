@@ -84,9 +84,6 @@
   body.pg-details .book::before,body.pg-details .book::after{content:"";position:absolute;top:var(--bt,11px);bottom:var(--bb,11px);height:auto;pointer-events:none;z-index:1;background:repeating-linear-gradient(90deg,#fdfaf3 0 1px,#cbc3b3 1px 2px)}
   body.pg-details .book::before{left:calc(var(--bp,12px) - var(--tl,3px));right:auto;width:var(--tl,3px);border-radius:2px 0 0 2px;box-shadow:-1px 0 2px rgba(0,0,0,.35)}
   body.pg-details .book::after{left:auto;right:calc(var(--bp,12px) - var(--tr,3px));width:var(--tr,3px);border-radius:0 2px 2px 0;box-shadow:1px 0 2px rgba(0,0,0,.35)}
-  body.pg-details .book .page::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4}
-  body.pg-details .book .page:first-of-type::after{background:linear-gradient(to left,rgba(40,30,20,.16),rgba(40,30,20,0) 7%)}
-  body.pg-details .book .page:last-of-type::after{background:linear-gradient(to right,rgba(40,30,20,.16),rgba(40,30,20,0) 7%)}
   /* okuma modu */
   body.reading .notein-toolbar,body.reading .rail{display:none!important}
   body.reading .workspace{grid-template-columns:minmax(0,1fr)!important}
@@ -137,7 +134,9 @@
   body.reading .rail #ajNav .aj-mini{display:none!important}
   body.reading .rail #ajNav .pagecount{white-space:nowrap;padding:0 6px}
   /* sayfa detayları: üst üste binen sayfa yığını */
-  body.pg-details .book::before,body.pg-details .book::after{display:none!important}
+  body.pg-details .book::after{display:none!important}
+  /* orta dikiş: sayfalar arasındaki ince boşluk hep aynı renkle dolsun */
+  body.pg-details .book:not(.cover)::before{content:"";position:absolute;left:50%;width:8px;margin-left:-4px;top:12px;bottom:12px;right:auto;height:auto;border-radius:0;box-shadow:none;background:#c9bec1;pointer-events:none}
 
   /* ===== v3: oval araç çubuğu, sol çubuk üstte ===== */
   .rail,#ajRailTab{z-index:2147483300!important}
@@ -195,6 +194,12 @@
   .notein-toolbar .tg{height:86px!important}
   .notein-toolbar .pen{height:80px!important;width:46px!important}
   .notein-toolbar .pen svg{height:72px!important;width:38px!important}
+  .pen-pop{top:100px!important}
+
+  /* ===== v10: cam gibi yüzen oval çubuk (arkası görünür) ===== */
+  .center{position:relative}
+  .notein-toolbar{position:absolute!important;top:calc(8px + env(safe-area-inset-top,0px));left:10px;right:10px;margin:0!important;z-index:30;background:rgba(255,255,255,.5)!important;-webkit-backdrop-filter:blur(22px) saturate(1.7)!important;backdrop-filter:blur(22px) saturate(1.7)!important;border:1px solid rgba(255,255,255,.65)!important}
+  html[data-theme=dark] .notein-toolbar{background:rgba(34,36,54,.5)!important;border-color:rgba(255,255,255,.1)!important}
   .pen-pop{top:100px!important}
   /* ayarlar */
   #ajSet{position:fixed;inset:0;z-index:99990;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
