@@ -69,10 +69,10 @@ function captureBaseRect() {
   if (r.width > 0 && r.height > 0) baseRect = r;
 }
 
-/* Zoom çerçevesi: ekranda gerçekten görünen alan (CSS'te kapsayıcı kırpmıyor). */
+/* Kamera penceresi: sabit ve yüksek bir görüntüleme alanıdır. Kitap bu pencerenin içinde yakınlaşıp uzaklaşır. */
 function viewRect() {
   const viewport = book.parentElement;
-  const r = viewport.getBoundingClientRect();
+  const r = (viewport || book).getBoundingClientRect();
   return {
     left: r.left,
     top: r.top,
