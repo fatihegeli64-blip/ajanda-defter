@@ -1,19 +1,25 @@
-/* AJANDA STUDIO - Gerçek sayfa çevirme animasyonu (sürüm 2)
-   app.js'teki animatePageTurn işlevinin yerini alır. Tüm görünüm tek bir tuvalde çizilir;
-   hiçbir CSS kuralına bağlı değildir. Kapaktan açılış ve kapağa dönüş de dahil.
-   Sticker/metin/şekiller studio.js'in sunduğu studioPaintObjects ile yaprağa işlenir. */
+/* AJANDA STUDIO - Gerçek sayfa çevirme animasyonu (sürüm 3: WebGL kâğıt modeli)
+   app.js'teki animatePageTurn işlevinin yerini alır.
+   - Yaprak gerçek bir ağ (mesh) olarak bükülür: alt köşe önde kalkar, cilt tarafı biraz geride kalır.
+   - Işık, parlaklık, cilt gölgesi ve alttaki sayfaya düşen yumuşak gölge hesaplanır.
+   - WebGL yoksa aynı animasyon dilimlerle 2B tuvalde (yedek yol) oynatılır.
+   - Hiçbir CSS kuralına bağlı değildir. Kapaktan açılış ve kapağa dönüş de dahildir.
+   - Sticker/metin/şekiller studio.js'in sunduğu studioPaintObjects ile yaprağa işlenir. */
 (() => {
   "use strict";
 
   const PAPER = "#fffdf8";
   const BOOK_BG = "#e2d9cc";
-  const STRIPS = 44;                                  // dilim sayısı: çoksa bükülme yumuşar
-  const DURATION = Number(window.AJANDA_TURN_MS) || 780;
+  const DURATION = Number(window.AJANDA_TURN_MS) || 950;
   const MAX_RATIO = 2;
+  const COLS = 44, ROWS = 14;      // yaprak ağı
+  const ROW_LEAD = 0.10;           // alt köşe önde kalkar (el gibi)
+  const HINGE_LAG = 0.20;          // cilt tarafı biraz gecikir, kâğıt kavislenir
+  const STRIPS = 44;               // yedek yol: dilim sayısı
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
-  const ease = k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+  const smooth5 = k => k * k * k * (k * (6 * k - 15) + 10);
   const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
   const reduceMotion = () =>
     !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -28,7 +34,7 @@
     return c;
   }
 
-  /* ---------- Yerleşim ölçümü ---------- */
+  /* ================= Yerleşim ölçümü ================= */
   function layoutFrom(cover, r0, r1, bookRect) {
     return cover
       ? { cover, book: bookRect, R: r0, L: { ...r0, left: r0.left - r0.width } }   // kapakta sol sayfa sanal
@@ -49,7 +55,7 @@
     return layoutFrom(toCover, r0, r1, b);
   }
 
-  /* ---------- Sayfa görüntüleri ---------- */
+  /* ================= Sayfa görüntüleri ================= */
   function withPaper(source) {
     const c = newCanvas(source.width, source.height);
     const x = c.getContext("2d");
@@ -119,7 +125,335 @@
     return c;
   }
 
-  /* ---------- Sahne ---------- */
+  /* ================= WebGL ================= */
+  let GLS = null;   // null: denenmedi, false: kullanılamıyor, nesne: hazır
+
+  const VS_LEAF = `
+attribute vec2 aPos; attribute vec2 aST; attribute vec2 aN;
+uniform vec4 uArea;
+varying vec2 vST; varying vec2 vN;
+void main(){
+  vec2 p=(aPos-uArea.xy)/uArea.zw;
+  gl_Position=vec4(p.x*2.0-1.0, 1.0-p.y*2.0, 0.0, 1.0);
+  vST=aST; vN=aN;
+}`;
+  const FS_LEAF = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vST; varying vec2 vN;
+uniform sampler2D uFront; uniform sampler2D uBack;
+uniform float uMirror; uniform float uAO;
+void main(){
+  bool front=gl_FrontFacing;
+  float s=vST.x, t=vST.y;
+  vec3 col;
+  if(front){ float u=(uMirror<0.5)?s:1.0-s; col=texture2D(uFront,vec2(u,t)).rgb; }
+  else     { float u=(uMirror<0.5)?1.0-s:s; col=texture2D(uBack ,vec2(u,t)).rgb; }
+  vec3 n=normalize(vec3(vN.x,0.0,vN.y)); if(!front) n=-n;
+  vec3 L=normalize(vec3(-0.50,0.0,0.87));
+  float d=max(dot(n,L),0.0);
+  float flatLight=0.64+0.38*L.z;
+  float shade=min((0.64+0.38*d)/flatLight,1.0);
+  vec3 H=normalize(L+vec3(0.0,0.0,1.0));
+  float sp=max(pow(max(dot(n,H),0.0),28.0)-pow(H.z,28.0),0.0)*0.04;
+  float ao=1.0-uAO*exp(-s*9.0);
+  col=col*shade*ao+vec3(sp,sp*0.97,sp*0.9);
+  float e=max(smoothstep(0.988,1.0,s),max(1.0-smoothstep(0.0,0.006,t),smoothstep(0.994,1.0,t)));
+  col=mix(col,vec3(0.97,0.95,0.90),e*0.5);
+  gl_FragColor=vec4(col,1.0);
+}`;
+  const VS_SH = `
+attribute vec2 aPos; attribute float aH;
+uniform vec4 uArea; uniform vec2 uShift; uniform float uW; uniform float uAlpha;
+varying float vA;
+void main(){
+  vec2 q=aPos+uShift*aH;
+  vec2 p=(q-uArea.xy)/uArea.zw;
+  gl_Position=vec4(p.x*2.0-1.0, 1.0-p.y*2.0, 0.0, 1.0);
+  float near=smoothstep(0.0,0.05*uW,aH);
+  float far=1.0-0.85*smoothstep(0.15*uW,1.0*uW,aH);
+  vA=uAlpha*near*far;
+}`;
+  const FS_SH = `
+precision mediump float;
+varying float vA;
+void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
+
+  function compile(gl, type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) || "shader");
+    return sh;
+  }
+  function program(gl, vs, fs) {
+    const pr = gl.createProgram();
+    gl.attachShader(pr, compile(gl, gl.VERTEX_SHADER, vs));
+    gl.attachShader(pr, compile(gl, gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr) || "link");
+    return pr;
+  }
+
+  function initGL() {
+    if (GLS === false) return null;
+    if (GLS && GLS.gl && !GLS.gl.isContextLost()) return GLS;
+    try {
+      const canvas = document.createElement("canvas");
+      const opts = { alpha: true, premultipliedAlpha: true, antialias: true, depth: false, stencil: false, preserveDrawingBuffer: false };
+      let gl = canvas.getContext("webgl2", opts), v2 = true;
+      if (!gl) { gl = canvas.getContext("webgl", opts); v2 = false; }
+      if (!gl) { GLS = false; return null; }
+      const leaf = program(gl, VS_LEAF, FS_LEAF);
+      const sh = program(gl, VS_SH, FS_SH);
+      const vbo = gl.createBuffer();
+      const ibo = gl.createBuffer();
+      const idx = new Uint16Array(COLS * ROWS * 6);
+      let k = 0;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        const a = r * (COLS + 1) + c, b = a + 1, d = a + COLS + 1, e = d + 1;
+        idx[k++] = a; idx[k++] = b; idx[k++] = d;
+        idx[k++] = b; idx[k++] = e; idx[k++] = d;
+      }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      GLS = {
+        canvas, gl, v2, leaf, sh, vbo, ibo,
+        verts: new Float32Array((COLS + 1) * (ROWS + 1) * 7),
+        loc: {
+          leaf: { aPos: gl.getAttribLocation(leaf, "aPos"), aST: gl.getAttribLocation(leaf, "aST"), aN: gl.getAttribLocation(leaf, "aN"),
+                  uArea: gl.getUniformLocation(leaf, "uArea"), uFront: gl.getUniformLocation(leaf, "uFront"), uBack: gl.getUniformLocation(leaf, "uBack"),
+                  uMirror: gl.getUniformLocation(leaf, "uMirror"), uAO: gl.getUniformLocation(leaf, "uAO") },
+          sh: { aPos: gl.getAttribLocation(sh, "aPos"), aH: gl.getAttribLocation(sh, "aH"),
+                uArea: gl.getUniformLocation(sh, "uArea"), uShift: gl.getUniformLocation(sh, "uShift"),
+                uW: gl.getUniformLocation(sh, "uW"), uAlpha: gl.getUniformLocation(sh, "uAlpha") }
+        }
+      };
+      canvas.addEventListener("webglcontextlost", () => { GLS = null; });
+      return GLS;
+    } catch (err) {
+      console.warn("WebGL kullanılamadı, yedek animasyon kullanılacak:", err);
+      GLS = false;
+      return null;
+    }
+  }
+
+  function makeTexture(g, img) {
+    const { gl, v2 } = g;
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    const src = img || (() => { const c = newCanvas(2, 2); const x = c.getContext("2d"); x.fillStyle = PAPER; x.fillRect(0, 0, 2, 2); return c; })();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    if (v2) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+    else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    return tex;
+  }
+
+  /* Yaprağın bükülmüş ağını hesaplar. tau: 0..1 doğrusal zaman. */
+  function fillMesh(S, tau, geo) {
+    const g = GLS, V = g.verts;
+    const { W, H, cx, cy, ty } = geo;
+    const dir = S.next ? 1 : -1;
+    const D = W * 6.0;                       // kamera uzaklığı (perspektif)
+    const ds = W / COLS;
+    let o = 0;
+    for (let r = 0; r <= ROWS; r++) {
+      const t = r / ROWS;
+      const tauRow = clamp(tau * (1 + ROW_LEAD) - ROW_LEAD * (1 - t), 0, 1);   // alt satır (t=1) önde
+      const thOuter = Math.PI * smooth5(tauRow);
+      const thHinge = Math.PI * smooth5(clamp(tauRow * (1 + HINGE_LAG) - HINGE_LAG, 0, 1));
+      let X = 0, Z = 0;
+      for (let c = 0; c <= COLS; c++) {
+        const s = c / COLS;
+        if (c > 0) {
+          const sm = (c - 0.5) / COLS;
+          const thm = thHinge + (thOuter - thHinge) * Math.pow(sm, 1.5);
+          X += ds * Math.cos(thm);
+          Z += ds * Math.sin(thm);
+        }
+        const th = thHinge + (thOuter - thHinge) * Math.pow(s, 1.5);
+        const k = D / (D - Z);
+        V[o++] = cx + dir * X * k;
+        V[o++] = cy + (ty + t * H - cy) * (1 + (k - 1) * 0.7);
+        V[o++] = s; V[o++] = t;
+        V[o++] = -dir * Math.sin(th);
+        V[o++] = Math.cos(th);
+        V[o++] = Z;
+      }
+    }
+    return V;
+  }
+
+  function drawLeafGL(S, tau, geo) {
+    const g = GLS, gl = g.gl, G = S.gl;
+    const cvs = g.canvas;
+    gl.viewport(0, 0, cvs.width, cvs.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.DEPTH_TEST);
+
+    const V = fillMesh(S, tau, geo);
+    gl.bindBuffer(gl.ARRAY_BUFFER, g.vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, V, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.ibo);
+    const A = S.area, area = [A.left, A.top, A.width, A.height];
+    const stride = 28, count = COLS * ROWS * 6;
+
+    // 1) Yaprağın alttaki sayfaya düşen yumuşak gölgesi (iki geçiş: geniş + dar)
+    gl.useProgram(g.sh);
+    const ls = g.loc.sh;
+    gl.enableVertexAttribArray(ls.aPos); gl.vertexAttribPointer(ls.aPos, 2, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(ls.aH);   gl.vertexAttribPointer(ls.aH, 1, gl.FLOAT, false, stride, 24);
+    if (g.loc.leaf.aST >= 0) gl.disableVertexAttribArray(g.loc.leaf.aST);
+    if (g.loc.leaf.aN >= 0) gl.disableVertexAttribArray(g.loc.leaf.aN);
+    gl.uniform4f(ls.uArea, area[0], area[1], area[2], area[3]);
+    gl.uniform1f(ls.uW, geo.W);
+    gl.frontFace(S.next ? gl.CW : gl.CCW);
+    gl.disable(gl.CULL_FACE);
+    const pass = [[0.55, 0.09], [0.22, 0.11]];       // [kayma çarpanı, alfa]
+    for (const [shift, alpha] of pass) {
+      gl.uniform2f(ls.uShift, shift * 0.55, shift * 0.40);
+      gl.uniform1f(ls.uAlpha, alpha);
+      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+    }
+    gl.disableVertexAttribArray(ls.aH);
+
+    // 2) Yaprağın kendisi
+    gl.useProgram(g.leaf);
+    const ll = g.loc.leaf;
+    gl.enableVertexAttribArray(ll.aPos); gl.vertexAttribPointer(ll.aPos, 2, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(ll.aST);  gl.vertexAttribPointer(ll.aST, 2, gl.FLOAT, false, stride, 8);
+    gl.enableVertexAttribArray(ll.aN);   gl.vertexAttribPointer(ll.aN, 2, gl.FLOAT, false, stride, 16);
+    gl.uniform4f(ll.uArea, area[0], area[1], area[2], area[3]);
+    gl.uniform1f(ll.uMirror, S.next ? 0 : 1);
+    gl.uniform1f(ll.uAO, 0.22 * Math.sin(Math.PI * clamp(tau, 0, 1)));
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.front); gl.uniform1i(ll.uFront, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.back);  gl.uniform1i(ll.uBack, 1);
+    gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+    gl.disableVertexAttribArray(ll.aST); gl.disableVertexAttribArray(ll.aN);
+  }
+
+  /* ================= 2B yedek yol ================= */
+  function roundRectPath(ctx, x, y, w, h, r) {
+    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); return; }
+    ctx.beginPath(); ctx.rect(x, y, w, h);
+  }
+
+  function geometryAt(S, e) {
+    const Lr = lerpRect(S.O.L, S.N.L, e), Rr = lerpRect(S.O.R, S.N.R, e);
+    const bk = lerpRect(S.O.book, S.N.book, e);
+    const W = Rr.width, H = Rr.height;
+    return { Lr, Rr, bk, W, H, cx: (Lr.left + Lr.width + Rr.left) / 2, cy: Rr.top + H / 2, ty: Rr.top };
+  }
+
+  /* Kitap zemini + altta kalan sayfalar + cilt gölgesi (2B tuvale) */
+  function drawBase(S, geo) {
+    const { base, ratio, area } = S;
+    const ctx = base.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, base.width, base.height);
+    ctx.setTransform(ratio, 0, 0, ratio, -area.left * ratio, -area.top * ratio);
+    const { Lr, Rr, bk, W, H, cx, ty } = geo;
+    ctx.save();
+    ctx.shadowColor = "rgba(81,67,51,0.12)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
+    ctx.fillStyle = BOOK_BG;
+    roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 8);
+    ctx.fill();
+    ctx.restore();
+    if (S.underLImg) ctx.drawImage(S.underLImg, Lr.left, Lr.top, Lr.width, Lr.height);
+    if (S.underRImg) ctx.drawImage(S.underRImg, Rr.left, Rr.top, Rr.width, Rr.height);
+    const g = Math.max(14, W * 0.05);
+    if (S.underLImg) {
+      const gl = ctx.createLinearGradient(cx - g, 0, cx, 0);
+      gl.addColorStop(0, "rgba(70,45,30,0)"); gl.addColorStop(1, "rgba(70,45,30,0.13)");
+      ctx.fillStyle = gl; ctx.fillRect(cx - g, ty, g, H);
+    }
+    if (S.underRImg) {
+      const gr = ctx.createLinearGradient(cx, 0, cx + g, 0);
+      gr.addColorStop(0, "rgba(70,45,30,0.13)"); gr.addColorStop(1, "rgba(70,45,30,0)");
+      ctx.fillStyle = gr; ctx.fillRect(cx, ty, g, H);
+    }
+  }
+
+  /* Yedek yaprak: perspektifli dilimler, aynı tuvale çizilir. theta: 0..PI */
+  function drawLeafStrips(S, theta, geo) {
+    const { base, ratio, next, area } = S;
+    const ctx = base.getContext("2d");
+    ctx.setTransform(ratio, 0, 0, ratio, -area.left * ratio, -area.top * ratio);
+    const { Lr, Rr, W, H, cx, cy, ty } = geo;
+    const s = next ? 1 : -1;
+    const N = STRIPS, du = W / N, D = W * 5;
+    const lam = 0.5 * (1 - theta / Math.PI);
+    const persp = z => D / (D - z);
+    const P = [{ X: 0, Z: 0 }], phis = [];
+    let X = 0, Z = 0;
+    for (let i = 0; i < N; i++) {
+      const t = (i + 0.5) / N;
+      const phi = theta * (1 - lam * t);
+      phis.push(phi);
+      X += du * Math.cos(phi);
+      Z += du * Math.sin(phi);
+      P.push({ X, Z });
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(Lr.left, ty, Lr.width, H);
+    ctx.rect(Rr.left, ty, Rr.width, H);
+    ctx.clip();
+    const fade = 1 - clamp((theta - 2.5) / (Math.PI - 2.5), 0, 1);
+    for (let i = 0; i < N; i++) {
+      const p = P[i], q = P[i + 1];
+      const a = 0.2 * clamp(((p.Z + q.Z) / 2) / (W * 0.45), 0, 1) * fade;
+      if (a < 0.008) continue;
+      const x0 = cx + s * (p.X + p.Z * 0.38), x1 = cx + s * (q.X + q.Z * 0.38);
+      ctx.fillStyle = "rgba(40,24,14," + a.toFixed(3) + ")";
+      ctx.fillRect(Math.min(x0, x1), ty + H * 0.015, Math.abs(x1 - x0), H * 0.97);
+    }
+    ctx.restore();
+    for (let i = 0; i < N; i++) {
+      const p = P[i], q = P[i + 1];
+      const kp = persp(p.Z), kq = persp(q.Z);
+      const xa = cx + s * p.X * kp, xb = cx + s * q.X * kq;
+      const hAvg = H * (kp + kq) / 2;
+      const top = cy - hAvg / 2;
+      const facingFront = Math.cos(phis[i]) >= 0;
+      const img = facingFront ? S.frontImg : S.backImg;
+      const u0 = i * du, u1 = (i + 1) * du;
+      const srcFrom = facingFront ? (next ? u0 : W - u1) : (next ? W - u1 : u0);
+      const dl = Math.min(xa, xb), dw = Math.abs(xb - xa) + 0.7;
+      if (img) {
+        const k = img.width / W;
+        const sx0 = Math.round(srcFrom * k), sx1 = Math.round((srcFrom + du) * k);
+        ctx.drawImage(img, sx0, 0, Math.max(1, sx1 - sx0), img.height, dl, top, dw, hAvg);
+      } else {
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(dl, top, dw, hAvg);
+      }
+      const flat = Math.abs(Math.cos(phis[i]));
+      const shade = (facingFront ? 0 : 0.05) + 0.2 * (1 - flat);
+      if (shade > 0.004) {
+        ctx.fillStyle = "rgba(55,35,22," + shade.toFixed(3) + ")";
+        ctx.fillRect(dl, top, Math.abs(xb - xa), hAvg);
+      }
+    }
+    if (theta > 0.02 && theta < Math.PI - 0.02) {
+      const q = P[N], k = persp(q.Z), xe = cx + s * q.X * k, hE = H * k;
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.fillRect(xe - 0.5, cy - hE / 2, 1, hE);
+    }
+  }
+
+  /* ================= Sahne ================= */
   async function buildScene(direction, destination) {
     const next = direction === "next";
     const cover = current === 1;
@@ -128,7 +462,6 @@
     const N = (cover === toCover) ? O : layoutIf(toCover);
     const ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
 
-    // Eski ve yeni yayılımdaki sayfa numaraları (0 = sayfa yok)
     const lOld = current >= 2 ? current : 0;
     const rOld = current === 1 ? 1 : current + 1;
     const lNew = destination >= 2 ? destination : 0;
@@ -164,7 +497,7 @@
       getImage(front), getImage(back), getImage(underL), getImage(underR)
     ]);
 
-    // Tuval alanı: eski ve yeni kitap kutusu + perspektif payı
+    // Tuval alanı: eski ve yeni kitap kutusu + perspektif payı, kitabın bulunduğu alanla sınırlı
     const vw = window.innerWidth, vh = window.innerHeight;
     const ub = {
       left: Math.min(O.book.left, N.book.left, O.L.left, N.L.left),
@@ -172,14 +505,13 @@
       right: Math.max(O.book.left + O.book.width, N.book.left + N.book.width),
       bottom: Math.max(O.book.top + O.book.height, N.book.top + N.book.height)
     };
-    const padX = Math.round(N.R.width * 0.12), padY = Math.round(N.R.height * 0.14);
+    const padX = Math.round(N.R.width * 0.12), padY = Math.round(N.R.height * 0.16);
     const area = {
       left: Math.max(0, Math.floor(ub.left - padX)),
       top: Math.max(0, Math.floor(ub.top - padY)),
       right: Math.min(vw, Math.ceil(ub.right + padX)),
       bottom: Math.min(vh, Math.ceil(ub.bottom + padY))
     };
-    // Tuval, kitabın içinde durduğu alanın dışına taşmasın (sol araç şeridi ve üst çubuk üstünde kalmasın)
     const vr = book.parentElement ? rectOf(book.parentElement) : null;
     if (vr) {
       area.left = Math.max(area.left, Math.floor(vr.left));
@@ -190,139 +522,64 @@
     area.width = Math.max(1, area.right - area.left);
     area.height = Math.max(1, area.bottom - area.top);
 
-    const overlay = document.createElement("canvas");
-    overlay.width = Math.max(1, Math.round(area.width * ratio));
-    overlay.height = Math.max(1, Math.round(area.height * ratio));
-    overlay.setAttribute("aria-hidden", "true");
-    overlay.style.cssText =
+    const wrap = document.createElement("div");
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.style.cssText =
       "position:fixed;left:" + area.left + "px;top:" + area.top + "px;width:" + area.width +
       "px;height:" + area.height + "px;z-index:2147483000;pointer-events:none;opacity:1;transition:opacity .16s ease;";
+    const baseCanvas = newCanvas(area.width * ratio, area.height * ratio);
+    baseCanvas.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;";
+    wrap.appendChild(baseCanvas);
 
-    return { overlay, ratio, next, area, O, N, frontImg, backImg, underLImg, underRImg };
-  }
+    const S = { wrap, base: baseCanvas, ratio, next, area, O, N, frontImg, backImg, underLImg, underRImg, gl: null, useGL: false };
 
-  /* ---------- Çizim ---------- */
-  function roundRectPath(ctx, x, y, w, h, r) {
-    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); return; }
-    ctx.beginPath(); ctx.rect(x, y, w, h);
-  }
-
-  /* theta: 0 (düz) .. PI (karşıya geçmiş). e: yerleşim geçişi 0..1 (kapak ↔ iki sayfa). */
-  function drawFrame(S, theta, e) {
-    const { overlay, ratio, next, area } = S;
-    const ctx = overlay.getContext("2d");
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, overlay.width, overlay.height);
-    ctx.setTransform(ratio, 0, 0, ratio, -area.left * ratio, -area.top * ratio);
-
-    const Lr = lerpRect(S.O.L, S.N.L, e), Rr = lerpRect(S.O.R, S.N.R, e);
-    const bk = lerpRect(S.O.book, S.N.book, e);
-    const W = Rr.width, H = Rr.height;
-    const cx = (Lr.left + Lr.width + Rr.left) / 2;     // cilt çizgisi
-    const cy = Rr.top + H / 2;
-    const ty = Rr.top;
-
-    // 1) Kitap zemini (gerçek kitap animasyon boyunca gizlidir)
-    ctx.save();
-    ctx.shadowColor = "rgba(81,67,51,0.12)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
-    ctx.fillStyle = BOOK_BG;
-    roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 8);
-    ctx.fill();
-    ctx.restore();
-
-    // 2) Altta kalan sayfalar ve cilt gölgesi
-    if (S.underLImg) ctx.drawImage(S.underLImg, Lr.left, Lr.top, Lr.width, Lr.height);
-    if (S.underRImg) ctx.drawImage(S.underRImg, Rr.left, Rr.top, Rr.width, Rr.height);
-    const g = Math.max(14, W * 0.05);
-    if (S.underLImg) {
-      const gl = ctx.createLinearGradient(cx - g, 0, cx, 0);
-      gl.addColorStop(0, "rgba(70,45,30,0)"); gl.addColorStop(1, "rgba(70,45,30,0.13)");
-      ctx.fillStyle = gl; ctx.fillRect(cx - g, ty, g, H);
-    }
-    if (S.underRImg) {
-      const gr = ctx.createLinearGradient(cx, 0, cx + g, 0);
-      gr.addColorStop(0, "rgba(70,45,30,0.13)"); gr.addColorStop(1, "rgba(70,45,30,0)");
-      ctx.fillStyle = gr; ctx.fillRect(cx, ty, g, H);
-    }
-
-    // 3) Yaprağın bükülmüş kesiti
-    const s = next ? 1 : -1;
-    const N = STRIPS, du = W / N, D = W * 5;
-    const lam = 0.5 * (1 - theta / Math.PI);          // dış kenar başta geride kalır, sonda düzelir
-    const persp = z => D / (D - z);
-    const P = [{ X: 0, Z: 0 }], phis = [];
-    let X = 0, Z = 0;
-    for (let i = 0; i < N; i++) {
-      const t = (i + 0.5) / N;
-      const phi = theta * (1 - lam * t);
-      phis.push(phi);
-      X += du * Math.cos(phi);
-      Z += du * Math.sin(phi);
-      P.push({ X, Z });
-    }
-
-    // 3a) Yaprağın alttaki sayfaya düşen gölgesi
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(Lr.left, ty, Lr.width, H);
-    ctx.rect(Rr.left, ty, Rr.width, H);
-    ctx.clip();
-    const fade = 1 - clamp((theta - 2.5) / (Math.PI - 2.5), 0, 1);
-    for (let i = 0; i < N; i++) {
-      const p = P[i], q = P[i + 1];
-      const a = 0.2 * clamp(((p.Z + q.Z) / 2) / (W * 0.45), 0, 1) * fade;
-      if (a < 0.008) continue;
-      const x0 = cx + s * (p.X + p.Z * 0.38), x1 = cx + s * (q.X + q.Z * 0.38);
-      ctx.fillStyle = "rgba(40,24,14," + a.toFixed(3) + ")";
-      ctx.fillRect(Math.min(x0, x1), ty + H * 0.015, Math.abs(x1 - x0), H * 0.97);
-    }
-    ctx.restore();
-
-    // 3b) Yaprağın kendisi: perspektifli dilimler
-    for (let i = 0; i < N; i++) {
-      const p = P[i], q = P[i + 1];
-      const kp = persp(p.Z), kq = persp(q.Z);
-      const xa = cx + s * p.X * kp, xb = cx + s * q.X * kq;
-      const hAvg = H * (kp + kq) / 2;
-      const top = cy - hAvg / 2;
-      const facingFront = Math.cos(phis[i]) >= 0;
-      const img = facingFront ? S.frontImg : S.backImg;
-      const u0 = i * du, u1 = (i + 1) * du;
-      const srcFrom = facingFront ? (next ? u0 : W - u1) : (next ? W - u1 : u0);
-      const dl = Math.min(xa, xb), dw = Math.abs(xb - xa) + 0.7;
-      if (img) {
-        const k = img.width / W;
-        const sx0 = Math.round(srcFrom * k), sx1 = Math.round((srcFrom + du) * k);
-        ctx.drawImage(img, sx0, 0, Math.max(1, sx1 - sx0), img.height, dl, top, dw, hAvg);
-      } else {
-        ctx.fillStyle = PAPER;
-        ctx.fillRect(dl, top, dw, hAvg);
-      }
-      const flat = Math.abs(Math.cos(phis[i]));
-      const shade = (facingFront ? 0 : 0.05) + 0.2 * (1 - flat);
-      if (shade > 0.004) {
-        ctx.fillStyle = "rgba(55,35,22," + shade.toFixed(3) + ")";
-        ctx.fillRect(dl, top, Math.abs(xb - xa), hAvg);
+    // WebGL hazırlığı (olmazsa yedek yol kullanılır)
+    const g = initGL();
+    if (g) {
+      try {
+        g.canvas.width = baseCanvas.width;
+        g.canvas.height = baseCanvas.height;
+        g.canvas.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;";
+        wrap.appendChild(g.canvas);
+        S.gl = { front: makeTexture(g, frontImg), back: makeTexture(g, backImg) };
+        S.useGL = true;
+      } catch (err) {
+        console.warn("WebGL sahnesi kurulamadı, yedek yol:", err);
+        S.useGL = false;
+        if (g.canvas.parentNode === wrap) wrap.removeChild(g.canvas);
       }
     }
+    return S;
+  }
 
-    // 3c) Serbest kenarda ince parlak çizgi (kâğıt kalınlığı)
-    if (theta > 0.02 && theta < Math.PI - 0.02) {
-      const q = P[N], k = persp(q.Z), xe = cx + s * q.X * k, hE = H * k;
-      ctx.fillStyle = "rgba(255,255,255,0.55)";
-      ctx.fillRect(xe - 0.5, cy - hE / 2, 1, hE);
-    }
+  function disposeScene(S) {
+    try {
+      if (S.gl && GLS && GLS.gl && !GLS.gl.isContextLost()) {
+        GLS.gl.deleteTexture(S.gl.front);
+        GLS.gl.deleteTexture(S.gl.back);
+      }
+    } catch (_) {}
+  }
+
+  /* tau: 0..1 doğrusal zaman. */
+  function renderFrame(S, tau) {
+    const e = smooth5(tau);                          // kapak ↔ iki sayfa yerleşim geçişi
+    const geo = geometryAt(S, e);
+    // WebGL yolunda yerleşim sabitse zemin yalnızca bir kez çizilir
+    if (!S.useGL || S.O.cover !== S.N.cover || !S.baseDrawn) { drawBase(S, geo); S.baseDrawn = true; }
+    if (S.useGL) drawLeafGL(S, tau, geo);
+    else drawLeafStrips(S, Math.PI * smooth5(tau), geo);
   }
 
   function play(S) {
     return new Promise(resolve => {
       const t0 = performance.now();
       const step = now => {
-        const k = clamp((now - t0) / DURATION, 0, 1), p = ease(k);
-        drawFrame(S, p * Math.PI, p);
+        const k = clamp((now - t0) / DURATION, 0, 1);
+        renderFrame(S, k);
         if (k < 1) requestAnimationFrame(step); else resolve();
       };
-      drawFrame(S, 0, 0);
+      renderFrame(S, 0);
       requestAnimationFrame(step);
     });
   }
@@ -340,9 +597,9 @@
       if (zoom > 1.01) { resetZoom(); await nextFrame(); await nextFrame(); }
       if (!reduceMotion()) {
         scene = await buildScene(direction, destination);
-        document.body.appendChild(scene.overlay);
-        drawFrame(scene, 0, 0);
-        book.style.opacity = "0";               // gerçek kitap, animasyon boyunca tuvalle değiştirilir (visibility, PDF tuvalinin kendi ayarıyla ezilir)
+        document.body.appendChild(scene.wrap);
+        renderFrame(scene, 0);
+        book.style.opacity = "0";              // gerçek kitap, animasyon boyunca tuvalle değiştirilir
         await play(scene);
       }
     } catch (e) {
@@ -358,9 +615,9 @@
       book.style.opacity = "";
       turning = false;
       if (scene) {
-        const o = scene.overlay;
-        o.style.opacity = "0";
-        setTimeout(() => o.remove(), 220);
+        const w = scene.wrap;
+        w.style.opacity = "0";
+        setTimeout(() => { w.remove(); disposeScene(scene); }, 240);
       }
     }
   };
