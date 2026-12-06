@@ -135,12 +135,10 @@
   body.reading .rail #ajNav .pagecount{white-space:nowrap;padding:0 6px}
   /* sayfa detayları: üst üste binen sayfa yığını */
   body.pg-details .book.cover::before,body.pg-details .book.cover::after{display:none!important}
-  /* orta çizgiyi yumuşat: dar bir bulanık şerit, çizgiyi komşu renklerle karıştırır */
-  body.pg-details .book:not(.cover)::after{content:"";position:absolute;left:50%;width:9px;margin-left:-4.5px;top:12px;bottom:12px;right:auto;height:auto;border-radius:0;box-shadow:none;background:transparent;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);pointer-events:none;z-index:5}
-  body.pg-details .book:not(.cover):not(.hd-on) #leftPage{background:linear-gradient(90deg,var(--paper) calc(100% - 6px),#c9bec1 calc(100% - 6px))!important}
-  body.pg-details .book:not(.cover):not(.hd-on) #rightPage{background:linear-gradient(270deg,var(--paper) calc(100% - 6px),#c9bec1 calc(100% - 6px))!important}
   /* orta dikiş: sayfalar arasındaki ince boşluk hep aynı renkle dolsun */
-  body.pg-details .book:not(.cover)::before{content:"";position:absolute;left:50%;width:8px;margin-left:-4px;top:12px;bottom:12px;right:auto;height:auto;border-radius:0;box-shadow:none;background:#c9bec1;pointer-events:none}
+  body.pg-details .book:not(.cover)::before,body.pg-details .book:not(.cover)::after{display:none!important}
+  /* sayfalar 1px üst üste biner: ortada boşluk/çizgi kalmaz */
+  body.pg-details .book:not(.cover) #rightPage{margin-left:-1px}
 
   /* ===== v3: oval araç çubuğu, sol çubuk üstte ===== */
   .rail,#ajRailTab{z-index:2147483300!important}
