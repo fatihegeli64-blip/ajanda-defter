@@ -457,8 +457,11 @@ async function renderVisibleTiles(index,pageNumber,version) {
       c.width = w;
       c.height = h;
 
+      /* Tile canvas koordinatları PDF noktalarından sayfanın CSS px
+         koordinatlarına çevrilir. resolution içinde fit de bulunduğu için
+         CSS ölçülerinde fit çarpanı geri uygulanmalıdır. */
       c.style.cssText =
-        `position:absolute;left:${px/resolution}px;top:${py/resolution}px;width:${w/resolution}px;height:${h/resolution}px`;
+        `position:absolute;left:${px*fit/resolution}px;top:${py*fit/resolution}px;width:${w*fit/resolution}px;height:${h*fit/resolution}px`;
 
       staging.appendChild(c);
 
@@ -662,6 +665,21 @@ function compositePage(index) {
     x.drawImage(pdfC[index],fr.x*ratio,fr.y*ratio,fr.w*ratio,fr.h*ratio);
   } else {
     x.drawImage(pdfC[index],0,0,c.width,c.height);
+  }
+
+  /* Sayfa geçişi görüntüsüne yüksek çözünürlüklü tile katmanını da kat.
+     Böylece geçişte yalnızca düşük çözünürlüklü taban görüntüsü görünmez. */
+  const tileLayer = pages[index].querySelector(".pdfTiles");
+  if (tileLayer) {
+    for (const tile of tileLayer.querySelectorAll("canvas")) {
+      const left = parseFloat(tile.style.left) || 0;
+      const top = parseFloat(tile.style.top) || 0;
+      const width = parseFloat(tile.style.width) || 0;
+      const height = parseFloat(tile.style.height) || 0;
+      if (width > 0 && height > 0) {
+        x.drawImage(tile, left*ratio, top*ratio, width*ratio, height*ratio);
+      }
+    }
   }
 
   x.drawImage(inkC[index],0,0,c.width,c.height);
