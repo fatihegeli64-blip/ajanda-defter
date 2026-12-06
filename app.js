@@ -353,36 +353,37 @@ async function renderBase(number,index) {
   const canvas = pdfC[index];
 
   if (number < 1 || number > pdf.numPages) {
-    canvas.width = 1;
-    canvas.height = 1;
+    const blank = document.createElement("canvas");
+    blank.width = blank.height = 1;
+    canvas.width = canvas.height = 1;
+    canvas.getContext("2d").clearRect(0,0,1,1);
     return;
   }
 
+  const documentRef = pdf;
   const size = pageSize(index);
-  const page = await pdf.getPage(number);
+  const page = await documentRef.getPage(number);
   const v0 = page.getViewport({scale:1});
-  const fit = Math.min(
-    size.width/v0.width,
-    size.height/v0.height
-  );
-
+  const fit = Math.min(size.width/v0.width,size.height/v0.height);
   const viewport = page.getViewport({scale:fit*dpr()});
-
   const fw = v0.width * fit;
   const fh = v0.height * fit;
   const fx = (size.width - fw) / 2;
   const fy = (size.height - fh) / 2;
+
+  /* Yeni sayfa görünmeyen staging canvas'ta çizilir. Görünen canvas,
+     PDF tamamen hazır olana kadar eski görüntüsünü korur. */
+  const staging = document.createElement("canvas");
+  staging.width = Math.max(1,Math.ceil(viewport.width));
+  staging.height = Math.max(1,Math.ceil(viewport.height));
+  await page.render({canvasContext:staging.getContext("2d"),viewport}).promise;
+
+  if (pdf !== documentRef) return;
+  canvas.width = staging.width;
+  canvas.height = staging.height;
+  canvas.style.cssText = `position:absolute;left:${fx}px;top:${fy}px;width:${fw}px;height:${fh}px;visibility:visible`;
+  canvas.getContext("2d").drawImage(staging,0,0);
   pageFit[index] = { x:fx, y:fy, w:fw, h:fh };
-
-  canvas.width = Math.ceil(viewport.width);
-  canvas.height = Math.ceil(viewport.height);
-  canvas.style.cssText =
-    `position:absolute;left:${fx}px;top:${fy}px;width:${fw}px;height:${fh}px;visibility:visible`;
-
-  await page.render({
-    canvasContext:canvas.getContext("2d"),
-    viewport
-  }).promise;
 }
 
 function tileLayer(index) {
@@ -519,10 +520,8 @@ async function renderSharpPage(index, pageNumber, version) {
   const fx = (size.width - cssWidth) / 2;
   const fy = (size.height - cssHeight) / 2;
 
-  pageFit[index] = { x: fx, y: fy, w: cssWidth, h: cssHeight };
-  canvas.style.cssText = `position:absolute;left:${fx}px;top:${fy}px;width:${cssWidth}px;height:${cssHeight}px;visibility:visible`;
-
-  /* Yüksek çözünürlük: zoom seviyesinin 1.5 katı kadar supersampling uygulanır. Bellek için sayfa başına 20 MP sınırı vardır. */
+  /* Yüksek çözünürlükte yeni frame ayrı canvas'ta hazırlanır; mevcut frame
+     ekranda kalır. Yalnızca tamamlanan frame tek adımda görünür canvas'a alınır. */
   const quality = Math.max(1.5, Math.min(4.5, zoom * 1.5));
   const scale = fit * dpr() * quality;
   const viewport = page.getViewport({ scale });
@@ -530,14 +529,20 @@ async function renderSharpPage(index, pageNumber, version) {
   const pixels = viewport.width * viewport.height;
   const safeScale = pixels > maxPixels ? scale * Math.sqrt(maxPixels / pixels) : scale;
   const finalViewport = safeScale === scale ? viewport : page.getViewport({ scale: safeScale });
-
-  canvas.width = Math.max(1, Math.ceil(finalViewport.width));
-  canvas.height = Math.max(1, Math.ceil(finalViewport.height));
-  const task = page.render({ canvasContext: canvas.getContext("2d"), viewport: finalViewport });
+  const staging = document.createElement("canvas");
+  staging.width = Math.max(1, Math.ceil(finalViewport.width));
+  staging.height = Math.max(1, Math.ceil(finalViewport.height));
+  const task = page.render({ canvasContext: staging.getContext("2d"), viewport: finalViewport });
   sharpTasks[index] = task;
   try {
     await task.promise;
-    if (version === renderVersion) canvas.style.visibility = "visible";
+    if (version === renderVersion) {
+      canvas.width = staging.width;
+      canvas.height = staging.height;
+      canvas.style.cssText = `position:absolute;left:${fx}px;top:${fy}px;width:${cssWidth}px;height:${cssHeight}px;visibility:visible`;
+      canvas.getContext("2d").drawImage(staging,0,0);
+      pageFit[index] = { x: fx, y: fy, w: cssWidth, h: cssHeight };
+    }
   } catch (e) {
     if (e?.name !== "RenderingCancelledException") console.warn("PDF yeniden çizilemedi", e);
   } finally {
