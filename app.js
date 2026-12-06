@@ -747,25 +747,16 @@ async function animatePageTurn(direction) {
     overlay.appendChild(sheet);
     document.body.appendChild(overlay);
 
-    const sign = direction==="next" ? -1 : 1;
-
+    /* Sabit ölçekli sayfa geçişi:
+       3D rotateY/translateZ perspektifinden kaynaklanan yapay yakınlaşma kaldırıldı.
+       PDF render, gerçek pinch zoom ve pan hesapları aynen korunur. */
     const anim = sheet.animate([
-      {
-        transform:"rotateY(0deg) translateZ(0px)",
-        boxShadow:"0 2px 5px rgba(50,25,40,.08)"
-      },
-      {
-        transform:`rotateY(${sign*65}deg) translateZ(18px)`,
-        boxShadow:"0 10px 24px rgba(50,25,40,.18)",
-        offset:.55
-      },
-      {
-        transform:`rotateY(${sign*180}deg) translateZ(0px)`,
-        boxShadow:"0 1px 3px rgba(50,25,40,.05)"
-      }
+      { transform:"translate3d(0,0,0)", opacity:1 },
+      { transform:"translate3d(0,0,0)", opacity:0.94, offset:0.5 },
+      { transform:"translate3d(0,0,0)", opacity:1 }
     ],{
-      duration:560,
-      easing:"cubic-bezier(.35,.02,.22,1)",
+      duration:220,
+      easing:"ease-in-out",
       fill:"forwards"
     });
 
