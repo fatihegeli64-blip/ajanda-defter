@@ -1,3 +1,4 @@
+
 /* AJANDA DEFTER 2027 - akıcı kalem, kontrollü zoom ve sayfa geçişi */
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
@@ -9,7 +10,6 @@ const inkC = pages.map(p => p.querySelector(".ink"));
 const STORAGE_KEY = "ajanda-ink-v1"; // Mevcut notlar korunur.
 const MAX_ZOOM = 10;
 const TILE_SIZE = 640;
-// Biraz daha düşük çizim çözünürlüğü, daha akıcı yakınlaştırma sağlar.
 const MAX_DPR = 1.5;
 const TILE_QUALITY = 0.86;
 
@@ -34,10 +34,12 @@ function save() {
     catch(e) { console.error("Notlar kaydedilemedi", e); alert("Notlar kaydedilemedi. Cihaz depolama alanını kontrol et."); }
   }, 120);
 }
+
 function loadNotes() {
   try { strokes = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
   catch { strokes = {}; }
 }
+
 function captureBaseRect() {
   const old = book.style.transform;
   book.style.transform = "none";
@@ -45,10 +47,12 @@ function captureBaseRect() {
   basePageRects = pages.map(page => page.getBoundingClientRect());
   book.style.transform = old;
 }
+
 function cancelTiles() {
   tileTasks.forEach(t => { try { t.cancel(); } catch(_){} });
   tileTasks = [];
 }
+
 function resetZoom() {
   clearTimeout(renderTimer);
   renderVersion++;
@@ -63,31 +67,27 @@ function resetZoom() {
   });
   requestAnimationFrame(captureBaseRect);
 }
+
 function applyTransform() {
   book.style.transformOrigin = "0 0";
   book.style.transform = `translate3d(${panX}px,${panY}px,0) scale(${zoom})`;
   book.classList.toggle("is-zoomed", zoom > 1.01);
-  // Kalem katmanı burada yeniden çizilmez; CSS ile birlikte büyür.
 }
+
 function screenToBook(x,y) {
   if (!baseRect) captureBaseRect();
   return { x:(x-baseRect.left-panX)/zoom, y:(y-baseRect.top-panY)/zoom };
 }
 
+/* DÜZELTİLDİ: Kalem koordinatları gerçek görünür sayfadan hesaplanır. */
 function inkPoint(e,index) {
-  // Kalem koordinatlarını zoom uygulanmamış sayfa düzlemine geri dönüştür.
-  // Böylece zoom/pan sonrasında yazı PDF üzerindeki aynı noktada kalır.
-  if (!baseRect || !basePageRects[index]?.width) captureBaseRect();
-  const r = basePageRects[index];
-  const left = baseRect.left + panX + (r.left - baseRect.left) * zoom;
-  const top = baseRect.top + panY + (r.top - baseRect.top) * zoom;
-  const width = r.width * zoom;
-  const height = r.height * zoom;
+  const r = pages[index].getBoundingClientRect();
   return {
-    x: Math.max(0, Math.min(1, (e.clientX - left) / width)),
-    y: Math.max(0, Math.min(1, (e.clientY - top) / height))
+    x: Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))),
+    y: Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)))
   };
 }
+
 function inkCanvasSetup(index) {
   const c = inkC[index], s = pageSize(index), ratio = dpr();
   const w = Math.max(1,Math.round(s.width*ratio)), h = Math.max(1,Math.round(s.height*ratio));
@@ -96,6 +96,7 @@ function inkCanvasSetup(index) {
   ctx.setTransform(ratio,0,0,ratio,0,0);
   return {ctx, width:s.width, height:s.height, ratio};
 }
+
 function drawInk(index, pageNumber) {
   const {ctx,width,height} = inkCanvasSetup(index);
   ctx.clearRect(0,0,width,height);
@@ -118,6 +119,7 @@ function drawInk(index, pageNumber) {
     ctx.restore();
   }
 }
+
 function drawLiveSegment(index, from, to, stroke) {
   const c = inkC[index], s = pageSize(index), ratio = dpr();
   const ctx = c.getContext("2d");
@@ -142,11 +144,13 @@ async function renderBase(number,index) {
   canvas.style.visibility="visible";
   await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
 }
+
 function tileLayer(index) {
   let layer = pages[index].querySelector(".pdfTiles");
   if (!layer) { layer=document.createElement("div"); layer.className="pdfTiles"; pages[index].insertBefore(layer,inkC[index]); }
   return layer;
 }
+
 async function renderVisibleTiles(index,pageNumber,version) {
   if (!pdf || version!==renderVersion) return;
   const rect=pages[index].getBoundingClientRect(), size=pageSize(index);
@@ -159,7 +163,6 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if (version!==renderVersion) return;
   const v0=page.getViewport({scale:1});
   const fit=Math.min(size.width/v0.width,size.height/v0.height);
-  // Çok yüksek zoomda yalnızca ekranda görünen bölgeyi döşe.
   const resolution=fit*dpr()*Math.min(zoom, MAX_ZOOM)*TILE_QUALITY;
   const viewport=page.getViewport({scale:resolution});
   const cssTile=TILE_SIZE/resolution;
@@ -190,10 +193,10 @@ async function renderVisibleTiles(index,pageNumber,version) {
     if(e?.name!=="RenderingCancelledException") console.warn("Tile çizimi başarısız; temel PDF görünür kalacak.",e);
   }
 }
+
 function scheduleTileRender(delay=320) {
   clearTimeout(renderTimer);
   renderTimer=setTimeout(async()=>{
-    // Parmaklar ekrandayken PDF çizimi başlatma; hareketi hafif tut.
     if(!pdf||turning||pointers.size>0) return;
     const version=++renderVersion; cancelTiles();
     if(zoom<=1.01) {
@@ -230,23 +233,26 @@ async function openPDF(file) {
     resetZoom(); await spread();
   } catch(e) { console.error(e); alert("PDF açılamadı: "+e.message); }
 }
+
 $("pdfInput").addEventListener("change",e=>openPDF(e.target.files[0]));
 $("welcomeInput").addEventListener("change",e=>openPDF(e.target.files[0]));
 
 function nextNumber(){return current===1?2:current+2;}
 function previousNumber(){return current===2?1:current-2;}
+
 function compositePage(index) {
   const s=pageSize(index), ratio=dpr();
   const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(s.width*ratio)); c.height=Math.max(1,Math.round(s.height*ratio));
   const x=c.getContext("2d"); x.drawImage(pdfC[index],0,0,c.width,c.height);
   const layer=pages[index].querySelector(".pdfTiles");
-  if(layer) { /* Görünen tile'lar animasyon karesine kopyalanır. */
+  if(layer) {
     const tiles=[...layer.querySelectorAll("canvas")];
     tiles.forEach(t=>{const r=t.getBoundingClientRect(), pr=pages[index].getBoundingClientRect(); x.drawImage(t,(r.left-pr.left)/zoom*ratio,(r.top-pr.top)/zoom*ratio,r.width/zoom*ratio,r.height/zoom*ratio);});
   }
   x.drawImage(inkC[index],0,0,c.width,c.height);
   return c;
 }
+
 async function animatePageTurn(direction) {
   if(!pdf||turning||active) return;
   const destination=direction==="next"?nextNumber():previousNumber();
@@ -268,10 +274,21 @@ async function animatePageTurn(direction) {
 
     overlay=document.createElement("div"); overlay.className="turnOverlay";
     const sheet=document.createElement("div"); sheet.className="turnSheet";
-    sheet.style.left=rect.left+"px"; sheet.style.top=rect.top+"px"; sheet.style.width=rect.width+"px"; sheet.style.height=rect.height+"px";
+    sheet.style.left=rect.left+"px";
+    sheet.style.top=rect.top+"px";
+    sheet.style.width=rect.width+"px";
+    sheet.style.height=rect.height+"px";
+
+    // İleri yönde sol, geri yönde sağ kenar menteşe olur.
+    sheet.style.transformOrigin = direction==="next" ? "left center" : "right center";
+
     const front=document.createElement("div"), rear=document.createElement("div");
     front.className="turnFace turnFront"; rear.className="turnFace turnBack";
-    for(const [face,canvas] of [[front,source],[rear,back]]) { const c=canvas.cloneNode(); c.width=canvas.width;c.height=canvas.height;c.getContext("2d").drawImage(canvas,0,0); face.appendChild(c); }
+    for(const [face,canvas] of [[front,source],[rear,back]]) {
+      const c=canvas.cloneNode(); c.width=canvas.width;c.height=canvas.height;
+      c.getContext("2d").drawImage(canvas,0,0);
+      face.appendChild(c);
+    }
     sheet.append(front,rear); overlay.appendChild(sheet); document.body.appendChild(overlay);
     const sign=direction==="next"?-1:1;
     const anim=sheet.animate([
@@ -288,10 +305,11 @@ async function animatePageTurn(direction) {
     turning=false;
   }
 }
+
 $("nextBtn").addEventListener("click",()=>animatePageTurn("next"));
 $("prevBtn").addEventListener("click",()=>animatePageTurn("prev"));
 
-// Kalem: sadece yeni segment çizilir. Eski çizgiler her pointermove'da yeniden çizilmez.
+// Kalem: sadece yeni segment çizilir.
 inkC.forEach((canvas,index)=>{
   canvas.addEventListener("pointerdown",e=>{
     if(e.pointerType!=="pen") return;
@@ -304,9 +322,9 @@ inkC.forEach((canvas,index)=>{
     const p=inkPoint(e,index); active.points.push(p);
     if(!strokes[number]) strokes[number]=[];
     strokes[number].push(active); undo.push(number);
-    // Tek nokta dokunuşu da görünür olsun.
     drawLiveSegment(index,p,p,active);
   });
+
   const handlePenMove = e => {
     if(e.pointerType!=="pen"||!active||activePage?.index!==index) return;
     e.stopPropagation();
@@ -317,16 +335,18 @@ inkC.forEach((canvas,index)=>{
       drawLiveSegment(index,previous,p,active);
     }
   };
-  // Destekleyen tarayıcılarda ham kalem örneklerini kullan; gecikmeyi azaltır.
+
   if ("onpointerrawupdate" in window) {
     canvas.addEventListener("pointerrawupdate",handlePenMove);
   } else {
     canvas.addEventListener("pointermove",handlePenMove);
   }
+
   function endPen(e) {
     if(e.pointerType!=="pen"||!active||activePage?.index!==index) return;
     e.stopPropagation(); save(); active=null; activePage=null;
   }
+
   canvas.addEventListener("pointerup",endPen);
   canvas.addEventListener("pointercancel",endPen);
   canvas.addEventListener("lostpointercapture",endPen);
@@ -334,11 +354,13 @@ inkC.forEach((canvas,index)=>{
 
 $("penBtn").addEventListener("click",()=>{tool="pen";$("penBtn").classList.add("active");$("eraserBtn").classList.remove("active");});
 $("eraserBtn").addEventListener("click",()=>{tool="eraser";$("eraserBtn").classList.add("active");$("penBtn").classList.remove("active");});
+
 $("undoBtn").addEventListener("click",()=>{
   const number=undo.pop(); if(number===undefined||!strokes[number]?.length) return;
   strokes[number].pop(); save(); const i=number-current;
   if(i>=0&&i<2&&!pages[i].hidden) drawInk(i,number);
 });
+
 $("clearBtn").addEventListener("click",()=>{
   if(!pdf) return;
   const number=Number(prompt("Temizlenecek sayfa numarası:",current));
@@ -361,6 +383,7 @@ book.addEventListener("pointerdown",e=>{
     gesture={type:"pinch",startDistance:dist(a[0],a[1]),startZoom:zoom,anchorX:anchor.x,anchorY:anchor.y};
   }
 },{passive:false});
+
 book.addEventListener("pointermove",e=>{
   if(e.pointerType!=="touch"||!pointers.has(e.pointerId)) return;
   e.preventDefault(); pointers.set(e.pointerId,pos(e));
@@ -378,6 +401,7 @@ book.addEventListener("pointermove",e=>{
     applyTransform();
   }
 },{passive:false});
+
 function finishTouch(e) {
   if(e.pointerType!=="touch") return;
   const swipe=pointers.size===1&&gesture?.type==="swipe";
@@ -392,7 +416,13 @@ function finishTouch(e) {
     const p=[...pointers.values()][0]; gesture={type:zoom>1.01?"pan":"swipe",startX:p.x,startY:p.y,startPanX:panX,startPanY:panY};
   }
 }
+
 book.addEventListener("pointerup",finishTouch);
 book.addEventListener("pointercancel",finishTouch);
-window.addEventListener("resize",async()=>{if(!pdf||turning)return;resetZoom();await spread();});
+
+window.addEventListener("resize",async()=>{
+  if(!pdf||turning)return;
+  resetZoom();await spread();
+});
+
 window.addEventListener("load",()=>requestAnimationFrame(captureBaseRect));
