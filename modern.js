@@ -79,10 +79,13 @@
   #ajCP .btns .pri{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}
 
   /* sayfa detayları: kapak, sayfa yığını kenarları, orta kıvrım gölgesi */
-  body.pg-details .book{--cover:color-mix(in srgb,var(--accent) 42%,#12121c);background-color:var(--cover)!important;background-image:linear-gradient(145deg,rgba(255,255,255,.08),rgba(0,0,0,.25))!important;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+  body.pg-details .book{--cover:color-mix(in srgb,var(--accent) 42%,#12121c);background-color:#ece6e4!important;background-image:none!important;border-radius:10px;box-shadow:0 0 0 7px var(--cover),0 12px 30px rgba(20,20,40,.28)!important}
   body.pg-details .book::before,body.pg-details .book::after{content:"";position:absolute;top:var(--bt,11px);bottom:var(--bb,11px);height:auto;pointer-events:none;z-index:1;background:repeating-linear-gradient(90deg,#fdfaf3 0 1px,#cbc3b3 1px 2px)}
   body.pg-details .book::before{left:calc(var(--bp,12px) - var(--tl,3px));right:auto;width:var(--tl,3px);border-radius:2px 0 0 2px;box-shadow:-1px 0 2px rgba(0,0,0,.35)}
   body.pg-details .book::after{left:auto;right:calc(var(--bp,12px) - var(--tr,3px));width:var(--tr,3px);border-radius:0 2px 2px 0;box-shadow:1px 0 2px rgba(0,0,0,.35)}
+  body.pg-details .book .page:first-of-type{box-shadow:-1px 1px 0 #f7f3ea,-2px 2px 0 #cfc6b3,-3px 3px 0 #f7f3ea!important}
+  body.pg-details .book .page:last-of-type{box-shadow:1px 1px 0 #f7f3ea,2px 2px 0 #cfc6b3,3px 3px 0 #f7f3ea!important}
+  body.pg-details .book .page:only-of-type{box-shadow:-1px 1px 0 #f7f3ea,-2px 2px 0 #cfc6b3,1px 1px 0 #f7f3ea,2px 2px 0 #cfc6b3!important}
   body.pg-details .book .page::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4}
   body.pg-details .book .page:first-of-type::after{background:linear-gradient(to left,rgba(40,30,20,.16),rgba(40,30,20,0) 7%)}
   body.pg-details .book .page:last-of-type::after{background:linear-gradient(to right,rgba(40,30,20,.16),rgba(40,30,20,0) 7%)}
@@ -144,6 +147,18 @@
   .notein-toolbar #ajStickerBtn,.notein-toolbar #stickerUploadBtn{width:40px;height:40px;padding:0;border:0;background:transparent;color:var(--ink2);display:grid;place-items:center;flex:0 0 auto;align-self:center;border-radius:12px;cursor:pointer}
   .notein-toolbar #stickerUploadBtn svg,.notein-toolbar #ajStickerBtn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .notein-toolbar #stickerUploadBtn span{display:none}
+
+  /* ===== v4: cam gibi oval çubuk, aşağı bakan büyük kalemler ===== */
+  .notein-toolbar{height:84px!important;min-height:84px!important;margin:8px 10px 6px!important;padding:0 16px!important;align-items:flex-start!important;border-radius:42px!important;background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(246,247,252,.9))!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(255,255,255,.9)!important;box-shadow:0 10px 30px rgba(30,32,70,.16),0 1px 0 rgba(255,255,255,.9) inset!important}
+  html[data-theme=dark] .notein-toolbar{background:linear-gradient(180deg,rgba(44,46,64,.95),rgba(32,34,50,.92))!important;border-color:rgba(255,255,255,.08)!important}
+  .notein-toolbar .tg{height:84px!important;align-items:flex-start}
+  .notein-toolbar .pens{align-items:flex-start!important;gap:2px!important}
+  .notein-toolbar .pen{width:42px!important;height:78px!important;border-radius:0 0 16px 16px!important;align-items:flex-start!important}
+  .notein-toolbar .pen svg{width:30px!important;height:60px!important;transform:scaleY(-1) translateY(14px)!important;transition:transform .16s ease!important;filter:drop-shadow(0 3px 3px rgba(0,0,0,.22))}
+  .notein-toolbar .pen.active{background:transparent!important}
+  .notein-toolbar .pen.active svg{transform:scaleY(-1) translateY(-8px)!important}
+  .notein-toolbar .palette,.notein-toolbar .color-custom{align-self:center}
+  .notein-toolbar #ajStickerBtn,.notein-toolbar #stickerUploadBtn,.notein-toolbar #shapeAddBtn{align-self:center}
   /* ayarlar */
   #ajSet{position:fixed;inset:0;z-index:99990;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajSet.open{display:block}
@@ -339,9 +354,10 @@
     if (!rail || $('ajTop')) return;
     const top = document.createElement('div'); top.id = 'ajTop';
     const lib = $('ajLibBtn'), img = $('stickerUploadBtn');
+    const undo0 = $('undoBtn'); if (undo0) { undo0.classList.remove('tbtn'); undo0.classList.add('hbtn'); undo0.title = 'Geri al'; top.appendChild(undo0); }
     [lib].forEach(x => x && top.appendChild(x));
     if (img) { img.classList.add('tbtn'); img.title = 'Fotoğraf ekle'; const anchor = $('ajStickerBtn') || $('shapeAddBtn'); if (anchor) anchor.insertAdjacentElement('afterend', img); }
-    if (document.querySelector('.bottombar')) [...document.querySelectorAll('.bottombar .aj-mini')].slice(1).forEach(b => b.style.setProperty('display', 'none', 'important'));
+    if (document.querySelector('.bottombar')) { const mi = [...document.querySelectorAll('.bottombar .aj-mini')]; mi.slice(1).forEach(b => b.style.setProperty('display', 'none', 'important')); const bx0 = $('ajToolsBox'); if (mi[0] && bx0) { mi[0].textContent = '▦ Sayfalar'; mi[0].style.removeProperty('display'); bx0.appendChild(mi[0]); } }
     const nav = document.querySelector('.bottombar'); if (nav) nav.id = 'ajNav';
     // Ayarlar sayfasındaki "Araçlar" bölümü
     const box = $('ajToolsBox');
@@ -360,7 +376,7 @@
     const gear = $('ajSetBtn');
     rail.replaceChildren(top, Object.assign(document.createElement('hr'), {}), ...(nav ? [nav] : []), Object.assign(document.createElement('div'), { className: 'ajSpacer' }), ...(gear ? [gear] : []));
     // Geri al: renk paletinin soluna
-    const navbar = $('toolNav'), pens = navbar && navbar.querySelector('.pens'), undo = $('undoBtn'), pal = navbar && navbar.querySelector('.palette'), cc = navbar && navbar.querySelector('.color-custom');
+    const navbar = $('toolNav'), pens = navbar && navbar.querySelector('.pens'), undo = null, pal = navbar && navbar.querySelector('.palette'), cc = navbar && navbar.querySelector('.color-custom');
     if (pens && pal && pens.nextElementSibling !== pal) { pens.after(pal); if (cc) pal.after(cc); }
     if (undo && pal) { undo.classList.add('tbtn'); undo.title = 'Geri al'; pal.before(undo); }
     // Sol çubuk: açılır-kapanır çekmece
@@ -432,26 +448,7 @@
       b.innerHTML = x.innerHTML; b.onclick = () => setReading(true); top.appendChild(b);
     }
   }
-  let lastStack = '';
-  function stackTick() {
-    try {
-      if (typeof pdf === 'undefined' || !pdf || typeof current === 'undefined') return;
-      const bk = document.querySelector('.book'); if (!bk) return;
-      const pgs = [...bk.querySelectorAll(':scope > .page')].filter(x => !x.hidden && x.offsetWidth);
-      const on = document.body.classList.contains('pg-details');
-      const n = pdf.numPages, p = n > 1 ? Math.min(1, Math.max(0, (current - 1) / (n - 1))) : 0;
-      const pad = pgs[0] ? Math.max(2, pgs[0].offsetLeft) : 5, maxD = Math.max(2, Math.min(5, Math.round(pad * 0.8)));
-      const tl = 1 + Math.round(p * (maxD - 1)), tr = 1 + Math.round((1 - p) * (maxD - 1));
-      bk.style.setProperty('--tl', tl + 'px'); bk.style.setProperty('--tr', tr + 'px');
-      const key = on + ':' + tl + ':' + tr + ':' + pgs.length; if (key === lastStack) return; lastStack = key;
-      const stack = (dir, k) => { const out = []; for (let i = k; i >= 1; i--) out.push(`${dir * i}px ${i}px 0 ${i % 2 ? '#f7f3ea' : '#cfc6b3'}`); return out.join(','); };
-      pgs.forEach((pg, i) => {
-        if (!on) { pg.style.removeProperty('box-shadow'); return; }
-        const left = pgs.length === 2 ? i === 0 : false;
-        pg.style.setProperty('box-shadow', left ? stack(-1, tl) : stack(1, tr), 'important');
-      });
-    } catch (_) {}
-  }
+  function stackTick() {}
 
   /* ---------- PWA ---------- */
   function pwa() {
@@ -462,7 +459,7 @@
     }
   }
 
-  function init() { build(); relocate(); readingUi(); (function loop(){ stackTick(); requestAnimationFrame(loop); })(); hookPicker(); drawPens(); applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
+  function init() { build(); relocate(); readingUi(); stackTick(); hookPicker(); drawPens(); applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   // Tema, ilk boyamadan önce uygulansın (kısa titreme olmasın)
   try { if (S.dark) document.documentElement.setAttribute('data-theme', 'dark'); else if (S.theme !== 'indigo') document.documentElement.setAttribute('data-theme', S.theme); } catch (_) {}
