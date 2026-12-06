@@ -300,6 +300,7 @@
     }
     return null;
   }
+  window.ajandaGoTo = n => goToPage(n);
   async function goToPage(n) {
     if (!pdf || turning) return;
     n = clamp(Math.round(n), 1, pdf.numPages);
@@ -552,7 +553,8 @@
     io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { io.unobserve(en.target); thumbQueue.push({ doc: pdf, n: Number(en.target.dataset.n), cell: en.target }); pumpThumbs(); } }), { root: grid, rootMargin: '300px' });
     for (let n = 1; n <= pdf.numPages; n++) {
       const cell = el('div', 'aj-cell'); cell.dataset.n = n;
-      cell.innerHTML = '<span class="th"></span><span class="penmark"></span><button class="star" type="button">★</button>' + '<div>' + n + '</div>';
+      cell.innerHTML = '<span class="th"></span><span class="penmark"></span><button class="star" type="button">★</button><button class="pgm" type="button" aria-label="Sayfa işlemleri">⋯</button>' + '<div>' + n + '</div>';
+      cell.querySelector('.pgm').addEventListener('click', e => { e.stopPropagation(); if (window.ajandaPageMenu) window.ajandaPageMenu(n, e.currentTarget); });
       cell.querySelector('.th').addEventListener('click', () => { closeGrid(); goToPage(n); });
       cell.querySelector('.star').addEventListener('click', e => { e.stopPropagation(); marks.has(n) ? marks.delete(n) : marks.add(n); saveMarks(); refreshGrid(); syncStar(); });
       grid.appendChild(cell); io.observe(cell);

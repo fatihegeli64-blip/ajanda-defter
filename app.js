@@ -551,6 +551,7 @@ async function openPDF(file) {
     $("pageLabel").textContent="PDF açılıyor...";
     if(pdf){try{await pdf.destroy();}catch(_){}}
     pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+    if(window.ajandaWrapPdf)pdf=await window.ajandaWrapPdf(pdf);
     current=1;loadNotes();undo=[];redoStack=[];
     $("welcome").hidden=true;$("reader").hidden=false;
     resetZoom();await spread();

@@ -4,7 +4,7 @@
    NOT: Bu dosya app.js'den ÖNCE yüklenmelidir (depolama anahtarlarını belge başına ayırır). */
 (() => {
   'use strict';
-  const NS_KEYS = ['ajanda-ink-v1', 'ajanda-studio-objects-v1', 'ajanda-bookmarks-v1'];
+  const NS_KEYS = ['ajanda-ink-v1', 'ajanda-studio-objects-v1', 'ajanda-bookmarks-v1', 'ajanda-pagemap-v1'];
   const LIBKEY = 'ajanda-library-v1', ACTIVE = 'ajanda-active-doc';
   const nget = Storage.prototype.getItem, nset = Storage.prototype.setItem, nrem = Storage.prototype.removeItem;
   let DOC = 'default';
@@ -114,8 +114,9 @@
     for (const list of Object.values(objects)) for (const it of list) if (it.imgId && !images[it.imgId]) { const b = await imgGet(it.imgId); if (b) images[it.imgId] = await blobToDataURL(b); }
     const payload = {
       format: 'ajanda-note', version: 1, id: d.id, title: d.title, created: d.created, modified: d.modified, color: d.color, type: d.type, pages: d.pages, coverMode: d.coverMode || null,
-      ink: raw.get(docKey(id, 'ajanda-ink-v1')) || '{}', objects, images, bookmarks: raw.get(docKey(id, 'ajanda-bookmarks-v1')) || '[]'
+      ink: raw.get(docKey(id, 'ajanda-ink-v1')) || '{}', objects, images, bookmarks: raw.get(docKey(id, 'ajanda-bookmarks-v1')) || '[]', pagemap: raw.get(docKey(id, 'ajanda-pagemap-v1')) || null
     };
+    try { const pm = JSON.parse(payload.pagemap || 'null'); const ci = pm && pm.cover && pm.cover.img; if (ci && !images[ci]) { const b = await imgGet(ci); if (b) images[ci] = await blobToDataURL(b); } } catch (_) {}
     const pdf = await getPdf(id);
     if (embedPdf && pdf) payload.pdf = await blobToDataURL(pdf);
     return { payload, pdf };
@@ -130,6 +131,7 @@
     raw.set(docKey(id, 'ajanda-ink-v1'), p.ink || '{}');
     raw.set(docKey(id, 'ajanda-studio-objects-v1'), JSON.stringify(p.objects || {}));
     raw.set(docKey(id, 'ajanda-bookmarks-v1'), p.bookmarks || '[]');
+    if (p.pagemap) raw.set(docKey(id, 'ajanda-pagemap-v1'), p.pagemap); else raw.del(docKey(id, 'ajanda-pagemap-v1'));
     for (const [iid, url] of Object.entries(p.images || {})) await imgPut(iid, await dataURLToBlob(url));
     let blob = pdfBlob || (p.pdf ? await dataURLToBlob(p.pdf) : null);
     if (blob && id !== 'default') await putPdf(id, blob);
@@ -389,6 +391,15 @@
 
   /* yeni defter */
   async function newNotebook() {
+    if (window.ajandaWizard) {
+      const w = await window.ajandaWizard({ title: 'Yeni defter' });
+      if (!w) return;
+      const id = uid(), map = window.ajandaBuildMap(w);
+      lib.docs.push({ id, title: w.title, folder: ui.cwd || null, created: Date.now(), modified: Date.now(), pages: map.pages.length, color: w.c1, type: 'blank', coverMode: 'preview' });
+      raw.set(docKey(id, 'ajanda-pagemap-v1'), JSON.stringify(map));
+      await putPdf(id, makePdf(w.dims[0], w.dims[1], 1, 'blank')); saveLib(); scheduleSync();
+      openDoc(id); return;
+    }
     const st = { title: 'Yeni defter', tpl: 'lined', size: 'a5', pages: 40, color: COLORS[lib.docs.length % COLORS.length], folder: ui.cwd };
     const r = await modal((box, done) => {
       const TP = [['blank', 'Boş'], ['lined', 'Çizgili'], ['grid', 'Kareli'], ['dots', 'Noktalı'], ['cornell', 'Cornell']], SZ = [['a5', 'A5 dikey'], ['a4', 'A4 dikey'], ['a4l', 'A4 yatay']];
