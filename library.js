@@ -29,6 +29,7 @@
   function loadLib() {
     try { lib = JSON.parse(raw.get(LIBKEY)) || {}; } catch (_) { lib = {}; }
     lib.docs = lib.docs || []; lib.folders = lib.folders || []; lib.prefs = { ...PREF0, ...(lib.prefs || {}) };
+    if (!lib.prefs._v2) { lib.prefs.startLib = true; lib.prefs._v2 = true; }
     if (!lib.docs.find(d => d.id === 'default')) lib.docs.unshift({ id: 'default', title: 'Ajanda', folder: null, created: Date.now() - 1, modified: Date.now() - 1, pages: 0, color: COLORS[0], type: 'pdf', fav: true });
   }
   loadLib();

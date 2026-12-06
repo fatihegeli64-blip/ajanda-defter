@@ -43,6 +43,38 @@
   .notein-toolbar .pen svg{stroke:none!important;fill:none!important;overflow:visible}
   .notein-toolbar .pen{border-radius:12px 12px 0 0}
   .notein-toolbar .pen.active svg{filter:drop-shadow(0 -2px 3px rgba(0,0,0,.18))}
+
+  /* üst çubuk yok: tüm düğmeler sol çubukta */
+  .appbar{display:none!important}
+  .workspace{height:100dvh!important}
+  body.standalone .workspace{height:calc(100dvh - env(safe-area-inset-bottom))!important}
+  .rail{overflow-y:auto;overflow-x:hidden;gap:3px!important;padding:8px 4px!important;scrollbar-width:none}
+  .rail::-webkit-scrollbar{display:none}
+  .rail #ajTop{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
+  .rail #ajTop .hbtn,.rail #ajTop .fileButton{width:40px;height:40px;min-height:40px;padding:0!important;border:0!important;border-radius:12px;background:transparent!important;box-shadow:none!important;color:var(--ink2)!important;display:grid;place-items:center;flex:0 0 auto;cursor:pointer;font-size:0}
+  .rail #ajTop .hbtn svg,.rail #ajTop .fileButton svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .rail #ajTop .hbtn:active,.rail #ajTop .fileButton:active{background:var(--soft)!important;color:var(--accent)!important}
+  .rail #ajTop .hbtn:disabled{opacity:.35}
+  .rail #ajTop .doc-heading,.rail #ajTop .hsep,.rail #ajTop .spacer,.rail #ajTop small{display:none!important}
+  .rail #ajTop hr{width:26px;border:0;border-top:1px solid var(--line);margin:4px 0}
+  /* renk paleti kalemlerin hemen sağında, iki sıra */
+  .notein-toolbar .palette{display:grid!important;grid-template-columns:repeat(5,22px);grid-auto-rows:22px;gap:5px 6px;align-content:center;margin:0 6px 0 4px}
+  .notein-toolbar .palette button{width:22px!important;height:22px!important;min-width:22px!important}
+  .notein-toolbar .color-custom{margin:0 8px 0 0!important;align-self:center}
+  .notein-toolbar .color-custom input{width:26px!important;height:26px!important;opacity:0;position:absolute;pointer-events:none}
+  .notein-toolbar .color-custom{position:relative;width:26px;height:26px;border-radius:50%;background:conic-gradient(#d34d58,#e8c230,#4fa57a,#4e8bc1,#7a4bb0,#d34d58);box-shadow:0 0 0 2px var(--panel),0 0 0 3px var(--line);cursor:pointer;display:block;flex:0 0 auto}
+  /* özel renk seçici */
+  #ajCP{position:fixed;inset:0;z-index:99950;display:none;align-items:center;justify-content:center;background:rgba(10,12,30,.45);padding:16px}
+  #ajCP.open{display:flex}
+  #ajCP .box{width:min(320px,100%);background:var(--panel);color:var(--ink);border-radius:20px;padding:16px;box-shadow:var(--shadow);font-family:Inter,system-ui,sans-serif}
+  #ajCP canvas{width:100%;height:190px;border-radius:12px;display:block;touch-action:none}
+  #ajCP .hue{width:100%;height:26px;border-radius:13px;margin:12px 0;display:block;touch-action:none}
+  #ajCP .row{display:flex;gap:10px;align-items:center}
+  #ajCP .sw{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);flex:0 0 auto}
+  #ajCP input[type=text]{flex:1;min-width:0;height:44px;border-radius:12px;padding:0 12px;font:16px ui-monospace,monospace;text-transform:uppercase}
+  #ajCP .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+  #ajCP .btns button{padding:10px 18px;border-radius:11px;font-size:15px}
+  #ajCP .btns .pri{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}
   /* ayarlar */
   #ajSet{position:fixed;inset:0;z-index:99990;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajSet.open{display:block}
@@ -217,6 +249,65 @@
     sync();
   }
 
+
+  /* ---------- Yerleşim: üst çubuğu sola taşı, paleti kalemlerin sağına al ---------- */
+  function relocate() {
+    const bar = document.querySelector('.appbar'), rail = document.querySelector('.rail');
+    if (bar && rail && !$('ajTop')) {
+      const box = document.createElement('div'); box.id = 'ajTop';
+      const lib = $('ajLibBtn'); if (lib) box.appendChild(lib);
+      [...bar.children].forEach(c => {
+        if (c === lib || c.classList.contains('hsep') || c.classList.contains('doc-heading') || c.classList.contains('spacer') || c.id === 'ajSetBtn' && false) return;
+        if (c.classList.contains('fileButton')) {
+          const inp = c.querySelector('input'); c.textContent = '';
+          c.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14h6M9 17h4"/></svg>');
+          if (inp) c.appendChild(inp); c.title = 'PDF değiştir'; c.setAttribute('aria-label', 'PDF değiştir');
+        }
+        box.appendChild(c);
+        if (c.id === 'redoBtn') { const hr = document.createElement('hr'); box.appendChild(hr); }
+      });
+      const hr2 = document.createElement('hr'); box.appendChild(hr2);
+      rail.insertBefore(box, rail.firstChild);
+    }
+    const nav = $('toolNav'), pens = nav && nav.querySelector('.pens'), pal = nav && nav.querySelector('.palette'), cc = nav && nav.querySelector('.color-custom');
+    if (pens && pal && pens.nextElementSibling !== pal) {
+      pens.after(pal); if (cc) pal.after(cc);
+    }
+  }
+
+  /* ---------- Özel renk seçici (iOS'ta yerleşik seçici açılmadığı için kendi seçicimiz) ---------- */
+  function hsv2hex(h, s, v) { const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return '#' + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); }
+  function hex2hsv(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return [220, 0.8, 0.8]; const n = parseInt(m[1], 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d) { h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return [h, mx ? d / mx : 0, mx]; }
+  function pickColor(initial) {
+    return new Promise(resolve => {
+      let w = $('ajCP'); if (w) w.remove();
+      w = document.createElement('div'); w.id = 'ajCP'; w.className = 'open';
+      w.innerHTML = '<div class="box"><canvas id="ajCPsv" width="300" height="190"></canvas><canvas class="hue" id="ajCPh" width="300" height="26"></canvas><div class="row"><div class="sw" id="ajCPsw"></div><input type="text" id="ajCPhex" maxlength="7"></div><div class="btns"><button type="button" id="ajCPx">Vazgeç</button><button type="button" class="pri" id="ajCPo">Seç</button></div></div>';
+      document.body.appendChild(w);
+      let [h, s, v] = hex2hsv(initial);
+      const sv = $('ajCPsv'), hu = $('ajCPh'), sx = sv.getContext('2d'), hx = hu.getContext('2d');
+      const drawH = () => { const g = hx.createLinearGradient(0, 0, 300, 0); for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, hsv2hex(i * 60, 1, 1)); hx.fillStyle = g; hx.fillRect(0, 0, 300, 26); const x = h / 360 * 300; hx.strokeStyle = '#fff'; hx.lineWidth = 3; hx.strokeRect(x - 3, 1, 6, 24); hx.strokeStyle = 'rgba(0,0,0,.4)'; hx.lineWidth = 1; hx.strokeRect(x - 4.5, .5, 9, 25); };
+      const drawSV = () => { sx.fillStyle = hsv2hex(h, 1, 1); sx.fillRect(0, 0, 300, 190); let g = sx.createLinearGradient(0, 0, 300, 0); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); sx.fillStyle = g; sx.fillRect(0, 0, 300, 190); g = sx.createLinearGradient(0, 0, 0, 190); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); sx.fillStyle = g; sx.fillRect(0, 0, 300, 190); const x = s * 300, y = (1 - v) * 190; sx.beginPath(); sx.arc(x, y, 9, 0, 7); sx.strokeStyle = '#fff'; sx.lineWidth = 3; sx.stroke(); sx.beginPath(); sx.arc(x, y, 10.5, 0, 7); sx.strokeStyle = 'rgba(0,0,0,.45)'; sx.lineWidth = 1; sx.stroke(); };
+      const upd = (fromHex) => { const hex = hsv2hex(h, s, v); $('ajCPsw').style.background = hex; if (!fromHex) $('ajCPhex').value = hex; drawSV(); drawH(); return hex; };
+      const drag = (el, fn) => { const mv = e => { const r = el.getBoundingClientRect(); fn(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))); upd(); e.preventDefault(); }; el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); mv(e); const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }); };
+      drag(sv, (x, y) => { s = x; v = 1 - y; }); drag(hu, x => { h = x * 359.9; });
+      $('ajCPhex').addEventListener('input', e => { const t = e.target.value.startsWith('#') ? e.target.value : '#' + e.target.value; if (/^#[0-9a-f]{6}$/i.test(t)) { [h, s, v] = hex2hsv(t); upd(true); } });
+      const done = val => { w.remove(); resolve(val); };
+      $('ajCPx').onclick = () => done(null); $('ajCPo').onclick = () => done(hsv2hex(h, s, v));
+      w.addEventListener('pointerdown', e => { if (e.target === w) done(null); });
+      upd();
+    });
+  }
+  function applyCustom(hex) {
+    const inp = $('studioColor'); if (!inp || !hex) return;
+    inp.value = hex; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function hookPicker() {
+    const open = async e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); const c = await pickColor($('studioColor') && $('studioColor').value); applyCustom(c); };
+    const a = $('popCustomColor'); if (a) a.addEventListener('click', open, true);
+    const b = document.querySelector('.color-custom'); if (b) b.addEventListener('click', open, true);
+  }
+
   /* ---------- PWA ---------- */
   function pwa() {
     const sa = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
@@ -226,7 +317,7 @@
     }
   }
 
-  function init() { build(); drawPens(); applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
+  function init() { build(); relocate(); hookPicker(); drawPens(); applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   // Tema, ilk boyamadan önce uygulansın (kısa titreme olmasın)
   try { if (S.dark) document.documentElement.setAttribute('data-theme', 'dark'); else if (S.theme !== 'indigo') document.documentElement.setAttribute('data-theme', S.theme); } catch (_) {}

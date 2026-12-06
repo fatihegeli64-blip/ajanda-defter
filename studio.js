@@ -150,9 +150,9 @@
     updateDeleteButton();
   }
   function bindObject(el,i,item){
-    const snap=()=>({x:item.x,y:item.y,w:item.w,h:item.h});
+    const snap=()=>{const o={x:item.x,y:item.y,w:item.w,h:item.h};if(item.type==='text')o.fontSize=item.fontSize||36;return o;};
     el.addEventListener('pointerdown',e=>{
-      const base={kind:e.target.classList.contains('resize-handle')?'resize':'move',el,item,i,n:pageNumber(i),x:e.clientX,y:e.clientY,x0:item.x,y0:item.y,w0:item.w,h0:item.h,before:snap()};
+      const base={kind:e.target.classList.contains('resize-handle')?'resize':'move',el,item,i,n:pageNumber(i),x:e.clientX,y:e.clientY,x0:item.x,y0:item.y,w0:item.w,h0:item.h,fs0:item.fontSize||36,before:snap()};
       if(window.ajandaHDDrop)window.ajandaHDDrop();
       activeGesture=base; selectById(item.id); el.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
     });
@@ -166,8 +166,11 @@
       } else {
         // Boyut sayfa oranı olarak tutulur; yakınlaştırma açıkken de doğru çalışır.
         if(item.type==='text'){
-          item.w=Math.max(.035,Math.min(.9,g.w0+(e.clientX-g.x)/r.width));
-          item.h=Math.max(.035,Math.min(.9,g.h0+(e.clientY-g.y)/r.height));
+          // Metin/emoji: kutu ile birlikte yazı boyutu da orantılı büyür-küçülür (yarım kalmaz).
+          let k=1+(e.clientX-g.x)/Math.max(1,g.w0*r.width);
+          k=Math.max(.25,Math.min(k,.9/Math.max(g.w0,g.h0),12));
+          item.w=g.w0*k; item.h=g.h0*k; item.fontSize=Math.max(8,Math.round(g.fs0*k));
+          el.style.fontSize=item.fontSize+'px';
         } else {
           // Görsel ve şekillerde oran korunur.
           const asp=(g.w0*r.width)/Math.max(1,g.h0*r.height);
@@ -183,7 +186,7 @@
       if(activeGesture?.el===el){
         const g=activeGesture, after=snap(), b=g.before;
         activeGesture=null;
-        if(b.x!==after.x||b.y!==after.y||b.w!==after.w||b.h!==after.h) pushHist({t:'mod',n:g.n,id:item.id,before:b,after});
+        if(b.x!==after.x||b.y!==after.y||b.w!==after.w||b.h!==after.h||b.fontSize!==after.fontSize) pushHist({t:'mod',n:g.n,id:item.id,before:b,after});
         persist();
       }
     };
