@@ -410,7 +410,10 @@ function setPenProfile(kind) {
   };
   penProfile=profiles[kind]||profiles.fountain;
   setToolMode("pen");
-  document.querySelectorAll("[data-pen-profile]").forEach(b=>b.classList.toggle("active",b.dataset.penProfile===kind));
+  document.querySelectorAll("[data-pen-profile], [data-preset]").forEach(b=>{
+    const preset=b.dataset.penProfile||b.dataset.preset;
+    b.classList.toggle("active",preset===kind);
+  });
 }
 
 function installNoteinTools() {
@@ -426,24 +429,11 @@ function installNoteinTools() {
   last=insertAfter(last,"redoBtn","İleri al","↷",redoLastStroke);
   last=insertAfter(last,"selectBtn","Seçim aracı","⌖",()=>setToolMode("select"));
   last=insertAfter(last,"handBtn","El / sayfayı taşı","✋",()=>setToolMode("hand"));
-  const pen=$("penBtn");
-  if(pen){
-    const profiles=[
-      ["fountainPenBtn","Dolma kalem","✒","fountain"],
-      ["ballpointPenBtn","Tükenmez kalem","🖊","ballpoint"],
-      ["pencilPenBtn","Kurşun kalem","✏","pencil"],
-      ["markerPenBtn","Keçeli kalem","🖋","marker"],
-      ["highlighterPenBtn","Fosforlu kalem","▰","highlighter"]
-    ];
-    let anchor=pen;
-    profiles.forEach(([id,title,glyph,kind])=>{
-      if($(id))return;
-      const b=document.createElement("button");b.type="button";b.id=id;
-      b.className=pen.className;b.title=title;b.textContent=glyph;b.dataset.penProfile=kind;
-      b.addEventListener("click",()=>setPenProfile(kind));
-      anchor.insertAdjacentElement("afterend",b);anchor=b;
-    });
-  }
+  // index.html zaten kalem profil düğmelerini içeriyor; yenilerini üretme.
+  document.querySelectorAll("[data-preset]").forEach(button=>{
+    const kind=button.dataset.preset;
+    button.addEventListener("click",()=>setPenProfile(kind));
+  });
   const color=$("penColor"),size=$("penSize");
   if(color&&!$("penOpacity")){
     const label=document.createElement("label");
