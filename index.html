@@ -95,6 +95,12 @@ button{font:inherit;border:1px solid var(--line);background:#fffdf9;color:var(--
  .notein-toolbar .tbtn{width:34px;height:34px}
  .notein-toolbar .palette button{width:16px;height:16px;min-width:16px}
  }
+/* ===== Sayfa çevirme animasyonu (eskiden style.css'teydi; index.html onu yüklemediği için sayfanın altında görünüyordu) ===== */
+.turnOverlay{position:fixed;inset:0;z-index:999999;pointer-events:none;perspective:1800px;overflow:hidden}
+.turnSheet{position:absolute;transform-style:preserve-3d;transform-origin:left center;will-change:transform;background:var(--paper);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.turnFace{position:absolute;inset:0;overflow:hidden;background:var(--paper);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.turnFace canvas{display:block;width:100%;height:100%}
+.turnBack{transform:rotateY(180deg)}
 button:focus-visible,.fileButton:focus-visible{outline:2px solid #a78a6c;outline-offset:2px}
 </style>
 </head>
