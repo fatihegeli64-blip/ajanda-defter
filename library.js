@@ -1,0 +1,655 @@
+/* Ajanda Studio — library.js
+   Çoklu defter kütüphanesi: klasörler, 5 görünüm, .ajanda dosya dışa/içe aktarma,
+   destekleyen tarayıcılarda seçilen bir klasöre dosya olarak kayıt.
+   NOT: Bu dosya app.js'den ÖNCE yüklenmelidir (depolama anahtarlarını belge başına ayırır). */
+(() => {
+  'use strict';
+  const NS_KEYS = ['ajanda-ink-v1', 'ajanda-studio-objects-v1', 'ajanda-bookmarks-v1'];
+  const LIBKEY = 'ajanda-library-v1', ACTIVE = 'ajanda-active-doc';
+  const nget = Storage.prototype.getItem, nset = Storage.prototype.setItem, nrem = Storage.prototype.removeItem;
+  let DOC = 'default';
+  try { DOC = nget.call(localStorage, ACTIVE) || 'default'; } catch (_) {}
+  const docKey = (id, k) => id === 'default' ? k : `d:${id}:${k}`;
+  const mapKey = k => (DOC !== 'default' && NS_KEYS.includes(k)) ? docKey(DOC, k) : k;
+  let touchTimer = 0;
+  Storage.prototype.getItem = function (k) { return nget.call(this, this === localStorage ? mapKey(k) : k); };
+  Storage.prototype.setItem = function (k, v) {
+    const r = nset.call(this, this === localStorage ? mapKey(k) : k, v);
+    if (this === localStorage && k === 'ajanda-ink-v1') { clearTimeout(touchTimer); touchTimer = setTimeout(() => api.touch(DOC), 800); }
+    return r;
+  };
+  Storage.prototype.removeItem = function (k) { return nrem.call(this, this === localStorage ? mapKey(k) : k); };
+  const raw = { get: k => { try { return nget.call(localStorage, k); } catch (_) { return null; } }, set: (k, v) => { try { nset.call(localStorage, k, v); } catch (_) {} }, del: k => { try { nrem.call(localStorage, k); } catch (_) {} } };
+
+  /* ---------- Veri ---------- */
+  const COLORS = ['#4f46e5', '#0b7fd6', '#0f9d74', '#e0457b', '#f08a24', '#8b5cf6', '#475569', '#b45309'];
+  const uid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const PREF0 = { view: 'grid', sort: 'modified', dir: -1, size: 170, dates: true, pages: true, where: true, dense: false, cover: 'auto', startLib: false };
+  let lib;
+  function loadLib() {
+    try { lib = JSON.parse(raw.get(LIBKEY)) || {}; } catch (_) { lib = {}; }
+    lib.docs = lib.docs || []; lib.folders = lib.folders || []; lib.prefs = { ...PREF0, ...(lib.prefs || {}) };
+    if (!lib.docs.find(d => d.id === 'default')) lib.docs.unshift({ id: 'default', title: 'Ajanda', folder: null, created: Date.now() - 1, modified: Date.now() - 1, pages: 0, color: COLORS[0], type: 'pdf', fav: true });
+  }
+  loadLib();
+  const saveLib = () => raw.set(LIBKEY, JSON.stringify(lib));
+  const docById = id => lib.docs.find(d => d.id === id);
+  const folderById = id => lib.folders.find(f => f.id === id);
+
+  /* ---------- IndexedDB ---------- */
+  let dbp;
+  const db = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('ajanda-library-db', 1);
+    r.onupgradeneeded = () => { for (const s of ['pdfs', 'thumbs', 'meta']) r.result.createObjectStore(s); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const idb = async (store, mode, fn) => { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction(store, mode), rq = fn(tx.objectStore(store)); tx.oncomplete = () => res(rq && rq.result); tx.onerror = tx.onabort = () => rej(tx.error); }); };
+  const dbGet = (s, k) => idb(s, 'readonly', st => st.get(k)).catch(() => null);
+  const dbPut = (s, k, v) => idb(s, 'readwrite', st => st.put(v, k)).catch(() => null);
+  const dbDel = (s, k) => idb(s, 'readwrite', st => st.delete(k)).catch(() => null);
+  async function legacyPdf() {
+    try {
+      const d = await new Promise((res, rej) => { const r = indexedDB.open('ajanda-studio-db', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+      return await new Promise(res => { const q = d.transaction('files').objectStore('files').get('pdf'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); });
+    } catch (_) { return null; }
+  }
+  async function bundledPdf() {
+    try { const r = await fetch('ajanda.pdf', { cache: 'no-cache' }); if (!r.ok) return null; const b = await r.blob(); return (await b.slice(0, 5).text()) === '%PDF-' ? b : null; } catch (_) { return null; }
+  }
+  async function getPdf(id) {
+    if (id === 'default') return (await bundledPdf()) || (await legacyPdf());
+    return dbGet('pdfs', id);
+  }
+  async function putPdf(id, blob) { if (id === 'default') return; await dbPut('pdfs', id, blob); }
+
+  /* ---------- Boş defter PDF'i ---------- */
+  function makePdf(w, h, pages, tpl) {
+    let c = '0.78 0.80 0.88 RG 0.78 0.80 0.88 rg 0.6 w\n';
+    if (tpl === 'lined') { for (let y = h - 72; y > 44; y -= 24) c += `36 ${y} m ${w - 36} ${y} l S\n`; c += '0.93 0.55 0.58 RG 62 30 m 62 ' + (h - 30) + ' l S\n'; }
+    else if (tpl === 'grid') { for (let x = 30; x <= w - 30; x += 20) c += `${x} 30 m ${x} ${h - 30} l S\n`; for (let y = 30; y <= h - 30; y += 20) c += `30 ${y} m ${w - 30} ${y} l S\n`; }
+    else if (tpl === 'dots') { for (let x = 36; x <= w - 30; x += 20) for (let y = 36; y <= h - 30; y += 20) c += `${x} ${y} 1.1 1.1 re f\n`; }
+    else if (tpl === 'cornell') { const cx = w * .3; c += `${cx} 130 m ${cx} ${h - 40} l S\n30 130 m ${w - 30} 130 l S\n30 ${h - 70} m ${w - 30} ${h - 70} l S\n`; for (let y = h - 96; y > 150; y -= 24) c += `${cx + 8} ${y} m ${w - 30} ${y} l S\n`; }
+    const objs = []; const n = pages;
+    objs.push('<< /Type /Catalog /Pages 2 0 R >>');
+    objs.push(`<< /Type /Pages /Count ${n} /Kids [${Array.from({ length: n }, (_, i) => `${4 + i} 0 R`).join(' ')}] >>`);
+    objs.push(`<< /Length ${c.length} >>\nstream\n${c}endstream`);
+    for (let i = 0; i < n; i++) objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents 3 0 R /Resources << >> >>`);
+    let out = '%PDF-1.4\n'; const off = [];
+    objs.forEach((o, i) => { off.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+    const xr = out.length;
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + off.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+    out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
+    return new Blob([out], { type: 'application/pdf' });
+  }
+
+  /* ---------- Yardımcılar ---------- */
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const safeName = s => (String(s).replace(/[\\/:*?"<>|#%&{}$!'@+`=\n\r\t]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)) || 'Defter';
+  const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+  const dataURLToBlob = async u => (await fetch(u)).blob();
+  const fmtDate = t => { const d = new Date(t), n = new Date(); const same = d.toDateString() === n.toDateString(); return same ? d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: d.getFullYear() === n.getFullYear() ? undefined : 'numeric' }); };
+  const folderPath = id => { const p = []; let f = folderById(id), g = 0; while (f && g++ < 30) { p.unshift(f); f = f.parent ? folderById(f.parent) : null; } return p; };
+  const thumbUrls = new Map();
+  async function thumbUrl(id) {
+    if (thumbUrls.has(id)) return thumbUrls.get(id);
+    const b = await dbGet('thumbs', id); if (!b) return null;
+    const u = URL.createObjectURL(b); thumbUrls.set(id, u); return u;
+  }
+  function downloadBlob(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+  async function shareOrDownload(name, blob) {
+    try { const f = new File([blob], name, { type: blob.type || 'application/octet-stream' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return 'share'; } } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+    downloadBlob(name, blob); return 'download';
+  }
+
+  /* ---------- Resim IDB (studio.js ile aynı) ---------- */
+  const imgDb = () => new Promise((res, rej) => { const r = indexedDB.open('ajanda-images-db', 1); r.onupgradeneeded = () => r.result.createObjectStore('images'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  async function imgGet(id) { try { const d = await imgDb(); return await new Promise(res => { const q = d.transaction('images').objectStore('images').get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (_) { return null; } }
+  async function imgPut(id, blob) { try { const d = await imgDb(); await new Promise(res => { const t = d.transaction('images', 'readwrite'); t.objectStore('images').put(blob, id); t.oncomplete = res; t.onerror = res; }); } catch (_) {} }
+
+  /* ---------- Belge dışa / içe aktarma ---------- */
+  async function exportDoc(id, { embedPdf = true } = {}) {
+    const d = docById(id); if (!d) throw new Error('Belge yok');
+    const objects = JSON.parse(raw.get(docKey(id, 'ajanda-studio-objects-v1')) || '{}'), images = {};
+    for (const list of Object.values(objects)) for (const it of list) if (it.imgId && !images[it.imgId]) { const b = await imgGet(it.imgId); if (b) images[it.imgId] = await blobToDataURL(b); }
+    const payload = {
+      format: 'ajanda-note', version: 1, id: d.id, title: d.title, created: d.created, modified: d.modified, color: d.color, type: d.type, pages: d.pages, coverMode: d.coverMode || null,
+      ink: raw.get(docKey(id, 'ajanda-ink-v1')) || '{}', objects, images, bookmarks: raw.get(docKey(id, 'ajanda-bookmarks-v1')) || '[]'
+    };
+    const pdf = await getPdf(id);
+    if (embedPdf && pdf) payload.pdf = await blobToDataURL(pdf);
+    return { payload, pdf };
+  }
+  async function importPayload(p, pdfBlob, { overwriteId = false } = {}) {
+    if (!p || p.format !== 'ajanda-note') throw new Error('Bu dosya bir Ajanda defteri değil.');
+    let id = overwriteId && p.id && docById(p.id) ? p.id : (p.id && !docById(p.id) ? p.id : uid());
+    if (id === 'default' && !overwriteId) id = uid();
+    const d = docById(id) || { id, folder: null, created: p.created || Date.now() };
+    Object.assign(d, { title: p.title || 'İçe aktarılan defter', modified: p.modified || Date.now(), color: p.color || COLORS[0], type: p.type || 'pdf', pages: p.pages || 0, coverMode: p.coverMode || null });
+    if (!docById(id)) lib.docs.push(d);
+    raw.set(docKey(id, 'ajanda-ink-v1'), p.ink || '{}');
+    raw.set(docKey(id, 'ajanda-studio-objects-v1'), JSON.stringify(p.objects || {}));
+    raw.set(docKey(id, 'ajanda-bookmarks-v1'), p.bookmarks || '[]');
+    for (const [iid, url] of Object.entries(p.images || {})) await imgPut(iid, await dataURLToBlob(url));
+    let blob = pdfBlob || (p.pdf ? await dataURLToBlob(p.pdf) : null);
+    if (blob && id !== 'default') await putPdf(id, blob);
+    saveLib(); return id;
+  }
+  async function importFile(file, folder) {
+    const head = await file.slice(0, 5).text();
+    if (head === '%PDF-') {
+      const id = uid(), name = file.name.replace(/\.pdf$/i, '');
+      lib.docs.push({ id, title: name, folder: folder || null, created: Date.now(), modified: Date.now(), pages: 0, color: COLORS[lib.docs.length % COLORS.length], type: 'pdf' });
+      await putPdf(id, file); saveLib(); return id;
+    }
+    const p = JSON.parse(await file.text());
+    if (p.format === 'ajanda-defter-project') throw new Error('Bu eski bir proje dosyası. PDF içermediği için önce PDF\'yi ekleyip sonra bu dosyayı eski yöntemle aç.');
+    const id = await importPayload(p, null); const d = docById(id); if (d && folder) d.folder = folder; saveLib(); return id;
+  }
+
+  /* ---------- Klasöre dosya olarak kayıt (File System Access API) ---------- */
+  const fsSupported = typeof window.showDirectoryPicker === 'function';
+  const sync = { handle: null, state: fsSupported ? 'none' : 'unsupported', last: 0, msg: '', busy: false, timer: 0, pending: new Set() };
+  async function initSync() {
+    if (!fsSupported) return;
+    const h = await dbGet('meta', 'dir'); if (!h) return;
+    sync.handle = h; sync.last = Number(raw.get('ajanda-sync-last') || 0);
+    await checkPerm(false);
+  }
+  async function checkPerm(ask) {
+    if (!sync.handle) { sync.state = 'none'; return false; }
+    try {
+      let p = await sync.handle.queryPermission({ mode: 'readwrite' });
+      if (p !== 'granted' && ask) p = await sync.handle.requestPermission({ mode: 'readwrite' });
+      sync.state = p === 'granted' ? 'ready' : 'needperm'; return p === 'granted';
+    } catch (e) { sync.state = 'needperm'; return false; }
+  }
+  async function dirFor(root, pathNames) { let d = root; for (const n of pathNames) d = await d.getDirectoryHandle(safeName(n), { create: true }); return d; }
+  async function writeFile(dir, name, data) { const fh = await dir.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(data); await w.close(); }
+  async function syncDoc(id) {
+    const d = docById(id); if (!d || !sync.handle) return;
+    const names = folderPath(d.folder).map(f => f.name), dir = await dirFor(sync.handle, names);
+    let base = safeName(d.title);
+    const clash = lib.docs.find(x => x.id !== id && x.folder === d.folder && safeName(x.title) === base);
+    if (clash) base += ' (' + id.slice(-4) + ')';
+    const rel = [...names.map(safeName), base].join('/');
+    if (d.syncRel && d.syncRel !== rel) { // yeniden adlandırma / taşıma: eski dosyaları sil
+      try { const parts = d.syncRel.split('/'), nm = parts.pop(); let od = sync.handle; for (const p of parts) od = await od.getDirectoryHandle(p); await od.removeEntry(nm + '.ajanda').catch(() => {}); await od.removeEntry(nm + '.pdf').catch(() => {}); } catch (_) {}
+    }
+    const { payload, pdf } = await exportDoc(id, { embedPdf: false });
+    payload.pdfName = base + '.pdf';
+    if (pdf && (!d.syncPdf || d.syncRel !== rel)) { await writeFile(dir, base + '.pdf', pdf); d.syncPdf = true; }
+    await writeFile(dir, base + '.ajanda', JSON.stringify(payload));
+    d.syncRel = rel; d.syncedAt = Date.now();
+  }
+  async function syncAll(force) {
+    if (!sync.handle || sync.busy) return;
+    if (!(await checkPerm(false))) return;
+    sync.busy = true; sync.msg = 'Kaydediliyor…'; ui.status();
+    let n = 0;
+    try {
+      for (const d of lib.docs) { if (force || !d.syncedAt || d.modified > d.syncedAt) { await syncDoc(d.id); n++; } }
+      sync.last = Date.now(); raw.set('ajanda-sync-last', String(sync.last)); saveLib(); sync.msg = n ? `${n} defter kaydedildi` : 'Güncel';
+    } catch (e) { sync.msg = 'Kayıt hatası: ' + (e.message || e); }
+    sync.busy = false; ui.status();
+  }
+  function scheduleSync() { if (!sync.handle || sync.state !== 'ready') return; clearTimeout(sync.timer); sync.timer = setTimeout(() => syncAll(false), 5000); }
+  async function scanFolder() {
+    if (!sync.handle || !(await checkPerm(true))) return 0;
+    let n = 0;
+    async function walk(dir, parentId) {
+      const files = new Map(), dirs = [];
+      for await (const [name, h] of dir.entries()) { if (h.kind === 'directory') dirs.push([name, h]); else files.set(name, h); }
+      for (const [name, fh] of files) {
+        if (!name.endsWith('.ajanda')) continue;
+        try {
+          const f = await fh.getFile(), p = JSON.parse(await f.text()); if (p.format !== 'ajanda-note') continue;
+          const ex = docById(p.id);
+          if (ex && (p.modified || 0) <= (ex.modified || 0)) continue;
+          let pdfBlob = null; if (p.pdfName && files.has(p.pdfName)) pdfBlob = await files.get(p.pdfName).getFile();
+          const id = await importPayload(p, pdfBlob, { overwriteId: true });
+          const d = docById(id); d.folder = parentId; d.syncedAt = Date.now(); d.syncPdf = true; n++;
+        } catch (_) {}
+      }
+      for (const [name, h] of dirs) {
+        let f = lib.folders.find(x => x.name === name && x.parent === parentId);
+        if (!f) { f = { id: uid(), name, parent: parentId, color: COLORS[lib.folders.length % COLORS.length] }; lib.folders.push(f); }
+        await walk(h, f.id);
+      }
+    }
+    try { await walk(sync.handle, null); saveLib(); sync.msg = n ? `${n} defter klasörden alındı` : 'Klasörde yeni dosya yok'; } catch (e) { sync.msg = 'Okuma hatası: ' + (e.message || e); }
+    return n;
+  }
+  async function pickFolder() {
+    try {
+      const h = await window.showDirectoryPicker({ mode: 'readwrite', id: 'ajanda-notes' });
+      sync.handle = h; await dbPut('meta', 'dir', h); await checkPerm(true);
+      for (const d of lib.docs) { delete d.syncedAt; delete d.syncRel; delete d.syncPdf; }
+      await scanFolder(); await syncAll(true);
+    } catch (e) { if (e && e.name !== 'AbortError') sync.msg = 'Klasör seçilemedi: ' + e.message; }
+    ui.render();
+  }
+  async function unlinkFolder() { sync.handle = null; sync.state = 'none'; await dbDel('meta', 'dir'); sync.msg = 'Klasör bağlantısı kaldırıldı'; ui.render(); }
+
+  /* ---------- Genel API ---------- */
+  const api = {
+    docId: DOC, getPdf, putPdf,
+    touch(id) { const d = docById(id); if (!d) return; d.modified = Date.now(); saveLib(); scheduleSync(); },
+    get lib() { return lib; }
+  };
+  window.ajandaLib = api;
+
+  /* ---------- Arayüz ---------- */
+  const ui = { root: null, cwd: null, sel: null, q: '', path2: [], status() { const el = document.getElementById('ajLibSync'); if (el) el.innerHTML = syncLabel(); }, render() { renderAll(); } };
+  const P = () => lib.prefs;
+  const ICON = {
+    grid: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>',
+    gallery: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="11" rx="2"/><rect x="3.5" y="17.5" width="4" height="3" rx=".8"/><rect x="10" y="17.5" width="4" height="3" rx=".8"/><rect x="16.5" y="17.5" width="4" height="3" rx=".8"/></svg>',
+    list: '<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>',
+    column: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="5" height="16" rx="1.4"/><rect x="9.5" y="4" width="5" height="16" rx="1.4"/><rect x="15.5" y="4" width="5" height="16" rx="1.4"/></svg>',
+    time: '<svg viewBox="0 0 24 24"><path d="M6 3v18"/><circle cx="6" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><path d="M11 7h9M11 17h9"/></svg>',
+    folder: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    lib: '<svg viewBox="0 0 24 24"><path d="M4 4.5h4v15H4zM10 4.5h4v15h-4zM16.2 5.6l3.6-.9 3 14.5-3.7.9z" transform="translate(-1 0)"/></svg>',
+    star: '<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg>',
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'
+  };
+  const VIEWS = [['grid', 'Izgara'], ['gallery', 'Galeri'], ['list', 'Liste'], ['column', 'Sütun'], ['time', 'Zaman çizelgesi']];
+
+  const css = `
+  #ajLib{position:fixed;inset:0;z-index:99000;background:var(--bg);color:var(--ink);display:none;flex-direction:column;font-family:Inter,system-ui,-apple-system,sans-serif}
+  #ajLib.open{display:flex}
+  #ajLib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+  #ajLib button{font:inherit}
+  #ajLib .lb-top{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  #ajLib .lb-top h2{margin:0 6px 0 2px;font:700 19px system-ui}
+  #ajLib .ib{width:40px;height:40px;padding:0;border-radius:12px;display:grid;place-items:center;border:0;background:transparent;color:var(--ink2)}
+  #ajLib .ib.on{background:var(--soft);color:var(--accent)}
+  #ajLib .seg{display:flex;background:var(--bg);border-radius:14px;padding:3px;gap:2px}
+  #ajLib .seg .ib{width:38px;height:34px;border-radius:11px}
+  #ajLib .search{flex:1;min-width:140px;max-width:340px;height:38px;border-radius:12px;padding:0 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px}
+  #ajLib .primary{height:38px;padding:0 16px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:600;display:flex;align-items:center;gap:6px}
+  #ajLib .primary svg{width:18px;height:18px;stroke-width:2.4}
+  #ajLib .crumbs{display:flex;align-items:center;gap:4px;padding:8px 16px;font-size:14px;color:var(--muted);overflow-x:auto;white-space:nowrap}
+  #ajLib .crumbs button{border:0;background:transparent;color:var(--ink2);padding:5px 8px;border-radius:8px}
+  #ajLib .crumbs button:last-child{color:var(--ink);font-weight:600}
+  #ajLib .sync{padding:2px 16px 8px;font-size:12.5px;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  #ajLib .sync button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:4px 10px;border-radius:9px;font-size:12.5px}
+  #ajLib .body{flex:1;overflow:auto;padding:6px 16px 40px;-webkit-overflow-scrolling:touch}
+  #ajLib .empty{padding:60px 20px;text-align:center;color:var(--muted)}
+  #ajLib .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cs,170px),1fr));gap:18px 16px}
+  #ajLib .card{position:relative;display:flex;flex-direction:column;gap:7px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  #ajLib .cover{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--cv,#4f46e5);box-shadow:0 2px 6px rgba(20,22,50,.16),0 10px 22px rgba(20,22,50,.1);display:flex;align-items:flex-end;transition:transform .12s}
+  #ajLib .card:active .cover{transform:scale(.97)}
+  #ajLib .cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#fff}
+  #ajLib .cover .spine{position:absolute;left:0;top:0;bottom:0;width:9px;background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(255,255,255,.12),transparent)}
+  #ajLib .cover .ct{position:relative;padding:12px 12px 14px;color:#fff;font:700 16px/1.2 Georgia,serif;text-shadow:0 1px 3px rgba(0,0,0,.35);word-break:break-word}
+  #ajLib .fav{position:absolute;top:7px;left:12px;color:#ffd24a}
+  #ajLib .fav svg{width:18px;height:18px;fill:#ffd24a;stroke:#b8860b;stroke-width:1.2}
+  #ajLib .meta{padding:0 2px}
+  #ajLib .meta b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ajLib .meta small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ajLib .dots{position:absolute;right:2px;top:2px;width:30px;height:30px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.88);color:#333;display:grid;place-items:center;opacity:.95}
+  #ajLib .dots svg{width:18px;height:18px;fill:currentColor;stroke:none}
+  #ajLib .folder .cover{background:transparent;box-shadow:none;align-items:center;justify-content:center;aspect-ratio:4/3}
+  #ajLib .folder .fi{width:80%;height:auto;color:var(--cv)}
+  #ajLib .folder .fi svg{width:100%;height:auto;fill:currentColor;stroke:rgba(0,0,0,.18);stroke-width:.6;filter:drop-shadow(0 6px 8px rgba(20,22,50,.18))}
+  #ajLib .folder .count{position:absolute;color:#fff;font:700 18px system-ui;text-shadow:0 1px 3px rgba(0,0,0,.4);top:46%}
+  #ajLib table{width:100%;border-collapse:collapse;font-size:14.5px}
+  #ajLib th{position:sticky;top:0;background:var(--bg);text-align:left;color:var(--muted);font:600 12px system-ui;text-transform:uppercase;letter-spacing:.6px;padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--line)}
+  #ajLib td{padding:var(--rp,10px) 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  #ajLib tr.row{cursor:pointer}#ajLib tr.row:active,#ajLib tr.row.sel{background:var(--soft)}
+  #ajLib td.nm{display:flex;align-items:center;gap:10px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  #ajLib .mini{display:block;width:28px;height:36px;border-radius:4px;background:var(--cv);flex:0 0 auto;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  #ajLib .mini img{width:100%;height:100%;object-fit:cover}
+  #ajLib .mini.f{background:none;box-shadow:none;width:30px;color:var(--cv)}#ajLib .mini.f svg{width:28px;height:28px;fill:currentColor;stroke:none}
+  #ajLib .gal{display:flex;flex-direction:column;gap:14px;min-height:100%}
+  #ajLib .gal .big{flex:none;padding:6px 0;display:flex;gap:22px;align-items:center;justify-content:center;flex-wrap:wrap}
+  #ajLib .gal .big .cover{height:min(46vh,440px);width:auto}
+  #ajLib .gal .info{max-width:330px;display:flex;flex-direction:column;gap:8px}
+  #ajLib .gal .info h3{margin:0;font:700 24px Georgia,serif}
+  #ajLib .gal .info p{margin:0;color:var(--muted);font-size:14px}
+  #ajLib .strip{display:flex;gap:12px;overflow-x:auto;padding:6px 2px 10px}
+  #ajLib .strip .card{width:92px;flex:0 0 auto}#ajLib .strip .card.on .cover{outline:3px solid var(--accent)}
+  #ajLib .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  #ajLib .acts button{padding:9px 14px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  #ajLib .acts button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+  #ajLib .cols{display:flex;height:100%;gap:0;overflow-x:auto}
+  #ajLib .col{flex:0 0 min(260px,70vw);border-right:1px solid var(--line);overflow-y:auto;padding:4px}
+  #ajLib .col .it{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:10px;cursor:pointer}
+  #ajLib .col .it.sel{background:var(--accent);color:#fff}#ajLib .col .it.sel .mini.f{color:#fff}
+  #ajLib .col .it span:not(.mini){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}
+  #ajLib .col .it i{font-style:normal;opacity:.6}
+  #ajLib .pv{flex:1 0 min(300px,80vw);padding:18px;display:flex;flex-direction:column;align-items:center;gap:10px}
+  #ajLib .pv .cover{width:min(220px,60%)}
+  #ajLib .tl{position:relative;margin-left:8px;padding-left:26px;border-left:2px solid var(--line)}
+  #ajLib .tl h4{position:relative;margin:22px 0 10px;font:700 14px system-ui;color:var(--ink2)}
+  #ajLib .tl h4::before{content:"";position:absolute;left:-35px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--bg)}
+  #ajLib .tl .ev{display:flex;gap:14px;align-items:center;padding:10px;margin-bottom:8px;border-radius:14px;background:var(--panel);border:1px solid var(--line);cursor:pointer}
+  #ajLib .tl .ev .mini{width:42px;height:56px}
+  #ajLib .tl .ev .t{flex:1;min-width:0}#ajLib .tl .ev b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ajLib .tl .ev small{color:var(--muted)}
+  #ajLib .menu{position:fixed;z-index:99500;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;max-height:80vh;overflow:auto}
+  #ajLib .menu button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:var(--ink);font-size:15px}
+  #ajLib .menu button:active{background:var(--soft)}
+  #ajLib .menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
+  #ajLib .menu .lbl{padding:8px 12px 3px;font:600 11.5px system-ui;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  #ajLib .menu .sw{display:flex;gap:7px;padding:6px 12px 8px;flex-wrap:wrap}#ajLib .menu .sw i{width:26px;height:26px;border-radius:50%;background:var(--c);cursor:pointer;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
+  #ajLib .menu .rg{padding:6px 12px 8px;display:flex;align-items:center;gap:8px;font-size:14px}#ajLib .menu .rg input{flex:1;accent-color:var(--accent)}
+  #ajLib .menu .chk::after{content:"✓";margin-left:auto;color:var(--accent);opacity:0}#ajLib .menu .chk.on::after{opacity:1}
+  #ajModal{position:fixed;inset:0;z-index:99800;background:rgba(10,12,30,.45);display:none;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+  #ajModal.open{display:flex}
+  #ajModal .box{width:min(420px,100%);max-height:88vh;overflow:auto;background:var(--panel);color:var(--ink);border-radius:18px;padding:20px;box-shadow:var(--shadow);font-family:Inter,system-ui,sans-serif}
+  #ajModal h3{margin:0 0 12px;font:700 18px system-ui}
+  #ajModal input[type=text],#ajModal select{width:100%;height:42px;padding:0 12px;font-size:16px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);margin:4px 0 10px}
+  #ajModal label{font-size:13px;color:var(--muted);display:block}
+  #ajModal .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+  #ajModal .chips button{padding:9px 13px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  #ajModal .chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  #ajModal .chips i{width:30px;height:30px;border-radius:50%;background:var(--c);display:inline-block;border:3px solid var(--panel);box-shadow:0 0 0 1px var(--line);cursor:pointer}
+  #ajModal .chips i.on{box-shadow:0 0 0 2px var(--ink)}
+  #ajModal .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+  #ajModal .btns button{padding:10px 18px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px}
+  #ajModal .btns button.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  #ajModal .btns button.danger{background:#d93b4a;border-color:#d93b4a;color:#fff}
+  `;
+
+  /* küçük modal yardımcıları */
+  function modal(build) {
+    return new Promise(resolve => {
+      let m = document.getElementById('ajModal');
+      if (!m) { m = document.createElement('div'); m.id = 'ajModal'; document.body.appendChild(m); }
+      m.innerHTML = '<div class="box"></div>'; const box = m.firstChild;
+      const done = v => { m.classList.remove('open'); resolve(v); };
+      build(box, done); m.classList.add('open');
+      m.onpointerdown = e => { if (e.target === m) done(null); };
+    });
+  }
+  const askText = (title, val = '', ok = 'Tamam') => modal((box, done) => {
+    box.innerHTML = `<h3>${esc(title)}</h3><input type="text" value="${esc(val)}"><div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o>${ok}</button></div>`;
+    const inp = box.querySelector('input'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    box.querySelector('[data-x]').onclick = () => done(null); box.querySelector('[data-o]').onclick = () => done(inp.value.trim() || null);
+    inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value.trim() || null); };
+  });
+  const askConfirm = (title, text, ok = 'Sil', danger = true) => modal((box, done) => {
+    box.innerHTML = `<h3>${esc(title)}</h3><p style="margin:0 0 14px;color:var(--ink2)">${esc(text)}</p><div class="btns"><button data-x>Vazgeç</button><button class="${danger ? 'danger' : 'pri'}" data-o>${ok}</button></div>`;
+    box.querySelector('[data-x]').onclick = () => done(false); box.querySelector('[data-o]').onclick = () => done(true);
+  });
+  const askFolder = (title, cur) => modal((box, done) => {
+    const rows = [{ id: null, name: 'Ana klasör', depth: 0 }];
+    const walk = (parent, depth) => lib.folders.filter(f => (f.parent || null) === parent).sort((a, b) => a.name.localeCompare(b.name, 'tr')).forEach(f => { rows.push({ id: f.id, name: f.name, depth }); walk(f.id, depth + 1); });
+    walk(null, 1);
+    box.innerHTML = `<h3>${esc(title)}</h3><div class="chips" style="flex-direction:column;align-items:stretch">${rows.map((r, i) => `<button data-i="${i}" class="${r.id === cur ? 'on' : ''}" style="text-align:left;padding-left:${12 + r.depth * 16}px">📁 ${esc(r.name)}</button>`).join('')}</div><div class="btns"><button data-x>Vazgeç</button><button data-n>＋ Yeni klasör</button></div>`;
+    box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => done({ id: rows[+b.dataset.i].id }));
+    box.querySelector('[data-x]').onclick = () => done(null);
+    box.querySelector('[data-n]').onclick = async () => { const n = await askText('Yeni klasör adı'); if (!n) return done(null); const f = { id: uid(), name: n, parent: null, color: COLORS[lib.folders.length % COLORS.length] }; lib.folders.push(f); saveLib(); done({ id: f.id }); };
+  });
+  const toast = msg => { let t = document.getElementById('ajToast'); if (!t) { t = document.createElement('div'); t.id = 'ajToast'; t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:99999;background:#1d2033;color:#fff;padding:10px 18px;border-radius:99px;font:14px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:90vw;text-align:center'; document.body.appendChild(t); } t.textContent = msg; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 3200); };
+
+  /* yeni defter */
+  async function newNotebook() {
+    const st = { title: 'Yeni defter', tpl: 'lined', size: 'a5', pages: 40, color: COLORS[lib.docs.length % COLORS.length], folder: ui.cwd };
+    const r = await modal((box, done) => {
+      const TP = [['blank', 'Boş'], ['lined', 'Çizgili'], ['grid', 'Kareli'], ['dots', 'Noktalı'], ['cornell', 'Cornell']], SZ = [['a5', 'A5 dikey'], ['a4', 'A4 dikey'], ['a4l', 'A4 yatay']];
+      const draw = () => {
+        box.innerHTML = `<h3>Yeni defter</h3><label>Ad</label><input type="text" id="nn" value="${esc(st.title)}">
+        <label>Sayfa düzeni</label><div class="chips">${TP.map(([k, n]) => `<button data-t="${k}" class="${st.tpl === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+        <label>Boyut</label><div class="chips">${SZ.map(([k, n]) => `<button data-s="${k}" class="${st.size === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+        <label>Sayfa sayısı</label><input type="text" inputmode="numeric" id="np" value="${st.pages}">
+        <label>Kapak rengi</label><div class="chips">${COLORS.map(c => `<i data-c="${c}" style="--c:${c}" class="${st.color === c ? 'on' : ''}"></i>`).join('')}</div>
+        <div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o>Oluştur</button></div>`;
+        box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { st.title = box.querySelector('#nn').value; st.pages = box.querySelector('#np').value; st.tpl = b.dataset.t; draw(); });
+        box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { st.title = box.querySelector('#nn').value; st.pages = box.querySelector('#np').value; st.size = b.dataset.s; draw(); });
+        box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { st.title = box.querySelector('#nn').value; st.pages = box.querySelector('#np').value; st.color = b.dataset.c; draw(); });
+        box.querySelector('[data-x]').onclick = () => done(null);
+        box.querySelector('[data-o]').onclick = () => { st.title = box.querySelector('#nn').value.trim() || 'Yeni defter'; st.pages = Math.max(1, Math.min(300, parseInt(box.querySelector('#np').value, 10) || 1)); done(st); };
+      };
+      draw();
+    });
+    if (!r) return;
+    const dims = { a5: [420, 595], a4: [595, 842], a4l: [842, 595] }[r.size];
+    const id = uid();
+    lib.docs.push({ id, title: r.title, folder: r.folder || null, created: Date.now(), modified: Date.now(), pages: r.pages, color: r.color, type: 'blank', coverMode: 'color' });
+    await putPdf(id, makePdf(dims[0], dims[1], r.pages, r.tpl)); saveLib(); scheduleSync();
+    openDoc(id);
+  }
+
+  /* belge / klasör işlemleri */
+  async function openDoc(id) {
+    if (id === DOC) { closeLib(); return; }
+    ui.root.classList.remove('open');
+    toast('Defter açılıyor…');
+    await new Promise(r => setTimeout(r, 900)); // bekleyen otomatik kayıtlar tamamlansın
+    raw.set(ACTIVE, id); raw.set('ajanda-skip-lib', '1'); location.reload();
+  }
+  async function renameDoc(id) { const d = docById(id), n = await askText('Defter adı', d.title); if (n) { d.title = n; d.modified = Date.now(); saveLib(); scheduleSync(); renderAll(); } }
+  async function moveDoc(id) { const d = docById(id), r = await askFolder('Klasöre taşı', d.folder); if (r) { d.folder = r.id; saveLib(); scheduleSync(); renderAll(); } }
+  async function dupDoc(id) {
+    const d = docById(id), nid = uid(), c = { ...d, id: nid, title: d.title + ' kopyası', created: Date.now(), modified: Date.now(), fav: false }; delete c.syncedAt; delete c.syncRel; delete c.syncPdf;
+    for (const k of NS_KEYS) { const v = raw.get(docKey(id, k)); if (v != null) raw.set(docKey(nid, k), v); }
+    const pdf = await getPdf(id); if (pdf) await dbPut('pdfs', nid, pdf);
+    lib.docs.push(c); saveLib(); scheduleSync(); renderAll(); toast('Kopya oluşturuldu');
+  }
+  async function deleteDoc(id) {
+    const d = docById(id); if (!d) return;
+    if (id === 'default') { toast('Ana ajanda silinemez; ama başka defter oluşturabilirsin.'); return; }
+    if (!(await askConfirm('Defter silinsin mi?', `“${d.title}” ve üzerindeki tüm notlar bu cihazdan silinecek.${sync.handle ? ' Bağlı klasördeki dosyalar da silinir.' : ''}`))) return;
+    if (sync.handle && d.syncRel) { try { const parts = d.syncRel.split('/'), nm = parts.pop(); let od = sync.handle; for (const p of parts) od = await od.getDirectoryHandle(p); await od.removeEntry(nm + '.ajanda').catch(() => {}); await od.removeEntry(nm + '.pdf').catch(() => {}); } catch (_) {} }
+    for (const k of NS_KEYS) raw.del(docKey(id, k));
+    await dbDel('pdfs', id); await dbDel('thumbs', id); thumbUrls.delete(id);
+    lib.docs = lib.docs.filter(x => x.id !== id); saveLib();
+    if (id === DOC) { raw.set(ACTIVE, 'default'); raw.set('ajanda-skip-lib', '1'); location.reload(); return; }
+    if (ui.sel === id) ui.sel = null; renderAll();
+  }
+  async function exportOne(id) {
+    try { toast('Hazırlanıyor…'); const { payload } = await exportDoc(id); const d = docById(id); const r = await shareOrDownload(safeName(d.title) + '.ajanda', new Blob([JSON.stringify(payload)], { type: 'application/json' })); if (r !== 'cancel') toast(r === 'share' ? 'Paylaşım menüsü açıldı — “Dosyalara Kaydet” ile istediğin klasöre koy' : 'Dosya indirildi'); } catch (e) { toast('Dışa aktarılamadı: ' + e.message); }
+  }
+  async function exportPdfOnly(id) { const b = await getPdf(id); if (!b) return toast('PDF bulunamadı'); await shareOrDownload(safeName(docById(id).title) + '.pdf', b); }
+  async function newFolder() { const n = await askText('Yeni klasör adı'); if (!n) return; lib.folders.push({ id: uid(), name: n, parent: ui.cwd || null, color: COLORS[lib.folders.length % COLORS.length] }); saveLib(); scheduleSync(); renderAll(); }
+  async function renameFolder(id) { const f = folderById(id), n = await askText('Klasör adı', f.name); if (n) { f.name = n; saveLib(); lib.docs.forEach(d => { delete d.syncedAt; }); scheduleSync(); renderAll(); } }
+  async function deleteFolder(id) {
+    const f = folderById(id);
+    if (!(await askConfirm('Klasör silinsin mi?', `“${f.name}” silinecek; içindeki defterler üst klasöre taşınır, silinmez.`))) return;
+    lib.docs.forEach(d => { if (d.folder === id) d.folder = f.parent || null; });
+    lib.folders.forEach(x => { if (x.parent === id) x.parent = f.parent || null; });
+    lib.folders = lib.folders.filter(x => x.id !== id); if (ui.cwd === id) ui.cwd = f.parent || null; lib.docs.forEach(d => { delete d.syncedAt; }); saveLib(); renderAll();
+  }
+
+  /* menü */
+  function showMenu(anchor, items, evt) {
+    closeMenu();
+    const m = document.createElement('div'); m.className = 'menu'; m.id = 'ajMenu';
+    for (const it of items) {
+      if (it === '-') { m.appendChild(document.createElement('hr')); continue; }
+      if (it.label && !it.fn && !it.html) { const l = document.createElement('div'); l.className = 'lbl'; l.textContent = it.label; m.appendChild(l); continue; }
+      if (it.html) { const d = document.createElement('div'); d.innerHTML = it.html; if (it.bind) it.bind(d); m.appendChild(d); continue; }
+      const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<span>${it.label}</span>`; if (it.chk != null) b.className = 'chk' + (it.chk ? ' on' : '');
+      b.onclick = e => { e.stopPropagation(); if (!it.keep) closeMenu(); it.fn(); }; m.appendChild(b);
+    }
+    ui.root.appendChild(m);
+    const r = anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+    let x = Math.min(innerWidth - mw - 8, Math.max(8, r.right - mw)), y = r.bottom + 4; if (y + mh > innerHeight - 8) y = Math.max(8, r.top - mh - 4);
+    m.style.left = x + 'px'; m.style.top = y + 'px';
+    setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
+  }
+  const outside = e => { const m = document.getElementById('ajMenu'); if (m && !m.contains(e.target)) closeMenu(); };
+  function closeMenu() { document.getElementById('ajMenu')?.remove(); document.removeEventListener('pointerdown', outside, true); }
+  const docMenu = (btn, id) => { const d = docById(id); showMenu(btn, [
+    { label: '▶ Aç', fn: () => openDoc(id) }, { label: '✎ Yeniden adlandır', fn: () => renameDoc(id) }, { label: '📁 Klasöre taşı', fn: () => moveDoc(id) },
+    { label: d.fav ? '☆ Favoriden çıkar' : '★ Favori yap', fn: () => { d.fav = !d.fav; saveLib(); renderAll(); } },
+    { label: '🎨 Kapak rengi', fn: () => pickColor(id) }, { label: (d.coverMode === 'color' ? '🖼 Kapakta sayfa önizlemesi' : '🎨 Kapakta renk göster'), fn: () => { d.coverMode = d.coverMode === 'color' ? 'preview' : 'color'; saveLib(); renderAll(); } },
+    '-', { label: '⧉ Kopyala', fn: () => dupDoc(id) }, { label: '⬆ Dışa aktar (.ajanda)', fn: () => exportOne(id) }, { label: '⬆ Yalnızca PDF', fn: () => exportPdfOnly(id) },
+    '-', { label: '🗑 Sil', fn: () => deleteDoc(id) }]); };
+  const folderMenu = (btn, id) => { showMenu(btn, [{ label: '📂 Aç', fn: () => { ui.cwd = id; ui.sel = null; renderAll(); } }, { label: '✎ Yeniden adlandır', fn: () => renameFolder(id) },
+    { label: '🎨 Renk', fn: () => pickColor(id, true) }, '-', { label: '🗑 Sil', fn: () => deleteFolder(id) }]); };
+  function pickColor(id, isFolder) {
+    modal((box, done) => { box.innerHTML = `<h3>Renk seç</h3><div class="chips">${COLORS.map(c => `<i data-c="${c}" style="--c:${c}"></i>`).join('')}</div><div class="btns"><button data-x>Kapat</button></div>`;
+      box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { (isFolder ? folderById(id) : docById(id)).color = b.dataset.c; saveLib(); renderAll(); done(1); }); box.querySelector('[data-x]').onclick = () => done(null); });
+  }
+
+  /* listeleme */
+  function items() {
+    const q = ui.q.trim().toLocaleLowerCase('tr'), p = P();
+    let docs = lib.docs.filter(d => q ? d.title.toLocaleLowerCase('tr').includes(q) : (d.folder || null) === (ui.cwd || null));
+    let folders = q ? lib.folders.filter(f => f.name.toLocaleLowerCase('tr').includes(q)) : lib.folders.filter(f => (f.parent || null) === (ui.cwd || null));
+    const key = { name: d => (d.title || d.name || '').toLocaleLowerCase('tr'), modified: d => d.modified || 0, created: d => d.created || 0, pages: d => d.pages || 0, type: d => d.type || '' }[p.sort] || (d => d.modified);
+    const cmp = (a, b) => { const x = key(a), y = key(b); const r = typeof x === 'string' ? x.localeCompare(y, 'tr') : x - y; return r * (p.dir || 1); };
+    docs.sort((a, b) => ((b.fav ? 1 : 0) - (a.fav ? 1 : 0)) || cmp(a, b));
+    folders.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+    return { docs, folders };
+  }
+  const subCount = id => lib.docs.filter(d => d.folder === id).length + lib.folders.filter(f => f.parent === id).length;
+  const detail = d => [P().dates ? fmtDate(d.modified) : '', P().pages && d.pages ? d.pages + ' sf.' : '', P().where && d.folder ? '📁 ' + (folderById(d.folder)?.name || '') : ''].filter(Boolean).join(' · ');
+  const coverHtml = (d, th) => {
+    const useColor = d.coverMode === 'color' || (P().cover === 'color' && d.coverMode !== 'preview') || !th;
+    return `<div class="cover" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${useColor ? `<div class="ct">${esc(d.title)}</div>` : ''}${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
+  };
+  const dotsBtn = (kind, id) => `<button class="dots" data-menu="${kind}" data-id="${id}" aria-label="Seçenekler"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`;
+  const folderCard = f => `<div class="card folder" data-folder="${f.id}"><div class="cover"><span class="fi" style="--cv:${f.color || COLORS[0]}">${ICON.folder}</span><span class="count">${subCount(f.id)}</span>${dotsBtn('f', f.id)}</div><div class="meta"><b>${esc(f.name)}</b><small>${subCount(f.id)} öğe</small></div></div>`;
+  async function docCard(d) { const th = await thumbUrl(d.id); return `<div class="card" data-doc="${d.id}">${coverHtml(d, th)}${dotsBtn('d', d.id)}<div class="meta"><b>${esc(d.title)}</b><small>${esc(detail(d))}</small></div></div>`; }
+  async function miniOf(d) { const th = await thumbUrl(d.id); return `<span class="mini" style="--cv:${d.color}">${th && d.coverMode !== 'color' ? `<img src="${th}" alt="">` : ''}</span>`; }
+
+  async function renderBody() {
+    const body = ui.root.querySelector('.body'), { docs, folders } = items(), v = P().view;
+    body.style.padding = (v === 'column' || v === 'gallery') ? '6px 16px 6px' : '';
+    if (!docs.length && !folders.length) { body.innerHTML = `<div class="empty">${ui.q ? 'Sonuç yok.' : 'Burada henüz bir şey yok.<br>Sağ üstteki <b>＋ Yeni</b> ile defter oluştur ya da PDF ekle.'}</div>`; return; }
+    let h = '';
+    if (v === 'grid') {
+      const cards = await Promise.all(docs.map(docCard));
+      h = `<div class="cards" style="--cs:${P().size}px">${folders.map(folderCard).join('')}${cards.join('')}</div>`;
+    } else if (v === 'list') {
+      const arrow = k => P().sort === k ? (P().dir > 0 ? ' ▲' : ' ▼') : '';
+      const rows = [];
+      for (const f of folders) rows.push(`<tr class="row" data-folder="${f.id}"><td class="nm"><span class="mini f" style="--cv:${f.color}">${ICON.folder}</span>${esc(f.name)}</td><td>—</td><td>${subCount(f.id)} öğe</td><td>Klasör</td><td><button class="ib" data-menu="f" data-id="${f.id}">${ICON.more}</button></td></tr>`);
+      for (const d of docs) rows.push(`<tr class="row" data-doc="${d.id}"><td class="nm">${await miniOf(d)}${d.fav ? '★ ' : ''}${esc(d.title)}</td><td>${fmtDate(d.modified)}</td><td>${d.pages || '—'}</td><td>${d.type === 'blank' ? 'Defter' : 'PDF'}</td><td><button class="ib" data-menu="d" data-id="${d.id}">${ICON.more}</button></td></tr>`);
+      h = `<table style="--rp:${P().dense ? 5 : 11}px"><thead><tr><th data-sort="name">Ad${arrow('name')}</th><th data-sort="modified">Değiştirilme${arrow('modified')}</th><th data-sort="pages">Sayfa${arrow('pages')}</th><th data-sort="type">Tür${arrow('type')}</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+    } else if (v === 'gallery') {
+      const all = docs; if (!ui.sel || !all.find(d => d.id === ui.sel)) ui.sel = all[0]?.id;
+      const cur = docById(ui.sel);
+      const strip = await Promise.all(all.map(async d => `<div class="card ${d.id === ui.sel ? 'on' : ''}" data-pick="${d.id}">${coverHtml(d, await thumbUrl(d.id))}</div>`));
+      h = `<div class="gal">${folders.length ? `<div class="strip">${folders.map(f => `<div class="card folder" data-folder="${f.id}" style="width:92px;flex:0 0 auto"><div class="cover" style="aspect-ratio:1"><span class="fi" style="--cv:${f.color}">${ICON.folder}</span></div><div class="meta"><b style="font-size:12px">${esc(f.name)}</b></div></div>`).join('')}</div>` : ''}
+      ${cur ? `<div class="big">${coverHtml(cur, await thumbUrl(cur.id))}<div class="info"><h3>${esc(cur.title)}</h3><p>Son değişiklik: ${new Date(cur.modified).toLocaleString('tr-TR')}</p><p>${cur.pages ? cur.pages + ' sayfa · ' : ''}${cur.type === 'blank' ? 'Defter' : 'PDF belgesi'}${cur.folder ? ' · 📁 ' + esc(folderById(cur.folder)?.name || '') : ''}</p><div class="acts"><button class="pri" data-open="${cur.id}">Aç</button><button data-menu="d" data-id="${cur.id}">Daha fazla…</button></div></div></div>` : ''}
+      <div class="strip">${strip.join('')}</div></div>`;
+    } else if (v === 'time') {
+      const now = new Date(), sod = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), day = 864e5;
+      const bucket = t => t >= sod ? 'Bugün' : t >= sod - day ? 'Dün' : t >= sod - 6 * day ? 'Bu hafta' : t >= sod - 29 * day ? 'Bu ay' : new Date(t).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+      const sorted = [...lib.docs.filter(d => !ui.q || d.title.toLocaleLowerCase('tr').includes(ui.q.toLocaleLowerCase('tr')))].sort((a, b) => b.modified - a.modified);
+      const groups = []; for (const d of sorted) { const b = bucket(d.modified); let g = groups.find(x => x.b === b); if (!g) groups.push(g = { b, l: [] }); g.l.push(d); }
+      let inner = ''; for (const g of groups) { inner += `<h4>${g.b}</h4>`; for (const d of g.l) inner += `<div class="ev" data-doc="${d.id}">${await miniOf(d)}<div class="t"><b>${d.fav ? '★ ' : ''}${esc(d.title)}</b><small>${fmtDate(d.modified)}${d.pages ? ' · ' + d.pages + ' sayfa' : ''}${d.folder ? ' · 📁 ' + esc(folderById(d.folder)?.name || '') : ''}</small></div><button class="ib" data-menu="d" data-id="${d.id}">${ICON.more}</button></div>`; }
+      h = `<div class="tl">${inner}</div>`;
+    } else if (v === 'column') {
+      // yol: kökten ui.cwd'ye kadar sütunlar
+      const chain = [null, ...folderPath(ui.cwd).map(f => f.id)]; let html = '';
+      for (let i = 0; i < chain.length; i++) {
+        const pid = chain[i], next = chain[i + 1];
+        const fs = lib.folders.filter(f => (f.parent || null) === pid).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+        const ds = lib.docs.filter(d => (d.folder || null) === pid).sort((a, b) => b.modified - a.modified);
+        let col = ''; for (const f of fs) col += `<div class="it ${f.id === next ? 'sel' : ''}" data-folder="${f.id}"><span class="mini f" style="--cv:${f.color}">${ICON.folder}</span><span>${esc(f.name)}</span><i>›</i></div>`;
+        for (const d of ds) col += `<div class="it ${d.id === ui.sel && i === chain.length - 1 ? 'sel' : ''}" data-pick="${d.id}">${await miniOf(d)}<span>${d.fav ? '★ ' : ''}${esc(d.title)}</span></div>`;
+        html += `<div class="col">${col || '<div class="empty" style="padding:30px 10px">Boş</div>'}</div>`;
+      }
+      const cur = docById(ui.sel);
+      if (cur && (cur.folder || null) === (ui.cwd || null)) html += `<div class="pv">${coverHtml(cur, await thumbUrl(cur.id))}<b style="font-size:18px">${esc(cur.title)}</b><small style="color:var(--muted)">${new Date(cur.modified).toLocaleString('tr-TR')}${cur.pages ? ' · ' + cur.pages + ' sayfa' : ''}</small><div class="acts"><button class="pri" data-open="${cur.id}">Aç</button><button data-menu="d" data-id="${cur.id}">Daha fazla…</button></div></div>`;
+      h = `<div class="cols">${html}</div>`;
+    }
+    body.innerHTML = h;
+  }
+  function syncLabel() {
+    if (!fsSupported) return `<span>📂 Klasöre otomatik kayıt bu tarayıcıda desteklenmiyor (iPhone/iPad Safari). Defterleri <b>⋯ → Dışa aktar</b> ile Dosyalar uygulamasına kaydedebilirsin.</span>`;
+    if (!sync.handle) return `<span>📂 Notlarını kendi klasörüne dosya olarak kaydedebilirsin.</span><button data-act="pickdir">Klasör bağla</button>`;
+    const when = sync.last ? ' · son kayıt ' + fmtDate(sync.last) : '';
+    if (sync.state === 'needperm') return `<span>📂 <b>${esc(sync.handle.name)}</b> klasörü bağlı — erişim izni gerekiyor</span><button data-act="perm">İzni ver</button><button data-act="unlink">Bağlantıyı kaldır</button>`;
+    return `<span>📂 <b>${esc(sync.handle.name)}</b> klasörüne kaydediliyor${when}${sync.msg ? ' · ' + esc(sync.msg) : ''}</span><button data-act="syncnow">Şimdi kaydet</button><button data-act="scan">Klasörden yenile</button><button data-act="unlink">Bağlantıyı kaldır</button>`;
+  }
+  async function renderAll() {
+    if (!ui.root) return;
+    const p = P();
+    ui.root.style.setProperty('--cs', p.size + 'px');
+    ui.root.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === p.view));
+    const crumbs = [{ id: null, name: 'Kütüphane' }, ...folderPath(ui.cwd).map(f => ({ id: f.id, name: f.name }))];
+    ui.root.querySelector('.crumbs').innerHTML = crumbs.map((c, i) => `<button data-go="${c.id ?? ''}">${esc(c.name)}</button>${i < crumbs.length - 1 ? '<span>›</span>' : ''}`).join('');
+    ui.root.querySelector('.sync').innerHTML = `<div id="ajLibSync" style="display:contents">${syncLabel()}</div>`;
+    await renderBody();
+  }
+  function optionsMenu(btn) {
+    const p = P(), set = (k, v) => { p[k] = v; saveLib(); renderAll(); };
+    const sortItems = [['modified', 'Değiştirilme tarihi'], ['created', 'Oluşturulma tarihi'], ['name', 'Ad'], ['pages', 'Sayfa sayısı'], ['type', 'Tür']].map(([k, n]) => ({ label: n, chk: p.sort === k, keep: false, fn: () => set('sort', k) }));
+    showMenu(btn, [{ label: 'Sırala' }, ...sortItems, { label: p.dir < 0 ? '↓ Yeniden eskiye / Z→A' : '↑ Eskiden yeniye / A→Z', fn: () => set('dir', -p.dir) }, '-', { label: 'Görünüm özellikleri' },
+      { label: 'Kart boyutu', html: `<div class="rg">küçük<input type="range" min="110" max="280" step="10" value="${p.size}">büyük</div>`, bind: d => d.querySelector('input').oninput = e => { p.size = +e.target.value; saveLib(); ui.root.style.setProperty('--cs', p.size + 'px'); const c = ui.root.querySelector('.cards'); if (c) c.style.setProperty('--cs', p.size + 'px'); } },
+      { label: 'Tarihi göster', chk: p.dates, keep: true, fn: () => { set('dates', !p.dates); optionsMenu(btn); } }, { label: 'Sayfa sayısını göster', chk: p.pages, keep: true, fn: () => { set('pages', !p.pages); optionsMenu(btn); } },
+      { label: 'Klasör adını göster', chk: p.where, keep: true, fn: () => { set('where', !p.where); optionsMenu(btn); } }, { label: 'Sıkışık liste', chk: p.dense, keep: true, fn: () => { set('dense', !p.dense); optionsMenu(btn); } },
+      { label: p.cover === 'color' ? 'Kapaklar: renkli' : 'Kapaklar: sayfa önizlemesi', fn: () => set('cover', p.cover === 'color' ? 'auto' : 'color') },
+      { label: 'Açılışta kütüphane göster', chk: p.startLib, keep: true, fn: () => { set('startLib', !p.startLib); optionsMenu(btn); } }, '-',
+      { label: '＋ Klasör oluştur', fn: newFolder }, { label: '⬇ Dosya içe aktar (.ajanda / PDF)', fn: () => ui.root.querySelector('#ajImp').click() }]);
+  }
+  function build() {
+    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    const r = document.createElement('div'); r.id = 'ajLib';
+    r.innerHTML = `<div class="lb-top"><button class="ib" data-act="close" aria-label="Kapat">${ICON.back}</button><h2>Kütüphane</h2>
+      <input class="search" type="search" placeholder="Ara…" aria-label="Ara">
+      <div class="seg">${VIEWS.map(([k, n]) => `<button class="ib" data-view="${k}" title="${n}" aria-label="${n}">${ICON[k === 'time' ? 'time' : k]}</button>`).join('')}</div>
+      <button class="ib" data-act="opts" title="Seçenekler">${ICON.more}</button>
+      <button class="primary" data-act="new">${ICON.plus}Yeni</button></div>
+      <div class="crumbs"></div><div class="sync"></div><div class="body"></div>
+      <input type="file" id="ajImp" accept=".ajanda,.json,application/pdf,.pdf,application/json" multiple hidden>`;
+    document.body.appendChild(r); ui.root = r;
+    r.addEventListener('click', async e => {
+      const t = e.target, q = s => t.closest(s);
+      const mb = q('[data-menu]'); if (mb) { e.stopPropagation(); const id = mb.dataset.id; mb.dataset.menu === 'f' ? folderMenu(mb, id) : docMenu(mb, id); return; }
+      const v = q('[data-view]'); if (v) { P().view = v.dataset.view; saveLib(); return renderAll(); }
+      const a = q('[data-act]');
+      if (a) {
+        const k = a.dataset.act;
+        if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: '📓 Yeni defter', fn: newNotebook }, { label: '📁 Yeni klasör', fn: newFolder }, { label: '⬇ PDF / .ajanda içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
+        else if (k === 'opts') optionsMenu(a); else if (k === 'pickdir') pickFolder();
+        else if (k === 'perm') { await checkPerm(true); if (sync.state === 'ready') { await scanFolder(); await syncAll(false); } renderAll(); }
+        else if (k === 'syncnow') { await syncAll(true); renderAll(); } else if (k === 'scan') { await scanFolder(); await syncAll(false); renderAll(); } else if (k === 'unlink') unlinkFolder();
+        return;
+      }
+      const go = q('[data-go]'); if (go) { ui.cwd = go.dataset.go || null; ui.sel = null; return renderAll(); }
+      const sort = q('[data-sort]'); if (sort) { const k = sort.dataset.sort; if (P().sort === k) P().dir = -P().dir; else { P().sort = k; P().dir = k === 'name' ? 1 : -1; } saveLib(); return renderAll(); }
+      const op = q('[data-open]'); if (op) return openDoc(op.dataset.open);
+      const pk = q('[data-pick]'); if (pk) { ui.sel = pk.dataset.pick; return renderAll(); }
+      const fo = q('[data-folder]'); if (fo) { ui.cwd = fo.dataset.folder; ui.sel = null; return renderAll(); }
+      const dc = q('[data-doc]'); if (dc) return openDoc(dc.dataset.doc);
+    });
+    r.querySelector('.search').addEventListener('input', e => { ui.q = e.target.value; renderBody(); });
+    r.querySelector('#ajImp').addEventListener('change', async e => {
+      let n = 0; for (const f of e.target.files) { try { await importFile(f, ui.cwd); n++; } catch (err) { toast(err.message); } }
+      e.target.value = ''; if (n) { toast(n + ' dosya eklendi'); scheduleSync(); } renderAll();
+    });
+    // üst çubuğa kütüphane düğmesi
+    const bar = document.querySelector('.appbar');
+    if (bar && !document.getElementById('ajLibBtn')) {
+      const b = document.createElement('button'); b.id = 'ajLibBtn'; b.className = 'hbtn'; b.type = 'button'; b.title = 'Kütüphane'; b.setAttribute('aria-label', 'Kütüphane');
+      b.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>';
+      b.onclick = openLib; bar.insertBefore(b, bar.firstChild);
+    }
+  }
+  /* küçük önizleme üret (açık belge) */
+  async function makeThumb() {
+    try {
+      if (typeof pdf === 'undefined' || !pdf) return;
+      const d = docById(DOC); if (!d) return;
+      if (d.pages !== pdf.numPages) { d.pages = pdf.numPages; saveLib(); }
+      const page = await pdf.getPage(1), v0 = page.getViewport({ scale: 1 }), sc = 320 / v0.width, vp = page.getViewport({ scale: sc });
+      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      try { const list = (typeof strokes !== 'undefined' && strokes[1]) || []; if (list.length && typeof paintStrokes === 'function') { const x = c.getContext('2d'); x.save(); paintStrokes(x, list, c.width, c.height); x.restore(); } } catch (_) {}
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .8)); if (b) { await dbPut('thumbs', DOC, b); const old = thumbUrls.get(DOC); if (old) URL.revokeObjectURL(old); thumbUrls.delete(DOC); }
+    } catch (_) {}
+  }
+  async function openLib() { ui.root.classList.add('open'); ui.cwd = ui.cwd || null; renderAll(); await makeThumb(); renderBody(); }
+  function closeLib() { closeMenu(); ui.root.classList.remove('open'); }
+  api.open = openLib; api.close = closeLib;
+
+  function init() {
+    build(); initSync().then(() => { if (sync.state === 'ready') scheduleSync(); });
+    // belge açıldıktan sonra sayfa sayısı + kapak önizlemesi
+    let tries = 0; const iv = setInterval(() => { tries++; if (typeof pdf !== 'undefined' && pdf) { clearInterval(iv); setTimeout(makeThumb, 2500); } else if (tries > 60) clearInterval(iv); }, 800);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { makeThumb(); } });
+    const skip = raw.get('ajanda-skip-lib'); raw.del('ajanda-skip-lib');
+    if (P().startLib && !skip) openLib();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

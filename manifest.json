@@ -1,1 +1,17 @@
-{"name":"Ajanda Defter","short_name":"Ajanda","start_url":"./","display":"standalone","background_color":"#f5edf1","theme_color":"#9b426f"}
+{
+  "name": "Ajanda Studio",
+  "short_name": "Ajanda",
+  "description": "Dijital ajanda ve defter",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#eef0f6",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

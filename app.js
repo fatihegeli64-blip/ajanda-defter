@@ -186,7 +186,7 @@ function inkPoint(e,index,withPressure) {
     x:Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width))),
     y:Math.max(0,Math.min(1,(e.clientY-r.top)/Math.max(1,r.height)))
   };
-  if(withPressure&&e.pressure>0)p.pr=Math.round(e.pressure*100)/100;
+  if(withPressure&&e.pressure>0&&e.pointerType!=="mouse")p.pr=Math.round(e.pressure*100)/100;
   return p;
 }
 
@@ -223,6 +223,105 @@ function paintTipStroke(ctx,st,w,h) {
   ctx.fill();
 }
 
+
+/* ===== Mürekkep motoru: yumuşatılmış, basınca duyarlı çizgi + ayrı canlı katman (düşük gecikme) ===== */
+const PRESS_BASE={fountain:.85,ballpoint:.3,pencil:.55,marker:.2,highlighter:0};
+window.ajandaInk=window.ajandaInk||{pressure:1,smooth:0};
+const liveC=inkC.map(c=>{
+  const l=document.createElement("canvas");l.className="ink-live";
+  l.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none";
+  c.insertAdjacentElement("afterend",l);return l;
+});
+let liveCtx=null,liveIndex=-1;
+function isRoundPen(st){return!st.erase&&(!st.tip||st.tip==="round");}
+function pressF(pr,ps){return(1-ps)+ps*Math.max(.25,Math.min(1.9,.3+1.4*pr));}
+function newSegState(){return{k:1,ema:null,mx:null,my:null};}
+function nextSegs(st,w,h,s,out){
+  const pts=st.points,ps=st.ps||0,base=Math.max(.5,Number(st.width)||3);
+  if(s.mx==null){s.mx=pts[0].x*w;s.my=pts[0].y*h;}
+  for(;s.k<pts.length;s.k++){
+    const a=pts[s.k-1],b=pts[s.k],ax=a.x*w,ay=a.y*h,bx=b.x*w,by=b.y*h;
+    const mx=(ax+bx)/2,my=(ay+by)/2;
+    let f=1;
+    if(ps>0&&b.pr!=null){s.ema=s.ema==null?b.pr:s.ema*.55+b.pr*.45;f=pressF(s.ema,ps);}
+    out.push([s.mx,s.my,ax,ay,mx,my,base*f]);s.mx=mx;s.my=my;
+  }
+}
+function tailSeg(st,w,h,s,out){
+  const pts=st.points,b=pts[pts.length-1],base=Math.max(.5,Number(st.width)||3),ps=st.ps||0;
+  if(pts.length<2)return;
+  let f=1;if(ps>0&&b.pr!=null&&s.ema!=null)f=pressF(s.ema,ps);
+  out.push([s.mx,s.my,b.x*w,b.y*h,b.x*w,b.y*h,base*f]);
+}
+function drawSegs(ctx,segs,color){
+  ctx.strokeStyle=color;ctx.lineCap="round";ctx.lineJoin="round";
+  for(const g of segs){ctx.lineWidth=g[6];ctx.beginPath();ctx.moveTo(g[0],g[1]);ctx.quadraticCurveTo(g[2],g[3],g[4],g[5]);ctx.stroke();}
+}
+const tmpInk=document.createElement("canvas");
+function paintRoundStroke(ctx,st,w,h){
+  const color=st.color||"#29202a",op=st.opacity??1,pts=st.points,base=Math.max(.5,Number(st.width)||3);
+  if(pts.length===1){
+    ctx.save();ctx.globalAlpha=op;ctx.fillStyle=color;ctx.beginPath();
+    const f=(st.ps&&pts[0].pr!=null)?pressF(pts[0].pr,st.ps):1;
+    ctx.arc(pts[0].x*w,pts[0].y*h,base*f/2,0,Math.PI*2);ctx.fill();ctx.restore();return;
+  }
+  const s=newSegState(),segs=[];nextSegs(st,w,h,s,segs);tailSeg(st,w,h,s,segs);
+  const variable=(st.ps||0)>0&&pts.some(p=>p.pr!=null)&&(()=>{let lo=2,hi=-1;for(const p of pts)if(p.pr!=null){lo=Math.min(lo,p.pr);hi=Math.max(hi,p.pr);}return hi-lo>.03;})();
+  ctx.save();
+  if(!variable){
+    ctx.globalAlpha=op;ctx.strokeStyle=color;ctx.lineWidth=base;ctx.lineCap="round";ctx.lineJoin="round";
+    ctx.beginPath();ctx.moveTo(segs[0][0],segs[0][1]);
+    for(const g of segs)ctx.quadraticCurveTo(g[2],g[3],g[4],g[5]);
+    ctx.stroke();ctx.restore();return;
+  }
+  if(op>=.995){drawSegs(ctx,segs,color);ctx.restore();return;}
+  // Yarı saydam + değişken kalınlık: önce opak çiz, sonra tek seferde saydamla (üst üste binen parçalar koyulaşmasın).
+  const tr=ctx.getTransform(),sx=Math.hypot(tr.a,tr.b)||1;
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const g of segs){x0=Math.min(x0,g[0],g[2],g[4]);y0=Math.min(y0,g[1],g[3],g[5]);x1=Math.max(x1,g[0],g[2],g[4]);y1=Math.max(y1,g[1],g[3],g[5]);}
+  const pad=base*2+2;x0=Math.floor((x0-pad));y0=Math.floor((y0-pad));
+  const bw=Math.ceil((x1-x0+pad)*sx),bh=Math.ceil((y1-y0+pad)*sx);
+  if(bw<1||bh<1||bw>8000||bh>8000){ctx.globalAlpha=op;drawSegs(ctx,segs,color);ctx.restore();return;}
+  if(tmpInk.width<bw)tmpInk.width=bw;if(tmpInk.height<bh)tmpInk.height=bh;
+  const t=tmpInk.getContext("2d");t.setTransform(1,0,0,1,0,0);t.clearRect(0,0,tmpInk.width,tmpInk.height);
+  t.setTransform(sx,0,0,sx,-x0*sx,-y0*sx);drawSegs(t,segs,color);
+  ctx.globalAlpha=op;ctx.setTransform(1,0,0,1,0,0);
+  ctx.drawImage(tmpInk,0,0,bw,bh,Math.round(tr.e+x0*sx),Math.round(tr.f+y0*sx),bw,bh);
+  ctx.restore();
+}
+function liveBegin(index,st){
+  const c=inkC[index],l=liveC[index];
+  if(l.width!==c.width||l.height!==c.height){l.width=c.width;l.height=c.height;}
+  const ratio=c.width/Math.max(1,pageSize(index).width);
+  liveCtx=l.getContext("2d",{desynchronized:true,alpha:true});
+  liveCtx.setTransform(1,0,0,1,0,0);liveCtx.clearRect(0,0,l.width,l.height);
+  liveCtx.setTransform(ratio,0,0,ratio,0,0);
+  l.style.opacity=String(st.opacity??1);l.style.display="block";
+  liveIndex=index;st._s=newSegState();st._ratio=ratio;
+  if(st.points.length===1){
+    liveCtx.fillStyle=st.color||"#29202a";liveCtx.beginPath();
+    const f=(st.ps&&st.points[0].pr!=null)?pressF(st.points[0].pr,st.ps):1;
+    const sz=pageSize(index);
+    liveCtx.arc(st.points[0].x*sz.width,st.points[0].y*sz.height,Math.max(.5,st.width)*f/2,0,Math.PI*2);liveCtx.fill();
+  }
+}
+function liveStep(index,st){
+  if(!liveCtx||liveIndex!==index)return;
+  const sz=pageSize(index),segs=[];nextSegs(st,sz.width,sz.height,st._s,segs);
+  if(segs.length)drawSegs(liveCtx,segs,st.color||"#29202a");
+}
+function liveCommit(index,st){
+  const c=inkC[index],l=liveC[index];
+  if(liveCtx&&liveIndex===index){
+    const sz=pageSize(index),segs=[];
+    if(st.points.length>1){tailSeg(st,sz.width,sz.height,st._s,segs);drawSegs(liveCtx,segs,st.color||"#29202a");}
+    const x=c.getContext("2d");x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=st.opacity??1;
+    x.globalCompositeOperation="source-over";x.drawImage(l,0,0,c.width,c.height);x.restore();
+    liveCtx.setTransform(1,0,0,1,0,0);liveCtx.clearRect(0,0,l.width,l.height);
+  }
+  l.style.display="none";liveCtx=null;liveIndex=-1;delete st._s;delete st._ratio;
+}
+
 function inkCanvasSetup(index) {
   const c=inkC[index],s=pageSize(index),ratio=inkRatio(s);
   const w=Math.max(1,Math.round(s.width*ratio)),h=Math.max(1,Math.round(s.height*ratio));
@@ -242,6 +341,7 @@ function paintStrokes(ctx,list,width,height) {
     ctx.lineWidth=Math.max(.5,Number(st.width)||3)*(st.erase?4:1);
     ctx.lineCap="round";ctx.lineJoin="round";
     const first=st.points[0];
+    if(isRoundPen(st)){ctx.restore();paintRoundStroke(ctx,st,width,height);continue;}
     if((st.tip==="chisel"||st.tip==="brush")&&!st.erase){
       paintTipStroke(ctx,st,width,height);ctx.restore();continue;
     }
@@ -581,6 +681,30 @@ function installNoteinTools() {
 
 installNoteinTools();
 
+
+/* Kalemi çizgi sonunda basılı tutunca düz çizgi / elips'e dönüştürme */
+let holdTimer=0;
+function trySnap(index){
+  const st=active;if(!st||activePage?.index!==index||!isRoundPen(st)||st._snapped||st.points.length<8)return;
+  if(window.ajandaInk.snap===false)return;
+  const s=pageSize(index),P=st.points.map(p=>({x:p.x*s.width,y:p.y*s.height}));
+  let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);
+  const a=P[0],b=P[P.length-1],d=Math.hypot(b.x-a.x,b.y-a.y);
+  let minx=1e9,miny=1e9,maxx=-1e9,maxy=-1e9;for(const p of P){minx=Math.min(minx,p.x);miny=Math.min(miny,p.y);maxx=Math.max(maxx,p.x);maxy=Math.max(maxy,p.y);}
+  const bw=maxx-minx,bh=maxy-miny;let np=null;
+  if(L>40&&d/L>.93){ // düz çizgi
+    let dev=0;for(const p of P){dev=Math.max(dev,Math.abs((b.x-a.x)*(a.y-p.y)-(a.x-p.x)*(b.y-a.y))/Math.max(1,d));}
+    if(dev<Math.max(6,d*.06)){np=[a,{x:(a.x+b.x)/2,y:(a.y+b.y)/2},b];}
+  }else if(L>90&&d<Math.max(bw,bh)*.3&&bw>20&&bh>20){ // kapalı şekil → elips
+    const cx=(minx+maxx)/2,cy=(miny+maxy)/2,rx=bw/2,ry=bh/2;let err=0;
+    for(const p of P){const r=Math.hypot((p.x-cx)/rx,(p.y-cy)/ry);err+=Math.abs(r-1);}
+    if(err/P.length<.16){np=[];for(let i=0;i<=72;i++){const t=i/72*Math.PI*2;np.push({x:cx+rx*Math.cos(t),y:cy+ry*Math.sin(t)});}}
+  }
+  if(!np)return;
+  st.points=np.map(p=>({x:Math.max(0,Math.min(1,p.x/s.width)),y:Math.max(0,Math.min(1,p.y/s.height))}));
+  st.ps=0;st._snapped=true;
+  liveBegin(index,st);liveStep(index,st);
+}
 inkC.forEach((canvas,index)=>{
   canvas.addEventListener("pointerdown",e=>{
     if(e.pointerType!=="pen")return;
@@ -602,31 +726,41 @@ inkC.forEach((canvas,index)=>{
       opacity:penProfile.opacity,
       profile:penProfile.kind,
       tip:tool==="eraser"?"round":(window.penTipFor?window.penTipFor(penProfile.kind):"round"),
+      ps:tool==="eraser"?0:Math.min(1,(PRESS_BASE[penProfile.kind]??.4)*window.ajandaInk.pressure),
       points:[]
     };
     activePage={index,number};
-    const p=inkPoint(e,index,active.tip==="brush");active.points.push(p);
+    const p=inkPoint(e,index,active.tip==="brush"||active.ps>0);active.points.push(p);
     if(!strokes[number])strokes[number]=[];
     strokes[number].push(active);undo.push(number);redoStack=[];
-    drawLiveSegment(index,p,p,active);
+    if(isRoundPen(active))liveBegin(index,active);else drawLiveSegment(index,p,p,active);
   });
 
   const handlePenMove=e=>{
     if(e.pointerType!=="pen"||!active||activePage?.index!==index)return;
     e.stopPropagation();
+    if(active._snapped)return;
+    clearTimeout(holdTimer);if(isRoundPen(active))holdTimer=setTimeout(()=>trySnap(index),560);
     const samples=e.getCoalescedEvents?e.getCoalescedEvents():[e];
     for(const sample of samples){
-      const p=inkPoint(sample,index,active.tip==="brush"),previous=active.points[active.points.length-1];
-      active.points.push(p);drawLiveSegment(index,previous,p,active);
+      const p=inkPoint(sample,index,active.tip==="brush"||active.ps>0),previous=active.points[active.points.length-1];
+      const sm=window.ajandaInk.smooth;
+      if(sm>0&&previous){p.x=previous.x+(p.x-previous.x)*(1-sm);p.y=previous.y+(p.y-previous.y)*(1-sm);}
+      active.points.push(p);
+      if(!isRoundPen(active))drawLiveSegment(index,previous,p,active);
     }
+    if(isRoundPen(active))liveStep(index,active);
   };
   if("onpointerrawupdate"in window)canvas.addEventListener("pointerrawupdate",handlePenMove);
   else canvas.addEventListener("pointermove",handlePenMove);
 
   function endPen(e){
     if(e.pointerType!=="pen"||!active||activePage?.index!==index)return;
-    e.stopPropagation();save();
-    const done=active,doneNumber=activePage.number;active=null;activePage=null;
+    e.stopPropagation();
+    clearTimeout(holdTimer);
+    const done=active,doneNumber=activePage.number;
+    if(isRoundPen(done))liveCommit(activePage.index,done);
+    save();active=null;activePage=null;
     // Yarı saydam kesik/fırça uçlarında üst üste binen parçalar koyulaşmasın diye çizgi bir kez yeniden çizilir.
     if(done.tip==="chisel"||done.tip==="brush")redrawHistoryPage(doneNumber);
     if(zoom>TILE_FROM_ZOOM)scheduleTileRender(650);
@@ -681,7 +815,7 @@ book.addEventListener("pointerdown",e=>{
     gesture={type:zoom>1.01?"pan":"swipe",startX:p.x,startY:p.y,startPanX:panX,startPanY:panY};
   }else if(pointers.size===2){
     const a=[...pointers.values()],m=mid(a[0],a[1]);
-    gesture={type:"pinch-gate",startDistance:dist(a[0],a[1]),startMid:m,startZoom:zoom,anchor:null};
+    gesture={type:"pinch-gate",startDistance:dist(a[0],a[1]),startMid:m,startZoom:zoom,anchor:null,t0:performance.now()};
   }
 },{passive:false});
 
@@ -718,6 +852,8 @@ function finishTouch(e) {
   let dx=0,dy=0;
   if(swipe){const p=pos(e);dx=p.x-oldGesture.startX;dy=p.y-oldGesture.startY;}
   const pinchWasActive=pinchSession||oldGesture?.type==="pinch"||oldGesture?.type==="pinch-gate";
+  // İki parmakla kısa dokunuş = geri al
+  if(oldGesture?.type==="pinch-gate"&&!pinchSession&&pointers.size===2&&performance.now()-(oldGesture.t0||0)<320&&e.type==="pointerup"){try{undoLastStroke();}catch(_){}}
   pointers.delete(e.pointerId);
   if(pointers.size===0){
     gesture=null;
