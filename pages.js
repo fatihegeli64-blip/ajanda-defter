@@ -307,54 +307,120 @@
   };
 
   /* ---------------------------------------------------------------- yeni defter sihirbazı */
+  const SIZES = [['std', 'Standart (A5)', 420, 595], ['a3', 'A3', 842, 1191], ['a4', 'A4', 595, 842], ['a5', 'A5', 420, 595], ['a6', 'A6', 298, 420], ['a7', 'A7 (iPhone)', 210, 298], ['letter', 'Mektup', 612, 792], ['tabloid', 'Tabloid', 792, 1224], ['custom', 'Özel', 0, 0]];
+  const CNAMES = ['Bordo', 'Mavi', 'Yeşil', 'Kahve', 'Mor', 'Kırmızı', 'Gri', 'Altın', 'Pembe', 'Turkuaz'];
+  const PNAMES = ['Beyaz', 'Krem', 'Pembe', 'Yeşil', 'Mavi', 'Mor', 'Koyu gri', 'Siyah'];
+  const wzcss = `
+  #ajPg .sheet.wz{height:96vh;max-height:96vh;padding:0;background:#f4f4f6;color:#111;border-radius:26px 26px 0 0;display:flex;flex-direction:column;overflow:hidden}
+  .wz .wh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
+  .wz .wh b{font:700 18px system-ui}
+  .wz .rb{width:44px;height:44px;border-radius:50%;border:1px solid rgba(0,0,0,.1);background:#fff;display:grid;place-items:center;color:#111;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;padding:0}
+  .wz .rb.pri{background:#3b7bc6;color:#fff;border:0}.wz .rb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .wz .wbody{flex:1;overflow:auto;padding:0 16px 24px;-webkit-overflow-scrolling:touch}
+  .wz .tabs{display:flex;justify-content:center;gap:26px;padding:6px 0 14px}
+  .wz .tab{width:132px;border-radius:24px;padding:12px 0 10px;text-align:center;cursor:pointer;position:relative;font:600 12px system-ui;color:#777;letter-spacing:.04em}
+  .wz .tab.on{background:#fff;color:#111;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+  .wz .tab canvas{display:block;margin:10px auto 8px;width:84px;border-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,.18)}
+  .wz .tab small{display:block;font:500 15px system-ui;letter-spacing:0;text-transform:none}
+  .wz .tab.on::after{content:"";position:absolute;left:50%;bottom:4px;width:60px;height:4px;margin-left:-30px;border-radius:2px;background:#3b7bc6}
+  .wz .card{background:#fff;border-radius:22px;padding:0 18px;margin:10px 0}
+  .wz .rw{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid rgba(0,0,0,.08);font:500 17px system-ui}
+  .wz .rw:last-child{border-bottom:0}.wz .rw>span:first-child{min-width:64px}
+  .wz .rw input[type=text]{flex:1;border:0;background:transparent;font:500 17px system-ui;color:#111;outline:0;padding:12px 0;min-width:0;text-align:left;box-sizing:border-box}
+  .wz .rw .val{margin-left:auto;color:#6b6f78;display:flex;align-items:center;gap:8px;cursor:pointer;min-width:0}
+  .wz .rw .val svg{width:18px;height:18px;fill:none;stroke:#999;stroke-width:2}
+  .wz .rw .dot{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+  .wz .sw2{display:flex;gap:10px;flex-wrap:wrap;padding:4px 0 14px}.wz .sw2 i{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);cursor:pointer;border:3px solid #fff;outline:2px solid transparent}.wz .sw2 i.on{outline-color:#3b7bc6}
+  .wz .tg{margin-left:auto;width:52px;height:32px;border-radius:16px;background:#d6d6db;position:relative;cursor:pointer;flex:0 0 auto}.wz .tg::after{content:"";position:absolute;top:2px;left:2px;width:28px;height:28px;border-radius:50%;background:#fff;transition:left .15s}.wz .tg.on{background:#34c759}.wz .tg.on::after{left:22px}
+  .wz h4{margin:22px 4px 8px;font:700 13px system-ui;letter-spacing:.05em;color:#777;text-transform:uppercase}
+  .wz .tpl{background:#fff;margin:14px -16px 0;padding:16px 16px 20px;border-radius:24px 24px 0 0}
+  .wz .tpl h2{margin:0 0 12px;font:800 24px system-ui}
+  .wz .hs{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 8px;-webkit-overflow-scrolling:touch}
+  .wz .it2{flex:0 0 auto;width:96px;text-align:center;font:500 13px system-ui;color:#333;cursor:pointer;position:relative}
+  .wz .it2 canvas{width:96px;display:block;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.18);margin-bottom:6px;border:2px solid transparent;box-sizing:border-box}
+  .wz .it2.on canvas{border-color:#3b7bc6}.wz .it2.on::after{content:"✓";position:absolute;left:50%;top:60px;margin-left:-16px;width:32px;height:32px;border-radius:50%;background:#3b7bc6;color:#fff;font:700 17px/32px system-ui;box-shadow:0 0 0 3px #fff}
+  .wz .chips2{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.wz .chips2 button{padding:8px 13px;border-radius:99px;border:1px solid rgba(0,0,0,.12);background:#fff;font:600 13px system-ui;cursor:pointer;color:#222}
+  .wz .seg2{display:flex;background:#fff;border-radius:99px;padding:4px;border:1px solid rgba(0,0,0,.1);box-shadow:0 2px 8px rgba(0,0,0,.06)}.wz .seg2 button{border:0;background:transparent;padding:10px 16px;border-radius:99px;font:600 17px system-ui;cursor:pointer;color:#111}.wz .seg2 button.on{background:#e4e4e8}
+  .wz .lst button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:transparent;padding:0;min-height:58px;font:500 18px system-ui;color:#111;border-bottom:1px solid rgba(0,0,0,.08);text-align:left;cursor:pointer}.wz .lst button:last-child{border:0}.wz .lst .ck{color:#3b7bc6}
+  .wz .lst svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+  `;
+  const wzst = document.createElement('style'); wzst.textContent = wzcss; document.head.appendChild(wzst);
+  const WI = { x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>', dn: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>', rt: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>' };
+
   window.ajandaWizard = function (defaults) {
-    const S = Object.assign({ title: 'Yeni defter', sub: '', cstyle: 'gradient', ci: 0, c1: CCOLORS[0][0], c2: CCOLORS[0][1], spiral: true, img: null, imgUrl: null, t: 'lined', bg: '#ffffff', size: 'a5', pages: 40, showTitle: true }, defaults || {});
-    const SZ = [['a5', 'A5 dikey'], ['a4', 'A4 dikey'], ['a4l', 'A4 yatay'], ['sq', 'Kare']];
-    const COV = !!S.coverOnly, PK = 'ajanda-wiz-presets';
+    const S = Object.assign({ title: '', sub: '', cstyle: 'gradient', ci: 0, c1: CCOLORS[0][0], c2: CCOLORS[0][1], spiral: true, img: null, t: 'lined', bg: '#fbf6ea', size: 'std', land: false, cw: 148, ch: 210, pages: 40, showTitle: true, cover: true, tab: 'cover' }, defaults || {});
+    const COV = !!S.coverOnly, PK = 'ajanda-wiz-presets', U = { ci: false, bg: false };
+    if (COV) S.cover = true; if (!S.cover) S.tab = 'paper'; if (COV) S.tab = 'cover';
     const presets = () => { try { return JSON.parse(localStorage.getItem(PK) || '[]'); } catch (_) { return []; } };
+    const dimsOf = () => { let w, h; if (S.size === 'custom') { w = 595; h = Math.round(595 * Math.max(40, S.ch) / Math.max(40, S.cw)); h = Math.max(240, Math.min(1500, h)); } else { const z = SIZES.find(x => x[0] === S.size) || SIZES[0]; w = z[2]; h = z[3]; } return S.land ? [h, w] : [w, h]; };
+    const sizeName = () => { const z = SIZES.find(x => x[0] === S.size) || SIZES[0]; return (S.size === 'custom' ? `Özel ${S.cw}×${S.ch} mm` : z[1]) + ', ' + (S.land ? 'Yatay' : 'Portre'); };
+    const cvOf = () => ({ style: S.cstyle, c1: S.c1, c2: S.c2, spiral: S.spiral, img: S.img, title: S.showTitle ? S.title : '', sub: S.sub });
     return sheet((box, done) => {
-      const dims = () => ({ a5: [420, 595], a4: [595, 842], a4l: [842, 595], sq: [595, 595] }[S.size]);
-      const cvOf = () => ({ style: S.cstyle, c1: S.c1, c2: S.c2, spiral: S.spiral, img: S.img, title: S.showTitle ? S.title : '', sub: S.sub });
-      const paintCover = async () => {
-        const cv = box.querySelector('canvas.pvc'); if (!cv) return; const [w, h] = [420, 595], k = cv.width / w;
-        const x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); await drawCover(x, w, h, cvOf());
+      box.classList.add('wz');
+      const thumb = (w, cw, ch, fn) => { const c = document.createElement('canvas'); c.width = w * 2; c.height = Math.round(w * 2 * ch / cw); const x = c.getContext('2d'); x.scale(c.width / cw, c.width / cw); fn(x, cw, ch); return c; };
+      const grab = () => { const t = box.querySelector('#wt'); if (t) S.title = t.value; const s = box.querySelector('#ws'); if (s) S.sub = s.value; const p = box.querySelector('#wp'); if (p) S.pages = p.value; };
+      const sizeScreen = () => {
+        const mk = () => {
+          box.innerHTML = `<div class="wh"><button class="rb" data-back>${WI.x}</button><div class="seg2"><button data-l="0" class="${S.land ? '' : 'on'}">Portre</button><button data-l="1" class="${S.land ? 'on' : ''}">Yatay</button></div><span style="width:44px"></span></div>
+          <div class="wbody"><div class="card lst" style="padding:0 18px">${SIZES.map(([k, n]) => `<button data-z="${k}"><span>${n}</span>${S.size === k ? `<span class="ck">${WI.ok}</span>` : k === 'custom' ? WI.rt : ''}</button>`).join('')}</div>
+          ${S.size === 'custom' ? `<div class="card"><div class="rw"><span>Genişlik</span><input type="text" inputmode="numeric" id="cw" value="${S.cw}" style="text-align:right"><span style="min-width:0;color:#777">mm</span></div><div class="rw"><span>Yükseklik</span><input type="text" inputmode="numeric" id="ch" value="${S.ch}" style="text-align:right"><span style="min-width:0;color:#777">mm</span></div></div>` : ''}</div>`;
+          box.querySelector('[data-back]').onclick = () => { const a = box.querySelector('#cw'); if (a) { S.cw = Math.max(40, Math.min(1000, +a.value || 148)); S.ch = Math.max(40, Math.min(1500, +box.querySelector('#ch').value || 210)); } draw(); };
+          box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { S.land = b.dataset.l === '1'; mk(); });
+          box.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { S.size = b.dataset.z; if (S.size !== 'custom') draw(); else mk(); });
+        };
+        mk();
       };
       const draw = () => {
-        const ps = COV ? [] : presets();
-        box.innerHTML = `<h3>${COV ? 'Kapağı düzenle' : 'Yeni defter'}</h3>
-        ${COV ? '' : `<div class="row" style="margin-bottom:12px">${ps.map((p, i) => `<button class="chip" data-ps="${i}">★ ${esc(p.name)}</button>`).join('')}<button class="chip" id="wsave">＋ Şablon olarak kaydet</button></div>`}
-        <div class="pv"><canvas class="pvc" width="220" height="311" style="width:110px"></canvas><div style="flex:1;min-width:0">
-          <label style="margin-top:0">Defter adı</label><input type="text" id="wt" value="${esc(S.title)}">
-          <label>Alt başlık (isteğe bağlı)</label><input type="text" id="ws" value="${esc(S.sub)}" placeholder="örn. 2027"></div></div>
-        <label>Kapak biçimi</label><div class="row">${CSTYLES.map(([k, n]) => `<button class="chip ${S.cstyle === k ? 'on' : ''}" data-cs="${k}">${n}</button>`).join('')}</div>
-        ${S.cstyle === 'image' ? `<div style="margin-top:10px"><button class="chip" id="wimg">📷 Görsel seç…</button> <span style="opacity:.7;font-size:12px">${S.img ? 'Görsel seçildi' : 'Henüz görsel seçilmedi'}</span><input type="file" id="wfile" accept="image/*" hidden></div>` : `<label>Kapak rengi</label><div class="row">${CCOLORS.map((c, i) => `<i class="sw ${S.ci === i ? 'on' : ''}" data-ci="${i}" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></i>`).join('')}</div>`}
-        <div class="row" style="margin-top:12px"><button class="chip ${S.showTitle ? 'on' : ''}" id="wst">Kapakta başlık</button><button class="chip ${S.spiral ? 'on' : ''}" id="wsp">Spiral halkalar</button></div>
-        ${COV ? '' : `<label>Kağıt türü</label><div data-pk></div>
-        <label>Boyut</label><div class="row">${SZ.map(([k, n]) => `<button class="chip ${S.size === k ? 'on' : ''}" data-sz="${k}">${n}</button>`).join('')}</div>
-        <label>Sayfa sayısı</label><input type="text" inputmode="numeric" id="wp" value="${S.pages}">`}
-        <div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o>${COV ? 'Kaydet' : 'Oluştur'}</button></div>`;
-        const grab = () => { S.title = box.querySelector('#wt').value; S.sub = box.querySelector('#ws').value; const wp = box.querySelector('#wp'); if (wp) S.pages = wp.value; };
-        if (!COV) paperPicker(box.querySelector('[data-pk]'), S, () => grab());
-        box.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { grab(); const p = presets()[+b.dataset.ps]; if (p) { Object.assign(S, p.s, { title: S.title, sub: S.sub }); draw(); } });
-        const sv = box.querySelector('#wsave'); if (sv) sv.onclick = () => { grab(); const name = (prompt('Şablon adı', 'Şablonum') || '').trim(); if (!name) return; const { title, sub, ...rest } = S; const list = presets(); list.push({ name, s: rest }); localStorage.setItem(PK, JSON.stringify(list.slice(-12))); draw(); };
-        box.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { grab(); S.cstyle = b.dataset.cs; draw(); });
-        box.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => { grab(); S.ci = +b.dataset.ci; S.c1 = CCOLORS[S.ci][0]; S.c2 = CCOLORS[S.ci][1]; draw(); });
-        box.querySelectorAll('[data-sz]').forEach(b => b.onclick = () => { grab(); S.size = b.dataset.sz; draw(); });
-        box.querySelector('#wst').onclick = () => { grab(); S.showTitle = !S.showTitle; draw(); };
-        box.querySelector('#wsp').onclick = () => { grab(); S.spiral = !S.spiral; draw(); };
-        const wimg = box.querySelector('#wimg');
-        if (wimg) { const f = box.querySelector('#wfile'); wimg.onclick = () => f.click(); f.onchange = async () => { const file = f.files[0]; if (!file) return; grab(); try { const b = await shrinkImage(file); const id = newImgId(); await imgPut(id, b); S.img = id; } catch (_) {} draw(); }; }
-        ['#wt', '#ws'].forEach(q => box.querySelector(q).oninput = () => { grab(); paintCover(); });
+        const sc = box.querySelector('.wbody'), st = sc ? sc.scrollTop : 0;
+        const [bw, bh] = dimsOf(), ps = COV ? [] : presets();
+        const tabs = `${S.cover ? `<div class="tab ${S.tab === 'cover' ? 'on' : ''}" data-tab="cover">KAPAK<span class="tc"></span><small>${(CSTYLES.find(c => c[0] === S.cstyle) || [0, ''])[1]}</small></div>` : ''}${COV ? '' : `<div class="tab ${S.tab === 'paper' ? 'on' : ''}" data-tab="paper">KAĞIT<span class="tp"></span><small>${(PAPERS.find(p => p[0] === S.t) || [0, ''])[1]}</small></div>`}`;
+        const sizeRow = COV ? '' : `<div class="rw"><span>Boyut</span><span class="val" data-szrow>${esc(sizeName())}${WI.dn}</span></div>`;
+        let tpl = '';
+        if (S.tab === 'cover') {
+          tpl = `<h4>Kapak şablonları</h4><div class="card">${sizeRow}<div class="rw"><span>Renk</span><span class="val" data-ci><i class="dot" style="background:linear-gradient(135deg,${S.c1},${S.c2})"></i>${CNAMES[S.ci] || ''}${WI.dn}</span></div>${U.ci ? `<div class="sw2">${CCOLORS.map((c, i) => `<i class="${S.ci === i ? 'on' : ''}" data-cc="${i}" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></i>`).join('')}</div>` : ''}
+          <div class="rw"><span>Alt başlık</span><input type="text" id="ws" value="${esc(S.sub)}" placeholder="örn. 2027"></div>
+          <div class="rw"><span>Başlık yaz</span><i class="tg ${S.showTitle ? 'on' : ''}" id="wst"></i></div><div class="rw"><span>Spiral</span><i class="tg ${S.spiral ? 'on' : ''}" id="wsp"></i></div></div>
+          <div class="tpl"><h2>Kapak Şablonları</h2><div class="hs" data-cs>${CSTYLES.map(([k, n]) => `<div class="it2 ${S.cstyle === k ? 'on' : ''}" data-s="${k}"><span class="cv"></span>${n}</div>`).join('')}</div></div><input type="file" id="wfile" accept="image/*" hidden>`;
+        } else {
+          tpl = `<h4>Kağıt şablonları</h4><div class="card">${sizeRow}<div class="rw"><span>Renk</span><span class="val" data-bg><i class="dot" style="background:${S.bg}"></i>${PNAMES[PCOLORS.indexOf(S.bg)] || ''}${WI.dn}</span></div>${U.bg ? `<div class="sw2">${PCOLORS.map(c => `<i class="${S.bg === c ? 'on' : ''}" data-pc="${c}" style="background:${c}"></i>`).join('')}</div>` : ''}<div class="rw"><span>Sayfa</span><input type="text" inputmode="numeric" id="wp" value="${S.pages}" style="text-align:right"></div></div>
+          <div class="tpl"><h2>Kağıt Şablonları</h2><div class="hs">${PAPERS.map(([k, n]) => `<div class="it2 ${S.t === k ? 'on' : ''}" data-p="${k}"><span class="pv"></span>${n}</div>`).join('')}</div></div>`;
+        }
+        box.innerHTML = `<div class="wh"><button class="rb" data-x>${WI.x}</button><b>${COV ? 'Kapağı Düzenle' : 'Yeni Not Defteri'}</b><button class="rb pri" data-o>${WI.ok}</button></div>
+        <div class="wbody">${ps.length ? `<div class="chips2">${ps.map((p, i) => `<button data-ps="${i}">${esc(p.name)}</button>`).join('')}</div>` : ''}<div class="tabs">${tabs}</div>
+        <div class="card"><div class="rw"><span>Ad</span><input type="text" id="wt" value="${esc(S.title)}" placeholder="Adsız Not Defteri"></div>${COV ? '' : `<div class="rw"><span>Kapak</span><i class="tg ${S.cover ? 'on' : ''}" id="wcv"></i></div>`}</div>
+        ${tpl}${COV ? '' : `<div class="chips2" style="margin-top:14px"><button id="wsave">Şablon olarak kaydet</button></div>`}</div>`;
+        const nb = box.querySelector('.wbody'); nb.scrollTop = st;
+        // önizlemeler
+        const tc = box.querySelector('.tc'); if (tc) { const c = thumb(84, 420, 595, () => { }); tc.replaceWith(c); drawCover(c.getContext('2d'), 420, 595, cvOf()); }
+        const tp = box.querySelector('.tp'); if (tp) tp.replaceWith(miniPaper({ t: S.t, bg: S.bg }, 84));
+        box.querySelectorAll('[data-p] .pv').forEach(el => el.replaceWith(miniPaper({ t: el.parentNode.dataset.p, bg: S.bg }, 96)));
+        box.querySelectorAll('[data-s] .cv').forEach(el => { const k = el.parentNode.dataset.s; if (k === 'image') { const c = thumb(96, 420, 595, () => { }); const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#e8e8ee'; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = '#8a8fa0'; x.lineWidth = 5; x.lineCap = 'round'; x.lineJoin = 'round'; const m = c.width / 2, n = c.height / 2; x.strokeRect(m - 36, n - 30, 72, 60); x.beginPath(); x.moveTo(m - 30, n + 22); x.lineTo(m - 8, n); x.lineTo(m + 6, n + 14); x.lineTo(m + 16, n + 6); x.lineTo(m + 32, n + 22); x.stroke(); x.beginPath(); x.arc(m + 14, n - 12, 6, 0, 7); x.stroke(); el.replaceWith(c); } else { const c = thumb(96, 420, 595, () => { }); const x = c.getContext('2d'); drawCover(x, 420, 595, { style: k, c1: S.c1, c2: S.c2, spiral: S.spiral, img: S.img, title: '', sub: '' }); el.replaceWith(c); } });
+        // olaylar
         box.querySelector('[data-x]').onclick = () => done(null);
-        box.querySelector('[data-o]').onclick = () => { grab(); S.title = S.title.trim() || 'Yeni defter'; S.pages = Math.max(1, Math.min(300, parseInt(S.pages, 10) || 1)); done(S); };
-        paintCover();
+        box.querySelector('[data-o]').onclick = () => { grab(); S.title = S.title.trim() || (COV ? 'Defter' : 'Yeni defter'); S.pages = Math.max(1, Math.min(300, parseInt(S.pages, 10) || 1)); done(S); };
+        box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { grab(); S.tab = b.dataset.tab; draw(); });
+        const cv = box.querySelector('#wcv'); if (cv) cv.onclick = () => { grab(); S.cover = !S.cover; if (!S.cover) S.tab = 'paper'; else S.tab = 'cover'; draw(); };
+        const sz = box.querySelector("[data-szrow]"); if (sz) sz.onclick = () => { grab(); sizeScreen(); };
+        const ci = box.querySelector('[data-ci]'); if (ci) ci.onclick = () => { grab(); U.ci = !U.ci; draw(); };
+        box.querySelectorAll('[data-cc]').forEach(b => b.onclick = () => { grab(); S.ci = +b.dataset.cc; S.c1 = CCOLORS[S.ci][0]; S.c2 = CCOLORS[S.ci][1]; draw(); });
+        const bg = box.querySelector('[data-bg]'); if (bg) bg.onclick = () => { grab(); U.bg = !U.bg; draw(); };
+        box.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => { grab(); S.bg = b.dataset.pc; draw(); });
+        box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { grab(); S.t = b.dataset.p; draw(); });
+        box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { grab(); const k = b.dataset.s; if (k === 'image') { S.cstyle = 'image'; const f = box.querySelector('#wfile'); f.onchange = async () => { const file = f.files[0]; if (!file) return; try { const bl = await shrinkImage(file); const id = newImgId(); await imgPut(id, bl); S.img = id; } catch (_) { } draw(); }; if (S.img) draw(); f.click(); } else { S.cstyle = k; draw(); } });
+        const wst = box.querySelector('#wst'); if (wst) wst.onclick = () => { grab(); S.showTitle = !S.showTitle; draw(); };
+        const wsp = box.querySelector('#wsp'); if (wsp) wsp.onclick = () => { grab(); S.spiral = !S.spiral; draw(); };
+        box.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { grab(); const p = presets()[+b.dataset.ps]; if (p) { Object.assign(S, p.s, { title: S.title, sub: S.sub }); draw(); } });
+        const sv = box.querySelector('#wsave'); if (sv) sv.onclick = () => { grab(); const name = (prompt('Şablon adı', 'Şablonum') || '').trim(); if (!name) return; const { title, sub, ...rest } = S; const list = presets(); list.push({ name, s: rest }); localStorage.setItem(PK, JSON.stringify(list.slice(-8))); draw(); };
+        ['#wt', '#ws'].forEach(q => { const el = box.querySelector(q); if (el) el.oninput = () => { grab(); const t = box.querySelector('.tc'); if (t && t.tagName === 'CANVAS') { const x = t.getContext('2d'); drawCover(x, 420, 595, cvOf()); } }; });
       };
       draw();
-    }).then(r => r && Object.assign(r, { dims: ({ a5: [420, 595], a4: [595, 842], a4l: [842, 595], sq: [595, 595] }[r.size]) }));
+    }).then(r => r && Object.assign(r, { dims: (() => { const S2 = r; let w, h; if (S2.size === 'custom') { w = 595; h = Math.max(240, Math.min(1500, Math.round(595 * Math.max(40, S2.ch) / Math.max(40, S2.cw)))); } else { const z = SIZES.find(x => x[0] === S2.size) || SIZES[0]; w = z[2]; h = z[3]; } return S2.land ? [h, w] : [w, h]; })() }));
   };
   window.ajandaBuildMap = function (r) {
-    const pages = [{ k: 'c' }]; for (let i = 0; i < r.pages; i++) pages.push({ k: 'b', t: r.t, bg: r.bg });
-    return { v: 1, pages, cover: { style: r.cstyle, c1: r.c1, c2: r.c2, spiral: r.spiral, img: r.img, title: r.showTitle ? r.title : '', sub: r.sub } };
+    const pages = r.cover === false ? [] : [{ k: 'c' }]; for (let i = 0; i < r.pages; i++) pages.push({ k: 'b', t: r.t, bg: r.bg });
+    const m = { v: 1, pages };
+    if (r.cover !== false) m.cover = { style: r.cstyle, c1: r.c1, c2: r.c2, spiral: r.spiral, img: r.img, title: r.showTitle ? r.title : '', sub: r.sub };
+    return m;
   };
 
   /* ---------------------------------------------------------------- sayfalar ekranı: çoklu seçim + sürükleyip sıralama + arama */

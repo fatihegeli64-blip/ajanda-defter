@@ -257,10 +257,12 @@
     plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
     lib: '<svg viewBox="0 0 24 24"><path d="M4 4.5h4v15H4zM10 4.5h4v15h-4zM16.2 5.6l3.6-.9 3 14.5-3.7.9z" transform="translate(-1 0)"/></svg>',
     star: '<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.5 2.5 4.5-5"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'
   };
-  const MIP = {"play": "<path d=\"M8 5.5l11 6.5-11 6.5z\"/>", "edit": "<path d=\"M4 20h4L19 9l-4-4L4 16z\"/><path d=\"M13.5 6.5l4 4\"/>", "folder": "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "star": "<path d=\"m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z\"/>", "sparkle": "<path d=\"M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z\"/><path d=\"M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z\"/>", "palette": "<path d=\"M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.2-1-1.5-1-2.7 0-.9.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z\"/><circle cx=\"7.5\" cy=\"11\" r=\"1\"/><circle cx=\"10\" cy=\"7.5\" r=\"1\"/><circle cx=\"14.5\" cy=\"7.5\" r=\"1\"/>", "image": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M4 17l5-4.5 4 3.5 3-2.5 4 3.5\"/>", "copy": "<rect x=\"8.5\" y=\"8.5\" width=\"11\" height=\"11\" rx=\"2.2\"/><path d=\"M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8\"/>", "upload": "<path d=\"M12 16V4M7 9l5-5 5 5\"/><path d=\"M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3\"/>", "download": "<path d=\"M12 4v12M7 11l5 5 5-5\"/><path d=\"M5 20h14\"/>", "trash": "<path d=\"M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13\"/><path d=\"M10 11v6M14 11v6\"/>", "down": "<path d=\"M12 5v14M6 13l6 6 6-6\"/>", "up": "<path d=\"M12 19V5M6 11l6-6 6 6\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "book": "<rect x=\"5\" y=\"3.5\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 3.5v17M12 8h4\"/>"};
+  const MIP = {"sort":"<path d=\"M4 7h16M7 12h10M10 17h4\"/>","check":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8.5 12.2l2.5 2.5 4.5-5\"/>","play": "<path d=\"M8 5.5l11 6.5-11 6.5z\"/>", "edit": "<path d=\"M4 20h4L19 9l-4-4L4 16z\"/><path d=\"M13.5 6.5l4 4\"/>", "folder": "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "star": "<path d=\"m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z\"/>", "sparkle": "<path d=\"M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z\"/><path d=\"M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z\"/>", "palette": "<path d=\"M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.2-1-1.5-1-2.7 0-.9.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z\"/><circle cx=\"7.5\" cy=\"11\" r=\"1\"/><circle cx=\"10\" cy=\"7.5\" r=\"1\"/><circle cx=\"14.5\" cy=\"7.5\" r=\"1\"/>", "image": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M4 17l5-4.5 4 3.5 3-2.5 4 3.5\"/>", "copy": "<rect x=\"8.5\" y=\"8.5\" width=\"11\" height=\"11\" rx=\"2.2\"/><path d=\"M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8\"/>", "upload": "<path d=\"M12 16V4M7 9l5-5 5 5\"/><path d=\"M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3\"/>", "download": "<path d=\"M12 4v12M7 11l5 5 5-5\"/><path d=\"M5 20h14\"/>", "trash": "<path d=\"M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13\"/><path d=\"M10 11v6M14 11v6\"/>", "down": "<path d=\"M12 5v14M6 13l6 6 6-6\"/>", "up": "<path d=\"M12 19V5M6 11l6-6 6 6\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "book": "<rect x=\"5\" y=\"3.5\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 3.5v17M12 8h4\"/>"};
   const MI = n => '<svg class="mi" viewBox="0 0 24 24">' + MIP[n] + '</svg>';
+  const SORTS = [['modified', 'Son değiştirme'], ['created', 'Oluşturma tarihi'], ['name', 'Ad'], ['pages', 'Sayfa sayısı'], ['type', 'Tür']];
   const VIEWS = [['grid', 'Izgara'], ['gallery', 'Galeri'], ['list', 'Liste'], ['column', 'Sütun'], ['time', 'Zaman çizelgesi']];
 
   const css = `
@@ -269,12 +271,21 @@
   #ajLib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
   #ajLib button{font:inherit}
   #ajLib .lb-top{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
-  #ajLib .lb-top h2{margin:0 6px 0 2px;font:700 19px system-ui}
   #ajLib .ib{width:40px;height:40px;padding:0;border-radius:12px;display:grid;place-items:center;border:0;background:transparent;color:var(--ink2)}
   #ajLib .ib.on{background:var(--soft);color:var(--accent)}
   #ajLib .lb-row{display:flex;flex:1;min-height:0}
   #ajLib .lb-col{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
-  #ajLib .seg{display:flex;flex-direction:column;gap:4px;padding:10px 6px;background:var(--panel);border-right:1px solid var(--line);align-self:stretch;flex:0 0 auto}
+  #ajLib .lb-top{flex-direction:column;align-items:stretch;gap:6px;padding:10px 16px 8px;border-bottom:0;background:var(--bg)}
+  #ajLib .lb-bar{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+  #ajLib .lb-bar .search{max-width:none;flex:1}
+  #ajLib .lb-title{margin:6px 0 2px;font:800 34px/1.1 system-ui;letter-spacing:-.5px}
+  #ajLib .lb-tools{display:flex;align-items:center;gap:6px}
+  #ajLib .lb-tools .sp{flex:1}
+  #ajLib .sortb{border:0;background:transparent;color:var(--ink);display:flex;align-items:center;height:40px;padding:0 6px;font-size:15px;min-width:0}
+  #ajLib .sortb .sl{display:flex;align-items:center;gap:10px}
+  #ajLib .sortb .mi{margin:0;width:22px;height:22px;opacity:1}
+  #ajLib .sortb b{font-weight:500;white-space:nowrap}
+  #ajLib .seg{display:none!important;display:flex;flex-direction:column;gap:4px;padding:10px 6px;background:var(--panel);border-right:1px solid var(--line);align-self:stretch;flex:0 0 auto}
   #ajLib .seg .ib{width:32px;height:32px;border-radius:9px}
   #ajLib .seg .ib svg{width:17px;height:17px}
   body.aj-lib-open #ajRailTab,body.aj-lib-open .rail{display:none!important}
@@ -588,11 +599,22 @@
     if (!ui.root) return;
     const p = P();
     ui.root.style.setProperty('--cs', p.size + 'px');
-    ui.root.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === p.view));
+    ui.root.querySelector('[data-act=view]').innerHTML = ICON[p.view] || ICON.grid;
+    ui.root.querySelector('.sortb b').textContent = SORTS.find(s => s[0] === p.sort)?.[1] || 'Sırala';
     const crumbs = [{ id: null, name: 'Kütüphane' }, ...folderPath(ui.cwd).map(f => ({ id: f.id, name: f.name }))];
+    ui.root.querySelector('.crumbs').style.display = ui.cwd ? '' : 'none';
     ui.root.querySelector('.crumbs').innerHTML = crumbs.map((c, i) => `<button data-go="${c.id ?? ''}">${esc(c.name)}</button>${i < crumbs.length - 1 ? '<span>›</span>' : ''}`).join('');
     ui.root.querySelector('.sync').innerHTML = `<div id="ajLibSync" style="display:contents">${syncLabel()}</div>`;
     await renderBody();
+  }
+  function sortOnly(btn) {
+    const p = P(), set = (k, v) => { p[k] = v; saveLib(); renderAll(); };
+    showMenu(btn, [...SORTS.map(([k, n]) => ({ label: n, chk: p.sort === k, fn: () => set('sort', k) })), '-',
+      { label: (p.dir < 0 ? MI('down') : MI('up')) + (p.dir < 0 ? 'Yeniden eskiye / Z→A' : 'Eskiden yeniye / A→Z'), fn: () => set('dir', -p.dir) }]);
+  }
+  function viewMenu(btn) {
+    const p = P(), vi = s => s.replace('<svg ', '<svg class="mi" ');
+    showMenu(btn, VIEWS.map(([k, n]) => ({ label: vi(ICON[k]) + n, chk: p.view === k, fn: () => { p.view = k; saveLib(); renderAll(); } })));
   }
   function optionsMenu(btn) {
     const p = P(), set = (k, v) => { p[k] = v; saveLib(); renderAll(); };
@@ -608,11 +630,10 @@
   function build() {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     const r = document.createElement('div'); r.id = 'ajLib';
-    r.innerHTML = `<div class="lb-top"><button class="ib" data-act="close" aria-label="Kapat">${ICON.back}</button><h2>Kütüphane</h2>
-      <input class="search" type="search" placeholder="Ara…" aria-label="Ara">
-      <button class="ib" data-act="opts" title="Seçenekler">${ICON.more}</button>
-      <button class="primary" data-act="new">${ICON.plus}Yeni</button></div>
-      <div class="lb-row"><div class="seg">${VIEWS.map(([k, n]) => `<button class="ib" data-view="${k}" title="${n}" aria-label="${n}">${ICON[k === 'time' ? 'time' : k]}</button>`).join('')}</div><div class="lb-col"><div class="crumbs"></div><div class="sync"></div><div class="body"></div></div></div>
+    r.innerHTML = `<div class="lb-top"><div class="lb-bar"><input class="search" type="search" placeholder="Ara…" aria-label="Ara"><button class="ib" data-act="opts" title="Seçenekler">${ICON.more}</button></div>
+      <h1 class="lb-title">Belgeler</h1>
+      <div class="lb-tools"><button class="sortb" data-act="sort"><span class="sl">${MI('sort')}<b></b></span></button><span class="sp"></span><button class="primary" data-act="new">${ICON.plus}Yeni</button><button class="ib" data-act="view" title="Görünüm"></button></div></div>
+      <div class="lb-row"><div class="lb-col"><div class="crumbs"></div><div class="sync"></div><div class="body"></div></div></div>
       <input type="file" id="ajImp" accept=".ajanda,.json,application/pdf,.pdf,application/json" multiple hidden>`;
     document.body.appendChild(r); ui.root = r;
     r.addEventListener('click', async e => {
@@ -623,7 +644,7 @@
       if (a) {
         const k = a.dataset.act;
         if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: MI('book') + 'Yeni defter', fn: newNotebook }, { label: MI('folder') + 'Yeni klasör', fn: newFolder }, { label: MI('download') + 'PDF / .ajanda içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
-        else if (k === 'opts') optionsMenu(a); else if (k === 'pickdir') pickFolder();
+        else if (k === 'opts') optionsMenu(a); else if (k === 'sort') sortOnly(a); else if (k === 'view') viewMenu(a); else if (k === 'pickdir') pickFolder();
         else if (k === 'perm') { await checkPerm(true); if (sync.state === 'ready') { await scanFolder(); await syncAll(false); } renderAll(); }
         else if (k === 'syncnow') { await syncAll(true); renderAll(); } else if (k === 'scan') { await scanFolder(); await syncAll(false); renderAll(); } else if (k === 'unlink') unlinkFolder();
         return;
@@ -635,6 +656,7 @@
       const fo = q('[data-folder]'); if (fo) { ui.cwd = fo.dataset.folder; ui.sel = null; return renderAll(); }
       const dc = q('[data-doc]'); if (dc) return openDoc(dc.dataset.doc);
     });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && r.classList.contains('open') && !document.getElementById('ajMenu')) closeLib(); });
     r.querySelector('.search').addEventListener('input', e => { ui.q = e.target.value; renderBody(); });
     r.querySelector('#ajImp').addEventListener('change', async e => {
       let n = 0; for (const f of e.target.files) { try { await importFile(f, ui.cwd); n++; } catch (err) { toast(err.message); } }
