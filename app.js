@@ -265,21 +265,36 @@ async function renderVisibleTiles(index,pageNumber,version) {
   const page=await pdf.getPage(pageNumber);if(version!==renderVersion)return;
   const v0=page.getViewport({scale:1}),fit=fr.w/v0.width;
   if(/[?&]debug/.test(location.search)&&!page.__chk){page.__chk=1;page.getOperatorList().then(l=>{const O=pdfjsLib.OPS;let n=0;l.fnArray.forEach(f=>{if(f===O.paintImageXObject||f===O.paintInlineImageXObject||f===O.paintImageMaskXObject)n++;});window.__imgInfo="p"+pageNumber+":"+n+" resim, "+l.fnArray.length+" islem";}).catch(()=>{});}
-  const dens=Math.min(window.devicePixelRatio||1,3)*Math.min(zoom,MAX_ZOOM);   // CSS pikseli başına cihaz pikseli
-  const resolution=fit*dens,viewport=page.getViewport({scale:resolution});
-  const w=Math.max(1,Math.ceil((right-left)*dens)),h=Math.max(1,Math.ceil((bottom-top)*dens));
-  const staging=document.createElement("div");staging.className="pdfTiles";
-  staging.style.cssText=`position:absolute;left:${fr.x}px;top:${fr.y}px;width:${fr.w}px;height:${fr.h}px;pointer-events:none;overflow:hidden`;
-  const c=document.createElement("canvas");c.width=w;c.height=h;
-  c.style.cssText=`position:absolute;left:${left}px;top:${top}px;width:${w/dens}px;height:${h/dens}px`;
-  staging.appendChild(c);
-  const task=page.render({canvasContext:c.getContext("2d"),viewport,transform:[1,0,0,1,-left*dens,-top*dens]});
-  tileTasks.push(task);
-  try{
-    await task.promise;if(version!==renderVersion)return;
-    const old=pages[index].querySelector(".pdfTiles");
-    if(old)old.replaceWith(staging);else pages[index].insertBefore(staging,inkC[index]);
-  }catch(e){if(e?.name!=="RenderingCancelledException"){tileFailed=true;console.warn("Keskin katman çizilemedi",e);}}
+  const want=Math.min(window.devicePixelRatio||1,3)*Math.min(zoom,MAX_ZOOM);
+  // iOS'ta büyük tuval sessizce boş kalabilir: boşsa daha düşük çözünürlükle tekrar dene.
+  for(const f of [1,.7,.5,.35]){
+    if(version!==renderVersion)return;
+    const dens=want*f,viewport=page.getViewport({scale:fit*dens});
+    let w=Math.max(1,Math.ceil((right-left)*dens)),h=Math.max(1,Math.ceil((bottom-top)*dens));
+    if(w*h>9e6)continue;
+    const staging=document.createElement("div");staging.className="pdfTiles";
+    staging.style.cssText=`position:absolute;left:${fr.x}px;top:${fr.y}px;width:${fr.w}px;height:${fr.h}px;pointer-events:none;overflow:hidden`;
+    const c=document.createElement("canvas");c.width=w;c.height=h;
+    c.style.cssText=`position:absolute;left:${left}px;top:${top}px;width:${w/dens}px;height:${h/dens}px`;
+    staging.appendChild(c);
+    const task=page.render({canvasContext:c.getContext("2d"),viewport,transform:[1,0,0,1,-left*dens,-top*dens]});
+    tileTasks.push(task);
+    try{
+      await task.promise;if(version!==renderVersion)return;
+      // Boş mu? Küçültüp piksellere bak.
+      const t=document.createElement("canvas");t.width=t.height=32;const tc=t.getContext("2d");tc.drawImage(c,0,0,32,32);
+      const d=tc.getImageData(0,0,32,32).data;let any=false;for(let i=3;i<d.length;i+=4)if(d[i]>0){any=true;break;}
+      if(!any){window.__tileErr="bos tuval x"+f.toFixed(2)+" "+w+"x"+h;continue;}
+      window.__tileErr="";window.__tileInfo=w+"x"+h+" x"+f.toFixed(2);
+      const old=pages[index].querySelector(".pdfTiles");
+      if(old)old.replaceWith(staging);else pages[index].insertBefore(staging,inkC[index]);
+      return;
+    }catch(e){
+      if(e?.name==="RenderingCancelledException")return;
+      window.__tileErr=String(e&&e.message||e).slice(0,60)+" x"+f.toFixed(2);
+    }
+  }
+  tileFailed=true;
 }
 
 function redrawInk(){if(active)return;for(let i=0;i<2;i++)if(!pages[i].hidden)drawInk(i,current+i);}
@@ -662,7 +677,7 @@ if(/[?&]debug/.test(location.search)){
       "zoom "+f(zoom)+"  pan "+f(panX)+","+f(panY),
       "parmak "+pointers.size+"  hareket "+(gesture?gesture.type:"-"),
       "pencere "+innerWidth+"x"+innerHeight+"  kaydırma "+f(scrollX)+","+f(scrollY),
-      "keskin "+((()=>{const c=document.querySelector(".pdfTiles canvas");return c?c.width+"x"+c.height+" css "+f(parseFloat(c.style.width))+" hata "+tileFailed:"yok (hata "+tileFailed+")";})())+"  resim "+(window.__imgInfo||"?"),
+      "hata "+(window.__tileErr||"-")+" tuval "+(window.__tileInfo||"-")+"\nkeskin "+((()=>{const c=document.querySelector(".pdfTiles canvas");return c?c.width+"x"+c.height+" css "+f(parseFloat(c.style.width))+" hata "+tileFailed:"yok (hata "+tileFailed+")";})())+"  resim "+(window.__imgInfo||"?"),
       vv?"vv olcek "+f(vv.scale)+"  ofset "+f(vv.offsetLeft)+","+f(vv.offsetTop)+"  boyut "+f(vv.width)+"x"+f(vv.height):"vv yok",
       baseRect?"taban "+f(baseRect.left)+","+f(baseRect.top)+"  "+f(baseRect.width)+"x"+f(baseRect.height):"taban yok",
       (()=>{const r=book.getBoundingClientRect(),cs=getComputedStyle(book).transform,dx=baseRect?r.left-(baseRect.left+panX):0,dw=baseRect?r.width-baseRect.width*zoom:0;
