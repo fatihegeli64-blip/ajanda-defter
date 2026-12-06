@@ -79,7 +79,8 @@
   #ajCP .btns .pri{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}
 
   /* sayfa detayları: kapak, sayfa yığını kenarları, orta kıvrım gölgesi */
-  body.pg-details .book{--cover:color-mix(in srgb,var(--accent) 42%,#12121c);background-color:#ece6e4!important;background-image:none!important;border-radius:10px;box-shadow:0 0 0 7px var(--cover),0 12px 30px rgba(20,20,40,.28)!important}
+  body.pg-details{--cover:color-mix(in srgb,var(--accent) 42%,#12121c)}
+  body.pg-details .book{background-color:var(--cover)!important;background-image:none!important;border-radius:10px;box-shadow:0 0 0 7px var(--cover),0 12px 30px rgba(20,20,40,.28)!important}
   body.pg-details .book::before,body.pg-details .book::after{content:"";position:absolute;top:var(--bt,11px);bottom:var(--bb,11px);height:auto;pointer-events:none;z-index:1;background:repeating-linear-gradient(90deg,#fdfaf3 0 1px,#cbc3b3 1px 2px)}
   body.pg-details .book::before{left:calc(var(--bp,12px) - var(--tl,3px));right:auto;width:var(--tl,3px);border-radius:2px 0 0 2px;box-shadow:-1px 0 2px rgba(0,0,0,.35)}
   body.pg-details .book::after{left:auto;right:calc(var(--bp,12px) - var(--tr,3px));width:var(--tr,3px);border-radius:0 2px 2px 0;box-shadow:1px 0 2px rgba(0,0,0,.35)}
@@ -159,6 +160,7 @@
 
   /* ===== v5 ===== */
   body.pg-details .book.hd-on{background:transparent!important;background-image:none!important;box-shadow:none!important}
+  body.pg-details .bookViewport:has(.book.hd-on){background:var(--cover)!important}
   body.pg-details .book.hd-on .page{box-shadow:none!important;background:transparent!important}
   .notein-toolbar{height:100px!important;min-height:100px!important}
   .notein-toolbar .tg{height:100px!important;align-items:center!important}
@@ -371,7 +373,7 @@
     const lib = $('ajLibBtn'), img = $('stickerUploadBtn');
     const undo0 = $('undoBtn'); if (undo0) { undo0.classList.remove('tbtn'); undo0.classList.add('hbtn'); undo0.title = 'Geri al'; top.appendChild(undo0); }
     [lib].forEach(x => x && top.appendChild(x));
-    if (img) { img.classList.add('tbtn'); img.title = 'Fotoğraf ekle'; const anchor = $('ajStickerBtn') || $('shapeAddBtn'); if (anchor) anchor.insertAdjacentElement('afterend', img); }
+    if (img) { img.classList.add('tbtn'); img.title = 'Fotoğraf ekle'; const anchor = $('ajStickerBtn') || $('shapeAddBtn'); const cc0 = document.querySelector('#toolNav .color-custom'); if (cc0) { const sb = $('ajStickerBtn'); if (sb) cc0.insertAdjacentElement('afterend', sb); cc0.parentNode.insertBefore(img, sb ? sb.nextSibling : cc0.nextSibling); } else if (anchor) anchor.insertAdjacentElement('afterend', img); }
     if (document.querySelector('.bottombar')) { const mi = [...document.querySelectorAll('.bottombar .aj-mini')]; mi.slice(1).forEach(b => b.style.setProperty('display', 'none', 'important')); const bx0 = $('ajToolsBox'); if (mi[0] && bx0) { mi[0].textContent = '▦ Sayfalar'; mi[0].style.removeProperty('display'); bx0.appendChild(mi[0]); } }
     const nav = document.querySelector('.bottombar'); if (nav) nav.id = 'ajNav';
     // Ayarlar sayfasındaki "Araçlar" bölümü
@@ -393,6 +395,8 @@
     // Geri al: renk paletinin soluna
     const navbar = $('toolNav'), pens = navbar && navbar.querySelector('.pens'), undo = null, pal = navbar && navbar.querySelector('.palette'), cc = navbar && navbar.querySelector('.color-custom');
     if (pens && pal && pens.nextElementSibling !== pal) { pens.after(pal); if (cc) pal.after(cc); }
+    const placeStk = () => { const c2 = document.querySelector('#toolNav .color-custom'), sb = $('ajStickerBtn'), im = $('stickerUploadBtn'); if (!c2) return; if (sb) c2.after(sb); if (im) (sb || c2).after(im); };
+    placeStk(); setTimeout(placeStk, 600);
     if (undo && pal) { undo.classList.add('tbtn'); undo.title = 'Geri al'; pal.before(undo); }
     // Sol çubuk: açılır-kapanır çekmece
     const tab = document.createElement('button'); tab.id = 'ajRailTab'; tab.type = 'button'; tab.title = 'Sol çubuğu aç / kapat'; tab.setAttribute('aria-label', 'Sol çubuğu aç/kapat');

@@ -2,14 +2,16 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const PAL = ['#f6b8c4', '#fbe3b8', '#fff3a8', '#d8ecd2', '#cfe3f3', '#e3d6f0', '#f4c9a8', '#c9e8e0'];
-  const STR = ['#e0457b', '#f0a030', '#e8c230', '#4fa57a', '#4e8bc1', '#7a4bb0', '#ef6a2d', '#2aa198'];
-  const SANS = "font-family=\"system-ui,-apple-system,'Segoe UI',Arial,sans-serif\" font-weight=\"700\"";
-  const SERIF = "font-family=\"Georgia,'Times New Roman',serif\" font-weight=\"700\"";
+  const PAL = ['#fde2e8', '#fff1c9', '#e0f2e9', '#dbeafe', '#ede9fe', '#ffe4d1', '#d9f3ef', '#f3e8ff'];
+  const STR = ['#ec4899', '#f59e0b', '#eab308', '#10b981', '#0ea5e9', '#6366f1', '#f97316', '#14b8a6'];
+  const SANS = "font-family=\"Inter,system-ui,-apple-system,'SF Pro Rounded','Segoe UI',Arial,sans-serif\" font-weight=\"800\" letter-spacing=\".3\"";
+  const SERIF = SANS;
   const SVG = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
   const uid = () => 'p' + Math.random().toString(36).slice(2, 7);
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
+  const mix = (c, k) => { const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, f = v => Math.round(v + (255 - v) * k); return '#' + [f(r), f(g), f(b)].map(v => v.toString(16).padStart(2, '0')).join(''); };
+  const G = c => { const id = uid(); return { d: `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(c, .28)}"/><stop offset="1" stop-color="${c}"/></linearGradient>`, f: `url(#${id})` }; };
   /* ---- Bantlar ---- */
   function tape(c, pat) {
     const id = uid(); let defs = '', fill = c;
@@ -21,13 +23,13 @@
   }
   /* ---- Etiketler ---- */
   const tw = t => Math.max(90, 46 + t.length * 15);
-  function pill(t, c, txt) { const w = tw(t); return SVG(w, 52, `<rect x="2" y="2" width="${w - 4}" height="48" rx="24" fill="${c}"/><text x="${w / 2}" y="34" text-anchor="middle" font-size="24" ${SANS} fill="${txt || '#fff'}">${esc(t)}</text>`); }
-  function ribbon(t, c) { const w = tw(t) + 30; return SVG(w, 60, `<path d="M0 8H${w}L${w - 16} 30 ${w} 52H0L16 30Z" fill="${c}"/><path d="M14 52v6l10-5zM${w - 14} 52v6l-10-5z" fill="rgba(0,0,0,.25)"/><text x="${w / 2}" y="39" text-anchor="middle" font-size="24" ${SERIF} fill="#fff">${esc(t)}</text>`); }
-  function tag(t, c) { const w = tw(t) + 20; return SVG(w, 56, `<path d="M4 6H${w - 22}L${w - 3} 28 ${w - 22} 50H4Z" fill="${c}"/><circle cx="${w - 26}" cy="28" r="5" fill="#fff" opacity=".9"/><text x="16" y="36" font-size="24" ${SANS} fill="#fff">${esc(t)}</text>`); }
+  function pill(t, c, txt) { const w = tw(t), q = G(c); return SVG(w, 52, `<defs>${q.d}</defs><rect x="2" y="2" width="${w - 4}" height="48" rx="24" fill="${q.f}"/><rect x="6" y="5" width="${w - 12}" height="18" rx="9" fill="#fff" opacity=".18"/><text x="${w / 2}" y="34" text-anchor="middle" font-size="24" ${SANS} fill="${txt || '#fff'}">${esc(t)}</text>`); }
+  function ribbon(t, c) { const w = tw(t) + 30, q = G(c); return SVG(w, 60, `<defs>${q.d}</defs><path d="M0 8H${w}L${w - 16} 30 ${w} 52H0L16 30Z" fill="${q.f}"/><path d="M14 52v6l10-5zM${w - 14} 52v6l-10-5z" fill="rgba(0,0,0,.25)"/><text x="${w / 2}" y="39" text-anchor="middle" font-size="24" ${SERIF} fill="#fff">${esc(t)}</text>`); }
+  function tag(t, c) { const w = tw(t) + 20, q = G(c); return SVG(w, 56, `<defs>${q.d}</defs><path d="M4 6H${w - 22}L${w - 3} 28 ${w - 22} 50H4Z" fill="${q.f}" stroke="${q.f}" stroke-width="4" stroke-linejoin="round"/><circle cx="${w - 26}" cy="28" r="5" fill="#fff" opacity=".9"/><text x="16" y="36" font-size="24" ${SANS} fill="#fff">${esc(t)}</text>`); }
   function box(t, c, tc) { const w = tw(t) + 20; return SVG(w, 64, `<rect x="3" y="3" width="${w - 6}" height="58" rx="10" fill="${c}" opacity=".5"/><rect x="3" y="3" width="${w - 6}" height="58" rx="10" fill="none" stroke="${tc}" stroke-width="3" stroke-dasharray="9 7"/><text x="${w / 2}" y="41" text-anchor="middle" font-size="24" ${SERIF} fill="${tc}">${esc(t)}</text>`); }
-  function bubble(t, c) { const w = tw(t) + 10; return SVG(w, 76, `<path d="M20 4H${w - 20}a16 16 0 0 1 16 16v22a16 16 0 0 1-16 16H44L24 72V58H20A16 16 0 0 1 4 42V20A16 16 0 0 1 20 4Z" fill="${c}"/><text x="${w / 2}" y="40" text-anchor="middle" font-size="24" ${SANS} fill="#fff">${esc(t)}</text>`); }
-  function ticket(t, c) { const w = tw(t) + 30; return SVG(w, 64, `<path d="M6 4H${w - 6}V22a10 10 0 0 0 0 20V60H6V42a10 10 0 0 0 0-20Z" fill="${c}"/><path d="M${w - 52} 8V56" stroke="#fff" stroke-width="3" stroke-dasharray="4 6" opacity=".8"/><text x="${(w - 52) / 2 + 6}" y="40" text-anchor="middle" font-size="22" ${SANS} fill="#fff">${esc(t)}</text>`); }
-  const badge = (t, c) => SVG(70, 70, `<circle cx="35" cy="35" r="32" fill="${c}"/><circle cx="35" cy="35" r="26" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 4" opacity=".8"/><text x="35" y="43" text-anchor="middle" font-size="${t.length > 2 ? 19 : 24}" ${SANS} fill="#fff">${esc(t)}</text>`);
+  function bubble(t, c) { const w = tw(t) + 10, q = G(c); return SVG(w, 76, `<defs>${q.d}</defs><path d="M20 4H${w - 20}a16 16 0 0 1 16 16v22a16 16 0 0 1-16 16H44L24 72V58H20A16 16 0 0 1 4 42V20A16 16 0 0 1 20 4Z" fill="${q.f}"/><text x="${w / 2}" y="40" text-anchor="middle" font-size="24" ${SANS} fill="#fff">${esc(t)}</text>`); }
+  function ticket(t, c) { const w = tw(t) + 30, q = G(c); return SVG(w, 64, `<defs>${q.d}</defs><path d="M6 4H${w - 6}V22a10 10 0 0 0 0 20V60H6V42a10 10 0 0 0 0-20Z" fill="${q.f}"/><path d="M${w - 52} 8V56" stroke="#fff" stroke-width="3" stroke-dasharray="4 6" opacity=".8"/><text x="${(w - 52) / 2 + 6}" y="40" text-anchor="middle" font-size="22" ${SANS} fill="#fff">${esc(t)}</text>`); }
+  const badge = (t, c) => { const q = G(c); return SVG(70, 70, `<defs>${q.d}</defs><circle cx="35" cy="35" r="32" fill="${q.f}"/><circle cx="35" cy="35" r="26" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 4" opacity=".8"/><text x="35" y="43" text-anchor="middle" font-size="${t.length > 2 ? 19 : 24}" ${SANS} fill="#fff">${esc(t)}</text>`); };
   const sticky = (c, lines) => SVG(150, 150, `<path d="M8 8H142V112L112 142H8Z" fill="${c}"/><path d="M112 142V112H142Z" fill="rgba(0,0,0,.12)"/><path d="M8 8H142V20H8Z" fill="rgba(0,0,0,.06)"/>${lines ? [44, 66, 88].map(y => `<path d="M24 ${y}H126" stroke="rgba(0,0,0,.18)" stroke-width="2"/>`).join('') : ''}`);
   const polaroid = () => SVG(150, 176, `<rect x="6" y="6" width="138" height="164" rx="3" fill="#fff" stroke="rgba(0,0,0,.12)"/><rect x="18" y="18" width="114" height="112" fill="#eceef5"/><path d="M18 118l32-34 24 24 20-18 38 36v4H18Z" fill="#c9cfe4"/><circle cx="104" cy="46" r="10" fill="#fff"/>`);
   /* ---- Simgeler (100x100) ---- */
