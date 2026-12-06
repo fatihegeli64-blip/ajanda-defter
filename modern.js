@@ -134,7 +134,9 @@
   body.reading .rail #ajNav .aj-mini{display:none!important}
   body.reading .rail #ajNav .pagecount{white-space:nowrap;padding:0 6px}
   /* sayfa detayları: üst üste binen sayfa yığını */
-  body.pg-details .book::after{display:none!important}
+  body.pg-details .book.cover::before,body.pg-details .book.cover::after{display:none!important}
+  /* orta çizgiyi yumuşat: dar bir bulanık şerit, çizgiyi komşu renklerle karıştırır */
+  body.pg-details .book:not(.cover)::after{content:"";position:absolute;left:50%;width:9px;margin-left:-4.5px;top:12px;bottom:12px;right:auto;height:auto;border-radius:0;box-shadow:none;background:transparent;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);pointer-events:none;z-index:5}
   body.pg-details .book:not(.cover):not(.hd-on) #leftPage{background:linear-gradient(90deg,var(--paper) calc(100% - 6px),#c9bec1 calc(100% - 6px))!important}
   body.pg-details .book:not(.cover):not(.hd-on) #rightPage{background:linear-gradient(270deg,var(--paper) calc(100% - 6px),#c9bec1 calc(100% - 6px))!important}
   /* orta dikiş: sayfalar arasındaki ince boşluk hep aynı renkle dolsun */
