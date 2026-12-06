@@ -384,7 +384,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         ctx.save();
         ctx.strokeStyle = '#3a2f55';
         try { const c = window.ajandaCover && window.ajandaCover(); if (c) ctx.strokeStyle = c; } catch (_) {}
-        ctx.lineWidth = 7; roundRectPath(ctx, bk.left - 3.5, bk.top - 3.5, bk.width + 7, bk.height + 7, 13); ctx.stroke();
+        ctx.fillStyle = ctx.strokeStyle; roundRectPath(ctx, bk.left - 7, bk.top - 7, bk.width + 14, bk.height + 14, 15); ctx.fill(); roundRectPath(ctx, bk.left - 1, bk.top - 1, bk.width + 2, bk.height + 2, 9); ctx.fill();
         ctx.restore();
         const layer = (r, dir) => { for (let i = 3; i >= 1; i--) { ctx.fillStyle = i === 2 ? '#cfc6b3' : '#f7f3ea'; ctx.fillRect(r.left + dir * i, r.top + i, r.width, r.height); } };
       }
