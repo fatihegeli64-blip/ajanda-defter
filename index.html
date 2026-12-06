@@ -1,250 +1,57 @@
-
 <!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
-  >
-
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#9b426f">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-
-  <meta
-    name="description"
-    content="2027 dijital ajanda. PDF üzerinde kalemle yaz, notlarını kaydet ve sayfalarını çevir."
-  >
-
+  <meta name="description" content="2027 dijital ajanda. PDF üzerinde kalemle yaz, notlarını kaydet ve sayfalarını çevir.">
   <title>Ajanda Defter 2027</title>
-
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=20261206-4">
-
-  <style>
-    [hidden] {
-      display: none !important;
-    }
-
-    html,
-    body {
-      margin: 0;
-      min-height: 100%;
-    }
-
-    button,
-    input,
-    label {
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .fileButton input,
-    .bigButton input {
-      display: none;
-    }
-  </style>
+  <link rel="stylesheet" href="style.css?v=20261206-5">
 </head>
-
 <body>
-
-  <!-- ÜST MENÜ -->
   <header class="toolbar">
-
     <strong>Ajanda Defter</strong>
-
     <span id="pageLabel">PDF yüklenmedi</span>
-
-    <label class="fileButton">
-      PDF Aç
-
-      <input
-        id="pdfInput"
-        type="file"
-        accept="application/pdf"
-      >
-    </label>
-
+    <label class="fileButton">PDF Aç<input id="pdfInput" type="file" accept="application/pdf"></label>
   </header>
-
-
   <main>
-
-    <!-- KARŞILAMA EKRANI -->
     <section id="welcome" class="welcome">
-
       <h1>Ajandanı aç</h1>
-
-      <p>
-        2027 ajanda PDF dosyanı seçerek
-        kullanmaya başlayabilirsin.
-      </p>
-
-      <label class="bigButton">
-
-        PDF DOSYASI SEÇ
-
-        <input
-          id="welcomeInput"
-          type="file"
-          accept="application/pdf"
-        >
-
-      </label>
-
-      <small>
-        PDF dosyan cihazında işlenir.
-        Sunucuya yüklenmez.
-      </small>
-
+      <p>2027 ajanda PDF dosyanı seçerek kullanmaya başlayabilirsin.</p>
+      <label class="bigButton">PDF DOSYASI SEÇ<input id="welcomeInput" type="file" accept="application/pdf"></label>
+      <small>PDF dosyan cihazında işlenir. Sunucuya yüklenmez.</small>
     </section>
-
-
-    <!-- AJANDA OKUYUCU -->
     <section id="reader" class="reader" hidden>
-
-      <!-- AÇIK DEFTER -->
       <div class="book cover" id="book">
-
-        <!-- SOL SAYFA -->
         <article class="page" id="leftPage">
-
-          <canvas
-            class="pdfPage"
-            aria-label="PDF sayfası"
-          ></canvas>
-
-          <canvas
-            class="ink"
-            aria-label="El yazısı alanı"
-          ></canvas>
-
+          <canvas class="pdfPage" aria-label="PDF sayfası"></canvas>
+          <canvas class="ink" aria-label="El yazısı alanı"></canvas>
         </article>
-
-
-        <!-- SAĞ SAYFA -->
         <article class="page" id="rightPage" hidden>
-
-          <canvas
-            class="pdfPage"
-            aria-label="PDF sayfası"
-          ></canvas>
-
-          <canvas
-            class="ink"
-            aria-label="El yazısı alanı"
-          ></canvas>
-
+          <canvas class="pdfPage" aria-label="PDF sayfası"></canvas>
+          <canvas class="ink" aria-label="El yazısı alanı"></canvas>
         </article>
-
       </div>
-
-
-      <!-- SAYFA KONTROLLERİ -->
       <nav class="controls" aria-label="Sayfa kontrolleri">
-
-        <button
-          id="prevBtn"
-          type="button"
-          disabled
-        >
-          ‹ Önceki
-        </button>
-
+        <button id="prevBtn" type="button" disabled>‹ Önceki</button>
         <span id="spreadLabel">1</span>
-
-        <button
-          id="nextBtn"
-          type="button"
-          disabled
-        >
-          Sonraki ›
-        </button>
-
+        <button id="nextBtn" type="button" disabled>Sonraki ›</button>
       </nav>
-
-
-      <!-- KALEM ARAÇLARI -->
       <div class="tools">
-
-        <button
-          id="penBtn"
-          class="active"
-          type="button"
-        >
-          ✎ Kalem
-        </button>
-
-        <button
-          id="eraserBtn"
-          type="button"
-        >
-          Silgi
-        </button>
-
-        <button
-          id="undoBtn"
-          type="button"
-        >
-          Geri al
-        </button>
-
-        <button
-          id="clearBtn"
-          type="button"
-        >
-          Sayfayı temizle
-        </button>
-
-
-        <label>
-          Renk
-
-          <input
-            id="penColor"
-            type="color"
-            value="#29202a"
-          >
-        </label>
-
-
-        <label>
-          Kalınlık
-
-          <input
-            id="penSize"
-            type="range"
-            min="1"
-            max="12"
-            value="3"
-          >
-        </label>
-
+        <button id="penBtn" class="active" type="button">✎ Kalem</button>
+        <button id="eraserBtn" type="button">Silgi</button>
+        <button id="undoBtn" type="button">Geri al</button>
+        <button id="clearBtn" type="button">Sayfayı temizle</button>
+        <label>Renk<input id="penColor" type="color" value="#29202a"></label>
+        <label>Kalınlık<input id="penSize" type="range" min="1" max="12" value="3"></label>
       </div>
-
-
-      <!-- KULLANIM BİLGİSİ -->
-      <p class="hint">
-        Xiaomi Smart Pen ile yaz.
-        İki parmakla yakınlaştır.
-        Yakınlaştırılmış sayfayı parmağınla kaydır.
-        Normal görünümde yatay kaydırarak sayfa değiştir.
-      </p>
-
+      <p class="hint">Xiaomi Smart Pen ile yaz. İki parmakla yakınlaştır. Yakınlaştırılmış sayfayı parmağınla kaydır. Normal görünümde yatay kaydırarak sayfa değiştir.</p>
     </section>
-
   </main>
-
-
-  <!-- PDF.JS -->
-  <script
-    src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
-  ></script>
-
-
-  <!-- AJANDA UYGULAMASI -->
-  <script src="app.js?v=20261206-4"></script>
-
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="app.js?v=20261206-5"></script>
 </body>
 </html>
