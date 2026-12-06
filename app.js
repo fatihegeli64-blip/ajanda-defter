@@ -10,7 +10,7 @@ const inkC = pages.map(p => p.querySelector(".ink"));
 const STORAGE_KEY = "ajanda-ink-v1";
 const MAX_ZOOM = 10;
 const TILE_SIZE = 640;
-const MAX_DPR = 1.5;
+const MAX_DPR = 2.5;
 const TILE_QUALITY = 0.86;
 
 let pdf = null, current = 1, strokes = {}, undo = [];
@@ -522,11 +522,11 @@ async function renderSharpPage(index, pageNumber, version) {
   pageFit[index] = { x: fx, y: fy, w: cssWidth, h: cssHeight };
   canvas.style.cssText = `position:absolute;left:${fx}px;top:${fy}px;width:${cssWidth}px;height:${cssHeight}px;visibility:visible`;
 
-  /* Tüm sayfayı yeniden çiziyoruz. Mobil belleği korumak için çözünürlük 3x ile sınırlı. */
-  const quality = Math.max(1, Math.min(3, zoom));
+  /* Yüksek çözünürlük: zoom seviyesinin 1.5 katı kadar supersampling uygulanır. Bellek için sayfa başına 20 MP sınırı vardır. */
+  const quality = Math.max(1.5, Math.min(4.5, zoom * 1.5));
   const scale = fit * dpr() * quality;
   const viewport = page.getViewport({ scale });
-  const maxPixels = 12_000_000;
+  const maxPixels = 20_000_000;
   const pixels = viewport.width * viewport.height;
   const safeScale = pixels > maxPixels ? scale * Math.sqrt(maxPixels / pixels) : scale;
   const finalViewport = safeScale === scale ? viewport : page.getViewport({ scale: safeScale });
