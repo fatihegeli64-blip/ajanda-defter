@@ -7,9 +7,11 @@ const pages = [...document.querySelectorAll(".page")];
 const pdfC = pages.map(p => p.querySelector(".pdfPage"));
 const inkC = pages.map(p => p.querySelector(".ink"));
 const STORAGE_KEY = "ajanda-ink-v1"; // Mevcut notlar korunur.
-const MAX_ZOOM = 50;
-const TILE_SIZE = 768;
-const MAX_DPR = 2;
+const MAX_ZOOM = 10;
+const TILE_SIZE = 640;
+// Biraz daha düşük çizim çözünürlüğü, daha akıcı yakınlaştırma sağlar.
+const MAX_DPR = 1.5;
+const TILE_QUALITY = 0.86;
 
 let pdf = null, current = 1, strokes = {}, undo = [];
 let tool = "pen", active = null, activePage = null, turning = false;
@@ -146,7 +148,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   const v0=page.getViewport({scale:1});
   const fit=Math.min(size.width/v0.width,size.height/v0.height);
   // Çok yüksek zoomda yalnızca ekranda görünen bölgeyi döşe.
-  const resolution=fit*dpr()*zoom;
+  const resolution=fit*dpr()*Math.min(zoom, MAX_ZOOM)*TILE_QUALITY;
   const viewport=page.getViewport({scale:resolution});
   const cssTile=TILE_SIZE/resolution;
   const sx=Math.floor(left/cssTile), sy=Math.floor(top/cssTile);
@@ -179,7 +181,8 @@ async function renderVisibleTiles(index,pageNumber,version) {
 function scheduleTileRender(delay=320) {
   clearTimeout(renderTimer);
   renderTimer=setTimeout(async()=>{
-    if(!pdf||turning) return;
+    // Parmaklar ekrandayken PDF çizimi başlatma; hareketi hafif tut.
+    if(!pdf||turning||pointers.size>0) return;
     const version=++renderVersion; cancelTiles();
     if(zoom<=1.01) {
       pages.forEach((p,i)=>{const l=p.querySelector(".pdfTiles");if(l)l.replaceChildren();pdfC[i].style.visibility="visible";});
@@ -292,15 +295,22 @@ inkC.forEach((canvas,index)=>{
     // Tek nokta dokunuşu da görünür olsun.
     drawLiveSegment(index,p,p,active);
   });
-  canvas.addEventListener("pointermove",e=>{
+  const handlePenMove = e => {
     if(e.pointerType!=="pen"||!active||activePage?.index!==index) return;
-    e.preventDefault(); e.stopPropagation();
+    e.stopPropagation();
     const samples=e.getCoalescedEvents?e.getCoalescedEvents():[e];
     for(const sample of samples) {
       const p=inkPoint(sample,index), previous=active.points[active.points.length-1];
-      active.points.push(p); drawLiveSegment(index,previous,p,active);
+      active.points.push(p);
+      drawLiveSegment(index,previous,p,active);
     }
-  });
+  };
+  // Destekleyen tarayıcılarda ham kalem örneklerini kullan; gecikmeyi azaltır.
+  if ("onpointerrawupdate" in window) {
+    canvas.addEventListener("pointerrawupdate",handlePenMove);
+  } else {
+    canvas.addEventListener("pointermove",handlePenMove);
+  }
   function endPen(e) {
     if(e.pointerType!=="pen"||!active||activePage?.index!==index) return;
     e.stopPropagation(); save(); active=null; activePage=null;
@@ -349,11 +359,11 @@ book.addEventListener("pointermove",e=>{
     panX=m.x-baseRect.left-gesture.anchorX*zoom;
     panY=m.y-baseRect.top-gesture.anchorY*zoom;
     if(zoom<=1.01){zoom=1;panX=0;panY=0;}
-    applyTransform(); scheduleTileRender(360); return;
+    applyTransform(); return;
   }
   if(pointers.size===1&&gesture.type==="pan"&&zoom>1.01) {
     const p=pos(e); panX=gesture.startPanX+p.x-gesture.startX; panY=gesture.startPanY+p.y-gesture.startY;
-    applyTransform(); scheduleTileRender(360);
+    applyTransform();
   }
 },{passive:false});
 function finishTouch(e) {
@@ -365,7 +375,7 @@ function finishTouch(e) {
   if(pointers.size===0) {
     gesture=null;
     if(swipe&&zoom<=1.01&&Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*1.25) animatePageTurn(dx<0?"next":"prev");
-    else scheduleTileRender(80);
+    else scheduleTileRender(140);
   } else if(pointers.size===1) {
     const p=[...pointers.values()][0]; gesture={type:zoom>1.01?"pan":"swipe",startX:p.x,startY:p.y,startPanX:panX,startPanY:panY};
   }
