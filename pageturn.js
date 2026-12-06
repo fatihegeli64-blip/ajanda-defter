@@ -366,7 +366,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const { Lr, Rr, bk, W, H, cx, ty } = geo;
     ctx.save();
     ctx.shadowColor = "rgba(81,67,51,0.12)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
-    ctx.fillStyle = BOOK_BG;
+    ctx.fillStyle = (function () { try { return getComputedStyle(document.querySelector('.book') || document.body).backgroundColor || BOOK_BG; } catch (_) { return BOOK_BG; } })();
     roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 8);
     ctx.fill();
     ctx.restore();

@@ -4,7 +4,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const KEY = 'ajanda-settings-v1';
-  const defaults = { theme: 'indigo', dark: false, pressure: 1, smooth: 0, focus: false, snap: true };
+  const defaults = { theme: 'indigo', dark: false, pressure: 1, smooth: 0, focus: false, snap: true, details: true, tone: 'none' };
   let S = { ...defaults };
   try { S = { ...defaults, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; } catch (_) {}
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {} };
@@ -27,7 +27,9 @@
   .notein-toolbar .tbtn:active,.hbtn:active,.notein-toolbar .tbtn.active{background:var(--soft)!important;color:var(--accent)!important}
   .vsep{background:var(--line)!important}
   button{background:var(--card);color:var(--ink);border-color:var(--line)}
-  button:active,button.active{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
+  button:not([data-color]):not(.dotbtn):not(.pen):active,button:not([data-color]):not(.dotbtn):not(.pen).active{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
+  .palette button.active,.pop-colors button.active{outline:3px solid var(--accent);outline-offset:2px}
+  #popColorRow,#popCustomColor{display:none!important}
   .fileButton,.bigButton{background:linear-gradient(135deg,var(--accent),var(--accent2))!important;color:#fff!important;border:0!important;box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 35%,transparent)}
   .bookViewport,.reader,.center{background:var(--stage)!important}
   .book{filter:drop-shadow(0 14px 30px rgba(20,22,50,.22))}
@@ -75,6 +77,25 @@
   #ajCP .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
   #ajCP .btns button{padding:10px 18px;border-radius:11px;font-size:15px}
   #ajCP .btns .pri{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}
+
+  /* sayfa detayları: kapak, sayfa yığını kenarları, orta kıvrım gölgesi */
+  body.pg-details .book{--cover:color-mix(in srgb,var(--accent) 42%,#12121c);background-color:var(--cover)!important;background-image:linear-gradient(145deg,rgba(255,255,255,.08),rgba(0,0,0,.25))!important;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+  body.pg-details .book::before,body.pg-details .book::after{content:"";position:absolute;top:var(--bt,11px);bottom:var(--bb,11px);height:auto;pointer-events:none;z-index:1;background:repeating-linear-gradient(90deg,#fdfaf3 0 1px,#cbc3b3 1px 2px)}
+  body.pg-details .book::before{left:calc(var(--bp,12px) - var(--tl,3px));right:auto;width:var(--tl,3px);border-radius:2px 0 0 2px;box-shadow:-1px 0 2px rgba(0,0,0,.35)}
+  body.pg-details .book::after{left:auto;right:calc(var(--bp,12px) - var(--tr,3px));width:var(--tr,3px);border-radius:0 2px 2px 0;box-shadow:1px 0 2px rgba(0,0,0,.35)}
+  body.pg-details .book .page::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4}
+  body.pg-details .book .page:first-of-type::after{background:linear-gradient(to left,rgba(40,30,20,.16),rgba(40,30,20,0) 7%)}
+  body.pg-details .book .page:last-of-type::after{background:linear-gradient(to right,rgba(40,30,20,.16),rgba(40,30,20,0) 7%)}
+  /* okuma modu */
+  body.reading .notein-toolbar,body.reading .rail{display:none!important}
+  body.reading .workspace{grid-template-columns:minmax(0,1fr)!important}
+  body.reading .studio-object{pointer-events:none!important}
+  body.reading.tone-warm .book{filter:sepia(.28) brightness(.97) drop-shadow(0 14px 30px rgba(20,22,50,.22))}
+  body.reading.tone-night .book{filter:invert(.9) hue-rotate(180deg) brightness(.9) drop-shadow(0 14px 30px rgba(0,0,0,.4))}
+  body.reading.tone-night .bookViewport,body.reading.tone-night .center{background:#0b0c10!important}
+  #ajReadExit{position:fixed;top:10px;right:10px;z-index:99985;display:none;width:42px;height:42px;border-radius:50%;padding:0;opacity:.6;place-items:center}
+  #ajReadExit svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  body.reading #ajReadExit{display:grid}
   /* ayarlar */
   #ajSet{position:fixed;inset:0;z-index:99990;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajSet.open{display:block}
@@ -116,6 +137,8 @@
     const meta = document.querySelector('meta[name=theme-color]');
     if (meta) meta.content = S.dark ? '#12131a' : '#ffffff';
     document.body.classList.toggle('focus', !!S.focus);
+    document.body.classList.toggle('pg-details', !!S.details);
+    document.body.classList.toggle('tone-warm', S.tone === 'warm'); document.body.classList.toggle('tone-night', S.tone === 'night');
   }
   function applyInk() {
     window.ajandaInk = window.ajandaInk || {};
@@ -196,6 +219,11 @@
       <p class="tip">Basınç duyarlılığı: dolma kalemde en belirgin, tükenmezde hafif, fosforlu kalemde yoktur. Stabilizasyon titrek elleri yumuşatır; yüksek değerde çizgi kalemi biraz geriden takip eder.</p>
       <div class="row"><span>Basılı tutunca şekli düzelt</span><button type="button" class="sw" id="ajSnap" aria-label="Şekil düzeltme"></button></div>
       <p class="tip">Çizgiyi bitirmeden kalemi ~yarım saniye sabit tut: eğri çizgi düzleşir, el çizimi daire/elips olur. İki parmakla kısa dokunuş = geri al.</p>
+      <h4>Okuma ve sayfa</h4>
+      <button type="button" class="act" id="ajRead">📖 Okuma modunu aç</button>
+      <label class="tip" style="display:block">Okuma tonu</label>
+      <div class="chips" id="ajTones"></div>
+      <div class="row"><span>Sayfa detayları (kapak, sayfa yığını)</span><button type="button" class="sw" id="ajDetails" aria-label="Sayfa detayları"></button></div>
       <h4>Paylaş</h4>
       <button type="button" class="act" id="ajPdf">Notlarıyla birlikte PDF olarak paylaş</button>
       <h4>Ekran</h4>
@@ -213,13 +241,16 @@
     });
     const sync = () => {
       chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.id === S.theme));
-      $('ajDark').classList.toggle('on', S.dark); $('ajSnap').classList.toggle('on', S.snap);
+      $('ajDark').classList.toggle('on', S.dark); $('ajSnap').classList.toggle('on', S.snap); $('ajDetails').classList.toggle('on', S.details); $('ajTones').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tone));
       $('ajPress').value = Math.round(S.pressure * 100); $('ajPressV').textContent = Math.round(S.pressure * 100) + '%';
       $('ajSmooth').value = Math.round(S.smooth * 100); $('ajSmoothV').textContent = Math.round(S.smooth * 100) + '%';
     };
     $('ajDark').onclick = () => { S.dark = !S.dark; store(); applyTheme(); sync(); };
     $('ajPress').oninput = e => { S.pressure = e.target.value / 100; store(); applyInk(); sync(); };
     $('ajSmooth').oninput = e => { S.smooth = e.target.value / 100; store(); applyInk(); sync(); };
+    const tones = $('ajTones'); [['none', 'Normal'], ['warm', 'Sıcak'], ['night', 'Gece']].forEach(([k, n]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.t = k; b.textContent = n; b.style.cssText = 'padding:8px 14px;border-radius:11px'; b.onclick = () => { S.tone = k; store(); applyTheme(); sync(); }; tones.appendChild(b); });
+    $('ajDetails').onclick = () => { S.details = !S.details; store(); applyTheme(); sync(); };
+    $('ajRead').onclick = () => { close(); setReading(true); };
     $('ajSnap').onclick = () => { S.snap = !S.snap; store(); applyInk(); sync(); };
     $('ajPdf').onclick = () => { close(); window.ajandaExportPdf && window.ajandaExportPdf((document.title || 'Ajanda').replace(/ — .*/, '')); };
     $('ajFocus').onclick = () => { S.focus = true; store(); applyTheme(); close(); };
@@ -308,6 +339,36 @@
     const b = document.querySelector('.color-custom'); if (b) b.addEventListener('click', open, true);
   }
 
+
+  /* ---------- Okuma modu + sayfa yığını ---------- */
+  function setReading(on) {
+    document.body.classList.toggle('reading', !!on); window.ajandaReading = !!on;
+    try { if (typeof tool !== 'undefined' && on) { window.__ajPrevTool = tool; } } catch (_) {}
+    setTimeout(() => { try { captureBaseRect(); applyTransform(); window.dispatchEvent(new Event('resize')); } catch (_) {} }, 60);
+  }
+  function readingUi() {
+    const x = document.createElement('button'); x.id = 'ajReadExit'; x.type = 'button'; x.title = 'Okuma modundan çık'; x.setAttribute('aria-label', 'Okuma modundan çık');
+    x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 20V6M12 6c-2-1.6-5-2-8-1.6V18c3-.4 6 0 8 1.6M12 6c2-1.6 5-2 8-1.6V18c-3-.4-6 0-8 1.6"/></svg>';
+    x.onclick = () => setReading(false); document.body.appendChild(x);
+    const top = $('ajTop');
+    if (top && !$('ajReadBtn')) {
+      const b = document.createElement('button'); b.className = 'hbtn'; b.id = 'ajReadBtn'; b.type = 'button'; b.title = 'Okuma modu'; b.setAttribute('aria-label', 'Okuma modu');
+      b.innerHTML = x.innerHTML; b.onclick = () => setReading(true); const g = $('ajSetBtn'); top.insertBefore(b, g || null);
+    }
+  }
+  function stackTick() {
+    try {
+      if (typeof pdf === 'undefined' || !pdf || typeof current === 'undefined') return;
+      const n = pdf.numPages, p = n > 1 ? Math.min(1, Math.max(0, (current - 1) / (n - 1))) : 0;
+      const bk = document.querySelector('.book'); if (!bk) return;
+      const l = (1 + Math.round(p * 9)) + 'px', r = (1 + Math.round((1 - p) * 9)) + 'px';
+      const pgs = [...bk.querySelectorAll(':scope > .page')].filter(x => !x.hidden && x.offsetWidth), f = pgs[0], z = pgs[pgs.length - 1];
+      if (f && z) { bk.style.setProperty('--bp', Math.max(2, f.offsetLeft) + 'px'); bk.style.setProperty('--bt', f.offsetTop + 'px'); bk.style.setProperty('--bb', Math.max(0, bk.clientHeight - f.offsetTop - f.offsetHeight) + 'px'); }
+      if (bk.style.getPropertyValue('--tl') !== l) bk.style.setProperty('--tl', l);
+      if (bk.style.getPropertyValue('--tr') !== r) bk.style.setProperty('--tr', r);
+    } catch (_) {}
+  }
+
   /* ---------- PWA ---------- */
   function pwa() {
     const sa = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
@@ -317,7 +378,7 @@
     }
   }
 
-  function init() { build(); relocate(); hookPicker(); drawPens(); applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
+  function init() { build(); relocate(); readingUi(); setInterval(stackTick, 500); hookPicker(); drawPens(); applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   // Tema, ilk boyamadan önce uygulansın (kısa titreme olmasın)
   try { if (S.dark) document.documentElement.setAttribute('data-theme', 'dark'); else if (S.theme !== 'indigo') document.documentElement.setAttribute('data-theme', S.theme); } catch (_) {}

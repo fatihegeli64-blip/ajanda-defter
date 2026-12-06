@@ -708,7 +708,7 @@ function trySnap(index){
 inkC.forEach((canvas,index)=>{
   canvas.addEventListener("pointerdown",e=>{
     if(e.pointerType!=="pen")return;
-    if(tool==="select"||tool==="hand")return;
+    if(tool==="select"||tool==="hand"||window.ajandaReading)return;
     e.preventDefault();e.stopPropagation();
     if(!pdf||turning||pages[index].hidden)return;
     canvas.setPointerCapture(e.pointerId);
