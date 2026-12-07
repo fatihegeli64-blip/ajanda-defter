@@ -70,17 +70,33 @@ const pos = e => ({ x: e.clientX, y: e.clientY });
 const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
 const mid = (a,b) => ({ x:(a.x+b.x)/2, y:(a.y+b.y)/2 });
 
+let saveWarned=0;
 function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      const o={};for(const k in strokes){const a=strokes[k];o[k]=Array.isArray(a)?a.filter(x=>!x.cut):a;}
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(o));
-    } catch(e) {
-      console.error("Notlar kaydedilemedi", e);
-      alert("Notlar kaydedilemedi. Cihaz depolama alanını kontrol et.");
-    }
-  }, 120);
+  saveTimer = setTimeout(flushSave, 350);
+}
+function flushSave(){
+  clearTimeout(saveTimer);saveTimer=null;
+  try {
+    const o={};for(const k in strokes){const a=strokes[k];o[k]=Array.isArray(a)?a.filter(x=>!x.cut):a;}
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(o));
+  } catch(e) {
+    console.error("Notlar kaydedilemedi", e);
+    // Eskiden her çizgide uyarı penceresi açılıyordu; artık en fazla dakikada bir uyarılır.
+    if(Date.now()-saveWarned>60000){saveWarned=Date.now();alert("Notlar kaydedilemedi: depolama alanı dolmuş olabilir. Kütüphane → Ayarlar → Yedekleme ile yedek al, kullanmadığın defterleri sil.");}
+  }
+}
+// Uygulama arka plana alınırken / kapanırken bekleyen kayıt hemen yazılır (son çizgi kaybolmasın).
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&saveTimer)flushSave();});
+window.addEventListener("pagehide",()=>{if(saveTimer)flushSave();});
+// Koordinatlar 5 basamağa yuvarlanır (sayfa genişliğinin 1/100000'i; gözle fark edilmez) — kayıt boyutu yaklaşık yarıya iner.
+const r5=v=>Math.round(v*1e5)/1e5;
+function compactStrokes(){
+  let changed=false;
+  for(const k in strokes){const a=strokes[k];if(!Array.isArray(a))continue;
+    for(const st of a){if(!st||!Array.isArray(st.points))continue;
+      for(const p of st.points){const x=r5(p.x),y=r5(p.y);if(x!==p.x||y!==p.y){p.x=x;p.y=y;changed=true;}}}}
+  return changed;
 }
 
 function loadNotes() {
@@ -89,6 +105,7 @@ function loadNotes() {
   } catch {
     strokes = {};
   }
+  try{if(compactStrokes())save();}catch(_){}
 }
 
 function liveBase() {
@@ -233,8 +250,8 @@ function screenToBook(x,y) {
 function inkPoint(e,index,withPressure) {
   const r=pages[index].getBoundingClientRect();
   const p={
-    x:Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width))),
-    y:Math.max(0,Math.min(1,(e.clientY-r.top)/Math.max(1,r.height)))
+    x:r5(Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width)))),
+    y:r5(Math.max(0,Math.min(1,(e.clientY-r.top)/Math.max(1,r.height))))
   };
   if(withPressure&&e.pressure>0&&e.pointerType!=="mouse")p.pr=Math.round(e.pressure*100)/100;
   return p;
@@ -714,7 +731,7 @@ function realErase(number,er,index){
     const P=[];const step=Math.max(1,Math.min(3,sw*.5));
     for(let i=0;i<st.points.length;i++){const a=st.points[i];
       if(i){const b=st.points[i-1],dx=(a.x-b.x)*W,dy=(a.y-b.y)*H,n=Math.floor(Math.hypot(dx,dy)/step);
-        for(let j=1;j<n;j++){const t=j/n,q={x:b.x+(a.x-b.x)*t,y:b.y+(a.y-b.y)*t};if(a.pr!=null&&b.pr!=null)q.pr=Math.round((b.pr+(a.pr-b.pr)*t)*100)/100;else if(a.pr!=null)q.pr=a.pr;P.push(q);}}
+        for(let j=1;j<n;j++){const t=j/n,q={x:r5(b.x+(a.x-b.x)*t),y:r5(b.y+(a.y-b.y)*t)};if(a.pr!=null&&b.pr!=null)q.pr=Math.round((b.pr+(a.pr-b.pr)*t)*100)/100;else if(a.pr!=null)q.pr=a.pr;P.push(q);}}
       P.push(a);}
     const keep=P.map(p=>!hit(p.x*W,p.y*H,r));
     if(keep.every(Boolean)){out.push(st);continue;}
@@ -818,7 +835,7 @@ function trySnap(index){
     if(err/P.length<.16){np=[];for(let i=0;i<=72;i++){const t=i/72*Math.PI*2;np.push({x:cx+rx*Math.cos(t),y:cy+ry*Math.sin(t)});}}
   }
   if(!np)return;
-  st.points=np.map(p=>({x:Math.max(0,Math.min(1,p.x/s.width)),y:Math.max(0,Math.min(1,p.y/s.height))}));
+  st.points=np.map(p=>({x:r5(Math.max(0,Math.min(1,p.x/s.width))),y:r5(Math.max(0,Math.min(1,p.y/s.height)))}));
   st.ps=0;st._snapped=true;
   liveBegin(index,st);liveStep(index,st);
 }
@@ -870,7 +887,7 @@ inkC.forEach((canvas,index)=>{
     for(const sample of samples){
       const p=inkPoint(sample,index,active.tip==="brush"||active.ps>0),previous=active.points[active.points.length-1];
       const sm=window.ajandaInk.smooth;
-      if(sm>0&&previous){p.x=previous.x+(p.x-previous.x)*(1-sm);p.y=previous.y+(p.y-previous.y)*(1-sm);}
+      if(sm>0&&previous){p.x=r5(previous.x+(p.x-previous.x)*(1-sm));p.y=r5(previous.y+(p.y-previous.y)*(1-sm));}
       active.points.push(p);
       if(!isRoundPen(active))drawLiveSegment(index,previous,p,active);
     }
@@ -1040,7 +1057,7 @@ function finishTouch(e) {
   }
   const pinchWasActive=pinchSession||oldGesture?.type==="pinch"||oldGesture?.type==="pinch-gate";
   // İki parmakla kısa dokunuş = geri al
-  if(oldGesture?.type==="pinch-gate"&&!pinchSession&&pointers.size===2&&performance.now()-(oldGesture.t0||0)<320&&e.type==="pointerup"){try{undoLastStroke();}catch(_){}}
+  if(oldGesture?.type==="pinch-gate"&&!pinchSession&&pointers.size===2&&performance.now()-(oldGesture.t0||0)<320&&e.type==="pointerup"){try{const ub=$("undoBtn");if(ub)ub.click();else undoLastStroke();}catch(_){}}
   pointers.delete(e.pointerId);
   if(pointers.size===0){
     gesture=null;
@@ -1059,9 +1076,10 @@ book.addEventListener("pointercancel",finishTouch);
 
 window.addEventListener("resize",async()=>{
   if(!pdf||turning)return;
-  const w=window.innerWidth,h=window.innerHeight,small=w===lastW&&Math.abs(h-lastH)<150;
+  // Yalnızca yükseklik değiştiyse (klavye açıldı/kapandı) yakınlaştırma sıfırlanmaz; metin eklerken zoom kaybolmaz.
+  const w=window.innerWidth,h=window.innerHeight,small=w===lastW;
   lastW=w;lastH=h;
-  if(small){captureBaseRect();applyTransform();return;}
+  if(small){captureBaseRect();applyTransform();scheduleTileRender(250);return;}
   resetZoom();await spread();
 });
 

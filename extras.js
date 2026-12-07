@@ -125,7 +125,9 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
 .studio-object.selected{outline-color:#b0577f}
 .studio-object .side-handle{position:absolute;display:none;box-sizing:border-box;background:var(--card);border:2.5px solid #b0577f;border-radius:8px;box-shadow:0 1px 5px rgba(0,0,0,.2);touch-action:none;z-index:2}
 .studio-object.selected .side-handle{display:block}
-.studio-object .side-handle::before{content:'';position:absolute;inset:-12px}
+.studio-object .side-handle::before{content:'';position:absolute;inset:-8px}
+.studio-object .resize-handle{z-index:4!important}
+.studio-object .side-handle{z-index:1}
 .studio-object .side-b{left:50%;bottom:0;width:30px;height:12px;transform:translate(-50%,50%) scale(var(--aj-inv,1));cursor:ns-resize}
 .studio-object .side-r{right:0;top:50%;width:12px;height:30px;transform:translate(50%,-50%) scale(var(--aj-inv,1));cursor:ew-resize}
 .studio-object[data-type=text] .rotate-handle{top:0!important;bottom:auto!important;transform:translate(-50%,-125%) scale(var(--aj-inv,1))!important;transform-origin:50% 100%!important}
