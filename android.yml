@@ -1,0 +1,113 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Bağımlılıkları kur
+        run: npm install
+
+      - name: Web dosyalarını hazırla (PDF.js yerel)
+        run: |
+          mkdir -p www
+          cp index.html manifest.json sw.js logo.svg version.json www/
+          cp *.js www/ 2>/dev/null || true
+          cp *.png www/
+          rm -f www/capacitor.config.js
+          cp node_modules/pdfjs-dist/build/pdf.min.js www/pdf.min.js
+          cp node_modules/pdfjs-dist/build/pdf.worker.min.js www/pdf.worker.min.js
+          sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js#pdf.min.js#' www/index.html
+          sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js#pdf.worker.min.js#' www/app.js
+          rm -f www/sw.js
+          sed -i "s#navigator.serviceWorker.register('sw.js')#Promise.resolve()#" www/modern.js
+
+      - name: Yapay zekâ modelini uygulamaya göm (internetsiz sticker)
+        continue-on-error: true
+        run: |
+          set -e
+          mkdir -p aitmp www/tjs www/models/briaai/RMBG-1.4/onnx
+          cd aitmp
+          npm pack @huggingface/transformers@3 --silent
+          tar xzf huggingface-transformers-*.tgz
+          ENTRY=$(node -e "const p=require('./package/package.json');const b=typeof p.browser==='string'?p.browser:null;console.log((p.jsdelivr||b||p.main).replace(/^\.\//,''))")
+          echo "Giriş dosyası: $ENTRY"
+          cp "package/$ENTRY" ../www/tjs/transformers.js
+          cp package/dist/*.wasm ../www/tjs/ 2>/dev/null || true
+          cp package/dist/ort*.mjs ../www/tjs/ 2>/dev/null || true
+          cd ..
+          ls www/tjs/*.wasm >/dev/null 2>&1 && node -e "const fs=require('fs');fs.writeFileSync('www/tjs/manifest.json',JSON.stringify({ok:1,files:fs.readdirSync('www/tjs').filter(f=>f!=='manifest.json')}))"
+          B=https://huggingface.co/briaai/RMBG-1.4/resolve/main
+          curl -fsSL $B/config.json -o www/models/briaai/RMBG-1.4/config.json
+          curl -fsSL $B/preprocessor_config.json -o www/models/briaai/RMBG-1.4/preprocessor_config.json
+          curl -fsSL $B/onnx/model_quantized.onnx -o www/models/briaai/RMBG-1.4/onnx/model_quantized.onnx
+          ls -la www/tjs www/models/briaai/RMBG-1.4 www/models/briaai/RMBG-1.4/onnx
+
+      - name: Android projesini oluştur
+        run: |
+          npx cap add android
+          npx @capacitor/assets generate --android --assetPath .
+          sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          cat > android/app/src/main/java/com/efnotes/app/MainActivity.java <<'JAVA'
+          package com.efnotes.app;
+
+          import android.os.Bundle;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  hideNavigation();
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  hideNavigation();
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) hideNavigation();
+              }
+
+              // Alttaki gezinme tuşları gizlenir; ekranın altından yukarı kaydırınca geçici olarak görünür.
+              private void hideNavigation() {
+                  WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                  c.hide(WindowInsetsCompat.Type.navigationBars());
+              }
+          }
+          JAVA
+          # Her derlemede sürüm kodu artar: yeni APK kurulunca uygulama APK'nın içindeki dosyalardan açılır.
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          npx cap sync android
+
+      - name: APK derle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Efnotes-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
