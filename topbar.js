@@ -156,17 +156,39 @@
   }
 
   /* ------------------------------------------------------------ çubuğu küçült (nokta) */
-  function relayout() { setTimeout(() => { try { if (typeof pdf !== 'undefined' && pdf && !turning && typeof spread === 'function') { resetZoom(); spread(); } } catch (_) {} }, 30); }
+  // Sayfa boyutu değişirken göz kırpma olmasın: eski kare yeni boyuta yumuşakça büyür/küçülür, keskin çizim arkadan gelir.
+  function flipBook(change) {
+    const bk = document.querySelector('#reader .book');
+    let r0 = null;
+    try { if (typeof zoom !== 'undefined' && zoom !== 1 && typeof resetZoom === 'function') resetZoom(); } catch (_) {}
+    if (bk) r0 = bk.getBoundingClientRect();
+    change();
+    if (!bk || !r0 || !r0.width) return;
+    const r1 = bk.getBoundingClientRect();
+    if (!r1.width) return;
+    const sx = r0.width / r1.width, sy = r0.height / r1.height, dx = r0.left - r1.left, dy = r0.top - r1.top;
+    bk.style.transformOrigin = '0 0'; bk.style.transition = 'none';
+    bk.style.transform = `translate(${dx}px,${dy}px) scale(${sx},${sy})`;
+    void bk.offsetWidth;
+    bk.style.transition = 'transform .3s cubic-bezier(.2,.8,.2,1)';
+    bk.style.transform = 'translate(0px,0px) scale(1)';
+    clearTimeout(flipBook.t);
+    flipBook.t = setTimeout(() => {
+      bk.style.transition = 'none';
+      try { captureBaseRect(); applyTransform(); } catch (_) {}
+      try { if (typeof pdf !== 'undefined' && pdf && !turning && typeof spread === 'function') spread(); } catch (_) {}
+    }, 320);
+  }
   function setMin(on) {
-    const b = document.body, nav = $('toolNav');
+    const b = document.body;
     if (on === b.classList.contains('bar-min')) return;
     if (more) more.classList.remove('open');
     if (b.classList.contains('side-open')) closeSide();
     if (on) {
       b.classList.add('bar-shrink');
-      setTimeout(() => { b.classList.remove('bar-shrink'); b.classList.add('bar-min'); relayout(); }, 230);
+      setTimeout(() => { flipBook(() => { b.classList.remove('bar-shrink'); b.classList.add('bar-min'); }); }, 200);
     } else {
-      b.classList.remove('bar-min'); b.classList.add('bar-grow'); relayout();
+      flipBook(() => { b.classList.remove('bar-min'); b.classList.add('bar-grow'); });
       setTimeout(() => b.classList.remove('bar-grow'), 320);
     }
   }

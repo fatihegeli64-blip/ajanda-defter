@@ -441,7 +441,7 @@ async function renderBase(number,index) {
   await page.render({canvasContext:staging.getContext("2d"),viewport}).promise;
   if(pdf!==documentRef)return;
   canvas.width=staging.width;canvas.height=staging.height;
-  canvas.style.cssText=`position:absolute;left:${fx}px;top:${fy}px;width:${fw}px;height:${fh}px;visibility:visible`;
+  canvas.style.cssText=`position:absolute;left:${fx/size.width*100}%;top:${fy/size.height*100}%;width:${fw/size.width*100}%;height:${fh/size.height*100}%;visibility:visible`;
   canvas.getContext("2d").drawImage(staging,0,0);
   pageFit[index]={x:fx,y:fy,w:fw,h:fh};
 }
@@ -558,7 +558,7 @@ async function renderSharpPage(index,pageNumber,version) {
     await task.promise;
     if(version===renderVersion){
       canvas.width=staging.width;canvas.height=staging.height;
-      canvas.style.cssText=`position:absolute;left:${fx}px;top:${fy}px;width:${cssWidth}px;height:${cssHeight}px;visibility:visible`;
+      canvas.style.cssText=`position:absolute;left:${fx/size.width*100}%;top:${fy/size.height*100}%;width:${cssWidth/size.width*100}%;height:${cssHeight/size.height*100}%;visibility:visible`;
       canvas.getContext("2d").drawImage(staging,0,0);pageFit[index]={x:fx,y:fy,w:cssWidth,h:cssHeight};sharpKey[index]=key;
     }
   }catch(e){if(e?.name!=="RenderingCancelledException")console.warn("PDF yeniden çizilemedi",e);}
