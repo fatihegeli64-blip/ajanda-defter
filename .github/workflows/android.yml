@@ -24,7 +24,7 @@ jobs:
       - name: Web dosyalarını hazırla (PDF.js yerel)
         run: |
           mkdir -p www
-          cp index.html manifest.json sw.js logo.svg www/
+          cp index.html manifest.json sw.js logo.svg version.json www/
           cp *.js www/ 2>/dev/null || true
           cp *.png www/
           rm -f www/capacitor.config.js
@@ -49,7 +49,7 @@ jobs:
           cp package/dist/*.wasm ../www/tjs/ 2>/dev/null || true
           cp package/dist/ort*.mjs ../www/tjs/ 2>/dev/null || true
           cd ..
-          ls www/tjs/*.wasm >/dev/null 2>&1 && echo '{"ok":1}' > www/tjs/manifest.json
+          ls www/tjs/*.wasm >/dev/null 2>&1 && node -e "const fs=require('fs');fs.writeFileSync('www/tjs/manifest.json',JSON.stringify({ok:1,files:fs.readdirSync('www/tjs').filter(f=>f!=='manifest.json')}))"
           B=https://huggingface.co/briaai/RMBG-1.4/resolve/main
           curl -fsSL $B/config.json -o www/models/briaai/RMBG-1.4/config.json
           curl -fsSL $B/preprocessor_config.json -o www/models/briaai/RMBG-1.4/preprocessor_config.json
@@ -97,6 +97,8 @@ jobs:
               }
           }
           JAVA
+          # Her derlemede sürüm kodu artar: yeni APK kurulunca uygulama APK'nın içindeki dosyalardan açılır.
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
           npx cap sync android
 
       - name: APK derle
