@@ -168,7 +168,32 @@ function writeTransform() {
   if(hdState&&(hdState.z!==zoom||hdState.x!==panX||hdState.y!==panY))dropHD();
   appliedZoom=zoom; appliedPanX=panX; appliedPanY=panY;
   book.classList.toggle("is-zoomed",zoom>1.01);
+  try{updateZoomBadge();}catch(_){}
 }
+let zbEl=null,zbTimer=0;
+function updateZoomBadge(){
+  if(!zbEl){
+    zbEl=document.createElement("div");zbEl.id="ajZoomBadge";
+    zbEl.style.cssText="position:fixed;left:50%;bottom:62px;transform:translateX(-50%);z-index:2147482000;padding:5px 12px;border-radius:14px;background:rgba(40,36,60,.82);color:#fff;font:600 13px system-ui;pointer-events:none;opacity:0;transition:opacity .2s;letter-spacing:.2px";
+    document.body.appendChild(zbEl);
+  }
+  const off=Math.abs(zoom-1)>0.01;
+  zbEl.textContent=(zoom<1?"Küçültme: %":"Zoom: %")+Math.round(zoom*100);
+  clearTimeout(zbTimer);
+  zbEl.style.opacity=off?"1":"0";
+}
+function animateZoomReset(){
+  cancelAnimationFrame(settleRaf);settleRaf=0;
+  const fz=zoom,fx=panX,fy=panY,t0=performance.now(),dur=200;
+  const step=now=>{
+    const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);
+    zoom=fz+(1-fz)*e;panX=fx*(1-e);panY=fy*(1-e);applyTransform(true);
+    if(k<1)settleRaf=requestAnimationFrame(step);
+    else{settleRaf=0;resetZoom();applyTransform(true);scheduleTileRender(120);}
+  };
+  settleRaf=requestAnimationFrame(step);
+}
+let lastTap={t:0,x:0,y:0};
 
 function applyTransform(free=false){if(!free)clampPan();writeTransform();}
 
@@ -950,6 +975,14 @@ function finishTouch(e) {
   const oldGesture=gesture,swipe=pointers.size===1&&oldGesture?.type==="swipe";
   let dx=0,dy=0;
   if(swipe){const p=pos(e);dx=p.x-oldGesture.startX;dy=p.y-oldGesture.startY;}
+  if(e.type==="pointerup"&&pointers.size===1&&(oldGesture?.type==="swipe"||oldGesture?.type==="pan"||oldGesture?.type==="hold")&&Math.abs(zoom-1)>0.01&&!pinchSession){
+    const p=pos(e),now=performance.now();
+    const moved=oldGesture.startX!=null?Math.hypot(p.x-oldGesture.startX,p.y-oldGesture.startY):99;
+    if(moved<14&&now-(oldGesture.t0||0)<320){
+      if(now-lastTap.t<380&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<40){lastTap.t=0;pointers.delete(e.pointerId);gesture=null;animateZoomReset();return;}
+      lastTap={t:now,x:p.x,y:p.y};
+    }
+  }
   const pinchWasActive=pinchSession||oldGesture?.type==="pinch"||oldGesture?.type==="pinch-gate";
   // İki parmakla kısa dokunuş = geri al
   if(oldGesture?.type==="pinch-gate"&&!pinchSession&&pointers.size===2&&performance.now()-(oldGesture.t0||0)<320&&e.type==="pointerup"){try{undoLastStroke();}catch(_){}}
