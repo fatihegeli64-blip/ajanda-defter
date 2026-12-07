@@ -327,7 +327,7 @@
       <div class="chips" id="ajThemes"></div>
       <div class="row"><span>Koyu mod</span><button type="button" class="sw" id="ajDark" aria-label="Koyu mod"></button></div>
       <div class="row"><span>Sayfa detayları (kapak, sayfa yığını)</span><button type="button" class="sw" id="ajDetails" aria-label="Sayfa detayları"></button></div>
-      <div class="row"><span>Sol çubuğu sabit açık tut</span><button type="button" class="sw" id="ajPin" aria-label="Sol çubuk sabit"></button></div>
+      <div class="row" hidden><span>Sol çubuğu sabit açık tut</span><button type="button" class="sw" id="ajPin" aria-label="Sol çubuk sabit"></button></div>
       <h4>Kalem</h4>
       <div class="row"><span>Basınç duyarlılığı</span><input type="range" id="ajPress" min="0" max="150" step="5"><b id="ajPressV" style="min-width:42px;text-align:right"></b></div>
       <div class="row"><span>Çizgi stabilizasyonu</span><input type="range" id="ajSmooth" min="0" max="70" step="5"><b id="ajSmoothV" style="min-width:42px;text-align:right"></b></div>
@@ -473,6 +473,7 @@
       upd();
     });
   }
+  window.ajandaPickColor = pickColor;
   function applyCustom(hex) {
     const inp = $('studioColor'); if (!inp || !hex) return;
     inp.value = hex; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));

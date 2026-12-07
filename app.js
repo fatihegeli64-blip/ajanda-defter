@@ -24,7 +24,7 @@ let pinchSession = false;
 let renderVersion = 0, renderTimer = null, tileTasks = [];
 let sharpTasks = [null, null];
 let sharpKey = [null, null];
-let hdCanvas=null,hdState=null;
+let hdCanvas=null,hdState=null,hdBaked={};
 window.ajandaCover=()=>{try{if(!document.body.classList.contains('pg-details'))return null;const t=document.createElement('div');t.style.cssText='position:absolute;width:0;height:0;background-color:var(--cover)';document.body.appendChild(t);const c=getComputedStyle(t).backgroundColor;t.remove();return c&&c!=='rgba(0, 0, 0, 0)'?c:null;}catch(e){return null;}};
 window.ajandaHDDrop=()=>dropHD();
 window.ajandaHDRefresh=(d)=>{if(hdState||zoom>1.01)scheduleTileRender(d||300);};
@@ -450,6 +450,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
     ctx.restore();
   }
   // El yazısı ve çıkartmalar/metinler/şekiller de aynı keskin katmana çizilir (DOM'daki kopyaları gizlenir).
+  const bakedNow={};
   try{
     const nums=[0,1].filter(i=>!pages[i].hidden).map(i=>current+i);
     if(window.studioPrepare)await window.studioPrepare(nums);
@@ -462,7 +463,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
       lc.save();
       lc.beginPath();lc.rect((r.left-vr.left)*ratio,(r.top-vr.top)*ratio,r.width*ratio,r.height*ratio);lc.clip();
       lc.translate((r.left-vr.left)*ratio,(r.top-vr.top)*ratio);lc.scale(z*ratio,z*ratio);
-      paintStrokes(lc,strokes[n]||[],size.width,size.height);
+      paintStrokes(lc,strokes[n]||[],size.width,size.height);bakedNow[n]=(strokes[n]||[]).length;
       if(window.studioPaintObjects)window.studioPaintObjects(lc,n,size.width,size.height,skip);
       lc.restore();
     }
@@ -471,7 +472,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if(version!==renderVersion||z!==zoom||px0!==panX||py0!==panY)return;
   hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.getContext("2d").drawImage(st,0,0);
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
-  hdState={z,x:px0,y:py0};book.classList.remove("hd-stale");
+  hdState={z,x:px0,y:py0};hdBaked=bakedNow;book.classList.remove("hd-stale");
   if(book.classList.contains("hd-live")){book.classList.remove("hd-live");redrawInk();}
   window.__tileErr="";window.__tileInfo=st.width+"x"+st.height+" r"+ratio;
 }
@@ -724,8 +725,16 @@ inkC.forEach((canvas,index)=>{
     if(tool==="eraser")dropHD();
     else if(hdState){
       // Keskin katman açıkken yazı yazılırsa katman kalkmaz (görüntü bozulmaz): yalnızca canlı çizgi üstte çizilir.
-      book.classList.add("hd-live");
-      for(let k=0;k<2;k++){const c=inkC[k];c.getContext("2d").clearRect(0,0,c.width,c.height);}
+      if(!book.classList.contains("hd-live")){
+        book.classList.add("hd-live");
+        // Keskin katman yazıldıktan sonra eklenen çizgiler katmanda yok: yalnızca onlar canlı katmana yeniden çizilir.
+        for(let k=0;k<2;k++){
+          if(pages[k].hidden)continue;
+          const c=inkC[k],n=current+k,x=c.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);
+          const rest=(strokes[n]||[]).slice(hdBaked[n]||0);
+          if(rest.length){const o=inkCanvasSetup(k);paintStrokes(o.ctx,rest,o.width,o.height);}
+        }
+      }
     }
     active={
       erase:tool==="eraser",
@@ -810,6 +819,25 @@ function finishStylusPan(e){if(stylusPan?.id===e.pointerId)stylusPan=null;}
 book.addEventListener("pointerup",finishStylusPan);
 book.addEventListener("pointercancel",finishStylusPan);
 
+/* Avuç içi reddi: kalem yakındayken (havada ya da yazarken) ve geniş temaslı dokunuşlar parmak hareketi sayılmaz. */
+let lastPenT=0,penDown=false;const palmIds=new Set();
+["pointerdown","pointermove","pointerrawupdate","pointerup","pointercancel","pointerover"].forEach(t=>window.addEventListener(t,e=>{
+  if(e.pointerType==="pen"){lastPenT=performance.now();if(t==="pointerdown")penDown=true;if(t==="pointerup"||t==="pointercancel")penDown=false;
+    if(t==="pointerdown"&&pointers.size){pointers.clear();gesture=null;pinchSession=false;}
+    return;}
+  if(e.pointerType!=="touch")return;
+  if(t==="pointerdown"){
+    const big=Math.max(e.width||0,e.height||0)>34;
+    if(penDown||big||performance.now()-lastPenT<650){
+      if(!e.target.closest||!e.target.closest("#book,.book,.bookViewport"))return;
+      palmIds.add(e.pointerId);e.preventDefault();e.stopImmediatePropagation();
+    }
+  }else if(palmIds.has(e.pointerId)){
+    e.preventDefault();e.stopImmediatePropagation();
+    if(t==="pointerup"||t==="pointercancel")palmIds.delete(e.pointerId);
+  }
+},{capture:true,passive:false}));
+
 /* Parmak hareketleri: kalem bu akışa girmez. Pinch hareketi küçük dokunuşlardan ayrılır. */
 book.addEventListener("pointerdown",e=>{
   if(e.pointerType!=="touch"||!pdf||turning||active)return;
@@ -820,7 +848,7 @@ book.addEventListener("pointerdown",e=>{
   pointers.set(e.pointerId,pos(e));captureBaseRect();
   if(pointers.size===1){
     const p=pos(e);
-    gesture={type:zoom>1.01?"pan":"swipe",startX:p.x,startY:p.y,startPanX:panX,startPanY:panY};
+    gesture={type:zoom>1.01?"pan":"swipe",startX:p.x,startY:p.y,startPanX:panX,startPanY:panY,t0:performance.now()};
   }else if(pointers.size===2){
     const a=[...pointers.values()],m=mid(a[0],a[1]);
     gesture={type:"pinch-gate",startDistance:dist(a[0],a[1]),startMid:m,startZoom:zoom,anchor:null,t0:performance.now()};
@@ -847,6 +875,22 @@ book.addEventListener("pointermove",e=>{
     }
     return;
   }
+  if(pointers.size===1&&gesture.type==="swipe"&&zoom<=1.01&&window.ajandaTurnDrag){
+    const p=pos(e),dx=p.x-gesture.startX,dy=p.y-gesture.startY;
+    if(!gesture.drag&&Math.abs(dx)>14&&Math.abs(dx)>Math.abs(dy)*1.3){
+      gesture.drag="starting";gesture.dir=dx<0?"next":"prev";gesture.dx=dx;
+      const g=gesture;
+      window.ajandaTurnDrag.begin(g.dir).then(ok=>{
+        g.drag=ok?"on":"no";
+        if(ok&&!g.ended){window.ajandaTurnDrag.set(Math.max(0,(g.dir==="next"?-g.dx:g.dx))/(baseRect.width*0.6||400));}
+        if(g.ended){dragLast=g;if(ok)endDrag();else dragLast=null;}
+      });
+    }else if(gesture.drag){
+      gesture.dx=dx;
+      if(gesture.drag==="on")window.ajandaTurnDrag.set(Math.max(0,(gesture.dir==="next"?-dx:dx))/(baseRect.width*0.6||400));
+    }
+    return;
+  }
   if(pointers.size===1&&gesture.type==="pan"&&zoom>1.01){
     const p=pos(e);
     if(settleRaf){cancelAnimationFrame(settleRaf);settleRaf=0;gesture.startX=p.x;gesture.startY=p.y;gesture.startPanX=panX;gesture.startPanY=panY;}
@@ -854,8 +898,21 @@ book.addEventListener("pointermove",e=>{
   }
 },{passive:false});
 
+let dragLast=null;
+function endDrag(){
+  const g=dragLast;if(!g)return;dragLast=null;
+  if(g.drag!=="on")return;
+  const prog=Math.max(0,(g.dir==="next"?-g.dx:g.dx))/((baseRect&&baseRect.width||800)*0.6);
+  window.ajandaTurnDrag.end(prog>0.28||g.flick);
+}
 function finishTouch(e) {
   if(e.pointerType!=="touch")return;
+  if(gesture&&gesture.type==="swipe"&&gesture.drag&&pointers.size===1){
+    const g=gesture;g.ended=true;dragLast=g;pointers.delete(e.pointerId);gesture=null;
+    g.flick=Math.abs(g.dx)>60&&(performance.now()-(g.t0||0))<260;
+    if(g.drag==="on")endDrag();else if(g.drag==="no"){dragLast=null;scheduleTileRender(140);}
+    return;
+  }
   const oldGesture=gesture,swipe=pointers.size===1&&oldGesture?.type==="swipe";
   let dx=0,dy=0;
   if(swipe){const p=pos(e);dx=p.x-oldGesture.startX;dy=p.y-oldGesture.startY;}

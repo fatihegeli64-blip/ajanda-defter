@@ -8,8 +8,19 @@
   /* ---------------------------------------------------------------- kağıt türleri */
   const PAPERS = [
     ['blank', 'Boş'], ['lined', 'Çizgili'], ['lined2', 'Geniş çizgi'], ['lined3', 'Dar çizgi'], ['margin', 'Kenar çizgili'],
-    ['grid', 'Kareli'], ['grid2', 'İnce kareli'], ['dots', 'Noktalı'], ['iso', 'İzometrik'], ['cornell', 'Cornell'],
+    ['grid', 'Kareli'], ['grid2', 'İnce kareli'], ['dots', 'Noktalı'], ['iso', 'İzometrik'],
+    ['c2lined', '2 Sütunlu Çizgili'], ['c2plain', '2 Sütunlu Düz'], ['c2grid', '2 Sütunlu Izgara'], ['c2dots', '2 Sütun Nokta'],
+    ['c3lined', '3 Sütunlu Çizgili'], ['c3plain', '3 Sütunlu Düz'], ['c3grid', '3 Sütunlu Izgara'], ['c3dots', '3 Sütun Nokta'],
+    ['cornell', 'Cornell 1'], ['cornell2', 'Cornell 2'], ['cornell3', 'Cornell 3'], ['cornell4', 'Cornell 4'], ['cornell5', 'Cornell 5'],
     ['todo', 'Yapılacaklar'], ['weekly', 'Haftalık'], ['month', 'Aylık'], ['music', 'Nota'], ['calli', 'Kaligrafi'], ['story', 'Storyboard']
+  ];
+  const PCATS = [
+    ['Temel', ['blank', 'lined', 'lined2', 'lined3', 'margin', 'grid', 'grid2', 'dots', 'iso']],
+    ['2 Sütun', ['c2lined', 'c2plain', 'c2grid', 'c2dots']],
+    ['3 Sütun', ['c3lined', 'c3plain', 'c3grid', 'c3dots']],
+    ['Cornell', ['cornell', 'cornell2', 'cornell3', 'cornell4', 'cornell5']],
+    ['Planlama', ['todo', 'weekly', 'month']],
+    ['Sanat ve Müzik', ['music', 'calli', 'story']]
   ];
   const PCOLORS = ['#ffffff', '#fbf6ea', '#fdf0f3', '#eef7f1', '#eaf1fb', '#f3effa', '#23262f', '#0f1013'];
   const lum = h => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
@@ -23,7 +34,25 @@
     const vl = (x, y1 = 30, y2 = h - 30) => { ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke(); };
     const rows = (gap, top = 72, bot = 40) => { for (let y = top; y < h - bot; y += gap) hl(y); };
     const dotsAt = (x, y, r = 1.1) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); };
-    if (t === 'lined') rows(24);
+    const colK = /^c([23])(lined|plain|grid|dots)$/.exec(t);
+    if (colK) {
+      const n = +colK[1], kind = colK[2], x0 = 30, x1 = w - 30;
+      if (kind === 'lined') { for (let y = 72; y < h - 40; y += 24) hl(y, x0, x1); }
+      else if (kind === 'grid') { for (let x = x0; x <= x1; x += 20) vl(x); for (let y = 30; y <= h - 30; y += 20) hl(y, x0, x1); }
+      else if (kind === 'dots') { for (let x = 36; x <= w - 30; x += 20) for (let y = 36; y <= h - 30; y += 20) dotsAt(x, y); }
+      ctx.strokeStyle = ac; ctx.lineWidth = 1;
+      for (let i = 1; i < n; i++) vl(x0 + (x1 - x0) * i / n, 30, h - 30);
+      ctx.strokeStyle = lc; ctx.lineWidth = .7;
+    } else if (/^cornell[2-5]$/.test(t)) {
+      const right = t === 'cornell4', big = t === 'cornell5', cx = right ? w * .7 : w * .3, sy = h - (big ? 200 : 120), ty = big ? 40 : 70;
+      const body = t === 'cornell2' ? 'grid' : t === 'cornell3' ? 'dots' : 'lined';
+      const bx0 = right ? 30 : cx + 8, bx1 = right ? cx - 8 : w - 30;
+      if (body === 'lined') for (let y = ty + 26; y < sy - 10; y += 24) hl(y, bx0, bx1);
+      else if (body === 'grid') { for (let x = bx0; x <= bx1; x += 20) vl(x, ty, sy); for (let y = ty; y <= sy; y += 20) hl(y, bx0, bx1); }
+      else for (let x = bx0 + 6; x <= bx1; x += 20) for (let y = ty + 16; y < sy; y += 20) dotsAt(x, y);
+      ctx.strokeStyle = ac; vl(cx, ty, sy); hl(sy, 30, w - 30); if (!big) hl(ty, 30, w - 30); ctx.strokeStyle = lc;
+      ctx.fillStyle = tx; ctx.fillText(right ? 'NOTLAR' : 'İPUÇLARI', right ? 34 : 34, ty + 14); ctx.fillText(right ? 'İPUÇLARI' : 'NOTLAR', cx + 6, ty + 14); ctx.fillText('ÖZET', 34, sy + 16); ctx.fillStyle = lc;
+    } else if (t === 'lined') rows(24);
     else if (t === 'lined2') rows(32);
     else if (t === 'lined3') rows(17, 56, 36);
     else if (t === 'margin') { rows(24); ctx.strokeStyle = ac; vl(62, 0, h); ctx.strokeStyle = lc; }
@@ -58,8 +87,154 @@
   }
 
   /* ---------------------------------------------------------------- kapaklar */
-  const CSTYLES = [['solid', 'Düz'], ['gradient', 'Geçişli'], ['stripes', 'Çizgili'], ['dots', 'Puantiye'], ['waves', 'Dalga'], ['grid', 'Kareli'], ['spots', 'Benekli'], ['image', 'Kendi görselim']];
+  const CSTYLES = [['solid', 'Düz'], ['gradient', 'Geçişli'], ['stripes', 'Çizgili'], ['dots', 'Puantiye'], ['waves', 'Dalga'], ['grid', 'Kareli'], ['spots', 'Benekli'], ['image', 'Kendi görselim'],
+    ['leopard', 'Leopar'], ['zigzag', 'Zikzak'], ['tri', 'Üçgenler'], ['circles', 'Daireler'], ['scales', 'Pul'], ['stars', 'Yıldızlar'], ['hearts', 'Kalpler'], ['leaves', 'Yapraklar'], ['flowers', 'Çiçekler'], ['marble', 'Mermer'], ['watercolor', 'Suluboya'],
+    ['mountains', 'Dağlar'], ['sunset', 'Gün batımı'], ['sea', 'Okyanus'], ['night', 'Gece'], ['desert', 'Çöl'],
+    ['sunrays', 'Retro güneş'], ['rainbow', 'Gökkuşağı'], ['confetti', 'Konfeti'], ['bauhaus', 'Bauhaus'], ['checker', 'Dama'], ['diamonds', 'Baklava']];
+  const CCATS = [
+    ['Temel', ['solid', 'gradient', 'stripes', 'dots', 'waves', 'grid', 'spots', 'image']],
+    ['Desenler', ['leopard', 'zigzag', 'tri', 'circles', 'scales', 'stars', 'hearts', 'leaves', 'flowers', 'marble', 'watercolor']],
+    ['Manzara', ['mountains', 'sunset', 'sea', 'night', 'desert']],
+    ['Grafik', ['sunrays', 'rainbow', 'confetti', 'bauhaus', 'checker', 'diamonds']]
+  ];
   const CCOLORS = [['#7a2b4f', '#e58bb0'], ['#2b3a7a', '#7aa2f0'], ['#1f6f5c', '#8fe0c0'], ['#8a4b1f', '#f0b97a'], ['#3b2f57', '#c4a5f0'], ['#a8324a', '#ffb3b3'], ['#2c2f36', '#8a93a6'], ['#d9a441', '#fff1c4'], ['#e87aa3', '#ffd6e5'], ['#4aa3c9', '#d8f1ff']];
+
+  /* ---- yeni kapak desenleri (renkler c1/c2'ye göre değişir) ---- */
+  const okHex = h => /^#[0-9a-f]{6}$/i.test(h || '');
+  const mixc = (a, b, t) => { if (!okHex(a)) a = '#7a2b4f'; if (!okHex(b)) b = '#e58bb0'; const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); return '#' + [16, 8, 0].map(sh => Math.round(((x >> sh) & 255) * (1 - t) + ((y >> sh) & 255) * t).toString(16).padStart(2, '0')).join(''); };
+  const hexA = (h, a) => { if (!okHex(h)) h = '#888888'; const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+  const star5 = (c, x, y, r, rot) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); };
+  const heart = (c, x, y, r) => { c.beginPath(); c.moveTo(x, y + r * .9); c.bezierCurveTo(x - r * 1.6, y - r * .1, x - r * .7, y - r * 1.1, x, y - r * .35); c.bezierCurveTo(x + r * .7, y - r * 1.1, x + r * 1.6, y - r * .1, x, y + r * .9); c.closePath(); };
+  const lin = (c, h, c0, c1_, y0 = 0, y1 = h) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, c0); g.addColorStop(1, c1_); c.fillStyle = g; return g; };
+  const COVERFX = {
+    leopard(c, w, h, c1, c2, u, R) {
+      c.fillStyle = mixc(c2, '#ffffff', .45); c.fillRect(0, 0, w, h);
+      const step = 44 * u; for (let y = -step / 2, r = 0; y < h + step; y += step * .9, r++) for (let x = -step / 2 + (r % 2 ? step / 2 : 0); x < w + step; x += step) {
+        const px = x + (R() - .5) * 14 * u, py = y + (R() - .5) * 14 * u, rx = (11 + R() * 6) * u, ry = rx * (.7 + R() * .4), rot = R() * 3;
+        c.save(); c.translate(px, py); c.rotate(rot);
+        c.fillStyle = mixc(c1, '#000000', .25); c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, 6.2832); c.fill();
+        c.fillStyle = mixc(c2, c1, .35); c.beginPath(); c.ellipse(-rx * .08, -ry * .08, rx * .62, ry * .6, 0, 0, 6.2832); c.fill();
+        c.strokeStyle = mixc(c1, '#000000', .35); c.lineWidth = 3 * u; c.beginPath(); c.arc(0, 0, rx * 1.15, 3.4, 5.4); c.stroke(); c.restore();
+      }
+    },
+    zigzag(c, w, h, c1, c2, u) {
+      lin(c, h, c1, mixc(c1, c2, .45)); c.fillRect(0, 0, w, h); c.strokeStyle = hexA(c2, .55); c.lineWidth = 5 * u; c.lineJoin = 'round';
+      for (let y = 20 * u; y < h + 30 * u; y += 26 * u) { c.beginPath(); for (let x = -20 * u, k = 0; x < w + 30 * u; x += 20 * u, k++) c.lineTo(x, y + (k % 2 ? 9 * u : -9 * u)); c.stroke(); }
+    },
+    tri(c, w, h, c1, c2, u, R) {
+      c.fillStyle = c1; c.fillRect(0, 0, w, h); const s = 56 * u;
+      for (let y = 0; y < h + s; y += s) for (let x = 0; x < w + s; x += s) {
+        c.fillStyle = mixc(c1, c2, R() * .9); c.beginPath(); c.moveTo(x, y); c.lineTo(x + s, y); c.lineTo(x, y + s); c.fill();
+        c.fillStyle = mixc(c1, c2, R() * .9); c.beginPath(); c.moveTo(x + s, y); c.lineTo(x + s, y + s); c.lineTo(x, y + s); c.fill();
+      }
+    },
+    circles(c, w, h, c1, c2, u) {
+      lin(c, h, c1, mixc(c1, '#000000', .25)); c.fillRect(0, 0, w, h); c.lineWidth = 6 * u;
+      [[0, 0], [w, h]].forEach(([cx, cy]) => { for (let r = 30 * u, i = 0; r < w * 1.6; r += 34 * u, i++) { c.strokeStyle = hexA(c2, .42 - Math.min(.3, i * .03)); c.beginPath(); c.arc(cx, cy, r, 0, 6.2832); c.stroke(); } });
+    },
+    scales(c, w, h, c1, c2, u) {
+      c.fillStyle = c1; c.fillRect(0, 0, w, h); const r = 26 * u; c.lineWidth = 2.5 * u;
+      for (let y = 0, row = 0; y < h + r; y += r * .55, row++) for (let x = -r + (row % 2 ? r : 0); x < w + r; x += r * 2) {
+        c.fillStyle = mixc(c1, c2, (row % 5) / 8 + .1); c.strokeStyle = hexA('#000000', .18); c.beginPath(); c.arc(x, y, r, 0, Math.PI); c.fill(); c.stroke();
+      }
+    },
+    stars(c, w, h, c1, c2, u, R) {
+      lin(c, h, c1, mixc(c1, '#000000', .3)); c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 46; i++) { c.fillStyle = hexA(R() > .5 ? c2 : '#ffffff', .35 + R() * .4); star5(c, R() * w, R() * h, (6 + R() * 16) * u, R() * 1.2); c.fill(); }
+    },
+    hearts(c, w, h, c1, c2, u, R) {
+      c.fillStyle = mixc(c1, '#ffffff', .1); c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 40; i++) { c.fillStyle = hexA(R() > .4 ? c2 : '#ffffff', .3 + R() * .4); heart(c, R() * w, R() * h, (7 + R() * 16) * u); c.fill(); }
+    },
+    leaves(c, w, h, c1, c2, u, R) {
+      c.fillStyle = c1; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 44; i++) {
+        const x = R() * w, y = R() * h, L = (22 + R() * 28) * u, a = R() * 6.2832;
+        c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = hexA(mixc(c2, c1, R() * .5), .6);
+        c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(L * .5, -L * .45, L, 0); c.quadraticCurveTo(L * .5, L * .45, 0, 0); c.fill();
+        c.strokeStyle = hexA(c1, .5); c.lineWidth = 1.5 * u; c.beginPath(); c.moveTo(0, 0); c.lineTo(L * .9, 0); c.stroke(); c.restore();
+      }
+    },
+    flowers(c, w, h, c1, c2, u, R) {
+      c.fillStyle = mixc(c1, '#ffffff', .12); c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 28; i++) {
+        const x = R() * w, y = R() * h, r = (8 + R() * 11) * u, col = R() > .5 ? c2 : '#ffffff';
+        c.fillStyle = hexA(col, .6); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; c.beginPath(); c.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, r * .72, 0, 6.2832); c.fill(); }
+        c.fillStyle = hexA('#f4c542', .95); c.beginPath(); c.arc(x, y, r * .5, 0, 6.2832); c.fill();
+      }
+    },
+    marble(c, w, h, c1, c2, u, R) {
+      c.fillStyle = mixc(c2, '#ffffff', .8); c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9; i++) {
+        c.strokeStyle = hexA(i % 2 ? c1 : c2, .22 + R() * .3); c.lineWidth = (1 + R() * 4) * u; c.beginPath();
+        let x = R() * w, y = -10; c.moveTo(x, y);
+        while (y < h + 20) { const nx = x + (R() - .5) * 120 * u, ny = y + (40 + R() * 70) * u; c.bezierCurveTo(x + (R() - .5) * 90 * u, y + 20 * u, nx + (R() - .5) * 90 * u, ny - 20 * u, nx, ny); x = nx; y = ny; }
+        c.stroke();
+      }
+      for (let i = 0; i < 4; i++) { const g = c.createRadialGradient(R() * w, R() * h, 0, R() * w, R() * h, 150 * u); g.addColorStop(0, hexA(c1, .12)); g.addColorStop(1, hexA(c1, 0)); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+    },
+    watercolor(c, w, h, c1, c2, u, R) {
+      c.fillStyle = mixc(c2, '#ffffff', .78); c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9; i++) { const x = R() * w, y = R() * h, r = (90 + R() * 130) * u, g = c.createRadialGradient(x, y, r * .1, x, y, r); const col = i % 2 ? c1 : c2; g.addColorStop(0, hexA(col, .5)); g.addColorStop(.7, hexA(col, .22)); g.addColorStop(1, hexA(col, 0)); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+    },
+    mountains(c, w, h, c1, c2, u, R) {
+      lin(c, h, mixc(c2, '#ffffff', .15), mixc(c2, '#ffffff', .75)); c.fillRect(0, 0, w, h);
+      c.fillStyle = hexA('#ffffff', .85); c.beginPath(); c.arc(w * .72, h * .26, 34 * u, 0, 6.2832); c.fill();
+      for (let L = 0; L < 4; L++) {
+        const base = h * (.5 + L * .12), amp = (110 - L * 18) * u; c.fillStyle = mixc(c1, '#000000', .5 - L * .13); c.beginPath(); c.moveTo(0, h);
+        let x = 0; while (x <= w + 40 * u) { c.lineTo(x, base - (R() * .6 + .4) * amp * (L % 2 ? .6 : 1)); x += (40 + R() * 40) * u; } c.lineTo(w, h); c.closePath(); c.fill();
+      }
+    },
+    sunset(c, w, h, c1, c2, u) {
+      const g = c.createLinearGradient(0, 0, 0, h * .7); g.addColorStop(0, c1); g.addColorStop(1, c2); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = hexA('#ffffff', .9); c.beginPath(); c.arc(w / 2, h * .62, 62 * u, Math.PI, 0); c.fill();
+      c.fillStyle = mixc(c1, '#000000', .55); c.fillRect(0, h * .62, w, h);
+      c.fillStyle = hexA('#ffffff', .35); for (let i = 0; i < 7; i++) c.fillRect(w / 2 - (60 - i * 7) * u, h * .64 + i * 18 * u, (120 - i * 14) * u, 5 * u);
+    },
+    sea(c, w, h, c1, c2, u) {
+      lin(c, h, mixc(c2, '#ffffff', .5), c1); c.fillRect(0, 0, w, h);
+      for (let L = 0; L < 8; L++) { const y = h * .3 + L * h * .09; c.fillStyle = hexA(mixc(c2, c1, L / 8), .5 + L * .05); c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 6) c.lineTo(x, y + Math.sin(x / (30 * u) + L * 1.3) * 9 * u); c.lineTo(w, h); c.closePath(); c.fill(); }
+    },
+    night(c, w, h, c1, c2, u, R) {
+      lin(c, h, mixc(c1, '#000000', .65), mixc(c1, '#000000', .1)); c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 90; i++) { c.fillStyle = hexA('#ffffff', .3 + R() * .6); c.beginPath(); c.arc(R() * w, R() * h * .8, (.8 + R() * 1.6) * u, 0, 6.2832); c.fill(); }
+      c.fillStyle = mixc(c2, '#ffffff', .7); c.beginPath(); c.arc(w * .68, h * .22, 40 * u, 0, 6.2832); c.fill();
+      c.fillStyle = mixc(c1, '#000000', .55); c.beginPath(); c.arc(w * .68 + 16 * u, h * .22 - 8 * u, 36 * u, 0, 6.2832); c.fill();
+    },
+    desert(c, w, h, c1, c2, u) {
+      lin(c, h, mixc(c2, '#ffffff', .2), mixc(c2, '#ffffff', .85)); c.fillRect(0, 0, w, h);
+      c.fillStyle = hexA('#ffffff', .85); c.beginPath(); c.arc(w * .3, h * .24, 30 * u, 0, 6.2832); c.fill();
+      for (let L = 0; L < 4; L++) { const y = h * (.5 + L * .13); c.fillStyle = mixc(c1, c2, .55 - L * .18); c.beginPath(); c.moveTo(0, h); c.lineTo(0, y); c.bezierCurveTo(w * .3, y - 60 * u, w * .6, y + 50 * u, w, y - 20 * u); c.lineTo(w, h); c.closePath(); c.fill(); }
+    },
+    sunrays(c, w, h, c1, c2, u) {
+      c.fillStyle = c1; c.fillRect(0, 0, w, h); const cx = w / 2, cy = h * .6, n = 24;
+      for (let i = 0; i < n; i += 2) { const a0 = i * Math.PI * 2 / n, a1 = (i + 1) * Math.PI * 2 / n; c.fillStyle = hexA(c2, .26); c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a0) * h * 1.5, cy + Math.sin(a0) * h * 1.5); c.lineTo(cx + Math.cos(a1) * h * 1.5, cy + Math.sin(a1) * h * 1.5); c.fill(); }
+      c.fillStyle = c2; c.beginPath(); c.arc(cx, cy, 70 * u, 0, 6.2832); c.fill(); c.fillStyle = mixc(c2, '#ffffff', .5); c.beginPath(); c.arc(cx, cy, 44 * u, 0, 6.2832); c.fill();
+    },
+    rainbow(c, w, h, c1, c2, u) {
+      c.fillStyle = mixc(c2, '#ffffff', .72); c.fillRect(0, 0, w, h); const cols = ['#e5585b', '#f2a14a', '#f2d24a', '#6cc07a', '#4f93d6', '#8a67c9'];
+      c.lineWidth = 22 * u; cols.forEach((col, i) => { c.strokeStyle = col; c.globalAlpha = .85; c.beginPath(); c.arc(w / 2, h * .72, (150 - i * 22) * u, Math.PI, 0); c.stroke(); }); c.globalAlpha = 1;
+      c.fillStyle = hexA('#ffffff', .9); [[w * .22, h * .73], [w * .78, h * .73]].forEach(([x, y]) => { for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(x + (k - 1) * 22 * u, y - (k === 1 ? 14 * u : 0), 22 * u, 0, 6.2832); c.fill(); } });
+    },
+    confetti(c, w, h, c1, c2, u, R) {
+      c.fillStyle = c1; c.fillRect(0, 0, w, h); const pal = [c2, '#ffffff', mixc(c2, '#f4c542', .5), mixc(c1, '#ffffff', .5)];
+      for (let i = 0; i < 120; i++) { c.save(); c.translate(R() * w, R() * h); c.rotate(R() * 3.2); c.fillStyle = hexA(pal[i % pal.length], .85); if (i % 3) c.fillRect(-6 * u, -2.5 * u, 12 * u, 5 * u); else { c.beginPath(); c.arc(0, 0, 4 * u, 0, 6.2832); c.fill(); } c.restore(); }
+    },
+    bauhaus(c, w, h, c1, c2, u) {
+      c.fillStyle = mixc(c2, '#ffffff', .8); c.fillRect(0, 0, w, h);
+      c.fillStyle = c1; c.beginPath(); c.arc(w * .38, h * .3, 96 * u, 0, 6.2832); c.fill();
+      c.fillStyle = c2; c.fillRect(w * .5, h * .38, w * .42, w * .42); c.fillStyle = '#2b2b33'; c.beginPath(); c.moveTo(w * .08, h * .85); c.lineTo(w * .5, h * .55); c.lineTo(w * .5, h * .85); c.fill();
+      c.fillStyle = '#f4c542'; c.beginPath(); c.arc(w * .75, h * .8, 46 * u, Math.PI, 0); c.fill();
+    },
+    checker(c, w, h, c1, c2, u) {
+      c.fillStyle = c1; c.fillRect(0, 0, w, h); const s = 42 * u; c.fillStyle = hexA(c2, .55);
+      for (let y = 0, r = 0; y < h; y += s, r++) for (let x = (r % 2) * s; x < w; x += s * 2) c.fillRect(x, y, s, s);
+    },
+    diamonds(c, w, h, c1, c2, u) {
+      c.fillStyle = c1; c.fillRect(0, 0, w, h); const s = 40 * u;
+      for (let y = -s, r = 0; y < h + s; y += s, r++) for (let x = (r % 2) * s; x < w + s; x += s * 2) { c.fillStyle = hexA(c2, r % 4 < 2 ? .5 : .28); c.beginPath(); c.moveTo(x, y - s * .9); c.lineTo(x + s * .8, y); c.lineTo(x, y + s * .9); c.lineTo(x - s * .8, y); c.fill(); }
+    }
+  };
   const rnd = s => () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
   async function loadBmp(id) {
     try { const b = await imgGet(id); if (!b) return null; return await createImageBitmap(b); } catch (_) { return null; }
@@ -74,6 +249,7 @@
     else if (st === 'waves') { ctx.strokeStyle = c2; ctx.globalAlpha = .4; ctx.lineWidth = 3; for (let y = 20; y < h + 20; y += 22) { ctx.beginPath(); for (let x = 0; x <= w; x += 6) ctx.lineTo(x, y + Math.sin(x / 22 + y / 30) * 8); ctx.stroke(); } }
     else if (st === 'grid') { ctx.strokeStyle = c2; ctx.globalAlpha = .3; ctx.lineWidth = 1; for (let x = 0; x < w; x += 20) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); } for (let y = 0; y < h; y += 20) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); } }
     else if (st === 'spots') { const R = rnd(7); ctx.fillStyle = c2; ctx.globalAlpha = .4; for (let i = 0; i < 70; i++) { const x = R() * w, y = R() * h, r = 8 + R() * 18; ctx.beginPath(); ctx.ellipse(x, y, r, r * (.6 + R() * .5), R() * 3, 0, 6.2832); ctx.fill(); } }
+    else if (COVERFX[st]) { COVERFX[st](ctx, w, h, c1, c2, w / 420, rnd(11)); }
     else if (st === 'image' && cv.img) {
       const bm = await loadBmp(cv.img);
       if (bm) { const s = Math.max(w / bm.width, h / bm.height), dw = bm.width * s, dh = bm.height * s; ctx.drawImage(bm, (w - dw) / 2, (h - dh) / 2, dw, dh); }
@@ -81,7 +257,7 @@
     ctx.restore();
     // hafif ışık
     const sh = ctx.createLinearGradient(0, 0, w, 0); sh.addColorStop(0, 'rgba(0,0,0,.22)'); sh.addColorStop(.06, 'rgba(255,255,255,.06)'); sh.addColorStop(1, 'rgba(0,0,0,.08)'); ctx.fillStyle = sh; ctx.fillRect(0, 0, w, h);
-    if (cv.spiral !== false) {
+    if (cv.spiral === true) {
       for (let y = 22; y < h - 10; y += 19) {
         ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(26, y, 3.2, 0, 6.2832); ctx.fill();
         const g = ctx.createLinearGradient(0, y - 3, 0, y + 3); g.addColorStop(0, '#f2f2f6'); g.addColorStop(.5, '#9ca0ad'); g.addColorStop(1, '#595c68');
@@ -216,13 +392,35 @@
     const x = c.getContext('2d'); x.scale(c.width / W, c.width / W); drawPaper(x, e, W, H); return c;
   }
 
-  /* paper seçici bileşeni: container'a çizer, st.t / st.bg günceller */
+  /* paper seçici bileşeni: kategoriler, renk şeritleri ve yatay şablon sıraları */
+  const pgcss = `
+  .pgal .cat{margin:4px 0 6px}
+  .pgal .ch{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:14px 2px 8px}
+  .pgal .ch b{font:700 16px system-ui;min-width:92px}
+  .pgal .sws{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+  .pgal .sws i{width:26px;height:26px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);position:relative;cursor:pointer;display:block}
+  .pgal .sws i.on::after{content:"";position:absolute;left:8px;top:4px;width:7px;height:12px;border:solid #3b7bc6;border-width:0 2.5px 2.5px 0;transform:rotate(40deg)}
+  .pgal .sws i.dk.on::after{border-color:#fff}
+  .pgal .more{border:0;background:none;color:#3b7bc6;font:600 14px system-ui;cursor:pointer;padding:4px 2px}
+  .pgal .hs{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 8px;-webkit-overflow-scrolling:touch}
+  .pgal .it2{flex:0 0 auto;width:96px;text-align:center;font:500 13px system-ui;cursor:pointer;position:relative;color:inherit}
+  .pgal .it2 canvas{width:96px;display:block;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.18);margin-bottom:6px;border:2px solid transparent;box-sizing:border-box}
+  .pgal .it2.on canvas{border-color:#3b7bc6}
+  .pgal .it2.on::after{content:"✓";position:absolute;left:50%;top:60px;margin-left:-16px;width:32px;height:32px;border-radius:50%;background:#3b7bc6;color:#fff;font:700 17px/32px system-ui;box-shadow:0 0 0 3px #fff}
+  `;
+  const pgst = document.createElement('style'); pgst.textContent = pgcss; document.head.appendChild(pgst);
   function paperPicker(box, state, onChange) {
     const mk = () => {
-      box.innerHTML = `<div class="row" data-pp>${PAPERS.map(([k, n]) => `<div class="pp ${state.t === k ? 'on' : ''}" data-k="${k}"><span></span>${n}</div>`).join('')}</div>
-      <label>Kağıt rengi</label><div class="row">${PCOLORS.map(c => `<i class="sw ${state.bg === c ? 'on' : ''}" data-c="${c}" style="background:${c}"></i>`).join('')}</div>`;
-      box.querySelectorAll('.pp').forEach(p => { p.firstChild.replaceWith(miniPaper({ t: p.dataset.k, bg: state.bg })); p.onclick = () => { state.t = p.dataset.k; mk(); onChange && onChange(); }; });
-      box.querySelectorAll('.sw').forEach(s => s.onclick = () => { state.bg = s.dataset.c; mk(); onChange && onChange(); });
+      const sc = [...box.querySelectorAll('.hs')].map(e => e.scrollLeft);
+      const custom = PCOLORS.indexOf(state.bg) < 0 ? [state.bg] : [];
+      const sw = PCOLORS.concat(custom).map(c => `<i class="${lum(c) < .45 ? 'dk ' : ''}${state.bg === c ? 'on' : ''}" data-c="${c}" style="background:${c}"></i>`).join('');
+      box.classList.add('pgal');
+      box.innerHTML = PCATS.map(([cat, keys]) => `<div class="cat"><div class="ch"><b>${cat}</b><div class="sws">${sw}</div><button type="button" class="more">+ Daha Fazla Renk Ekle</button></div>
+        <div class="hs">${keys.map(k => `<div class="it2 ${state.t === k ? 'on' : ''}" data-k="${k}"><span></span>${(PAPERS.find(p => p[0] === k) || [0, k])[1]}</div>`).join('')}</div></div>`).join('');
+      box.querySelectorAll('.it2').forEach(p => { p.firstChild.replaceWith(miniPaper({ t: p.dataset.k, bg: state.bg }, 96)); p.onclick = () => { state.t = p.dataset.k; mk(); onChange && onChange(); }; });
+      box.querySelectorAll('.sws i').forEach(s => s.onclick = () => { state.bg = s.dataset.c; mk(); onChange && onChange(); });
+      box.querySelectorAll('.more').forEach(b => b.onclick = async () => { const f = window.ajandaPickColor; if (!f) return; const c = await f(state.bg); if (c) { state.bg = c; mk(); onChange && onChange(); } });
+      box.querySelectorAll('.hs').forEach((e, i) => { e.scrollLeft = sc[i] || 0; });
     };
     mk();
   }
@@ -339,6 +537,7 @@
   .wz .it2{flex:0 0 auto;width:96px;text-align:center;font:500 13px system-ui;color:#333;cursor:pointer;position:relative}
   .wz .it2 canvas{width:96px;display:block;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.18);margin-bottom:6px;border:2px solid transparent;box-sizing:border-box}
   .wz .it2.on canvas{border-color:#3b7bc6}.wz .it2.on::after{content:"✓";position:absolute;left:50%;top:60px;margin-left:-16px;width:32px;height:32px;border-radius:50%;background:#3b7bc6;color:#fff;font:700 17px/32px system-ui;box-shadow:0 0 0 3px #fff}
+  .wz .ch2{font:700 16px system-ui;margin:14px 2px 6px;color:#222}
   .wz .chips2{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.wz .chips2 button{padding:8px 13px;border-radius:99px;border:1px solid rgba(0,0,0,.12);background:#fff;font:600 13px system-ui;cursor:pointer;color:#222}
   .wz .seg2{display:flex;background:#fff;border-radius:99px;padding:4px;border:1px solid rgba(0,0,0,.1);box-shadow:0 2px 8px rgba(0,0,0,.06)}.wz .seg2 button{border:0;background:transparent;padding:10px 16px;border-radius:99px;font:600 17px system-ui;cursor:pointer;color:#111}.wz .seg2 button.on{background:#e4e4e8}
   .wz .lst button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:transparent;padding:0;min-height:58px;font:500 18px system-ui;color:#111;border-bottom:1px solid rgba(0,0,0,.08);text-align:left;cursor:pointer}.wz .lst button:last-child{border:0}.wz .lst .ck{color:#3b7bc6}
@@ -348,7 +547,7 @@
   const WI = { x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>', dn: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>', rt: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>' };
 
   window.ajandaWizard = function (defaults) {
-    const S = Object.assign({ title: '', sub: '', cstyle: 'gradient', ci: 0, c1: CCOLORS[0][0], c2: CCOLORS[0][1], spiral: true, img: null, t: 'lined', bg: '#fbf6ea', size: 'std', land: false, cw: 148, ch: 210, pages: 40, showTitle: true, cover: true, tab: 'cover' }, defaults || {});
+    const S = Object.assign({ title: '', sub: '', cstyle: 'gradient', ci: 0, c1: CCOLORS[0][0], c2: CCOLORS[0][1], spiral: false, img: null, t: 'lined', bg: '#fbf6ea', size: 'std', land: false, cw: 148, ch: 210, pages: 40, showTitle: true, cover: true, tab: 'cover' }, defaults || {});
     const COV = !!S.coverOnly, PK = 'ajanda-wiz-presets', U = { ci: false, bg: false };
     S.cover = true; if (COV) S.tab = 'cover';
     const presets = () => { try { return JSON.parse(localStorage.getItem(PK) || '[]'); } catch (_) { return []; } };
@@ -371,30 +570,32 @@
         mk();
       };
       const draw = () => {
-        const sc = box.querySelector('.wbody'), st = sc ? sc.scrollTop : 0;
+        const sc = box.querySelector('.wbody'), st = sc ? sc.scrollTop : 0, hsL = box.querySelectorAll('.hs').length ? [...box.querySelectorAll('.hs')].map(e => e.scrollLeft) : [], prevTab = box.dataset.tab; box.dataset.tab = S.tab;
         const [bw, bh] = dimsOf(), ps = COV ? [] : presets();
         const tabs = `${S.cover ? `<div class="tab ${S.tab === 'cover' ? 'on' : ''}" data-tab="cover">KAPAK<span class="tc"></span><small>${(CSTYLES.find(c => c[0] === S.cstyle) || [0, ''])[1]}</small></div>` : ''}${COV ? '' : `<div class="tab ${S.tab === 'paper' ? 'on' : ''}" data-tab="paper">KAĞIT<span class="tp"></span><small>${(PAPERS.find(p => p[0] === S.t) || [0, ''])[1]}</small></div>`}`;
         const sizeRow = COV ? '' : `<div class="rw"><span>Boyut</span><span class="val" data-szrow>${esc(sizeName())}${WI.dn}</span></div>`;
         let tpl = '';
         if (S.tab === 'cover') {
-          tpl = `<h4>Kapak şablonları</h4><div class="card">${sizeRow}<div class="rw"><span>Renk</span><span class="val" data-ci><i class="dot" style="background:linear-gradient(135deg,${S.c1},${S.c2})"></i>${CNAMES[S.ci] || ''}${WI.dn}</span></div>${U.ci ? `<div class="sw2">${CCOLORS.map((c, i) => `<i class="${S.ci === i ? 'on' : ''}" data-cc="${i}" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></i>`).join('')}</div>` : ''}
+          tpl = `<h4>Kapak şablonları</h4><div class="card"><div class="rw"><span>Renk</span><span class="val" data-ci><i class="dot" style="background:linear-gradient(135deg,${S.c1},${S.c2})"></i>${CNAMES[S.ci] || ''}${WI.dn}</span></div>${U.ci ? `<div class="sw2">${CCOLORS.map((c, i) => `<i class="${S.ci === i ? 'on' : ''}" data-cc="${i}" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></i>`).join('')}</div>` : ''}
           <div class="rw"><span>Alt başlık</span><input type="text" id="ws" value="${esc(S.sub)}" placeholder="örn. 2027"></div>
-          <div class="rw"><span>Başlık yaz</span><i class="tg ${S.showTitle ? 'on' : ''}" id="wst"></i></div><div class="rw"><span>Spiral</span><i class="tg ${S.spiral ? 'on' : ''}" id="wsp"></i></div></div>
-          <div class="tpl"><h2>Kapak Şablonları</h2><div class="hs" data-cs>${CSTYLES.map(([k, n]) => `<div class="it2 ${S.cstyle === k ? 'on' : ''}" data-s="${k}"><span class="cv"></span>${n}</div>`).join('')}</div></div><input type="file" id="wfile" accept="image/*" hidden>`;
+          <div class="rw"><span>Başlık yaz</span><i class="tg ${S.showTitle ? 'on' : ''}" id="wst"></i></div></div>
+          <div class="tpl"><h2>Kapak Şablonları</h2>${CCATS.map(([cat, keys]) => `<div class="ch2">${cat}</div><div class="hs" data-cs>${keys.map(k => `<div class="it2 ${S.cstyle === k ? 'on' : ''}" data-s="${k}"><span class="cv"></span>${(CSTYLES.find(c => c[0] === k) || [0, k])[1]}</div>`).join('')}</div>`).join('')}</div><input type="file" id="wfile" accept="image/*" hidden>`;
         } else {
-          tpl = `<h4>Kağıt şablonları</h4><div class="card">${sizeRow}<div class="rw"><span>Renk</span><span class="val" data-bg><i class="dot" style="background:${S.bg}"></i>${PNAMES[PCOLORS.indexOf(S.bg)] || ''}${WI.dn}</span></div>${U.bg ? `<div class="sw2">${PCOLORS.map(c => `<i class="${S.bg === c ? 'on' : ''}" data-pc="${c}" style="background:${c}"></i>`).join('')}</div>` : ''}<div class="rw"><span>Sayfa</span><input type="text" inputmode="numeric" id="wp" value="${S.pages}" style="text-align:right"></div></div>
-          <div class="tpl"><h2>Kağıt Şablonları</h2><div class="hs">${PAPERS.map(([k, n]) => `<div class="it2 ${S.t === k ? 'on' : ''}" data-p="${k}"><span class="pv"></span>${n}</div>`).join('')}</div></div>`;
+          tpl = `<h4>Kağıt şablonları</h4><div class="card">${sizeRow}<div class="rw"><span>Sayfa</span><input type="text" inputmode="numeric" id="wp" value="${S.pages}" style="text-align:right"></div></div>
+          <div class="tpl"><h2>Kağıt Şablonları</h2><div id="wpk"></div></div>`;
         }
         box.innerHTML = `<div class="wh"><button class="rb" data-x>${WI.x}</button><b>${COV ? 'Kapağı Düzenle' : 'Yeni Not Defteri'}</b><button class="rb pri" data-o>${WI.ok}</button></div>
         <div class="wbody">${ps.length ? `<div class="chips2">${ps.map((p, i) => `<button data-ps="${i}">${esc(p.name)}</button>`).join('')}</div>` : ''}<div class="tabs">${tabs}</div>
         <div class="card"><div class="rw"><span>Ad</span><input type="text" id="wt" value="${esc(S.title)}" placeholder="Adsız Not Defteri"></div></div>
         ${tpl}${COV ? '' : `<div class="chips2" style="margin-top:14px"><button id="wsave">Şablon olarak kaydet</button></div>`}</div>`;
         const nb = box.querySelector('.wbody'); nb.scrollTop = st;
+        const wpk = box.querySelector('#wpk'); if (wpk) paperPicker(wpk, S, () => { const old = box.querySelector('.tab[data-tab=paper] canvas'); if (old) old.replaceWith(miniPaper({ t: S.t, bg: S.bg }, 84)); const sm = box.querySelector('.tab[data-tab=paper] small'); if (sm) sm.textContent = (PAPERS.find(p => p[0] === S.t) || [0, ''])[1]; });
         // önizlemeler
         const tc = box.querySelector('.tc'); if (tc) { const c = thumb(84, 420, 595, () => { }); tc.replaceWith(c); drawCover(c.getContext('2d'), 420, 595, cvOf()); }
         const tp = box.querySelector('.tp'); if (tp) tp.replaceWith(miniPaper({ t: S.t, bg: S.bg }, 84));
         box.querySelectorAll('[data-p] .pv').forEach(el => el.replaceWith(miniPaper({ t: el.parentNode.dataset.p, bg: S.bg }, 96)));
         box.querySelectorAll('[data-s] .cv').forEach(el => { const k = el.parentNode.dataset.s; if (k === 'image') { const c = thumb(96, 420, 595, () => { }); const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#e8e8ee'; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = '#8a8fa0'; x.lineWidth = 5; x.lineCap = 'round'; x.lineJoin = 'round'; const m = c.width / 2, n = c.height / 2; x.strokeRect(m - 36, n - 30, 72, 60); x.beginPath(); x.moveTo(m - 30, n + 22); x.lineTo(m - 8, n); x.lineTo(m + 6, n + 14); x.lineTo(m + 16, n + 6); x.lineTo(m + 32, n + 22); x.stroke(); x.beginPath(); x.arc(m + 14, n - 12, 6, 0, 7); x.stroke(); el.replaceWith(c); } else { const c = thumb(96, 420, 595, () => { }); const x = c.getContext('2d'); drawCover(x, 420, 595, { style: k, c1: S.c1, c2: S.c2, spiral: S.spiral, img: S.img, title: '', sub: '' }); el.replaceWith(c); } });
+        if (prevTab === S.tab && S.tab === 'cover') box.querySelectorAll('.hs').forEach((e, i) => { e.scrollLeft = hsL[i] || 0; });
         // olaylar
         box.querySelector('[data-x]').onclick = () => done(null);
         box.querySelector('[data-o]').onclick = () => { grab(); S.title = S.title.trim() || (COV ? 'Defter' : 'Yeni defter'); S.pages = Math.max(1, Math.min(300, parseInt(S.pages, 10) || 1)); done(S); };
@@ -617,7 +818,7 @@
     let map = null; try { map = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {}
     if (!map || !map.cover) { alert('Bu defterde ayrı bir kapak sayfası yok.'); return; }
     const c = map.cover, ci = CCOLORS.findIndex(x => x[0] === c.c1 && x[1] === c.c2);
-    const r = await window.ajandaWizard({ coverOnly: true, cstyle: c.style || 'solid', c1: c.c1, c2: c.c2, ci: Math.max(0, ci), spiral: c.spiral !== false, img: c.img || null, title: c.title || (lib.lib.docs.find(d => d.id === id) || {}).title || '', sub: c.sub || '', showTitle: !!c.title });
+    const r = await window.ajandaWizard({ coverOnly: true, cstyle: c.style || 'solid', c1: c.c1, c2: c.c2, ci: Math.max(0, ci), spiral: false, img: c.img || null, title: c.title || (lib.lib.docs.find(d => d.id === id) || {}).title || '', sub: c.sub || '', showTitle: !!c.title });
     if (!r) return;
     map.cover = { style: r.cstyle, c1: r.c1, c2: r.c2, spiral: r.spiral, img: r.img, title: r.showTitle ? r.title : '', sub: r.sub };
     localStorage.setItem(key, JSON.stringify(map));

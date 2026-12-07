@@ -309,7 +309,7 @@
   #ajLib .crumbs{display:flex;align-items:center;gap:4px;padding:8px 16px;font-size:14px;color:var(--muted);overflow-x:auto;white-space:nowrap}
   #ajLib .crumbs button{border:0;background:transparent;color:var(--ink2);padding:5px 8px;border-radius:8px}
   #ajLib .crumbs button:last-child{color:var(--ink);font-weight:600}
-  #ajLib .sync{padding:2px 16px 8px;font-size:12.5px;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  #ajLib .sync:empty,#ajLib .sync:has(#ajLibSync:empty){display:none}#ajLib .sync{padding:2px 16px 8px;font-size:12.5px;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   #ajLib .sync button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:4px 10px;border-radius:9px;font-size:12.5px}
   #ajLib .body{flex:1;overflow:auto;padding:6px 16px 40px;-webkit-overflow-scrolling:touch}
   #ajLib .empty{padding:60px 20px;text-align:center;color:var(--muted)}
@@ -610,6 +610,7 @@
     body.innerHTML = h;
   }
   function syncLabel() {
+    return '';
     if (!fsSupported) return '';
     if (false) return `<span>Klasöre otomatik kayıt bu tarayıcıda desteklenmiyor (iPhone/iPad Safari). Defterleri <b>⋯ → Dışa aktar</b> ile Dosyalar uygulamasına kaydedebilirsin.</span>`;
     if (!sync.handle) return `<span>Notlarını kendi klasörüne dosya olarak kaydedebilirsin.</span><button data-act="pickdir">Klasör bağla</button>`;
@@ -667,7 +668,7 @@
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     const r = document.createElement('div'); r.id = 'ajLib';
     r.innerHTML = `<div class="lb-top"><div class="lb-bar"><input class="search" type="search" placeholder="Ara…" aria-label="Ara"></div>
-      <h1 class="lb-title">Belgeler</h1>
+      <h1 class="lb-title">Kütüphane</h1>
       <div class="lb-tools"><button class="sortb" data-act="sort"><span class="sl">${MI('sort')}<b></b></span></button><span class="sp"></span><button class="primary" data-act="new">${ICON.plus}Yeni</button><button class="ib" data-act="view" title="Görünüm"></button></div></div>
       <div class="lb-row"><div class="lb-col"><div class="crumbs"></div><div class="sync"></div><div class="body"></div></div></div>
       <div class="selbar" style="display:none"><span class="cnt">0 seçili</span><button data-act="selMove" disabled>Taşı</button><button data-act="selDel" class="bad" disabled>Sil</button><button data-act="selEnd">Bitti</button></div>

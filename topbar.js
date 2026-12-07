@@ -1,0 +1,283 @@
+/* Efnotes: tek üst çubuk (geri, kenar paneli, geri/ileri, kalemler, araçlar, +, tam ekran, paylaş, ⋯) ve açılır sol panel */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const SV = b => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${b}</svg>`;
+  const IC = {
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    side: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
+    share: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+    more: '<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+    grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
+    mark: '<path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.2L5.500 21V4.500a1 1 0 0 1 1-1z"/>',
+    clip: '<path d="M20 11.500l-8.500 8.500a5 5 0 0 1-7-7L13 4.500a3.300 3.300 0 0 1 4.700 4.700l-8.500 8.500a1.700 1.700 0 0 1-2.400-2.400L14.500 7.500"/>',
+    read: '<path d="M3 5.500C5.500 4 9 4 12 6c3-2 6.500-2 9-.5V19c-2.500-1.500-6-1.500-9 .5-3-2-6.500-2-9-.5z"/><path d="M12 6v13"/>',
+    focus: '<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>',
+    mic: '<rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.700 1.700 0 0 0 .3 1.800l.1.100a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.1a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.1a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.1a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/>',
+    lock: '<rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>',
+    pages: '<rect x="5" y="3.500" width="14" height="17" rx="2.500"/><path d="M9 8.500h6M9 12h6M9 15.500h3.500"/>',
+    lib: '<path d="M4 5.500A1.500 1.500 0 0 1 5.500 4H9l2 2.500h7.500A1.500 1.500 0 0 1 20 8v10.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500z"/>'
+  };
+  const mk = (tag, cls, html, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+  const btn = (id, title, icon, fn) => { const b = mk('button', 'ajb', SV(icon), { type: 'button', title, 'aria-label': title }); if (id) b.id = id; b.addEventListener('click', e => { e.stopPropagation(); fn(e, b); }); return b; };
+  const clickLegacy = id => { const b = $(id); if (b) b.click(); };
+
+  const CSS = `
+  .rail,#ajRailTab{display:none!important}
+  html body #toolNav{display:flex!important;align-items:center!important;height:70px!important;min-height:70px!important;margin:8px 10px 6px!important;padding:0 6px!important;gap:0!important;overflow:visible!important;scroll-snap-type:none!important;border-radius:35px!important;flex-wrap:nowrap!important}
+  html body #toolNav::after{display:none!important}
+  #toolNav>.ajL,#toolNav>.ajR{display:flex;align-items:center;gap:1px;flex:0 0 auto;height:100%}
+  #toolNav>.ajL{padding-right:2px;border-right:1px solid var(--line);margin-right:2px}
+  #toolNav>.ajR{padding-left:2px;border-left:1px solid var(--line);margin-left:2px}
+  #toolNav>.ajM{display:flex;align-items:flex-start;flex:1 1 auto;min-width:0;height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:0;overscroll-behavior-x:contain}
+  #toolNav>.ajM::-webkit-scrollbar{display:none}
+  #toolNav>.ajM>*{flex:0 0 auto}
+  html body #toolNav .ajM .tg{height:70px!important;align-items:center!important}
+  html body #toolNav .ajM .pens,html body #toolNav .ajM .tg.pens{flex:0 0 auto!important;min-width:0!important;justify-content:flex-start!important;gap:1px!important;align-items:flex-start!important;align-self:flex-start!important}
+  html body #toolNav .pen{width:32px!important;height:66px!important}
+  html body #toolNav .pen svg{width:30px!important;height:58px!important;transform:scaleY(-1) translateY(11px)!important}
+  html body #toolNav .pen.active svg{transform:scaleY(-1) translateY(2px)!important}
+  html body #toolNav .tbtn,html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #shapeAddBtn{width:34px!important;height:34px!important;border-radius:10px!important;align-self:center}
+  html body #toolNav .tbtn svg,html body #toolNav #ajStickerBtn svg,html body #toolNav #stickerUploadBtn svg,html body #toolNav #shapeAddBtn svg{width:22px!important;height:22px!important}
+  html body #toolNav .vsep{display:none!important}
+  #toolNav .ajb,#toolNav .ajL .hbtn{width:36px;height:36px;min-height:36px;padding:0!important;border:0!important;border-radius:12px;background:transparent!important;color:var(--ink2)!important;display:grid;place-items:center;flex:0 0 auto;box-shadow:none!important;margin:0!important}
+  #toolNav .ajb svg,#toolNav .ajL .hbtn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+  #toolNav .ajL .hbtn span{display:none}
+  #toolNav .ajb:active,#toolNav .ajL .hbtn:active{background:var(--soft)!important;color:var(--accent)!important}
+  #toolNav .ajL .hbtn:disabled{opacity:.35}
+  #toolNav #ajSideBtn.on{background:var(--accent)!important;color:#fff!important;border-radius:50%!important}
+  html body .pen-pop{top:84px!important}
+  /* sayfa gezinme hapı */
+  #ajNav{display:none!important}
+  body.ajr-on #ajNav{display:flex!important}
+  body:not(.ajr-on) #ajSide,body:not(.ajr-on) #ajMore{display:none!important}
+  #ajNav{position:fixed!important;left:50%!important;right:auto!important;top:auto!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;z-index:2147483000;flex-direction:row!important;align-items:center;gap:0;width:auto!important;height:38px!important;min-height:0!important;padding:0 6px!important;border-radius:19px;background:var(--panel)!important;border:1px solid var(--line)!important;box-shadow:0 4px 16px rgba(30,32,70,.16);opacity:.94}
+  #ajNav .aj-mini{display:none!important}
+  #ajNav #prevBtn,#ajNav #nextBtn{width:34px!important;height:34px!important;padding:0!important;border:0!important;background:transparent!important;font-size:22px!important;line-height:1;color:var(--ink2)!important;display:grid;place-items:center}
+  #ajNav #prevBtn{order:-1}#ajNav #nextBtn{order:3}
+  #ajNav .pagecount{order:1;min-width:46px;text-align:center;font-size:13px;color:var(--ink2);white-space:nowrap;padding:0 4px;cursor:pointer;margin:0!important}
+  #ajNav button:disabled{opacity:.3}
+  /* ⋯ menüsü */
+  #ajMore{position:fixed;z-index:2147483100;width:min(300px,calc(100vw - 20px));max-height:calc(100dvh - 110px);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 40px rgba(30,32,70,.24);padding:10px 8px 8px;display:none;font:14px system-ui,sans-serif}
+  #ajMore.open{display:block}
+  #ajMore .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  #ajMore .tile{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px;border:0;border-radius:12px;background:transparent;color:var(--ink);font-size:12.5px;cursor:pointer}
+  #ajMore .tile svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  #ajMore h5{margin:12px 10px 4px;font-size:12px;font-weight:600;color:var(--muted)}
+  #ajMore .it{display:flex;align-items:center;gap:12px;width:100%;padding:10px;border:0;border-radius:12px;background:transparent;color:var(--ink);font-size:14.5px;text-align:left;cursor:pointer}
+  #ajMore .it svg{width:21px;height:21px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  #ajMore .tile:active,#ajMore .it:active{background:var(--soft)}
+  /* sol panel */
+  #ajSide{position:fixed;left:10px;top:92px;bottom:10px;width:min(330px,calc(100vw - 20px));z-index:2147483050;display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 40px rgba(30,32,70,.22);transform:translateX(calc(-100% - 24px));transition:transform .2s ease;overflow:hidden;font:14px system-ui,sans-serif}
+  body.side-open #ajSide{transform:none}
+  #ajSide .stabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);flex:0 0 auto}
+  #ajSide .stabs button{flex:1;height:42px;border:0;border-radius:12px;background:transparent;color:var(--ink2);display:grid;place-items:center;cursor:pointer;padding:0}
+  #ajSide .stabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #ajSide .stabs button.on{background:var(--accent);color:#fff}
+  #ajSideBody{flex:1;min-height:0;position:relative;overflow:hidden;display:flex;flex-direction:column}
+  #ajSideBody .aj-pages{position:static!important;inset:auto!important;z-index:auto!important;flex:1;min-height:0;background:transparent!important;display:none!important}
+  #ajSide[data-tab=grid] .aj-pages,#ajSide[data-tab=marks] .aj-pages{display:flex!important}
+  #ajSideBody .aj-pages header{padding:8px 10px!important;gap:6px;border-bottom:1px solid var(--line)}
+  #ajSideBody .aj-pages header b,#ajSideBody .aj-pages header [data-f],#ajSideBody .aj-pages header [data-close]{display:none!important}
+  #ajSideBody .aj-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:10px!important;gap:12px 10px!important}
+  #ajSideBody .aj-chip{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:6px;height:34px;padding:0 12px!important;border-radius:17px!important;border:1px solid var(--line);background:var(--card,var(--panel));font-size:13px;color:var(--ink);width:auto!important;min-width:0}
+  #ajSideBody .aj-chip svg,#ajSideBody .aj-chip .mi{width:16px!important;height:16px!important;fill:none;stroke:currentColor;stroke-width:1.8}
+  #ajOutline,#ajAtt{flex:1;min-height:0;overflow:auto;padding:6px 8px 14px;display:none;-webkit-overflow-scrolling:touch}
+  #ajSide[data-tab=outline] #ajOutline,#ajSide[data-tab=att] #ajAtt{display:block}
+  #ajOutline .row{display:flex;align-items:center;gap:6px;padding:11px 10px;border-radius:12px;cursor:pointer;font-size:15px}
+  #ajOutline .row .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #ajOutline .row .p{color:var(--muted);font-size:13px}
+  #ajOutline .row .ch{width:18px;height:18px;flex:0 0 auto;display:grid;place-items:center;color:var(--muted)}
+  #ajOutline .row .ch svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+  #ajOutline .row.shut .ch svg{transform:rotate(-90deg)}
+  #ajOutline .row.on{background:var(--accent);color:#fff}
+  #ajOutline .row.on .p{color:#fff}
+  #ajOutline .row:active{background:var(--soft)}
+  #ajSide .empty{padding:26px 16px;text-align:center;color:var(--muted);line-height:1.5}
+  #ajAtt .big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card,var(--panel));color:var(--ink);font-size:15px;cursor:pointer;margin-top:8px}
+  #ajAtt .big svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  @media(max-width:600px){#ajFullBtn{display:none!important}}
+  body.reading #ajSide,body.reading #ajMore{display:none!important}
+  `;
+
+  function build() {
+    const nav = $('toolNav');
+    if (!nav || $('ajL')) return;
+    const st = mk('style'); st.id = 'ajBarCss'; st.textContent = CSS; document.head.appendChild(st);
+
+    /* --- üç bölüm --- */
+    const L = mk('div', 'ajL'); L.id = 'ajL';
+    const M = mk('div', 'ajM'); M.id = 'ajM';
+    const R = mk('div', 'ajR'); R.id = 'ajR';
+    while (nav.firstChild) M.appendChild(nav.firstChild);
+
+    const back = btn('ajBackBtn', 'Kütüphane', IC.back, () => clickLegacy('ajLibBtn'));
+    const sideBtn = btn('ajSideBtn', 'Kenar paneli', IC.side, () => toggleSide());
+    L.append(back, sideBtn);
+    const undo = $('undoBtn'), redo = $('redoBtn');
+    [undo, redo].forEach(b => { if (b) { b.classList.remove('tbtn'); b.classList.add('hbtn'); L.appendChild(b); } });
+
+    const addBtn = btn('ajAddBtn', 'Sayfa ekle / sayfa işlemleri', IC.plus, () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current)); });
+    const fullBtn = btn('ajFullBtn', 'Tam ekran', IC.expand, () => clickLegacy('ajFull'));
+    const shareBtn = btn('ajShareBtn', 'Notlarıyla PDF olarak paylaş', IC.share, () => clickLegacy('ajPdfBtn'));
+    const moreBtn = btn('ajMoreBtn', 'Diğer', IC.more, () => toggleMore());
+    const fsOk = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+    R.append(addBtn); if (fsOk) R.append(fullBtn); R.append(shareBtn, moreBtn);
+    nav.append(L, M, R);
+
+    /* --- sayfa gezinme hapı: sol çubuktan çıkar, ekrana sabitle --- */
+    const pill = $('ajNav'); if (pill) document.body.appendChild(pill);
+    const label = $('spreadLabel');
+    if (label) label.addEventListener('click', e => { e.stopImmediatePropagation(); openSide('grid'); }, true);
+
+    buildMore(moreBtn);
+    buildSide(sideBtn);
+    const rd = $('reader'), sync = () => document.body.classList.toggle('ajr-on', !!rd && !rd.hidden);
+    if (rd) { new MutationObserver(sync).observe(rd, { attributes: true, attributeFilter: ['hidden', 'class'] }); sync(); }
+  }
+
+  /* ------------------------------------------------------------ ⋯ menüsü */
+  let more = null;
+  function legacy(sel) { return document.querySelector(sel); }
+  function buildMore(anchor) {
+    more = mk('div', null, '', { id: 'ajMore' });
+    document.body.appendChild(more);
+    document.addEventListener('pointerdown', e => { if (more.classList.contains('open') && !e.target.closest('#ajMore') && !e.target.closest('#ajMoreBtn')) more.classList.remove('open'); }, true);
+  }
+  function toggleMore() {
+    if (more.classList.contains('open')) { more.classList.remove('open'); return; }
+    const star = legacy('[aria-label="Yer imi"]'), lock = legacy('[aria-label="Kilitli nesneleri düzenle"]');
+    const starOn = star && star.textContent.trim() === '★', lockOn = lock && lock.classList.contains('lockon');
+    const fsOk = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+    const items = [];
+    const tile = (ic, t, fn) => items.push({ tile: 1, ic, t, fn });
+    const it = (ic, t, fn) => items.push({ ic, t, fn });
+    tile(IC.read, 'Okuma', () => clickLegacy('ajReadBtn'));
+    tile(IC.focus, 'Odaklanma', () => { const s = window.ajandaSettings; if (s) s.set('focus', true); });
+    if (fsOk) tile(IC.expand, 'Tam ekran', () => clickLegacy('ajFull'));
+    const tilesHtml = items.filter(x => x.tile).map((x, i) => `<button type="button" class="tile" data-i="${i}">${SV(x.ic)}<span>${x.t}</span></button>`).join('');
+    const rows = [];
+    const sec = (title, list) => rows.push({ title, list });
+    const A = [], B = [];
+    A.push({ ic: IC.pages, t: 'Sayfa işlemleri…', fn: () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current)); } });
+    if (star) A.push({ ic: IC.mark, t: starOn ? 'Yer imini kaldır' : 'Yer imi ekle', fn: () => star.click() });
+    B.push({ ic: IC.mic, t: 'Ses kaydı', fn: () => window.ajandaAudio && window.ajandaAudio() });
+    if (lock) B.push({ ic: IC.lock, t: lockOn ? 'Kilitli nesneleri düzenleme: açık' : 'Kilitli nesneleri düzenle', fn: () => lock.click() });
+    B.push({ ic: IC.share, t: 'Notlarıyla PDF olarak paylaş', fn: () => clickLegacy('ajPdfBtn') });
+    B.push({ ic: IC.lib, t: 'Kütüphane', fn: () => clickLegacy('ajLibBtn') });
+    B.push({ ic: IC.gear, t: 'Ayarlar', fn: () => clickLegacy('ajSetBtn') });
+    const all = items.filter(x => x.tile).concat(A, B);
+    const itHtml = (list, base) => list.map((x, i) => `<button type="button" class="it" data-i="${base + i}">${SV(x.ic)}<span>${x.t}</span></button>`).join('');
+    const nT = items.filter(x => x.tile).length;
+    more.innerHTML = `<div class="tiles">${tilesHtml}</div><h5>Sayfa</h5>${itHtml(A, nT)}<h5>Belge</h5>${itHtml(B, nT + A.length)}`;
+    more.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { more.classList.remove('open'); const x = all[+b.dataset.i]; setTimeout(() => x && x.fn(), 30); });
+    const r = $('toolNav').getBoundingClientRect();
+    more.style.top = Math.round(r.bottom + 8) + 'px'; more.style.right = '12px'; more.style.left = 'auto';
+    more.classList.add('open');
+  }
+
+  /* ------------------------------------------------------------ sol panel */
+  let side = null, sideTab = 'grid', gridMoved = false;
+  function buildSide(sideBtn) {
+    side = mk('div', null, '', { id: 'ajSide' });
+    side.innerHTML = `<div class="stabs">
+      <button type="button" data-t="grid" title="Sayfalar">${SV(IC.grid)}</button>
+      <button type="button" data-t="outline" title="İçindekiler">${SV(IC.list)}</button>
+      <button type="button" data-t="marks" title="Yer imleri">${SV(IC.mark)}</button>
+      <button type="button" data-t="att" title="Ses kayıtları">${SV(IC.clip)}</button></div>
+      <div id="ajSideBody"><div id="ajOutline"></div><div id="ajAtt"></div></div>`;
+    document.body.appendChild(side);
+    side.querySelectorAll('.stabs [data-t]').forEach(b => b.onclick = () => setTab(b.dataset.t));
+  }
+  function gridButton() { return document.querySelector('[aria-label="Sayfalar"]'); }
+  function adoptGrid() {
+    const g = document.querySelector('.aj-pages');
+    if (g && g.parentNode !== $('ajSideBody')) $('ajSideBody').insertBefore(g, $('ajOutline'));
+    return g;
+  }
+  function setTab(t) {
+    sideTab = t; side.dataset.tab = t;
+    side.querySelectorAll('.stabs [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    if (t === 'grid' || t === 'marks') {
+      const gb = gridButton(); if (gb) gb.click();
+      const g = adoptGrid();
+      if (g) { g.hidden = false; const chip = g.querySelector('[data-f="' + (t === 'marks' ? 'marks' : 'all') + '"]'); if (chip) chip.click(); const cur = g.querySelector('.aj-cell.cur'); if (cur && t === 'grid') cur.scrollIntoView({ block: 'center' }); }
+    } else if (t === 'outline') renderOutline();
+    else renderAtt();
+  }
+  function openSide(t) {
+    const nav = $('toolNav'); if (nav) side.style.top = Math.round(nav.getBoundingClientRect().bottom + 8) + 'px';
+    document.body.classList.add('side-open'); $('ajSideBtn').classList.add('on');
+    setTab(t || sideTab || 'grid');
+  }
+  function closeSide() { document.body.classList.remove('side-open'); $('ajSideBtn').classList.remove('on'); }
+  function toggleSide() { document.body.classList.contains('side-open') ? closeSide() : openSide(); }
+  window.ajandaSide = { open: openSide, close: closeSide, toggle: toggleSide };
+
+  /* sayfaya gidince dar ekranda paneli kapat */
+  document.addEventListener('click', e => {
+    if (!document.body.classList.contains('side-open') || window.innerWidth > 700) return;
+    if (e.target.closest('#ajSide .aj-cell .th') || e.target.closest('#ajOutline .row')) setTimeout(closeSide, 60);
+  }, true);
+
+  async function renderOutline() {
+    const box = $('ajOutline'); box.innerHTML = '<div class="empty">Yükleniyor…</div>';
+    const doc = typeof pdf !== 'undefined' ? pdf : null;
+    if (!doc) { box.innerHTML = '<div class="empty">Açık belge yok.</div>'; return; }
+    let outline = null; try { outline = await doc.getOutline(); } catch (_) {}
+    const rows = [];
+    async function walk(items, depth, parent) {
+      for (const it of items || []) {
+        let pg = 0;
+        try {
+          let d = it.dest; if (typeof d === 'string') d = await doc.getDestination(d);
+          if (Array.isArray(d) && d.length) pg = (typeof d[0] === 'number' ? d[0] : await doc.getPageIndex(d[0])) + 1;
+        } catch (_) {}
+        const row = { title: it.title || '—', pg, depth, kids: [], parent, shut: false };
+        rows.push(row);
+        if (it.items && it.items.length) { await walk(it.items, depth + 1, row); }
+      }
+    }
+    if (outline && outline.length) await walk(outline, 0, null);
+    if (!rows.length) {
+      const map = window.ajandaPageMap;
+      for (let n = 1; n <= doc.numPages; n++) {
+        const e = map && map.pages[n - 1];
+        rows.push({ title: e && e.k === 'c' ? 'Kapak' : 'Sayfa ' + n, pg: n, depth: 0, kids: [], parent: null, shut: false });
+      }
+    }
+    rows.forEach(r => { if (r.parent) r.parent.kids.push(r); });
+    const cur = typeof current !== 'undefined' ? current : 1;
+    let active = null; rows.forEach(r => { if (r.pg && r.pg <= cur + 1 && r.pg >= cur) active = r; });
+    if (!active) rows.forEach(r => { if (r.pg && r.pg <= cur) active = r; });
+    const hidden = r => { for (let p = r.parent; p; p = p.parent) if (p.shut) return true; return false; };
+    function paint() {
+      box.replaceChildren();
+      rows.forEach(r => {
+        if (hidden(r)) return;
+        const d = mk('div', 'row' + (r === active ? ' on' : '') + (r.shut ? ' shut' : ''));
+        d.style.paddingLeft = (10 + r.depth * 18) + 'px';
+        d.innerHTML = (r.kids.length ? `<span class="ch">${SV('<path d="M6 9l6 6 6-6"/>')}</span>` : '<span class="ch"></span>') + `<span class="t"></span><span class="p">${r.pg || ''}</span>`;
+        d.querySelector('.t').textContent = r.title;
+        d.querySelector('.ch').onclick = e => { if (!r.kids.length) return; e.stopPropagation(); r.shut = !r.shut; paint(); };
+        d.onclick = () => { if (r.pg && window.ajandaGoToPage) window.ajandaGoToPage(r.pg); };
+        box.appendChild(d);
+      });
+    }
+    paint();
+    const on = box.querySelector('.row.on'); if (on) on.scrollIntoView({ block: 'center' });
+  }
+
+  function renderAtt() {
+    const box = $('ajAtt');
+    box.innerHTML = `<div class="empty">Sayfalara bağlı ses kayıtların burada yönetilir.</div><button type="button" class="big">${SV(IC.mic)}<span>Ses kayıtlarını aç</span></button>`;
+    box.querySelector('.big').onclick = () => window.ajandaAudio && window.ajandaAudio();
+  }
+
+  function init() { try { build(); } catch (e) { console.error('topbar', e); } }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

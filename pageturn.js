@@ -640,4 +640,41 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       }
     }
   };
+
+  /* ===== Parmakla sürükleyerek sayfa çevirme: yaprak parmağı izler ===== */
+  let DR = null;   // {scene, dest, p}
+  const settlePage = async dest => {
+    try { current = dest; resetZoom(); await spread(); } catch (e) { console.error("Sayfa açılamadı:", e); }
+  };
+  window.ajandaTurnDrag = {
+    async begin(direction) {
+      if (!pdf || turning || active || reduceMotion()) return false;
+      const dest = direction === "next" ? nextNumber() : previousNumber();
+      if (dest < 1 || dest > pdf.numPages) return false;
+      turning = true; clearTimeout(renderTimer); cancelTiles();
+      try {
+        const scene = await buildScene(direction, dest);
+        document.body.appendChild(scene.wrap);
+        renderFrame(scene, 0);
+        book.style.opacity = "0";
+        DR = { scene, dest, p: 0 };
+        return true;
+      } catch (e) { console.error(e); turning = false; book.style.opacity = ""; return false; }
+    },
+    set(p) { if (DR) { DR.p = clamp(p, 0, 0.985); renderFrame(DR.scene, DR.p); } },
+    async end(commit) {
+      const d = DR; if (!d) return; DR = null;
+      const from = d.p, to = commit ? 1 : 0, dur = Math.max(120, DURATION * Math.abs(to - from) * (commit ? 0.8 : 0.6));
+      await new Promise(res => {
+        const t0 = performance.now();
+        const step = now => { const k = clamp((now - t0) / dur, 0, 1), e = k * (2 - k); renderFrame(d.scene, lerp(from, to, e)); if (k < 1) requestAnimationFrame(step); else res(); };
+        requestAnimationFrame(step);
+      });
+      if (commit) await settlePage(d.dest);
+      book.style.opacity = "";
+      turning = false;
+      const w = d.scene.wrap; w.style.opacity = "0";
+      setTimeout(() => { w.remove(); disposeScene(d.scene); }, 240);
+    }
+  };
 })();
