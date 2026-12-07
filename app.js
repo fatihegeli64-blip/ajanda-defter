@@ -292,7 +292,7 @@ function paintTipStroke(ctx,st,w,h) {
 
 
 /* ===== Mürekkep motoru: yumuşatılmış, basınca duyarlı çizgi + ayrı canlı katman (düşük gecikme) ===== */
-const PRESS_BASE={fountain:.85,ballpoint:.3,pencil:.55,marker:.2,highlighter:0};
+const PRESS_BASE={fountain:.85,ballpoint:.3,fine:.08,pencil:.55,marker:.2,highlighter:0};
 window.ajandaInk=window.ajandaInk||{pressure:1,smooth:0};
 const liveC=inkC.map(c=>{
   const l=document.createElement("canvas");l.className="ink-live";
@@ -772,6 +772,7 @@ function setPenProfile(kind) {
   const profiles={
     fountain:{kind:"fountain",opacity:1,widthFactor:1},
     ballpoint:{kind:"ballpoint",opacity:1,widthFactor:.9},
+    fine:{kind:"fine",opacity:1,widthFactor:.6},
     pencil:{kind:"pencil",opacity:.72,widthFactor:1.15},
     marker:{kind:"marker",opacity:.82,widthFactor:2.1},
     highlighter:{kind:"highlighter",opacity:.27,widthFactor:4}

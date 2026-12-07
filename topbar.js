@@ -41,8 +41,11 @@
   html body #toolNav .ajM .tg{height:70px!important;align-items:center!important}
   html body #toolNav .ajM .pens,html body #toolNav .ajM .tg.pens{flex:0 0 auto!important;min-width:0!important;justify-content:flex-start!important;gap:1px!important;align-items:flex-start!important;align-self:flex-start!important}
   html body #toolNav .pen{width:32px!important;height:66px!important}
-  html body #toolNav .pen svg{width:30px!important;height:58px!important;transform:scaleY(-1) translateY(11px)!important}
-  html body #toolNav .pen.active svg{transform:scaleY(-1) translateY(2px)!important}
+  html body #toolNav .pen{width:30px!important;height:68px!important}
+  /* Kalemin arka ucu her zaman çubuğun üst kenarına değer (kesilmez, boşluk kalmaz); seçili kalem uzayarak aşağı iner */
+  html body #toolNav .pen svg{width:30px!important;height:65px!important;transform:scaleY(-1)!important;filter:drop-shadow(0 2px 2px rgba(0,0,0,.2))!important}
+  html body #toolNav .pen.active svg{filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))!important}
+  html body #toolNav .pen svg .ps{display:none}html body #toolNav .pen.active svg .pn{display:none}html body #toolNav .pen.active svg .ps{display:inline}
   html body #toolNav .tbtn,html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #shapeAddBtn{width:34px!important;height:34px!important;border-radius:10px!important;align-self:center}
   html body #toolNav .tbtn svg,html body #toolNav #ajStickerBtn svg,html body #toolNav #stickerUploadBtn svg,html body #toolNav #shapeAddBtn svg{width:22px!important;height:22px!important}
   html body #toolNav .vsep{display:none!important}
@@ -155,6 +158,7 @@
     const dot = mk('button', null, SV('<path d="M6 9.5l6 6 6-6"/>'), { id: 'ajDot', type: 'button', title: 'Çubuğu göster', 'aria-label': 'Çubuğu göster' });
     dot.addEventListener('click', e => { e.stopPropagation(); setMin(false); }); document.body.appendChild(dot);
     nav.append(L, M, R);
+    drawRealPens();
     labelInsert();
 
     /* --- sayfa gezinme hapı: sol çubuktan çıkar, ekrana sabitle --- */
@@ -220,6 +224,45 @@
       const b = $(id); if (!b || b.querySelector('.ajlb')) continue;
       b.innerHTML = SV(ic) + '<span class="ajlb">' + t + '</span>'; b.title = t + ' ekle'; b.setAttribute('aria-label', t + ' ekle');
     }
+  }
+  /* ---- Gerçekçi kalem görselleri (uç rengi o kalemin seçili rengi) ---- */
+  const hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mixc = (h, t, a) => { const A = hx(h), B = hx(t); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * a).toString(16).padStart(2, '0')).join(''); };
+  const PEN_BODY = { fountain: '#1c1c22', ballpoint: '#1f4fb5', fine: '#2a2c31', pencil: '#f2b81c', marker: '#d42a3c', highlighter: '#f7e21b', eraser: '#2f6fc4' };
+  let penGid = 0;
+  function penSvg(k) {
+    const body = PEN_BODY[k]; if (!body) return null;
+    const defs = [];
+    const cyl = c => { const id = 'ajpg' + (penGid++); defs.push(`<linearGradient id="${id}" x1="0" x2="1"><stop offset="0" stop-color="${mixc(c, '#000000', .32)}"/><stop offset=".3" stop-color="${mixc(c, '#ffffff', .38)}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${mixc(c, '#000000', .38)}"/></linearGradient>`); return `url(#${id})`; };
+    const shade = '<linearGradient id="ajpgS' + penGid + '" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset=".3" stop-color="#fff" stop-opacity=".35"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>';
+    const sid = 'ajpgS' + penGid; defs.push(shade); penGid++;
+    // Kalem görselleri (kullanıcının kalem seti): arka uçlar y=80'de hizalı, en uzun kalem 80 birim.
+    const IMG = { fountain: ['kalem-dolma.png', 55, 240], ballpoint: ['kalem-tukenmez.png', 48, 240], pencil: ['kalem-kursun.png', 39, 240], fine: ['kalem-inceuc.png', 47, 240], highlighter: ['kalem-fosforlu.png', 60, 240], marker: ['kalem-keceli.png', 57, 240], eraser: ['kalem-silgi.png', 67, 238] };
+    const im = IMG[k]; if (!im) return null;
+    const u = 80 / 240, iw = im[1] * u, ih = im[2] * u;
+    const o = `<image href="${im[0]}" x="${(15 - iw / 2).toFixed(2)}" y="${(80 - ih).toFixed(2)}" width="${iw.toFixed(2)}" height="${ih.toFixed(2)}" preserveAspectRatio="none"/>`;
+    // Seçili kalem aşağı iner ama arkası çubuğun üst kenarından kopmaz: gövde 12 birim uzar (y 58–70 arası gövde şeridi tekrarlanır).
+    const id = 'ajpen' + (penGid++);
+    return `<defs><g id="${id}">${o}</g><clipPath id="${id}f"><rect x="0" y="-5" width="30" height="59.3"/></clipPath><clipPath id="${id}s"><rect x="0" y="43.7" width="30" height="10.6"/></clipPath><clipPath id="${id}b"><rect x="0" y="53.7" width="30" height="50"/></clipPath></defs>` +
+      `<g class="pn"><use href="#${id}" transform="translate(0,10)"/></g>` +
+      `<g class="ps"><use href="#${id}" clip-path="url(#${id}f)"/><use href="#${id}" clip-path="url(#${id}s)" transform="translate(0,10)"/><use href="#${id}" clip-path="url(#${id}b)" transform="translate(0,10)"/></g>`;
+  }
+  function syncPenInk() {
+    let prof = {}; try { prof = JSON.parse(localStorage.getItem('ajanda-pen-profiles-v1') || '{}') || {}; } catch (_) {}
+    document.querySelectorAll('#toolNav .pens .pen').forEach(b => { const k = b.dataset.kind || b.dataset.preset; const c = prof[k] && prof[k].color; if (c) b.style.setProperty('--ink', c); });
+    const a = document.querySelector('#toolNav .pens .pen.active'), pc = $('penColor'); if (a && pc && (a.dataset.kind || a.dataset.preset) !== 'eraser') a.style.setProperty('--ink', pc.value);
+  }
+  const INK_DEF = { fountain: '#29202a', ballpoint: '#2b3a8c', fine: '#1d1d1d', pencil: '#3a3a3a', marker: '#d34d58', highlighter: '#f1d02e' };
+  function drawRealPens() {
+    document.querySelectorAll('#toolNav .pens .pen').forEach(b => {
+      const k = b.dataset.kind || b.dataset.preset, html = penSvg(k); if (!html) return;
+      const svg = b.querySelector('svg'); if (!svg) return;
+      svg.setAttribute('viewBox', '0 0 30 90'); svg.setAttribute('preserveAspectRatio', 'xMidYMin meet'); svg.innerHTML = html;
+      if (INK_DEF[k]) b.style.setProperty('--ink', INK_DEF[k]);
+    });
+    syncPenInk();
+    const pc = $('penColor'); if (pc) pc.addEventListener('input', () => setTimeout(syncPenInk, 30));
+    document.querySelectorAll('#toolNav .pens .pen').forEach(b => b.addEventListener('click', () => setTimeout(syncPenInk, 60)));
   }
   function legacy(sel) { return document.querySelector(sel); }
   function buildMore(anchor) {
