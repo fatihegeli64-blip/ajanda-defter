@@ -35,6 +35,27 @@ jobs:
           rm -f www/sw.js
           sed -i "s#navigator.serviceWorker.register('sw.js')#Promise.resolve()#" www/modern.js
 
+      - name: Yapay zekâ modelini uygulamaya göm (internetsiz sticker)
+        continue-on-error: true
+        run: |
+          set -e
+          mkdir -p aitmp www/tjs www/models/briaai/RMBG-1.4/onnx
+          cd aitmp
+          npm pack @huggingface/transformers@3 --silent
+          tar xzf huggingface-transformers-*.tgz
+          ENTRY=$(node -e "const p=require('./package/package.json');const b=typeof p.browser==='string'?p.browser:null;console.log((p.jsdelivr||b||p.main).replace(/^\.\//,''))")
+          echo "Giriş dosyası: $ENTRY"
+          cp "package/$ENTRY" ../www/tjs/transformers.js
+          cp package/dist/*.wasm ../www/tjs/ 2>/dev/null || true
+          cp package/dist/ort*.mjs ../www/tjs/ 2>/dev/null || true
+          cd ..
+          ls www/tjs/*.wasm >/dev/null 2>&1 && echo '{"ok":1}' > www/tjs/manifest.json
+          B=https://huggingface.co/briaai/RMBG-1.4/resolve/main
+          curl -fsSL $B/config.json -o www/models/briaai/RMBG-1.4/config.json
+          curl -fsSL $B/preprocessor_config.json -o www/models/briaai/RMBG-1.4/preprocessor_config.json
+          curl -fsSL $B/onnx/model_quantized.onnx -o www/models/briaai/RMBG-1.4/onnx/model_quantized.onnx
+          ls -la www/tjs www/models/briaai/RMBG-1.4 www/models/briaai/RMBG-1.4/onnx
+
       - name: Android projesini oluştur
         run: |
           npx cap add android
