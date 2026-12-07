@@ -20,6 +20,7 @@
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.700 1.700 0 0 0 .3 1.800l.1.100a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.1a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.1a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.1a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/>',
     lock: '<rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>',
     pages: '<rect x="5" y="3.500" width="14" height="17" rx="2.500"/><path d="M9 8.500h6M9 12h6M9 15.500h3.500"/>',
+    mini: '<path d="M6 14.5l6-6 6 6"/>',
     lib: '<path d="M4 5.500A1.500 1.500 0 0 1 5.500 4H9l2 2.500h7.500A1.500 1.500 0 0 1 20 8v10.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500z"/>'
   };
   const mk = (tag, cls, html, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
@@ -101,6 +102,15 @@
   #ajAtt .big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card,var(--panel));color:var(--ink);font-size:15px;cursor:pointer;margin-top:8px}
   #ajAtt .big svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   @media(max-width:600px){#ajFullBtn{display:none!important}}
+  #toolNav{transform-origin:50% 0}
+  body.bar-shrink #toolNav{transition:transform .22s cubic-bezier(.4,0,.6,1),opacity .22s ease;transform:scale(.06,.3);opacity:0}
+  html body.bar-min #toolNav{display:none!important}
+  body.bar-grow #toolNav{animation:ajBarGrow .3s cubic-bezier(.2,.8,.2,1)}
+  @keyframes ajBarGrow{from{transform:scale(.06,.3);opacity:0}to{transform:none;opacity:1}}
+  #ajDot{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;z-index:2147483000;width:48px;height:40px;padding:0;border:0;background:transparent;display:none;place-items:center;transform:translateX(-50%);cursor:pointer}
+  #ajDot::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 22%,transparent),0 3px 10px rgba(30,32,70,.3);animation:ajDotIn .28s cubic-bezier(.2,.8,.2,1)}
+  @keyframes ajDotIn{from{transform:scale(0)}to{transform:scale(1)}}
+  body.ajr-on.bar-min:not(.reading) #ajDot{display:grid}
   html body.reading #toolNav,html body.reading #ajSide,html body.reading #ajMore,html body.reading .pen-pop{display:none!important}
   html body.reading #ajReadExit{opacity:.35}
   `;
@@ -128,6 +138,9 @@
     const moreBtn = btn('ajMoreBtn', 'Diğer', IC.more, () => toggleMore());
     const fsOk = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
     R.append(addBtn); if (fsOk) R.append(fullBtn); R.append(shareBtn, moreBtn);
+    const minBtn = btn('ajMinBtn', 'Çubuğu küçült', IC.mini, () => setMin(true)); R.append(minBtn);
+    const dot = mk('button', null, '', { id: 'ajDot', type: 'button', title: 'Çubuğu göster', 'aria-label': 'Çubuğu göster' });
+    dot.addEventListener('click', e => { e.stopPropagation(); setMin(false); }); document.body.appendChild(dot);
     nav.append(L, M, R);
 
     /* --- sayfa gezinme hapı: sol çubuktan çıkar, ekrana sabitle --- */
@@ -140,6 +153,23 @@
     const rd = $('reader'), sync = () => document.body.classList.toggle('ajr-on', !!rd && !rd.hidden);
     if (rd) { new MutationObserver(sync).observe(rd, { attributes: true, attributeFilter: ['hidden', 'class'] }); sync(); }
   }
+
+  /* ------------------------------------------------------------ çubuğu küçült (nokta) */
+  function relayout() { setTimeout(() => { try { if (typeof pdf !== 'undefined' && pdf && !turning && typeof spread === 'function') { resetZoom(); spread(); } } catch (_) {} }, 30); }
+  function setMin(on) {
+    const b = document.body, nav = $('toolNav');
+    if (on === b.classList.contains('bar-min')) return;
+    if (more) more.classList.remove('open');
+    if (b.classList.contains('side-open')) closeSide();
+    if (on) {
+      b.classList.add('bar-shrink');
+      setTimeout(() => { b.classList.remove('bar-shrink'); b.classList.add('bar-min'); relayout(); }, 230);
+    } else {
+      b.classList.remove('bar-min'); b.classList.add('bar-grow'); relayout();
+      setTimeout(() => b.classList.remove('bar-grow'), 320);
+    }
+  }
+  window.ajandaBarMin = setMin;
 
   /* ------------------------------------------------------------ ⋯ menüsü */
   let more = null;
