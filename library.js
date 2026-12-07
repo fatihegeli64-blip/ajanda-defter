@@ -139,6 +139,33 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden && autoOn()) { clearTimeout(auto.timer); runAuto(); } });
   setTimeout(() => scheduleAuto(0), 20000);
+  /* ---------- Günlük hatırlatma (Android uygulaması) ---------- */
+  function notif() { const C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null; return (C.Plugins || {}).LocalNotifications || null; }
+  const REM_BASE = 4100, REM_DAYS = 30;
+  function remPref() { const r = lib.prefs.remind || {}; return { on: r.on !== false, h: 23, m: 0 }; }
+  function wroteToday() { const t = new Date(); t.setHours(0, 0, 0, 0); return lib.docs.some(d => (d.modified || 0) >= t.getTime()); }
+  let remTimer = 0;
+  async function scheduleReminders() {
+    const LN = notif(); if (!LN) return;
+    const r = remPref(), ids = []; for (let i = 0; i < REM_DAYS; i++) ids.push({ id: REM_BASE + i });
+    try { await LN.cancel({ notifications: ids }); } catch (_) {}
+    if (!r.on) return;
+    const list = [], now = Date.now(), skipToday = wroteToday();
+    for (let i = 0; i < REM_DAYS; i++) {
+      const at = new Date(); at.setDate(at.getDate() + i); at.setHours(r.h, r.m, 0, 0);
+      if (at.getTime() <= now + 30000) continue;
+      if (i === 0 && skipToday) continue;
+      list.push({ id: REM_BASE + i, title: 'Efnotes', body: 'Bugünü ajandana yazdın mı? ✍️', schedule: { at, allowWhileIdle: true } });
+    }
+    if (list.length) await LN.schedule({ notifications: list });
+  }
+  function rescheduleSoon() { if (!notif() || !remPref().on) return; clearTimeout(remTimer); remTimer = setTimeout(() => scheduleReminders().catch(e => console.warn('hatırlatma', e)), 4000); }
+  setTimeout(async () => {
+    const LN = notif(); if (!LN || !remPref().on) return;
+    try { const c = LN.checkPermissions ? await LN.checkPermissions() : null; if (c && c.display && c.display !== 'granted') { const p = await LN.requestPermissions(); if (p && p.display !== 'granted') return; } } catch (_) {}
+    scheduleReminders().catch(e => console.warn('hatırlatma', e));
+  }, 6000);
+
   window.ajandaAutoBackup = { run: runAuto, state: autoState, on: autoOn, native: () => !!nativeFS() };
 
   /* ---------- Resim IDB (studio.js ile aynı) ---------- */
@@ -276,7 +303,7 @@
   /* ---------- Genel API ---------- */
   const api = {
     docId: DOC, getPdf, putPdf,
-    touch(id) { const d = docById(id); if (!d) return; d.modified = Date.now(); saveLib(); scheduleSync(); scheduleAuto(); },
+    touch(id) { const d = docById(id); if (!d) return; const first = !wroteToday(); d.modified = Date.now(); saveLib(); scheduleSync(); scheduleAuto(); if (first) rescheduleSoon(); },
     get lib() { return lib; },
     async putThumb(id, b) { await dbPut('thumbs', id, b); const old = thumbUrls.get(id); if (old) URL.revokeObjectURL(old); thumbUrls.delete(id); },
     refresh() { try { renderAll(); } catch (_) {} }
@@ -717,6 +744,8 @@
       <button type="button" class="act" id="ajLsRestore">Yedekten geri yükle (.ajanda)</button>
       <div id="ajLsAuto"></div>
       <p class="tip">Yedek dosyasını Drive'a veya bilgisayarına kaydedebilirsin. Uygulamayı silmeden önce yedek almayı unutma.</p>
+      <h4>Hatırlatma</h4>
+      <div id="ajLsRem"></div>
       <h4>Depolama</h4>
       <p class="tip" id="ajLsStore">Hesaplanıyor…</p>
       <button type="button" class="act" id="ajLsPersist" hidden>Verileri kalıcı olarak koru</button>`;
@@ -743,6 +772,26 @@
         ${on ? '<button type="button" class="act" data-autonow>Şimdi otomatik yedeği güncelle</button>' : ''}`;
       a.querySelector('[data-auto]').onclick = () => { lib.prefs.autoBk = !on; saveLib(); if (!on) scheduleAuto(0); paintAuto(); };
       const nb = a.querySelector('[data-autonow]'); if (nb) nb.onclick = async () => { nb.disabled = true; nb.textContent = 'Kaydediliyor…'; const n = await runAuto(true); toast(auto.err ? 'Yedek yazılamadı: ' + auto.err : n + ' defter Belgeler/Efnotes klasörüne kaydedildi'); paintAuto(); };
+    })();
+    (function paintRem() {
+      const a = box.querySelector('#ajLsRem'); if (!a) return;
+      const LN = notif();
+      if (!LN) { a.innerHTML = '<p class="tip">Günlük hatırlatma Android uygulamasında çalışır: her gün saat 23.00\'te "Bugünü ajandana yazdın mı?" bildirimi gelir.</p>'; return; }
+      const r = remPref(), hh = String(r.h).padStart(2, '0') + ':' + String(r.m).padStart(2, '0');
+      a.innerHTML = `<div class="row"><span>Günlük hatırlatma</span><button type="button" class="sw${r.on ? ' on' : ''}" data-rem aria-label="Günlük hatırlatma"></button></div>
+        <p class="tip">${r.on ? 'Her gün saat 23.00' + "'te" + ' "Bugünü ajandana yazdın mı?" bildirimi gelir. O gün zaten yazdıysan gelmez.' : 'Kapalı.'}</p>
+        ${r.on ? '<button type="button" class="act" data-remtest>Deneme bildirimi gönder (5 sn sonra)</button>' : ''}`;
+      const save = v => { lib.prefs.remind = Object.assign(remPref(), v); saveLib(); };
+      a.querySelector('[data-rem]').onclick = async () => {
+        if (!r.on) {
+          try { const p = await LN.requestPermissions(); if (p && p.display && p.display !== 'granted') { toast('Bildirim izni verilmedi. Telefon ayarlarından Efnotes bildirimlerini aç.'); return; } } catch (_) {}
+          save({ on: true });
+        } else save({ on: false });
+        try { await scheduleReminders(); toast(remPref().on ? 'Hatırlatma kuruldu' : 'Hatırlatma kapatıldı'); } catch (e) { toast('Hatırlatma kurulamadı: ' + (e && e.message || e)); }
+        paintRem();
+      };
+      const tb = a.querySelector('[data-remtest]');
+      if (tb) tb.onclick = async () => { try { await LN.schedule({ notifications: [{ id: 4099, title: 'Efnotes', body: 'Bugünü ajandana yazdın mı? ✍️', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] }); toast('5 saniye içinde bildirim gelecek'); } catch (e) { toast('Bildirim gönderilemedi: ' + (e && e.message || e)); } };
     })();
     box.querySelector('#ajLsRestore').onclick = () => { const i = ui.root.querySelector('#ajImp'); const a = i.accept; i.accept = '.ajanda,application/json,application/pdf,.pdf'; i.click(); setTimeout(() => { i.accept = a; }, 1500); };
     (async () => {
