@@ -139,7 +139,7 @@
     const shareBtn = btn('ajShareBtn', 'Notlarıyla PDF olarak paylaş', IC.share, () => clickLegacy('ajPdfBtn'));
     const moreBtn = btn('ajMoreBtn', 'Diğer', IC.more, () => toggleMore());
     const fsOk = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
-    R.append(addBtn); if (fsOk) R.append(fullBtn); R.append(shareBtn, moreBtn);
+    if (fsOk) R.append(fullBtn); R.append(moreBtn);
     const minBtn = btn('ajMinBtn', 'Çubuğu küçült', IC.mini, () => setMin(true)); R.append(minBtn);
     const dot = mk('button', null, SV('<path d="M6 9.5l6 6 6-6"/>'), { id: 'ajDot', type: 'button', title: 'Çubuğu göster', 'aria-label': 'Çubuğu göster' });
     dot.addEventListener('click', e => { e.stopPropagation(); setMin(false); }); document.body.appendChild(dot);
@@ -218,7 +218,7 @@
     const rows = [];
     const sec = (title, list) => rows.push({ title, list });
     const A = [], B = [];
-    A.push({ ic: IC.pages, t: 'Sayfa işlemleri…', fn: () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current)); } });
+    A.push({ ic: IC.plus, t: 'Sayfa ekle / sayfa işlemleri', fn: () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current)); } });
     if (star) A.push({ ic: IC.mark, t: starOn ? 'Yer imini kaldır' : 'Yer imi ekle', fn: () => star.click() });
     B.push({ ic: IC.mic, t: 'Ses kaydı', fn: () => window.ajandaAudio && window.ajandaAudio() });
     if (lock) B.push({ ic: IC.lock, t: lockOn ? 'Kilitli nesneleri düzenleme: açık' : 'Kilitli nesneleri düzenle', fn: () => lock.click() });
