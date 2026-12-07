@@ -119,6 +119,13 @@
   body.ajr-on.bar-min:not(.reading) #ajDot{display:grid}
   html body.reading #toolNav,html body.reading #ajSide,html body.reading #ajMore,html body.reading .pen-pop{display:none!important}
   html body.reading #ajReadExit{opacity:.35}
+  /* Ekleme düğmeleri: ikon + altında yazı (sticker ve fotoğraf karışmasın) */
+  html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #textAddBtn,html body #toolNav #shapeAddBtn{width:auto!important;min-width:50px!important;height:56px!important;padding:2px 5px!important;border-radius:12px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;align-self:center!important}
+  html body #toolNav #ajStickerBtn svg,html body #toolNav #stickerUploadBtn svg,html body #toolNav #textAddBtn svg,html body #toolNav #shapeAddBtn svg{width:22px!important;height:22px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important}
+  html body #toolNav .ajlb{display:block!important;font:600 10.5px/1.1 system-ui,-apple-system,sans-serif!important;color:var(--ink2);white-space:nowrap;letter-spacing:.1px}
+  /* Çubuk genişliği içeriğe göre: geniş/yatay ekranda boş alan kalmaz, ortalanır */
+  html body #toolNav{width:fit-content!important;max-width:calc(100% - 20px)!important;margin-left:auto!important;margin-right:auto!important;align-self:center!important;box-sizing:border-box!important}
+  html body #toolNav>.ajM{flex:0 1 auto!important}
   `;
 
   function build() {
@@ -148,6 +155,7 @@
     const dot = mk('button', null, SV('<path d="M6 9.5l6 6 6-6"/>'), { id: 'ajDot', type: 'button', title: 'Çubuğu göster', 'aria-label': 'Çubuğu göster' });
     dot.addEventListener('click', e => { e.stopPropagation(); setMin(false); }); document.body.appendChild(dot);
     nav.append(L, M, R);
+    labelInsert();
 
     /* --- sayfa gezinme hapı: sol çubuktan çıkar, ekrana sabitle --- */
     const pill = $('ajNav'); if (pill) document.body.appendChild(pill);
@@ -201,6 +209,18 @@
 
   /* ------------------------------------------------------------ ⋯ menüsü */
   let more = null;
+  const LBL = {
+    ajStickerBtn: ['Sticker', '<path d="M20.5 13A8.5 8.5 0 1 1 11 3.5"/><path d="M11 3.5a8.5 8.5 0 0 1 9.5 9.5c-3.6 0-7.2-2.2-8.6-5.6"/><circle cx="8.3" cy="11" r="1" fill="currentColor"/><path d="M7.8 15.2c1.3 1.5 3.6 1.7 5 .5"/>'],
+    stickerUploadBtn: ['Fotoğraf', '<path d="M3 8.5A2 2 0 0 1 5 6.5h2.2L9 4h6l1.8 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/>'],
+    textAddBtn: ['Metin', '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],
+    shapeAddBtn: ['Şekil', '<circle cx="9.5" cy="9.5" r="6.5"/><circle cx="14.5" cy="14.5" r="6.5"/>']
+  };
+  function labelInsert() {
+    for (const [id, [t, ic]] of Object.entries(LBL)) {
+      const b = $(id); if (!b || b.querySelector('.ajlb')) continue;
+      b.innerHTML = SV(ic) + '<span class="ajlb">' + t + '</span>'; b.title = t + ' ekle'; b.setAttribute('aria-label', t + ' ekle');
+    }
+  }
   function legacy(sel) { return document.querySelector(sel); }
   function buildMore(anchor) {
     more = mk('div', null, '', { id: 'ajMore' });
