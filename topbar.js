@@ -288,6 +288,6 @@
   }
 
   new MutationObserver(() => { if (document.body.classList.contains('reading')) { if (side && document.body.classList.contains('side-open')) closeSide(); if (more && more.classList.contains('open')) more.classList.remove('open'); } }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  function init() { try { build(); } catch (e) { console.error('topbar', e); } }
+  function init() { try { build(); } catch (e) { console.error('topbar', e); } requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('aj-ready'))); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
