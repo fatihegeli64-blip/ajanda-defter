@@ -43,10 +43,10 @@
   html body #toolNav .pen{width:32px!important;height:66px!important}
   html body #toolNav .pen{width:23px!important;min-width:23px!important;height:68px!important;padding:0!important;margin:0!important}
   /* Kalemin arka ucu her zaman çubuğun üst kenarına değer (kesilmez, boşluk kalmaz); seçili kalem uzayarak aşağı iner */
-  html body #toolNav .pen svg{width:23px!important;height:65px!important;transform:scaleY(-1)!important;filter:drop-shadow(0 2px 2px rgba(0,0,0,.2))!important}
-  html body #toolNav .pen.active svg{filter:drop-shadow(0 2px 2px rgba(0,0,0,.2))!important}
+  html body #toolNav .pen svg{width:23px!important;height:64px!important;transform:scaleY(-1)!important;filter:none!important;overflow:hidden!important}
   html body #toolNav .pen,html body #toolNav .pen:active,html body #toolNav .pen.active{background:transparent!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent}
-  html body #toolNav .pen svg .ps{display:none}html body #toolNav .pen.active svg .pn{display:none}html body #toolNav .pen.active svg .ps{display:inline}
+  html body #toolNav .pen svg .pm{transform:translateY(10px);transition:transform .2s cubic-bezier(.3,.7,.3,1)}
+  html body #toolNav .pen.active svg .pm{transform:translateY(0)}
   html body #toolNav .tbtn,html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #shapeAddBtn{width:34px!important;height:34px!important;border-radius:10px!important;align-self:center}
   html body #toolNav .tbtn svg,html body #toolNav #ajStickerBtn svg,html body #toolNav #stickerUploadBtn svg,html body #toolNav #shapeAddBtn svg{width:22px!important;height:22px!important}
   html body #toolNav .vsep{display:none!important}
@@ -244,11 +244,9 @@
     const im = IMG[k]; if (!im) return null;
     const u = 80 / 240, iw = im[1] * u, ih = im[2] * u; penSvg.lastW = iw;
     const o = `<image href="${im[0]}" x="${(15 - iw / 2).toFixed(2)}" y="${(80 - ih).toFixed(2)}" width="${iw.toFixed(2)}" height="${ih.toFixed(2)}" preserveAspectRatio="none"/>`;
-    // Seçili kalem aşağı iner ama arkası çubuğun üst kenarından kopmaz: gövde 12 birim uzar (y 58–70 arası gövde şeridi tekrarlanır).
-    const id = 'ajpen' + (penGid++);
-    return `<defs><g id="${id}">${o}</g><clipPath id="${id}f"><rect x="0" y="-5" width="30" height="59.3"/></clipPath><clipPath id="${id}s"><rect x="0" y="43.7" width="30" height="10.6"/></clipPath><clipPath id="${id}b"><rect x="0" y="53.7" width="30" height="50"/></clipPath></defs>` +
-      `<g class="pn"><use href="#${id}" transform="translate(0,10)"/></g>` +
-      `<g class="ps"><use href="#${id}" clip-path="url(#${id}f)"/><use href="#${id}" clip-path="url(#${id}s)" transform="translate(0,10)"/><use href="#${id}" clip-path="url(#${id}b)" transform="translate(0,10)"/></g>`;
+    // Kalem çubuğun arkasından geliyormuş gibi: arka ucu üst kenarın gerisinde gizli. Seçilince bütün olarak aşağı kayar,
+    // gizli gövde ortaya çıkar; arkasıyla çubuk arasında hiç boşluk oluşmaz, kalem uzamaz.
+    return `<g class="pm">${o}</g>`;
   }
   function syncPenInk() {
     let prof = {}; try { prof = JSON.parse(localStorage.getItem('ajanda-pen-profiles-v1') || '{}') || {}; } catch (_) {}
@@ -262,8 +260,8 @@
       const svg = b.querySelector('svg'); if (!svg) return;
       svg.setAttribute('preserveAspectRatio', 'xMidYMin meet'); svg.innerHTML = html;
       // Her kalem kendi genişliği kadar yer kaplar: aralarındaki boşluk eşit olur.
-      const vw = (penSvg.lastW || 20) + .6, px = (vw * 65 / 90).toFixed(2) + 'px';
-      svg.setAttribute('viewBox', `${(15 - vw / 2).toFixed(2)} 0 ${vw.toFixed(2)} 90`);
+      const vw = (penSvg.lastW || 20) + .6, px = (vw * 64 / 80).toFixed(2) + 'px';
+      svg.setAttribute('viewBox', `${(15 - vw / 2).toFixed(2)} 0 ${vw.toFixed(2)} 80`);
       svg.style.setProperty('width', px, 'important'); b.style.setProperty('width', px, 'important'); b.style.setProperty('min-width', px, 'important');
       if (INK_DEF[k]) b.style.setProperty('--ink', INK_DEF[k]);
     });
