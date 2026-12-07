@@ -21,6 +21,7 @@
     lock: '<rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>',
     pages: '<rect x="5" y="3.500" width="14" height="17" rx="2.500"/><path d="M9 8.500h6M9 12h6M9 15.500h3.500"/>',
     mini: '<path d="M6 14.5l6-6 6 6"/>',
+    today: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3.5v3M15 3.5v3"/><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"/>',
     lib: '<path d="M4 5.500A1.500 1.500 0 0 1 5.500 4H9l2 2.500h7.500A1.500 1.500 0 0 1 20 8v10.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500z"/>'
   };
   const mk = (tag, cls, html, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
@@ -211,6 +212,7 @@
     const tile = (ic, t, fn) => items.push({ tile: 1, ic, t, fn });
     const it = (ic, t, fn) => items.push({ ic, t, fn });
     tile(IC.read, 'Okuma', () => clickLegacy('ajReadBtn'));
+    if (window.ajandaToday) tile(IC.today, 'Bugün', () => window.ajandaToday());
     if (fsOk) tile(IC.expand, 'Tam ekran', () => clickLegacy('ajFull'));
     const tilesHtml = items.filter(x => x.tile).map((x, i) => `<button type="button" class="tile" data-i="${i}">${SV(x.ic)}<span>${x.t}</span></button>`).join('');
     const rows = [];
