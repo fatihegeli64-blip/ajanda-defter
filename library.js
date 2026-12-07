@@ -359,7 +359,7 @@
   #ajLib .lb-tabs svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #ajLib .lb-tabs button:active{background:var(--soft)}
   html body.aj-lib-open #ajNav,html body.aj-lib-open #ajZoomBadge{display:none!important}
-  body:not(.aj-lib-open) #ajLibSet{display:none}
+  body:not(.aj-lib-open) #ajLibSet,body:not(.aj-lib-open) #ajLibSet2{display:none}
   #ajLib .selbar .cnt{flex:1;font-weight:600}
   #ajLib .selbar button{border:0;background:var(--soft);color:var(--ink);padding:10px 16px;border-radius:12px;font-weight:600}
   #ajLib .selbar button.bad{color:#d1344f}#ajLib .selbar button:disabled{opacity:.35}
@@ -879,6 +879,16 @@
         if (per === false && navigator.storage.persist) { pb.hidden = false; pb.onclick = async () => { const ok = await navigator.storage.persist(); toast(ok ? 'Veriler artık korunuyor' : (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'Safari bu izni yalnızca Ana Ekrana eklenen uygulamaya veriyor: Paylaş → Ana Ekrana Ekle' : 'Tarayıcı izin vermedi')); if (ok) { pb.hidden = true; el.textContent = el.textContent.replace('Tarayıcı yer açmak için verileri silebilir.', 'Veriler kalıcı olarak korunuyor.'); } }; }
       } catch (_) { el.textContent = lib.docs.length + ' defter.'; }
     })();
+    // Sıra: Görünüm en üstte, Kütüphane ondan sonra; Yedekleme / Hatırlatma / Depolama en altta.
+    const h4s = [...sheet.querySelectorAll(':scope > h4')];
+    const kalem = h4s.find(h => /kalem/i.test(h.textContent));
+    if (kalem) sheet.insertBefore(box, kalem);
+    let box2 = document.getElementById('ajLibSet2');
+    if (!box2) { box2 = document.createElement('div'); box2.id = 'ajLibSet2'; }
+    box2.replaceChildren();
+    const yed = [...box.querySelectorAll(':scope > h4')].find(h => /yedek/i.test(h.textContent));
+    if (yed) { let n = yed; while (n) { const nx = n.nextSibling; box2.appendChild(n); n = nx; } }
+    const rd = sheet.querySelector(':scope > .rd-only'); sheet.insertBefore(box2, rd || null);
   }
   window.ajandaLibSettings = libSettings;
   function build() {
