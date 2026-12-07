@@ -311,7 +311,7 @@ function liveBegin(index,st){
   const c=inkC[index],l=liveC[index];
   if(l.width!==c.width||l.height!==c.height){l.width=c.width;l.height=c.height;}
   const ratio=c.width/Math.max(1,pageSize(index).width);
-  liveCtx=l.getContext("2d",{desynchronized:true,alpha:true});
+  liveCtx=l.getContext("2d",{alpha:true});
   liveCtx.setTransform(1,0,0,1,0,0);liveCtx.clearRect(0,0,l.width,l.height);
   liveCtx.setTransform(ratio,0,0,ratio,0,0);
   l.style.opacity=String(st.opacity??1);l.style.display="block";
