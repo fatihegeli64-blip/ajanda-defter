@@ -101,7 +101,7 @@
   #ajAtt .big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card,var(--panel));color:var(--ink);font-size:15px;cursor:pointer;margin-top:8px}
   #ajAtt .big svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   @media(max-width:600px){#ajFullBtn{display:none!important}}
-  html body.reading #toolNav,html body.reading #ajNav,html body.reading #ajSide,html body.reading #ajMore,html body.reading #ajZoomBadge,html body.reading .pen-pop{display:none!important}
+  html body.reading #toolNav,html body.reading #ajSide,html body.reading #ajMore,html body.reading .pen-pop{display:none!important}
   html body.reading #ajReadExit{opacity:.35}
   `;
 

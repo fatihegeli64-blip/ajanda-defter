@@ -463,7 +463,7 @@
 
   /* belge / klasör işlemleri */
   function bootCover(t, c) {
-    try { sessionStorage.setItem('ajanda-boot', JSON.stringify({ t: t || '', c: c || '#4f46e5' })); } catch (_) {}
+    try { const cs = getComputedStyle(document.body), v = k => (cs.getPropertyValue(k) || '').trim(); sessionStorage.setItem('ajanda-boot', JSON.stringify({ t: t || '', c: c || '#4f46e5', bg: v('--bg') || cs.backgroundColor || '#e9edf6', ink: v('--ink') || '#1d2033', ac: v('--accent') || '#5b4be0' })); } catch (_) {}
     if (window.ajandaBootShow) window.ajandaBootShow();
   }
   async function openDoc(id) {
