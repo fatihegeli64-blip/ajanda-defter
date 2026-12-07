@@ -140,7 +140,7 @@
         el.appendChild(ed);
       }
       if(item.type==='image'&&window.ajandaStickerMaker){
-        const cut=document.createElement('button'); cut.type='button'; cut.className='cut-handle'; cut.textContent='✂'; cut.title='Sticker yap (arka planı sil)'; cut.setAttribute('aria-label','Sticker yap');
+        const cut=document.createElement('button'); cut.type='button'; cut.className='cut-handle'; cut.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:auto"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4L19.5 17.5M8.6 15.6L19.5 6.5"/></svg>'; cut.title='Sticker yap (arka planı sil)'; cut.setAttribute('aria-label','Sticker yap');
         cut.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();});
         cut.addEventListener('click',e=>{e.stopPropagation();editImageAsSticker(item,i);});
         el.appendChild(cut);
@@ -272,7 +272,7 @@
     if(!files.length)return;
     let makeSticker=false;
     if(files.length===1&&dlg()&&window.ajandaStickerMaker){
-      const v=await dlg().choice({title:'Görsel nasıl eklensin?',options:[{label:'✨ Otomatik sticker (yapay zekâ)',value:'ai'},{label:'📷 Fotoğraf olarak ekle',value:'photo'},{label:'✂ Sticker yap (elle)',value:'sticker'}]});
+      const v=await dlg().choice({title:'Görsel nasıl eklensin?',options:[{icon:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>',label:'Otomatik sticker',sub:'Yapay zekâ nesneyi kendisi ayırır',value:'ai'},{icon:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><circle cx="9" cy="10.5" r="1.6"/><path d="M4.5 16.5l4.5-4 3.5 3 2.5-2 4.5 3.5"/></svg>',label:'Fotoğraf olarak ekle',sub:'Olduğu gibi sayfaya koyar',value:'photo'},{icon:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4L19.5 17.5M8.6 15.6L19.5 6.5"/></svg>',label:'Elle sticker yap',sub:'Değnek, kement ve fırçayla',value:'sticker'}]});
       if(!v)return; makeSticker=v==='sticker'||v==='ai'; var aiMode=v==='ai';
     }
     for(const file of files){

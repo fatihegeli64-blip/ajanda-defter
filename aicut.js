@@ -11,9 +11,19 @@
   function load(onProgress) {
     if (loading) return loading;
     loading = (async () => {
-      const T = await import(LIB);
-      T.env.allowLocalModels = false;
+      // APK'da model ve kütüphane uygulamanın içine gömülü (tjs/, models/): önce onlar denenir, yoksa internetten.
+      const base = new URL('./', location.href).href;
+      const has = async u => { try { const r = await fetch(base + u, { cache: 'no-store' }); return r.ok; } catch (_) { return false; } };
+      const localLib = await has('tjs/manifest.json'), localModel = await has('models/briaai/RMBG-1.4/config.json');
+      let T = null, usedLocal = false;
+      if (localLib) { try { T = await import(base + 'tjs/transformers.js'); usedLocal = !!(T && T.AutoModel); } catch (e) { console.warn('gömülü kütüphane açılamadı', e); T = null; } }
+      if (!usedLocal) T = await import(LIB);
+      if (usedLocal && T.env.backends && T.env.backends.onnx && T.env.backends.onnx.wasm) T.env.backends.onnx.wasm.wasmPaths = base + 'tjs/';
+      T.env.allowLocalModels = localModel;
+      if (localModel) T.env.localModelPath = base + 'models/';
+      T.env.allowRemoteModels = true;
       T.env.useBrowserCache = true;
+      window.ajandaAICut.offline = usedLocal && localModel;
       const files = {};
       const cb = p => {
         if (!onProgress || !p || !p.file) return;

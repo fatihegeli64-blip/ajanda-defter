@@ -43,6 +43,31 @@
 .studio-object.selected{outline-width:calc(2px*var(--aj-inv,1))!important;outline-offset:calc(3px*var(--aj-inv,1))!important}
 /* sticker yapıcı */
 html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) #ajZoomBadge,html body:has(.aj-ie) #ajZoomBadge{display:none!important}
+.aj-opt:has(.ic){display:flex!important;align-items:center;gap:12px;padding:12px 14px!important}
+.aj-opt .ic{width:24px;height:24px;flex:0 0 auto;color:var(--accent)}
+.aj-opt span{display:flex;flex-direction:column;gap:2px}
+.aj-opt small{color:var(--muted);font-size:12px}
+.aj-sm button:has(.ic){display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.aj-sm button .ic{width:18px;height:18px;flex:0 0 auto}
+.aj-sm .modes button{white-space:nowrap;font-size:13.5px;gap:5px}
+.aj-sm.v2 header .hb{width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:12px}
+.aj-sm.v2 header .hb .ic{width:21px;height:21px}
+.aj-sm.v2 header .go{display:inline-flex;align-items:center;gap:6px;padding:9px 16px}
+.aj-sm.v2 .panel{gap:10px;padding-top:12px}
+.aj-sm.v2 .hint{font-size:13px;color:var(--ink2);text-align:center;min-height:18px}
+.aj-sm.v2 .tools{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.aj-sm.v2 .tools button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:62px;padding:6px 2px!important;border-radius:14px;border:0;background:var(--soft);color:var(--ink);font-size:11.5px;font-weight:500;white-space:nowrap}
+.aj-sm.v2 .tools button .ic{width:22px;height:22px}
+.aj-sm.v2 .tools button.on{background:var(--accent);color:#fff}
+.aj-sm.v2 .tools button.ai{background:linear-gradient(135deg,var(--accent),#c85993)!important;color:#fff!important;font-weight:600}
+.aj-sm.v2 .sl{padding:0 4px}
+.aj-sm.v2 .foot{display:flex;align-items:center;gap:6px;padding-top:2px;border-top:1px solid var(--line);padding-top:10px}
+.aj-sm.v2 .foot .ib{width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:12px}
+.aj-sm.v2 .foot .ib .ic{width:20px;height:20px}
+.aj-sm.v2 .foot .sep{flex:1}
+.aj-sm.v2 .foot .ol{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2)}
+.aj-sm.v2 .foot .ol input{width:110px;accent-color:var(--accent)}
+.aj-sm.v2 canvas{max-height:calc(100dvh - 300px)}
 .aj-sm .acts button.ai{background:linear-gradient(135deg,var(--accent),#c85993)!important;color:#fff!important;border-color:transparent!important;font-weight:600}
 .aj-sm.busy .stage{animation:ajAiPulse 1.2s ease-in-out infinite}
 @keyframes ajAiPulse{50%{opacity:.6}}
@@ -195,7 +220,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
       return modal((card, close) => {
         card.appendChild(el('h3', null, o.title || 'Seç'));
         if (o.message) card.appendChild(el('p', null, o.message));
-        (o.options || []).forEach(op => { const b = el('button', 'aj-opt'); b.type = 'button'; b.textContent = op.label; b.onclick = () => close(op.value); card.appendChild(b); });
+        (o.options || []).forEach(op => { const b = el('button', 'aj-opt'); b.type = 'button'; if (op.icon) { b.innerHTML = op.icon; const t = el('span'); t.textContent = op.label; b.appendChild(t); if (op.sub) { const u = el('small'); u.textContent = op.sub; t.appendChild(u); } } else b.textContent = op.label; b.onclick = () => close(op.value); card.appendChild(b); });
         const b = el('div', 'aj-btns'); const c1 = el('button', null, 'Vazgeç'); c1.type = 'button'; c1.onclick = () => close(null); b.appendChild(c1); card.appendChild(b);
       });
     }

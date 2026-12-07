@@ -27,14 +27,14 @@
 
       /* ------------------------------------------------------------ arayüz */
       const root = el('div', 'aj-sm');
-      root.innerHTML = '<header><button type="button" data-x>İptal</button><b>Sticker yap</b><button type="button" class="go" data-ok>Bitti ✓</button></header>' +
-        '<div class="stage"><div class="cv"><canvas></canvas><svg class="ov" viewBox="0 0 1 1" preserveAspectRatio="none"><polyline points=""/></svg><img alt="" style="display:none;max-width:100%;max-height:calc(100dvh - 330px)"></div></div>' +
+      root.classList.add('v2');
+      root.innerHTML = '<header><button type="button" data-x>İptal</button><b>Sticker yap</b><button type="button" class="hb" data-prev title="Önizle" aria-label="Önizle"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button><button type="button" class="go" data-ok><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Bitti</button></header>' +
+        '<div class="stage"><div class="cv"><canvas></canvas><svg class="ov" viewBox="0 0 1 1" preserveAspectRatio="none"><polyline points=""/></svg><img alt="" style="display:none;max-width:100%;max-height:calc(100dvh - 300px)"></div></div>' +
         '<div class="panel"><div class="hint"></div>' +
-        '<div class="modes"><button type="button" data-m="wand">🪄 Değnek</button><button type="button" data-m="lasso">✂ Kement</button><button type="button" data-m="erase">🧽 Sil</button><button type="button" data-m="restore">↺ Geri getir</button></div>' +
+        '<div class="tools"><button type="button" data-ai class="ai"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg><span>Otomatik</span></button><button type="button" data-m="wand"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5l10-10"/><path d="M13 8l3 3"/><path d="M16 3.5v2.5M14.75 4.75h2.5M20 8v2.5M18.75 9.25h2.5M19.5 3.5l.01"/></svg><span>Değnek</span></button><button type="button" data-m="lasso"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="9.5" rx="7.5" ry="5" stroke-dasharray="2.6 2.6"/><path d="M8.2 13.9c-1.1 1.3-.9 3.1.8 3.8 1.3.5 2.6-.3 2.3-1.7"/></svg><span>Kement</span></button><button type="button" data-m="erase"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19.5h10.5"/><path d="M4.7 14.7l8.6-8.6a2 2 0 0 1 2.8 0l2.3 2.3a2 2 0 0 1 0 2.8L10 19.5H9.4z"/><path d="M9 10.4l5.1 5.1"/></svg><span>Sil</span></button><button type="button" data-m="restore"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.5 3.5l2 2-9.2 9.2-2-2z"/><path d="M9.3 12.7c-2.2-.3-3.8 1.2-3.8 3.3 0 1.3-.7 2.2-2 2.5 3.3 2 7.8.8 7.8-3.4"/></svg><span>Geri getir</span></button></div>' +
         '<div class="sl" data-for="wand"><span>Hassasiyet</span><input type="range" min="6" max="90" value="30" data-tol></div>' +
         '<div class="sl" data-for="brush" hidden><span>Fırça</span><input type="range" min="1" max="14" value="4" data-br></div>' +
-        '<div class="sl"><span>Beyaz kenar</span><input type="range" min="0" max="12" value="5" data-ol></div>' +
-        '<div class="acts"><button type="button" data-ai class="ai">✨ Yapay zekâ</button><button type="button" data-auto>⚡ Kenarlardan</button><button type="button" data-undo disabled>↶ Geri al</button><button type="button" data-reset>Sıfırla</button><button type="button" data-shadow class="on">Gölge</button><button type="button" data-prev>👁 Önizle</button></div></div>';
+        '<div class="foot"><button type="button" class="ib" data-undo disabled title="Geri al" aria-label="Geri al"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.5L4.5 11 9 15.5"/><path d="M4.5 11h10a5 5 0 0 1 0 10H12"/></svg></button><button type="button" class="ib" data-reset title="Baştan başla" aria-label="Baştan başla"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg></button><span class="sep"></span><label class="ol"><span>Kenar</span><input type="range" min="0" max="12" value="5" data-ol></label><button type="button" class="ib on" data-shadow title="Gölge" aria-label="Gölge"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="11" height="11" rx="2.5"/><path d="M18.5 8.5v8a2 2 0 0 1-2 2h-8"/></svg></button><button type="button" data-auto hidden></button></div></div>';
       document.body.appendChild(root);
       const q = s => root.querySelector(s);
       const canvas = q('canvas'), ctx = canvas.getContext('2d'), poly = q('polyline'), pimg = q('img'), hint = q('.hint');
@@ -55,9 +55,9 @@
 
       let mode = 'wand', previewUrl = null, finished = false;
       const HINTS = {
-        wand: 'Silinecek arka plana dokun. Sonuç yetmiyorsa hassasiyeti artır.',
-        lasso: 'Korumak istediğin nesnenin etrafını çiz; dışarısı silinir.',
-        erase: 'Silinecek yerleri parmağınla boya.',
+        wand: 'Silmek istediğin arka plana dokun.',
+        lasso: 'Nesnenin etrafını parmağınla çiz, dışı silinir.',
+        erase: 'Silmek istediğin yerleri boya.',
         restore: 'Yanlışlıkla silinen yerleri boyayarak geri getir.'
       };
       function setMode(m) {
@@ -228,10 +228,11 @@
           const a = await window.ajandaAICut.alpha(oc);
           pushHist(); for (let i = 0; i < w * h; i++) mask[i] = a[i]; render();
           let any = 0; for (let i = 0; i < w * h; i += 97) if (a[i] > 128) { any = 1; break; }
-          hint.textContent = any ? 'Nesne ayrıldı ✨ Gerekirse Sil / Geri getir fırçasıyla düzelt, sonra Bitti\'ye bas.' : 'Belirgin bir nesne bulunamadı. Kement veya değnek ile dene.';
+          hint.textContent = any ? 'Hazır! Eksik ya da fazla yer varsa Sil / Geri getir ile düzelt.' : 'Belirgin bir nesne bulunamadı. Kement veya değnek ile dene.';
         } catch (e) {
           console.warn('yapay zekâ', e);
-          hint.textContent = 'Yapay zekâ çalıştırılamadı. İlk kullanımda internet gerekiyor. (' + String(e && e.message || e).slice(0, 80) + ')';
+          q('[data-auto]').click();
+          hint.textContent = 'Yapay zekâ için ilk seferde internet gerekiyor. Şimdilik kenarlardan otomatik silindi.';
         } finally { aiBtn.disabled = false; root.classList.remove('busy'); }
       }
       aiBtn.addEventListener('click', runAI);

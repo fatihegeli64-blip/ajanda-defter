@@ -456,8 +456,8 @@
   #ajModal .pin-pad button:active{background:var(--accent);color:#fff}
   #ajModal .pinbox.shake{animation:ajShake .35s}
   @keyframes ajShake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
-  #ajLib .cover .lockb{position:absolute;left:8px;top:8px;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.9);color:#2b2240;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.2)}
-  #ajLib .cover .lockb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #ajLib .lockb{position:absolute;left:2px;top:2px;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.88);color:#333;display:grid;place-items:center;opacity:.95;pointer-events:none;z-index:2}
+  #ajLib .lockb svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #ajModal .box{width:min(420px,100%);max-height:88vh;overflow:auto;background:var(--panel);color:var(--ink);border-radius:18px;padding:20px;box-shadow:var(--shadow);font-family:Inter,system-ui,sans-serif}
   #ajModal h3{margin:0 0 12px;font:700 18px system-ui}
   #ajModal input[type=text],#ajModal select{width:100%;height:42px;padding:0 12px;font-size:16px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);margin:4px 0 10px}
@@ -694,11 +694,11 @@
   const detail = d => [P().dates ? fmtDate(d.modified) : '', P().pages && d.pages ? d.pages + ' sf.' : '', P().where && d.folder ? '' + (folderById(d.folder)?.name || '') : ''].filter(Boolean).join(' · ');
   const coverHtml = (d, th) => {
     const useColor = !!d.lock || d.coverMode === 'color' || (P().cover === 'color' && d.coverMode !== 'preview') || !th;
-    return `<div class="cover" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${useColor ? `<div class="ct">${esc(d.title)}</div>` : ''}${d.lock ? `<span class="lockb">${MI('lock')}</span>` : ''}${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
+    return `<div class="cover" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${useColor ? `<div class="ct">${esc(d.title)}</div>` : ''}${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
   };
   const dotsBtn = (kind, id) => `<button class="dots" data-menu="${kind}" data-id="${id}" aria-label="Seçenekler"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`;
   const folderCard = f => `<div class="card folder" data-folder="${f.id}"><div class="cover"><span class="fi" style="--cv:${f.color || COLORS[0]}">${ICON.folder}</span><span class="count">${subCount(f.id)}</span>${dotsBtn('f', f.id)}</div><div class="meta"><b>${esc(f.name)}</b><small>${subCount(f.id)} öğe</small></div></div>`;
-  async function docCard(d) { const th = await thumbUrl(d.id); return `<div class="card" data-doc="${d.id}">${coverHtml(d, th)}${dotsBtn('d', d.id)}<div class="meta"><b>${esc(d.title)}</b><small>${esc(detail(d))}</small></div></div>`; }
+  async function docCard(d) { const th = await thumbUrl(d.id); return `<div class="card" data-doc="${d.id}">${coverHtml(d, th)}${d.lock ? `<span class="lockb" aria-label="Şifreli"><svg viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2"/><path d="M8.5 10.5V8.2a3.5 3.5 0 0 1 7 0v2.3"/></svg></span>` : ''}${dotsBtn('d', d.id)}<div class="meta"><b>${esc(d.title)}</b><small>${esc(detail(d))}</small></div></div>`; }
   async function miniOf(d) { const th = await thumbUrl(d.id); return `<span class="mini" style="--cv:${d.color}">${th && d.coverMode !== 'color' ? `<img src="${th}" alt="">` : ''}</span>`; }
 
   async function renderBody() {

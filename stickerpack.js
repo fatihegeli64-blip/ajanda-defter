@@ -165,7 +165,7 @@
   #ajStk .sg button:active{background:var(--soft);border-color:var(--accent)}
   #ajStk .sg img{max-width:100%;max-height:64px;display:block;pointer-events:none}
   #ajStk .mine{display:flex;flex-direction:column;gap:10px;padding-top:8px}
-  #ajStk .mine button{padding:14px;border-radius:14px;text-align:left;font-size:15px}
+  #ajStk .mine button{padding:14px;border-radius:14px;text-align:left;font-size:15px;display:flex;align-items:center;gap:10px}.mine button .ic{width:22px;height:22px;color:var(--accent);flex:0 0 auto}
   `;
   function init() {
     if (!window.studioAddEmoji || !window.studioImages) { setTimeout(init, 400); return; }
@@ -174,8 +174,8 @@
     const w = document.createElement('div'); w.id = 'ajStk';
     w.innerHTML = '<div class="sheet"><div class="hd"><h3>Sticker\'lar</h3><button type="button" id="ajStkX" aria-label="Kapat">✕</button></div><div class="tabs" id="ajStkTabs"></div><div class="body" id="ajStkBody"></div></div>';
     document.body.appendChild(w);
-    const TABS = [['emoji', 'Emoji'], ['bant', 'Bant'], ['etiket', 'Etiket'], ['simge', 'Simge'], ['plan', 'Planlayıcı'], ['karalama', 'Çizim'], ['mine', 'Benimkiler']];
-    let cur = 'emoji'; const body = $('ajStkBody'), tabs = $('ajStkTabs');
+    const TABS = [['mine', 'Benimkiler'], ['emoji', 'Emoji'], ['bant', 'Bant'], ['etiket', 'Etiket'], ['simge', 'Simge'], ['plan', 'Planlayıcı'], ['karalama', 'Çizim']];
+    let cur = 'mine'; const body = $('ajStkBody'), tabs = $('ajStkTabs');
     const close = () => w.classList.remove('open');
     const urlOf = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     async function addSvg(item) { close(); try { await window.studioImages.addImageBlob(new Blob([item.svg], { type: 'image/svg+xml' }), { w: item.w }); } catch (e) { console.warn(e); } }
@@ -186,7 +186,7 @@
         for (const [g, s] of Object.entries(EMOJI)) { const h = document.createElement('h4'); h.textContent = g; const grid = document.createElement('div'); grid.className = 'eg'; splitEmoji(s).forEach(e => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.onclick = () => { close(); window.studioAddEmoji(e); }; grid.appendChild(b); }); body.append(h, grid); }
       } else if (cur === 'mine') {
         const d = document.createElement('div'); d.className = 'mine';
-        d.innerHTML = '<button type="button" id="ajMine1">📷 Fotoğraftan sticker yap</button><div class="sg" id="ajMineGrid" style="--m:96px"></div><p id="ajMineEmpty" style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.5">Yaptığın stickerlar burada saklanır; istediğin zaman tekrar ekleyebilirsin. Silmek için üzerindeki ✕ işaretine dokun.</p>';
+        d.innerHTML = '<button type="button" id="ajMine1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>Fotoğraftan sticker yap</button><div class="sg" id="ajMineGrid" style="--m:96px"></div><p id="ajMineEmpty" style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.5">Yaptığın stickerlar burada saklanır; istediğin zaman tekrar ekleyebilirsin. Silmek için üzerindeki ✕ işaretine dokun.</p>';
         body.appendChild(d); $('ajMine1').onclick = () => { close(); $('stickerUploadBtn') && $('stickerUploadBtn').click(); };
         MY.all().then(list => {
           const g = $('ajMineGrid'); if (!g) return; if (list.length) $('ajMineEmpty').style.display = 'none';
