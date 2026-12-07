@@ -909,7 +909,7 @@ book.addEventListener("pointermove",e=>{
     }
     return;
   }
-  if(pointers.size===1&&gesture.type==="swipe"&&zoom<=1.01&&window.ajandaTurnDrag&&performance.now()-(window.__ajPenSeen||0)>1500){
+  if(pointers.size===1&&gesture.type==="swipe"&&zoom<=1.01&&window.ajandaTurnDrag&&performance.now()-(window.__ajPenSeen||0)>1500&&!(e.width>0&&e.width<4)&&!window.__ajNoDrag){
     const p=pos(e),dx=p.x-gesture.startX,dy=p.y-gesture.startY;
     if(!gesture.drag&&Math.abs(dx)>28&&Math.abs(dx)>Math.abs(dy)*1.5){
       gesture.drag="starting";gesture.dir=dx<0?"next":"prev";gesture.dx=dx;
