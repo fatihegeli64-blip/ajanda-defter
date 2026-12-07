@@ -37,6 +37,9 @@
 .studio-object .delete-handle{right:0!important;top:0!important;width:30px!important;height:30px!important;font-size:19px!important;transform:translate(50%,-50%) scale(var(--aj-inv,1))!important}
 .studio-object .cut-handle{position:absolute;left:0;top:0;width:30px;height:30px;padding:0;border-radius:50%;background:var(--card);color:var(--accent);border:2px solid #a66e87;font-size:15px;line-height:1;display:none;transform:translate(-50%,-50%) scale(var(--aj-inv,1))}
 .studio-object.selected .cut-handle{display:block}
+.studio-object .edit-handle{position:absolute;left:50%;top:0;width:30px;height:30px;padding:0;border-radius:50%;background:var(--card);color:var(--accent);border:2px solid #a66e87;display:none;place-items:center;transform:translate(-50%,-50%) scale(var(--aj-inv,1));z-index:3}
+.studio-object .edit-handle svg{width:15px;height:15px}
+.studio-object.selected .edit-handle{display:grid}
 .studio-object.selected{outline-width:calc(2px*var(--aj-inv,1))!important;outline-offset:calc(3px*var(--aj-inv,1))!important}
 /* sticker yapıcı */
 .aj-sm{position:fixed;inset:0;z-index:100001;background:var(--panel);display:flex;flex-direction:column;color:var(--ink);font:14px system-ui,-apple-system,sans-serif;touch-action:none}

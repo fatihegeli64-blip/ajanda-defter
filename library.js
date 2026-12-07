@@ -179,7 +179,7 @@
     const objects = JSON.parse(raw.get(docKey(id, 'ajanda-studio-objects-v1')) || '{}'), images = {};
     for (const list of Object.values(objects)) for (const it of list) if (it.imgId && !images[it.imgId]) { const b = await imgGet(it.imgId); if (b) images[it.imgId] = await blobToDataURL(b); }
     const payload = {
-      format: 'ajanda-note', version: 1, id: d.id, title: d.title, created: d.created, modified: d.modified, color: d.color, type: d.type, pages: d.pages, coverMode: d.coverMode || null,
+      format: 'ajanda-note', version: 1, id: d.id, title: d.title, created: d.created, modified: d.modified, color: d.color, type: d.type, pages: d.pages, coverMode: d.coverMode || null, lock: d.lock || null,
       ink: raw.get(docKey(id, 'ajanda-ink-v1')) || '{}', objects, images, bookmarks: raw.get(docKey(id, 'ajanda-bookmarks-v1')) || '[]', pagemap: raw.get(docKey(id, 'ajanda-pagemap-v1')) || null
     };
     try { const pm = JSON.parse(payload.pagemap || 'null'); const ci = pm && pm.cover && pm.cover.img; if (ci && !images[ci]) { const b = await imgGet(ci); if (b) images[ci] = await blobToDataURL(b); } } catch (_) {}
@@ -192,7 +192,7 @@
     let id = overwriteId && p.id && docById(p.id) ? p.id : (p.id && !docById(p.id) ? p.id : uid());
     if (id === 'default' && !overwriteId) id = uid();
     const d = docById(id) || { id, folder: null, created: p.created || Date.now() };
-    Object.assign(d, { title: p.title || 'İçe aktarılan defter', modified: p.modified || Date.now(), color: p.color || COLORS[0], type: p.type || 'pdf', pages: p.pages || 0, coverMode: p.coverMode || null });
+    Object.assign(d, { title: p.title || 'İçe aktarılan defter', modified: p.modified || Date.now(), color: p.color || COLORS[0], type: p.type || 'pdf', pages: p.pages || 0, coverMode: p.coverMode || null }); if (p.lock && p.lock.h) d.lock = p.lock;
     if (!docById(id)) lib.docs.push(d);
     raw.set(docKey(id, 'ajanda-ink-v1'), p.ink || '{}');
     raw.set(docKey(id, 'ajanda-studio-objects-v1'), JSON.stringify(p.objects || {}));
@@ -327,7 +327,7 @@
     check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.5 2.5 4.5-5"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'
   };
-  const MIP = {"sort":"<path d=\"M4 7h16M7 12h10M10 17h4\"/>","check":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8.5 12.2l2.5 2.5 4.5-5\"/>","play": "<path d=\"M8 5.5l11 6.5-11 6.5z\"/>", "edit": "<path d=\"M4 20h4L19 9l-4-4L4 16z\"/><path d=\"M13.5 6.5l4 4\"/>", "folder": "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "star": "<path d=\"m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z\"/>", "sparkle": "<path d=\"M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z\"/><path d=\"M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z\"/>", "palette": "<path d=\"M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.2-1-1.5-1-2.7 0-.9.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z\"/><circle cx=\"7.5\" cy=\"11\" r=\"1\"/><circle cx=\"10\" cy=\"7.5\" r=\"1\"/><circle cx=\"14.5\" cy=\"7.5\" r=\"1\"/>", "image": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M4 17l5-4.5 4 3.5 3-2.5 4 3.5\"/>", "copy": "<rect x=\"8.5\" y=\"8.5\" width=\"11\" height=\"11\" rx=\"2.2\"/><path d=\"M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8\"/>", "upload": "<path d=\"M12 16V4M7 9l5-5 5 5\"/><path d=\"M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3\"/>", "download": "<path d=\"M12 4v12M7 11l5 5 5-5\"/><path d=\"M5 20h14\"/>", "trash": "<path d=\"M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13\"/><path d=\"M10 11v6M14 11v6\"/>", "down": "<path d=\"M12 5v14M6 13l6 6 6-6\"/>", "up": "<path d=\"M12 19V5M6 11l6-6 6 6\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "book": "<rect x=\"5\" y=\"3.5\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 3.5v17M12 8h4\"/>"};
+  const MIP = {"lock":"<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/>","unlock":"<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 7.5-1.9\"/>","sort":"<path d=\"M4 7h16M7 12h10M10 17h4\"/>","check":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8.5 12.2l2.5 2.5 4.5-5\"/>","play": "<path d=\"M8 5.5l11 6.5-11 6.5z\"/>", "edit": "<path d=\"M4 20h4L19 9l-4-4L4 16z\"/><path d=\"M13.5 6.5l4 4\"/>", "folder": "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "star": "<path d=\"m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z\"/>", "sparkle": "<path d=\"M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z\"/><path d=\"M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z\"/>", "palette": "<path d=\"M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.2-1-1.5-1-2.7 0-.9.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z\"/><circle cx=\"7.5\" cy=\"11\" r=\"1\"/><circle cx=\"10\" cy=\"7.5\" r=\"1\"/><circle cx=\"14.5\" cy=\"7.5\" r=\"1\"/>", "image": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M4 17l5-4.5 4 3.5 3-2.5 4 3.5\"/>", "copy": "<rect x=\"8.5\" y=\"8.5\" width=\"11\" height=\"11\" rx=\"2.2\"/><path d=\"M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8\"/>", "upload": "<path d=\"M12 16V4M7 9l5-5 5 5\"/><path d=\"M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3\"/>", "download": "<path d=\"M12 4v12M7 11l5 5 5-5\"/><path d=\"M5 20h14\"/>", "trash": "<path d=\"M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13\"/><path d=\"M10 11v6M14 11v6\"/>", "down": "<path d=\"M12 5v14M6 13l6 6 6-6\"/>", "up": "<path d=\"M12 19V5M6 11l6-6 6 6\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "book": "<rect x=\"5\" y=\"3.5\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 3.5v17M12 8h4\"/>"};
   const MI = n => '<svg class="mi" viewBox="0 0 24 24">' + MIP[n] + '</svg>';
   const SORTS = [['modified', 'Son değiştirme'], ['created', 'Oluşturma tarihi'], ['name', 'Ad'], ['pages', 'Sayfa sayısı'], ['type', 'Tür']];
   const VIEWS = [['grid', 'Izgara'], ['gallery', 'Galeri'], ['list', 'Liste'], ['column', 'Sütun'], ['time', 'Zaman çizelgesi']];
@@ -442,6 +442,22 @@
   #ajLib .menu .chk::after{content:"✓";margin-left:auto;color:var(--accent);opacity:0}#ajLib .menu .chk.on::after{opacity:1}
   #ajModal{position:fixed;inset:0;z-index:99800;background:rgba(10,12,30,.45);display:none;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajModal.open{display:flex}
+  #ajModal .pinbox{width:min(320px,100%);text-align:center;padding:22px 20px 18px}
+  #ajModal .pinbox .pin-ic{width:46px;height:46px;margin:0 auto 6px;border-radius:50%;background:var(--soft);color:var(--accent);display:grid;place-items:center}
+  #ajModal .pinbox .pin-ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #ajModal .pinbox h3{margin:4px 0 2px}
+  #ajModal .pin-sub{margin:0 0 14px;color:var(--muted);font-size:13px;min-height:17px}
+  #ajModal .pin-dots{display:flex;justify-content:center;gap:16px;margin:4px 0 18px}
+  #ajModal .pin-dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent);transition:background .1s}
+  #ajModal .pin-dots i.on{background:var(--accent)}
+  #ajModal .pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  #ajModal .pin-pad button{height:56px;border-radius:16px;border:0;background:var(--soft);color:var(--ink);font:600 22px system-ui}
+  #ajModal .pin-pad button.lt{background:transparent;font-size:15px;color:var(--muted)}
+  #ajModal .pin-pad button:active{background:var(--accent);color:#fff}
+  #ajModal .pinbox.shake{animation:ajShake .35s}
+  @keyframes ajShake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+  #ajLib .cover .lockb{position:absolute;left:8px;top:8px;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.9);color:#2b2240;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+  #ajLib .cover .lockb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #ajModal .box{width:min(420px,100%);max-height:88vh;overflow:auto;background:var(--panel);color:var(--ink);border-radius:18px;padding:20px;box-shadow:var(--shadow);font-family:Inter,system-ui,sans-serif}
   #ajModal h3{margin:0 0 12px;font:700 18px system-ui}
   #ajModal input[type=text],#ajModal select{width:100%;height:42px;padding:0 12px;font-size:16px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);margin:4px 0 10px}
@@ -531,7 +547,59 @@
     try { const cs = getComputedStyle(document.body), v = k => (cs.getPropertyValue(k) || '').trim(); sessionStorage.setItem('ajanda-boot', JSON.stringify({ t: t || '', c: c || '#4f46e5', bg: v('--bg') || cs.backgroundColor || '#e9edf6', ink: v('--ink') || '#1d2033', ac: v('--accent') || '#5b4be0' })); } catch (_) {}
     if (window.ajandaBootShow) window.ajandaBootShow();
   }
+  /* ---------- Şifreli defter ---------- */
+  const UNL = id => 'aj-unl-' + id;
+  async function pinHash(pin, salt) {
+    const txt = 'efnotes:' + salt + ':' + pin;
+    try { if (crypto && crypto.subtle) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } } catch (_) {}
+    let h = 2166136261; for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); } return 'f' + (h >>> 0).toString(16);
+  }
+  function askPin(title, sub) {
+    return modal((box, done) => {
+      let v = '';
+      box.classList.add('pinbox');
+      box.innerHTML = `<div class="pin-ic">${MI('lock')}</div><h3>${esc(title)}</h3><p class="pin-sub">${esc(sub || '')}</p><div class="pin-dots">${'<i></i>'.repeat(4)}</div>
+        <div class="pin-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-n="${n}">${n}</button>`).join('')}<button type="button" data-x class="lt">Vazgeç</button><button type="button" data-n="0">0</button><button type="button" data-b class="lt">⌫</button></div>`;
+      const dots = box.querySelectorAll('.pin-dots i');
+      const paint = () => dots.forEach((d, i) => d.classList.toggle('on', i < v.length));
+      box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { if (v.length >= 4) return; v += b.dataset.n; paint(); if (v.length === 4) setTimeout(() => done(v), 120); });
+      box.querySelector('[data-b]').onclick = () => { v = v.slice(0, -1); paint(); };
+      box.querySelector('[data-x]').onclick = () => done(null);
+      box._shake = () => { v = ''; paint(); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); };
+    });
+  }
+  async function unlockDoc(id) {
+    const d = docById(id); if (!d || !d.lock || !d.lock.h) return true;
+    try { if (sessionStorage.getItem(UNL(id))) return true; } catch (_) {}
+    let sub = esc(d.title) ? d.title : '';
+    for (let tries = 0; tries < 8; tries++) {
+      if (tries >= 5) { toast('Çok fazla hatalı deneme. 30 saniye sonra tekrar dene.'); return false; }
+      const pin = await askPin('Şifreyi gir', tries ? 'Şifre yanlış, tekrar dene' : sub);
+      if (pin == null) return false;
+      if (await pinHash(pin, d.lock.s) === d.lock.h) { try { sessionStorage.setItem(UNL(id), '1'); } catch (_) {} return true; }
+    }
+    return false;
+  }
+  async function setPin(id) {
+    const d = docById(id); if (!d) return;
+    if (d.lock && !(await unlockDoc(id))) return;
+    const a = await askPin(d.lock ? 'Yeni şifre' : 'Şifre belirle', '4 haneli bir şifre seç'); if (a == null) return;
+    const b = await askPin('Şifreyi tekrar gir', 'Onaylamak için aynı şifreyi gir'); if (b == null) return;
+    if (a !== b) { toast('Şifreler aynı değil, tekrar dene'); return; }
+    const salt = Math.random().toString(36).slice(2, 10);
+    d.lock = { s: salt, h: await pinHash(a, salt) }; saveLib(); renderAll();
+    toast('Defter şifrelendi. Şifreyi unutursan defter açılamaz.');
+  }
+  async function removePin(id) {
+    const d = docById(id); if (!d || !d.lock) return;
+    try { sessionStorage.removeItem(UNL(id)); } catch (_) {}
+    if (!(await unlockDoc(id))) return;
+    delete d.lock; saveLib(); renderAll(); toast('Şifre kaldırıldı');
+  }
+  function relockAll() { try { Object.keys(sessionStorage).forEach(k => { if (k.startsWith('aj-unl-')) sessionStorage.removeItem(k); }); } catch (_) {} }
+
   async function openDoc(id) {
+    if (!(await unlockDoc(id))) return;
     if (id === DOC) { closeLib(); return; }
     const d = docById(id); bootCover(d && d.title, d && d.color);
     ui.root.classList.remove('open'); document.body.classList.remove('aj-lib-open');
@@ -541,6 +609,7 @@
   async function renameDoc(id) { const d = docById(id), n = await askText('Defter adı', d.title); if (n) { d.title = n; d.modified = Date.now(); saveLib(); scheduleSync(); renderAll(); } }
   async function moveDoc(id) { const d = docById(id), r = await askFolder('Klasöre taşı', d.folder); if (r) { d.folder = r.id; saveLib(); scheduleSync(); renderAll(); } }
   async function dupDoc(id) {
+    if (!(await unlockDoc(id))) return;
     const d = docById(id), nid = uid(), c = { ...d, id: nid, title: d.title + ' kopyası', created: Date.now(), modified: Date.now(), fav: false }; delete c.syncedAt; delete c.syncRel; delete c.syncPdf;
     for (const k of NS_KEYS) { const v = raw.get(docKey(id, k)); if (v != null) raw.set(docKey(nid, k), v); }
     const pdf = await getPdf(id); if (pdf) await dbPut('pdfs', nid, pdf);
@@ -558,9 +627,11 @@
     if (ui.sel === id) ui.sel = null; renderAll();
   }
   async function exportOne(id) {
+    if (!(await unlockDoc(id))) return;
     try { toast('Hazırlanıyor…'); const { payload } = await exportDoc(id); const d = docById(id); const r = await shareOrDownload(safeName(d.title) + '.ajanda', new Blob([JSON.stringify(payload)], { type: 'application/json' })); if (r !== 'cancel') toast(r === 'share' ? 'Paylaşım menüsü açıldı — “Dosyalara Kaydet” ile istediğin klasöre koy' : 'Dosya indirildi'); } catch (e) { toast('Dışa aktarılamadı: ' + e.message); }
   }
   async function exportPdfDoc(id) {
+    if (!(await unlockDoc(id))) return;
     if (id === DOC && window.ajandaExportPdf) { closeLib(); return window.ajandaExportPdf(); }
     toast('Önce defteri aç, sonra üstteki dışa aktar düğmesine bas'); openDoc(id);
   }
@@ -598,6 +669,7 @@
     { label: MI('play') + 'Aç', fn: () => openDoc(id) }, { label: MI('edit') + 'Yeniden adlandır', fn: () => renameDoc(id) }, { label: MI('folder') + 'Klasöre taşı', fn: () => moveDoc(id) },
     { label: MI('star') + (d.fav ? 'Favoriden çıkar' : 'Favori yap'), fn: () => { d.fav = !d.fav; saveLib(); renderAll(); } },
     ...(raw.get(docKey(id, 'ajanda-pagemap-v1')) && String(raw.get(docKey(id, 'ajanda-pagemap-v1'))).includes('"cover":{') ? [{ label: MI('sparkle') + 'Kapağı düzenle', fn: () => window.ajandaEditCover && window.ajandaEditCover(id) }] : []),
+    ...(d.lock ? [{ label: MI('lock') + 'Şifreyi değiştir', fn: () => setPin(id) }, { label: MI('unlock') + 'Şifreyi kaldır', fn: () => removePin(id) }] : [{ label: MI('lock') + 'Şifre koy', fn: () => setPin(id) }]),
     '-', { label: MI('copy') + 'Kopyala', fn: () => dupDoc(id) }, { label: MI('upload') + 'PDF olarak dışa aktar', fn: () => exportPdfDoc(id) },
     '-', { label: MI('trash') + 'Sil', fn: () => deleteDoc(id) }]); };
   const folderMenu = (btn, id) => { showMenu(btn, [{ label: MI('folder') + 'Aç', fn: () => { ui.cwd = id; ui.sel = null; renderAll(); } }, { label: MI('edit') + 'Yeniden adlandır', fn: () => renameFolder(id) },
@@ -621,8 +693,8 @@
   const subCount = id => lib.docs.filter(d => d.folder === id).length + lib.folders.filter(f => f.parent === id).length;
   const detail = d => [P().dates ? fmtDate(d.modified) : '', P().pages && d.pages ? d.pages + ' sf.' : '', P().where && d.folder ? '' + (folderById(d.folder)?.name || '') : ''].filter(Boolean).join(' · ');
   const coverHtml = (d, th) => {
-    const useColor = d.coverMode === 'color' || (P().cover === 'color' && d.coverMode !== 'preview') || !th;
-    return `<div class="cover" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${useColor ? `<div class="ct">${esc(d.title)}</div>` : ''}${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
+    const useColor = !!d.lock || d.coverMode === 'color' || (P().cover === 'color' && d.coverMode !== 'preview') || !th;
+    return `<div class="cover" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${useColor ? `<div class="ct">${esc(d.title)}</div>` : ''}${d.lock ? `<span class="lockb">${MI('lock')}</span>` : ''}${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
   };
   const dotsBtn = (kind, id) => `<button class="dots" data-menu="${kind}" data-id="${id}" aria-label="Seçenekler"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`;
   const folderCard = f => `<div class="card folder" data-folder="${f.id}"><div class="cover"><span class="fi" style="--cv:${f.color || COLORS[0]}">${ICON.folder}</span><span class="count">${subCount(f.id)}</span>${dotsBtn('f', f.id)}</div><div class="meta"><b>${esc(f.name)}</b><small>${subCount(f.id)} öğe</small></div></div>`;
@@ -867,7 +939,7 @@
       const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .8)); if (b) { await dbPut('thumbs', DOC, b); const old = thumbUrls.get(DOC); if (old) URL.revokeObjectURL(old); thumbUrls.delete(DOC); }
     } catch (_) {}
   }
-  async function openLib() { document.body.classList.add('aj-lib-open'); ui.root.classList.add('open'); ui.cwd = ui.cwd || null; renderAll(); await makeThumb(); renderBody(); }
+  async function openLib() { relockAll(); document.body.classList.add('aj-lib-open'); ui.root.classList.add('open'); ui.cwd = ui.cwd || null; renderAll(); await makeThumb(); renderBody(); }
   function closeLib() { closeMenu(); document.body.classList.remove('aj-lib-open'); ui.root.classList.remove('open'); }
   api.open = openLib; api.close = closeLib;
 

@@ -132,6 +132,13 @@
         status(next?'Sayfaya kilitlendi':'Kilit açıldı');
       });
       el.appendChild(lk);
+      if(item.type==='image'&&window.ajandaImageEditor){
+        const ed=document.createElement('button'); ed.type='button'; ed.className='edit-handle'; ed.title='Resmi düzenle (kırp, döndür, filtre)'; ed.setAttribute('aria-label','Resmi düzenle');
+        ed.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5v15.5h15.5"/><path d="M2.5 6H18v15.5"/></svg>';
+        ed.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();});
+        ed.addEventListener('click',e=>{e.stopPropagation();editImageWith(window.ajandaImageEditor,item,i);});
+        el.appendChild(ed);
+      }
       if(item.type==='image'&&window.ajandaStickerMaker){
         const cut=document.createElement('button'); cut.type='button'; cut.className='cut-handle'; cut.textContent='✂'; cut.title='Sticker yap (arka planı sil)'; cut.setAttribute('aria-label','Sticker yap');
         cut.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();});
@@ -244,8 +251,9 @@
   window.studioAddEmoji=emoji=>addEmoji(emoji);
   function addEmoji(emoji){ const i=targetPage(); if(i<0)return; addItem(i,{type:'text',text:emoji,x:.42,y:.35,w:.16,h:.13,fontSize:54,color:'#483641'}); }
   $('stickerUploadBtn')?.addEventListener('click',()=>$('stickerFileInput').click());
-  async function editImageAsSticker(item,i){
-    const maker=window.ajandaStickerMaker; if(!maker)return;
+  function editImageAsSticker(item,i){ return editImageWith(window.ajandaStickerMaker,item,i); }
+  async function editImageWith(maker,item,i){
+    if(!maker)return;
     let blob=null;
     if(item.imgId) blob=await imgBlob(item.imgId); else if(item.src) blob=await (await fetch(item.src)).blob();
     if(!blob)return;
