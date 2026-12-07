@@ -657,7 +657,7 @@
   function build() {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     const r = document.createElement('div'); r.id = 'ajLib';
-    r.innerHTML = `<div class="lb-top"><div class="lb-bar"><input class="search" type="search" placeholder="Ara…" aria-label="Ara"><button class="ib" data-act="opts" title="Seçenekler">${ICON.more}</button></div>
+    r.innerHTML = `<div class="lb-top"><div class="lb-bar"><input class="search" type="search" placeholder="Ara…" aria-label="Ara"></div>
       <h1 class="lb-title">Belgeler</h1>
       <div class="lb-tools"><button class="sortb" data-act="sort"><span class="sl">${MI('sort')}<b></b></span></button><span class="sp"></span><button class="primary" data-act="new">${ICON.plus}Yeni</button><button class="ib" data-act="view" title="Görünüm"></button></div></div>
       <div class="lb-row"><div class="lb-col"><div class="crumbs"></div><div class="sync"></div><div class="body"></div></div></div>

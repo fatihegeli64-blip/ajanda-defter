@@ -311,7 +311,7 @@
   const CNAMES = ['Bordo', 'Mavi', 'Yeşil', 'Kahve', 'Mor', 'Kırmızı', 'Gri', 'Altın', 'Pembe', 'Turkuaz'];
   const PNAMES = ['Beyaz', 'Krem', 'Pembe', 'Yeşil', 'Mavi', 'Mor', 'Koyu gri', 'Siyah'];
   const wzcss = `
-  #ajPg .sheet.wz{height:96vh;max-height:96vh;padding:0;background:#f4f4f6;color:#111;border-radius:26px 26px 0 0;display:flex;flex-direction:column;overflow:hidden}
+  #ajPg .sheet.wz{height:calc(100vh - 14px);max-height:calc(100vh - 14px);height:calc(100dvh - 14px);max-height:calc(100dvh - 14px);padding:0;background:#f4f4f6;color:#111;border-radius:26px 26px 0 0;display:flex;flex-direction:column;overflow:hidden}
   .wz .wh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
   .wz .wh b{font:700 18px system-ui}
   .wz .rb{width:44px;height:44px;border-radius:50%;border:1px solid rgba(0,0,0,.1);background:#fff;display:grid;place-items:center;color:#111;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;padding:0}
