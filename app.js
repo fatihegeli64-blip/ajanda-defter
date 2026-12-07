@@ -470,6 +470,8 @@ async function renderVisibleTiles(index,pageNumber,version) {
     ctx.drawImage(layer,0,0);
   }catch(e){console.warn("Keskin katmana not çizilemedi",e);window.__tileErr="notlar: "+String(e&&e.message||e).slice(0,50);return;}
   if(version!==renderVersion||z!==zoom||px0!==panX||py0!==panY)return;
+  // Katman hazırlanırken kalemle çizgi başladı/bittiyse keskin katmanda eksik kalır ve canlı yazı gizlenir: şimdi uygulama, sonra yeniden çiz.
+  if(active||[0,1].some(i=>!pages[i].hidden&&(strokes[current+i]||[]).length!==(bakedNow[current+i]||0))){scheduleTileRender(450);return;}
   hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.getContext("2d").drawImage(st,0,0);
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
   hdState={z,x:px0,y:py0};hdBaked=bakedNow;book.classList.remove("hd-stale");
@@ -477,6 +479,22 @@ async function renderVisibleTiles(index,pageNumber,version) {
   window.__tileErr="";window.__tileInfo=st.width+"x"+st.height+" r"+ratio;
 }
 
+// Keskin katmanda henüz olmayan çizgi varsa canlı (ink) katman görünür kalsın: yazı bitince kaybolmasın.
+function ensureInkLive(){
+  if(!hdState)return;
+  let need=false;
+  for(let k=0;k<2;k++){if(!pages[k].hidden&&(strokes[current+k]||[]).length>(hdBaked[current+k]||0))need=true;}
+  if(!need)return;
+  if(!book.classList.contains("hd-live")){
+    book.classList.add("hd-live");
+    for(let k=0;k<2;k++){
+      if(pages[k].hidden)continue;
+      const c=inkC[k],n=current+k,x=c.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);
+      const rest=(strokes[n]||[]).slice(hdBaked[n]||0);
+      if(rest.length){const o=inkCanvasSetup(k);paintStrokes(o.ctx,rest,o.width,o.height);}
+    }
+  }
+}
 function redrawInk(){if(active)return;for(let i=0;i<2;i++)if(!pages[i].hidden)drawInk(i,current+i);}
 
 async function renderSharpPage(index,pageNumber,version) {
@@ -777,7 +795,7 @@ inkC.forEach((canvas,index)=>{
     clearTimeout(holdTimer);
     const done=active,doneNumber=activePage.number;
     if(isRoundPen(done))liveCommit(activePage.index,done);
-    save();active=null;activePage=null;
+    save();active=null;activePage=null;ensureInkLive();
     // Yarı saydam kesik/fırça uçlarında üst üste binen parçalar koyulaşmasın diye çizgi bir kez yeniden çizilir.
     if(done.tip==="chisel"||done.tip==="brush")redrawHistoryPage(doneNumber);
     if(zoom>TILE_FROM_ZOOM)scheduleTileRender(650);
