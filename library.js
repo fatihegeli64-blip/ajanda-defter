@@ -154,6 +154,7 @@
       await putPdf(id, file); saveLib(); return id;
     }
     const p = JSON.parse(await file.text());
+    if (p.format === 'efnotes-backup' && Array.isArray(p.docs)) { let last = null; for (const x of p.docs) { try { last = await importPayload(x, null); const d = docById(last); if (d && folder) d.folder = folder; } catch (e) { console.warn(e); } } saveLib(); return last; }
     if (p.format === 'ajanda-defter-project') throw new Error('Bu eski bir proje dosyası. PDF içermediği için önce PDF\'yi ekleyip sonra bu dosyayı eski yöntemle aç.');
     const id = await importPayload(p, null); const d = docById(id); if (d && folder) d.folder = folder; saveLib(); return id;
   }
@@ -301,6 +302,7 @@
   #ajLib .lb-tabs svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #ajLib .lb-tabs button:active{background:var(--soft)}
   html body.aj-lib-open #ajNav,html body.aj-lib-open #ajZoomBadge{display:none!important}
+  body:not(.aj-lib-open) #ajLibSet{display:none}
   #ajLib .selbar .cnt{flex:1;font-weight:600}
   #ajLib .selbar button{border:0;background:var(--soft);color:var(--ink);padding:10px 16px;border-radius:12px;font-weight:600}
   #ajLib .selbar button.bad{color:#d1344f}#ajLib .selbar button:disabled{opacity:.35}
@@ -428,7 +430,7 @@
     box.querySelector('[data-x]').onclick = () => done(null);
     box.querySelector('[data-n]').onclick = async () => { const n = await askText('Yeni klasör adı'); if (!n) return done(null); const f = { id: uid(), name: n, parent: null, color: COLORS[lib.folders.length % COLORS.length] }; lib.folders.push(f); saveLib(); done({ id: f.id }); };
   });
-  const toast = msg => { let t = document.getElementById('ajToast'); if (!t) { t = document.createElement('div'); t.id = 'ajToast'; t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:99999;background:#1d2033;color:#fff;padding:10px 18px;border-radius:99px;font:14px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:90vw;text-align:center'; document.body.appendChild(t); } t.textContent = msg; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 3200); };
+  const toast = msg => { let t = document.getElementById('ajToast'); if (!t) { t = document.createElement('div'); t.id = 'ajToast'; t.style.cssText = 'position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483600;background:#1d2033;color:#fff;padding:10px 18px;border-radius:99px;font:14px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:90vw;text-align:center'; document.body.appendChild(t); } t.textContent = msg; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 3200); };
 
   /* yeni defter */
   async function newNotebook() {
@@ -670,6 +672,49 @@
       { label: 'Açılışta kütüphane göster', chk: p.startLib, keep: true, fn: () => { set('startLib', !p.startLib); optionsMenu(btn); } }, '-',
       { label: MI('plus') + 'Klasör oluştur', fn: newFolder }, { label: MI('download') + 'PDF içe aktar', fn: () => ui.root.querySelector('#ajImp').click() }]);
   }
+  /* ---------- Ayarlar: kütüphane bölümü ---------- */
+  function libSettings() {
+    const sheet = document.querySelector('#ajSet .sheet'); if (!sheet) return;
+    let box = document.getElementById('ajLibSet');
+    if (!box) { box = document.createElement('div'); box.id = 'ajLibSet'; const anchor = sheet.querySelector('h4'); sheet.insertBefore(box, anchor); }
+    const p = P(), sw = (k, t) => `<div class="row"><span>${t}</span><button type="button" class="sw${p[k] ? ' on' : ''}" data-k="${k}" aria-label="${t}"></button></div>`;
+    box.innerHTML = `<h4>Kütüphane</h4>
+      <div class="row"><span>Kapak boyutu</span><input type="range" id="ajLsSize" min="110" max="280" step="10" value="${p.size}"></div>
+      ${sw('startLib', 'Açılışta kütüphaneyi göster')}${sw('dates', 'Tarihi göster')}${sw('pages', 'Sayfa sayısını göster')}${sw('where', 'Klasör adını göster')}
+      <div class="row"><span>Kapaklarda sayfa önizlemesi</span><button type="button" class="sw${p.cover !== 'color' ? ' on' : ''}" data-cover aria-label="Kapaklarda sayfa önizlemesi"></button></div>
+      <h4>Yedekleme</h4>
+      <button type="button" class="act" id="ajLsBackup">Tüm defterleri tek dosyada yedekle</button>
+      <button type="button" class="act" id="ajLsRestore">Yedekten geri yükle (.ajanda)</button>
+      <p class="tip">Yedek dosyasını Drive'a veya bilgisayarına kaydedebilirsin. Uygulamayı silmeden önce yedek almayı unutma.</p>
+      <h4>Depolama</h4>
+      <p class="tip" id="ajLsStore">Hesaplanıyor…</p>
+      <button type="button" class="act" id="ajLsPersist" hidden>Verileri kalıcı olarak koru</button>`;
+    box.querySelectorAll('.sw[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; p[k] = !p[k]; b.classList.toggle('on', p[k]); saveLib(); renderAll(); });
+    box.querySelector('[data-cover]').onclick = e => { p.cover = p.cover === 'color' ? 'auto' : 'color'; e.currentTarget.classList.toggle('on', p.cover !== 'color'); saveLib(); renderAll(); };
+    box.querySelector('#ajLsSize').oninput = e => { p.size = +e.target.value; saveLib(); const c = ui.root.querySelector('.cards'); if (c) c.style.setProperty('--cs', p.size + 'px'); };
+    box.querySelector('#ajLsBackup').onclick = async () => {
+      if (!lib.docs.length) return toast('Yedeklenecek defter yok');
+      try {
+        toast('Yedek hazırlanıyor…'); const docs = [];
+        for (const d of lib.docs) { try { docs.push((await exportDoc(d.id)).payload); } catch (e) { console.warn(e); } }
+        const day = new Date().toISOString().slice(0, 10);
+        const r = await shareOrDownload('Efnotes-yedek-' + day + '.ajanda', new Blob([JSON.stringify({ format: 'efnotes-backup', created: Date.now(), docs })], { type: 'application/json' }));
+        if (r !== 'cancel') toast(docs.length + ' defter yedeklendi');
+      } catch (e) { toast('Yedek alınamadı: ' + (e && e.message || e)); }
+    };
+    box.querySelector('#ajLsRestore').onclick = () => { const i = ui.root.querySelector('#ajImp'); const a = i.accept; i.accept = '.ajanda,application/json,application/pdf,.pdf'; i.click(); setTimeout(() => { i.accept = a; }, 1500); };
+    (async () => {
+      const el = box.querySelector('#ajLsStore'), pb = box.querySelector('#ajLsPersist');
+      const mb = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(0.1, n / 1e6).toFixed(1) + ' MB';
+      try {
+        const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
+        const per = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null;
+        el.textContent = (est ? 'Kullanılan alan: ' + mb(est.usage || 0) + (est.quota ? ' / ' + mb(est.quota) : '') + '. ' : '') + lib.docs.length + ' defter. ' + (per ? 'Veriler kalıcı olarak korunuyor.' : per === false ? 'Tarayıcı yer açmak için verileri silebilir.' : '');
+        if (per === false && navigator.storage.persist) { pb.hidden = false; pb.onclick = async () => { const ok = await navigator.storage.persist(); toast(ok ? 'Veriler artık korunuyor' : 'Tarayıcı izin vermedi'); if (ok) { pb.hidden = true; el.textContent = el.textContent.replace('Tarayıcı yer açmak için verileri silebilir.', 'Veriler kalıcı olarak korunuyor.'); } }; }
+      } catch (_) { el.textContent = lib.docs.length + ' defter.'; }
+    })();
+  }
+  window.ajandaLibSettings = libSettings;
   function build() {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     const r = document.createElement('div'); r.id = 'ajLib';
@@ -682,7 +727,7 @@
       <input type="file" id="ajImp" accept="application/pdf,.pdf" multiple hidden>`;
     document.body.appendChild(r); ui.root = r;
     r.querySelector('.lb-tabs [data-tab=lib]').onclick = () => { const b = r.querySelector('.body'); if (b) b.scrollTo({ top: 0, behavior: 'smooth' }); };
-    r.querySelector('.lb-tabs [data-tab=set]').onclick = () => { const g = document.getElementById('ajSetBtn'); if (g) g.click(); };
+    r.querySelector('.lb-tabs [data-tab=set]').onclick = () => { const g = document.getElementById('ajSetBtn'); if (g) g.click(); libSettings(); };
     r.addEventListener('click', async e => {
       const t = e.target, q = s => t.closest(s);
       const mb = q('[data-menu]'); if (mb) { e.stopPropagation(); const id = mb.dataset.id; mb.dataset.menu === 'f' ? folderMenu(mb, id) : docMenu(mb, id); return; }

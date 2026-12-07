@@ -223,6 +223,7 @@
   #ajSet .sw{position:relative;width:46px;height:28px;border-radius:99px;background:var(--line);border:0;padding:0;flex:0 0 auto}
   #ajSet .sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .15s}
   #ajSet .sw.on{background:var(--accent)!important}#ajSet .sw.on::after{transform:translateX(18px)}
+  body.aj-lib-open #ajSet .rd-only{display:none}
   #ajSet .tip{font-size:12.5px;color:var(--muted);line-height:1.5;margin:6px 0}
   #ajSet .act{width:100%;margin:6px 0;padding:11px;border-radius:12px;text-align:left}
   body.focus .appbar{display:none!important}
@@ -335,12 +336,14 @@
       <p class="tip">Çizgiyi bitirmeden kalemi yarım saniye sabit tut: eğri çizgi düzleşir, el çizimi daire veya elips olur. İki parmakla kısa dokunuş geri alır.</p>
       <h4>Okuma tonu</h4>
       <div class="chips" id="ajTones"></div>
+      <div class="rd-only">
       <h4>Ekran</h4>
       <button type="button" class="act" id="ajFocus">Odak modu: üst çubuğu gizle</button>
       <button type="button" class="act" id="ajFull">Tam ekran yap</button>
       <h4>Uygulama</h4>
       <p class="tip" id="ajInstallTip"></p>
       <p class="tip">Efnotes · Notların bu cihazda saklanır.</p>
+      </div>
     </div>`;
     document.body.appendChild(wrap);
     const x = document.createElement('button'); x.id = 'ajFocusExit'; x.type = 'button'; x.title = 'Odak modundan çık'; x.textContent = '⤢';
