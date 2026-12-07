@@ -567,7 +567,7 @@
       const draw = async () => {
         const all = audGet(), pages = Object.keys(all).map(Number).filter(n => (all[n] || []).length).sort((a, b) => a - b);
         const mine = pages.sort((a, b) => (a === target ? -1 : b === target ? 1 : a - b));
-        box.innerHTML = `<h3>🎙 Ses kaydı</h3>
+        box.innerHTML = `<h3>Ses kaydı</h3>
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><button class="chip ${rec ? 'on' : ''}" id="arec" style="padding:12px 16px;font-size:15px;${rec ? 'background:#d1344f' : ''}">${rec ? '■ Durdur' : '● Kaydet'}</button><span id="atime" style="font:700 15px system-ui;opacity:.8">${rec ? '0:00' : 'Sayfa ' + target + ' için'}</span></div>
         <div id="alist">${mine.length ? '' : '<p style="opacity:.6;margin:14px 0">Henüz kayıt yok.</p>'}</div><div class="btns"><button data-x>Kapat</button></div>`;
         const list = box.querySelector('#alist');

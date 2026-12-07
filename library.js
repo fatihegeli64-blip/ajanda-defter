@@ -546,7 +546,7 @@
     return { docs, folders };
   }
   const subCount = id => lib.docs.filter(d => d.folder === id).length + lib.folders.filter(f => f.parent === id).length;
-  const detail = d => [P().dates ? fmtDate(d.modified) : '', P().pages && d.pages ? d.pages + ' sf.' : '', P().where && d.folder ? '📁 ' + (folderById(d.folder)?.name || '') : ''].filter(Boolean).join(' · ');
+  const detail = d => [P().dates ? fmtDate(d.modified) : '', P().pages && d.pages ? d.pages + ' sf.' : '', P().where && d.folder ? '' + (folderById(d.folder)?.name || '') : ''].filter(Boolean).join(' · ');
   const coverHtml = (d, th) => {
     const useColor = d.coverMode === 'color' || (P().cover === 'color' && d.coverMode !== 'preview') || !th;
     return `<div class="cover" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${useColor ? `<div class="ct">${esc(d.title)}</div>` : ''}${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
@@ -603,11 +603,11 @@
   }
   function syncLabel() {
     if (!fsSupported) return '';
-    if (false) return `<span>📂 Klasöre otomatik kayıt bu tarayıcıda desteklenmiyor (iPhone/iPad Safari). Defterleri <b>⋯ → Dışa aktar</b> ile Dosyalar uygulamasına kaydedebilirsin.</span>`;
-    if (!sync.handle) return `<span>📂 Notlarını kendi klasörüne dosya olarak kaydedebilirsin.</span><button data-act="pickdir">Klasör bağla</button>`;
+    if (false) return `<span>Klasöre otomatik kayıt bu tarayıcıda desteklenmiyor (iPhone/iPad Safari). Defterleri <b>⋯ → Dışa aktar</b> ile Dosyalar uygulamasına kaydedebilirsin.</span>`;
+    if (!sync.handle) return `<span>Notlarını kendi klasörüne dosya olarak kaydedebilirsin.</span><button data-act="pickdir">Klasör bağla</button>`;
     const when = sync.last ? ' · son kayıt ' + fmtDate(sync.last) : '';
-    if (sync.state === 'needperm') return `<span>📂 <b>${esc(sync.handle.name)}</b> klasörü bağlı — erişim izni gerekiyor</span><button data-act="perm">İzni ver</button><button data-act="unlink">Bağlantıyı kaldır</button>`;
-    return `<span>📂 <b>${esc(sync.handle.name)}</b> klasörüne kaydediliyor${when}${sync.msg ? ' · ' + esc(sync.msg) : ''}</span><button data-act="syncnow">Şimdi kaydet</button><button data-act="scan">Klasörden yenile</button><button data-act="unlink">Bağlantıyı kaldır</button>`;
+    if (sync.state === 'needperm') return `<span><b>${esc(sync.handle.name)}</b> klasörü bağlı — erişim izni gerekiyor</span><button data-act="perm">İzni ver</button><button data-act="unlink">Bağlantıyı kaldır</button>`;
+    return `<span><b>${esc(sync.handle.name)}</b> klasörüne kaydediliyor${when}${sync.msg ? ' · ' + esc(sync.msg) : ''}</span><button data-act="syncnow">Şimdi kaydet</button><button data-act="scan">Klasörden yenile</button><button data-act="unlink">Bağlantıyı kaldır</button>`;
   }
   async function renderAll() {
     if (!ui.root) return;
