@@ -218,6 +218,14 @@
   function toggleSide() { document.body.classList.contains('side-open') ? closeSide() : openSide(); }
   window.ajandaSide = { open: openSide, close: closeSide, toggle: toggleSide };
 
+  /* boşluğa dokununca panel kapanır */
+  document.addEventListener('pointerdown', e => {
+    if (!document.body.classList.contains('side-open')) return;
+    const tg = e.target;
+    if (!tg.closest || tg.closest('#ajSide,#ajSideBtn,#toolNav,#ajMore')) return;
+    if (!tg.closest('#reader') && tg !== document.body && tg !== document.documentElement) return;
+    closeSide();
+  }, true);
   /* sayfaya gidince dar ekranda paneli kapat */
   document.addEventListener('click', e => {
     if (!document.body.classList.contains('side-open') || window.innerWidth > 700) return;

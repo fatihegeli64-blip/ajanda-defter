@@ -884,7 +884,7 @@ let lastPenT=0,penDown=false;const palmIds=new Set();
     return;}
   if(e.pointerType!=="touch")return;
   if(t==="pointerdown"){
-    const big=Math.max(e.width||0,e.height||0)>34;
+    const big=lastPenT>0&&Math.max(e.width||0,e.height||0)>34;
     if(penDown||big||performance.now()-lastPenT<650){
       if(!e.target.closest||!e.target.closest("#book,.book,.bookViewport"))return;
       palmIds.add(e.pointerId);e.preventDefault();e.stopImmediatePropagation();
