@@ -15,7 +15,7 @@
   Storage.prototype.getItem = function (k) { return nget.call(this, this === localStorage ? mapKey(k) : k); };
   Storage.prototype.setItem = function (k, v) {
     const r = nset.call(this, this === localStorage ? mapKey(k) : k, v);
-    if (this === localStorage && k === 'ajanda-ink-v1') { clearTimeout(touchTimer); touchTimer = setTimeout(() => api.touch(DOC), 800); }
+    if (this === localStorage && (k === 'ajanda-ink-v1' || k === 'ajanda-studio-objects-v1' || k === 'ajanda-bookmarks-v1')) { clearTimeout(touchTimer); touchTimer = setTimeout(() => api.touch(DOC), 800); }
     return r;
   };
   Storage.prototype.removeItem = function (k) { return nrem.call(this, this === localStorage ? mapKey(k) : k); };
@@ -110,6 +110,36 @@
     try { const f = new File([blob], name, { type: blob.type || 'application/octet-stream' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return 'share'; } } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
     downloadBlob(name, blob); return 'download';
   }
+
+  /* ---------- Otomatik yedek (Android uygulaması: Belgeler/Efnotes klasörü) ---------- */
+  const AUTOKEY = 'ajanda-autobk-v1', auto = { timer: 0, busy: false, err: '' };
+  function nativeFS() { const C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null; return (C.Plugins || {}).Filesystem || null; }
+  function autoState() { try { return JSON.parse(raw.get(AUTOKEY) || '{}'); } catch (_) { return {}; } }
+  function autoOn() { return !!nativeFS() && lib.prefs.autoBk !== false; }
+  function scheduleAuto(delay) { if (!autoOn()) return; clearTimeout(auto.timer); auto.timer = setTimeout(runAuto, delay == null ? 15000 : delay); }
+  async function runAuto(force) {
+    if (!autoOn()) return 0;
+    if (auto.busy) { scheduleAuto(); return 0; }
+    auto.busy = true; const FS = nativeFS(), st = autoState(); st.files = st.files || {}; let n = 0;
+    try {
+      for (const d of lib.docs) {
+        if (!force && st[d.id] && st[d.id] >= (d.modified || 0)) continue;
+        try {
+          const { payload } = await exportDoc(d.id), data = JSON.stringify(payload);
+          let name = st.files[d.id] || ('Efnotes/' + safeName(d.title) + '-' + String(d.id).slice(-6) + '.ajanda');
+          try { await FS.writeFile({ path: name, data, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true }); }
+          catch (e) { name = 'Efnotes/' + safeName(d.title) + '-' + String(d.id).slice(-6) + '-' + Date.now().toString(36) + '.ajanda'; await FS.writeFile({ path: name, data, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true }); }
+          st.files[d.id] = name; st[d.id] = Date.now(); n++; auto.err = '';
+        } catch (e) { console.warn('otomatik yedek', e); auto.err = String(e && e.message || e).slice(0, 120); }
+      }
+      if (n || force) st.last = Date.now();
+      raw.set(AUTOKEY, JSON.stringify(st));
+    } finally { auto.busy = false; }
+    return n;
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && autoOn()) { clearTimeout(auto.timer); runAuto(); } });
+  setTimeout(() => scheduleAuto(0), 20000);
+  window.ajandaAutoBackup = { run: runAuto, state: autoState, on: autoOn, native: () => !!nativeFS() };
 
   /* ---------- Resim IDB (studio.js ile aynı) ---------- */
   const imgDb = () => new Promise((res, rej) => { const r = indexedDB.open('ajanda-images-db', 1); r.onupgradeneeded = () => r.result.createObjectStore('images'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -246,7 +276,7 @@
   /* ---------- Genel API ---------- */
   const api = {
     docId: DOC, getPdf, putPdf,
-    touch(id) { const d = docById(id); if (!d) return; d.modified = Date.now(); saveLib(); scheduleSync(); },
+    touch(id) { const d = docById(id); if (!d) return; d.modified = Date.now(); saveLib(); scheduleSync(); scheduleAuto(); },
     get lib() { return lib; },
     async putThumb(id, b) { await dbPut('thumbs', id, b); const old = thumbUrls.get(id); if (old) URL.revokeObjectURL(old); thumbUrls.delete(id); },
     refresh() { try { renderAll(); } catch (_) {} }
@@ -685,6 +715,7 @@
       <h4>Yedekleme</h4>
       <button type="button" class="act" id="ajLsBackup">Tüm defterleri tek dosyada yedekle</button>
       <button type="button" class="act" id="ajLsRestore">Yedekten geri yükle (.ajanda)</button>
+      <div id="ajLsAuto"></div>
       <p class="tip">Yedek dosyasını Drive'a veya bilgisayarına kaydedebilirsin. Uygulamayı silmeden önce yedek almayı unutma.</p>
       <h4>Depolama</h4>
       <p class="tip" id="ajLsStore">Hesaplanıyor…</p>
@@ -702,6 +733,17 @@
         if (r !== 'cancel') toast(docs.length + ' defter yedeklendi');
       } catch (e) { toast('Yedek alınamadı: ' + (e && e.message || e)); }
     };
+    (function paintAuto() {
+      const a = box.querySelector('#ajLsAuto'); if (!a) return;
+      if (!nativeFS()) { a.innerHTML = '<p class="tip">Otomatik yedek Android uygulamasında çalışır: her değişiklikten sonra defterler tabletin Belgeler/Efnotes klasörüne kaydedilir.</p>'; return; }
+      const st = autoState(), on = autoOn();
+      const when = st.last ? new Date(st.last).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'henüz yok';
+      a.innerHTML = `<div class="row"><span>Otomatik yedek</span><button type="button" class="sw${on ? ' on' : ''}" data-auto aria-label="Otomatik yedek"></button></div>
+        <p class="tip">${on ? 'Her değişiklikten sonra defterler tabletin <b>Belgeler/Efnotes</b> klasörüne kaydedilir. Son yedek: ' + when + '.' : 'Kapalı.'}${auto.err ? ' Son hata: ' + auto.err : ''}</p>
+        ${on ? '<button type="button" class="act" data-autonow>Şimdi otomatik yedeği güncelle</button>' : ''}`;
+      a.querySelector('[data-auto]').onclick = () => { lib.prefs.autoBk = !on; saveLib(); if (!on) scheduleAuto(0); paintAuto(); };
+      const nb = a.querySelector('[data-autonow]'); if (nb) nb.onclick = async () => { nb.disabled = true; nb.textContent = 'Kaydediliyor…'; const n = await runAuto(true); toast(auto.err ? 'Yedek yazılamadı: ' + auto.err : n + ' defter Belgeler/Efnotes klasörüne kaydedildi'); paintAuto(); };
+    })();
     box.querySelector('#ajLsRestore').onclick = () => { const i = ui.root.querySelector('#ajImp'); const a = i.accept; i.accept = '.ajanda,application/json,application/pdf,.pdf'; i.click(); setTimeout(() => { i.accept = a; }, 1500); };
     (async () => {
       const el = box.querySelector('#ajLsStore'), pb = box.querySelector('#ajLsPersist');
