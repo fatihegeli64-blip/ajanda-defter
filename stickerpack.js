@@ -99,9 +99,10 @@
     const open = () => new Promise((res, rej) => { const r = indexedDB.open('ajanda-mystickers', 1); r.onupgradeneeded = () => r.result.createObjectStore('s', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
     const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('s', mode), st = t.objectStore('s'), rq = fn(st); t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error); }); };
     return {
-      add: blob => tx('readwrite', st => st.put({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), blob, t: Date.now() })),
+      add: (blob, pack, t) => tx('readwrite', st => st.put({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), blob, t: t || Date.now(), pack: pack || null })),
       all: async () => ((await tx('readonly', st => st.getAll())) || []).sort((a, b) => b.t - a.t),
-      del: id => tx('readwrite', st => st.delete(id))
+      del: id => tx('readwrite', st => st.delete(id)),
+      delPack: async name => { const all = (await tx('readonly', st => st.getAll())) || []; for (const r of all) if (r.pack === name) await tx('readwrite', st => st.delete(r.id)); }
     };
   })();
   window.ajandaSaveSticker = blob => MY.add(blob).catch(e => console.warn('sticker kaydedilemedi', e));
@@ -165,7 +166,7 @@
   #ajStk .sg button:active{background:var(--soft);border-color:var(--accent)}
   #ajStk .sg img{max-width:100%;max-height:64px;display:block;pointer-events:none}
   #ajStk .mine{display:flex;flex-direction:column;gap:10px;padding-top:8px}
-  #ajStk .mine button{padding:14px;border-radius:14px;text-align:left;font-size:15px;display:flex;align-items:center;gap:10px}.mine button .ic{width:22px;height:22px;color:var(--accent);flex:0 0 auto}
+  #ajStk .mine button{padding:14px;border-radius:14px;text-align:left;font-size:15px;display:flex;align-items:center;gap:10px}.mine button .ic{width:22px;height:22px;color:var(--accent);flex:0 0 auto}.mine button span{display:flex;flex-direction:column;gap:2px}.mine button small{font-size:12px;color:var(--muted)}.mp-h{display:flex;align-items:baseline;gap:8px;margin-top:6px}.mp-h b{font-size:15px}.mp-h small{color:var(--muted);font-size:12px;flex:1}.mp-h .mp-del{border:0!important;background:none!important;color:#d1344f;font-size:12.5px;padding:4px 0!important}
   `;
   function init() {
     if (!window.studioAddEmoji || !window.studioImages) { setTimeout(init, 400); return; }
@@ -186,19 +187,40 @@
         for (const [g, s] of Object.entries(EMOJI)) { const h = document.createElement('h4'); h.textContent = g; const grid = document.createElement('div'); grid.className = 'eg'; splitEmoji(s).forEach(e => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.onclick = () => { close(); window.studioAddEmoji(e); }; grid.appendChild(b); }); body.append(h, grid); }
       } else if (cur === 'mine') {
         const d = document.createElement('div'); d.className = 'mine';
-        d.innerHTML = '<button type="button" id="ajMine1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>Fotoğraftan sticker yap</button><div class="sg" id="ajMineGrid" style="--m:96px"></div><p id="ajMineEmpty" style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.5">Yaptığın stickerlar burada saklanır; istediğin zaman tekrar ekleyebilirsin. Silmek için üzerindeki ✕ işaretine dokun.</p>';
+        d.innerHTML = '<button type="button" id="ajMine1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>Fotoğraftan sticker yap</button><button type="button" id="ajMine2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="3.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="3.5"/><path d="M17 13.5l1.2 2.3 2.3 1.2-2.3 1.2L17 20.5l-1.2-2.3-2.3-1.2 2.3-1.2z"/></svg><span>Sticker sayfasından paket oluştur<small>Çok stickerlı bir görseli tek tek ayırır</small></span></button><input type="file" id="ajSheetFile" accept="image/*" hidden><div class="sg" id="ajMineGrid" style="--m:96px"></div><p id="ajMineEmpty" style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.5">Yaptığın stickerlar burada saklanır; istediğin zaman tekrar ekleyebilirsin. Silmek için üzerindeki ✕ işaretine dokun.</p>';
         body.appendChild(d); $('ajMine1').onclick = () => { close(); $('stickerUploadBtn') && $('stickerUploadBtn').click(); };
+        $('ajMine2').onclick = () => $('ajSheetFile').click();
+        $('ajSheetFile').onchange = async e => {
+          const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f || !window.ajandaStickerSheet) return;
+          const r = await window.ajandaStickerSheet.open(f, f.name); if (!r || !r.blobs.length) return;
+          const t0 = Date.now(); for (let k = 0; k < r.blobs.length; k++) await MY.add(r.blobs[k], r.pack, t0 - k);
+          cur = 'mine'; render();
+        };
         MY.all().then(list => {
           const g = $('ajMineGrid'); if (!g) return; if (list.length) $('ajMineEmpty').style.display = 'none';
-          list.forEach(it => {
-            const wrap = document.createElement('div'); wrap.style.cssText = 'position:relative';
-            const b = document.createElement('button'); b.type = 'button'; b.style.width = '100%';
-            const im = document.createElement('img'); const u = URL.createObjectURL(it.blob); im.src = u; im.onload = () => setTimeout(() => URL.revokeObjectURL(u), 3000); b.appendChild(im);
-            b.onclick = async () => { close(); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } };
-            const x = document.createElement('span'); x.textContent = '✕'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Sil');
-            x.style.cssText = 'position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;cursor:pointer';
-            x.onclick = async e => { e.stopPropagation(); await MY.del(it.id); render(); };
-            wrap.append(b, x); g.appendChild(wrap);
+          const groups = new Map(); list.forEach(it => { const k = it.pack || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); });
+          const keys = [...groups.keys()].sort((a, b) => (a === '') - (b === '') || Math.max(...groups.get(b).map(x => x.t)) - Math.max(...groups.get(a).map(x => x.t)));
+          const host = g.parentNode; g.remove();
+          keys.forEach(k => {
+            const items = groups.get(k).sort((a, b) => k ? b.t - a.t : b.t - a.t);
+            if (k || groups.size > 1) {
+              const h = document.createElement('div'); h.className = 'mp-h';
+              h.innerHTML = '<b></b><small></small>' + (k ? '<button type="button" class="mp-del">Paketi sil</button>' : '');
+              h.querySelector('b').textContent = k || 'Tek stickerlar'; h.querySelector('small').textContent = items.length + ' sticker';
+              const db = h.querySelector('.mp-del'); if (db) db.onclick = async () => { if (!confirm('"' + k + '" paketi silinsin mi?')) return; await MY.delPack(k); render(); };
+              host.appendChild(h);
+            }
+            const grid = document.createElement('div'); grid.className = 'sg'; grid.style.setProperty('--m', '96px'); host.appendChild(grid);
+            items.forEach(it => {
+              const wrap = document.createElement('div'); wrap.style.cssText = 'position:relative';
+              const b = document.createElement('button'); b.type = 'button'; b.style.width = '100%';
+              const im = document.createElement('img'); const u = URL.createObjectURL(it.blob); im.src = u; im.onload = () => setTimeout(() => URL.revokeObjectURL(u), 3000); b.appendChild(im);
+              b.onclick = async () => { close(); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } };
+              const x = document.createElement('span'); x.textContent = '✕'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Sil');
+              x.style.cssText = 'position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;cursor:pointer';
+              x.onclick = async e => { e.stopPropagation(); await MY.del(it.id); render(); };
+              wrap.append(b, x); grid.appendChild(wrap);
+            });
           });
         });
       } else {
