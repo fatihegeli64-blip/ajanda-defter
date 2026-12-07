@@ -815,22 +815,18 @@
     if (!box) { box = document.createElement('div'); box.id = 'ajLibSet'; const anchor = sheet.querySelector('h4'); sheet.insertBefore(box, anchor); }
     const p = P(), sw = (k, t) => `<div class="row"><span>${t}</span><button type="button" class="sw${p[k] ? ' on' : ''}" data-k="${k}" aria-label="${t}"></button></div>`;
     box.innerHTML = `<h4>Kütüphane</h4>
-      <div class="row"><span>Kapak boyutu</span><input type="range" id="ajLsSize" min="110" max="280" step="10" value="${p.size}"></div>
-      ${sw('startLib', 'Açılışta kütüphaneyi göster')}${sw('dates', 'Tarihi göster')}${sw('pages', 'Sayfa sayısını göster')}${sw('where', 'Klasör adını göster')}
+      ${sw('dates', 'Tarihi göster')}${sw('pages', 'Sayfa sayısını göster')}${sw('where', 'Klasör adını göster')}
       <div class="row"><span>Kapaklarda sayfa önizlemesi</span><button type="button" class="sw${p.cover !== 'color' ? ' on' : ''}" data-cover aria-label="Kapaklarda sayfa önizlemesi"></button></div>
       <h4>Yedekleme</h4>
       <button type="button" class="act" id="ajLsBackup">Tüm defterleri tek dosyada yedekle</button>
       <button type="button" class="act" id="ajLsRestore">Yedekten geri yükle (.ajanda)</button>
       <div id="ajLsAuto"></div>
-      <p class="tip">Yedek dosyasını Drive'a veya bilgisayarına kaydedebilirsin. Uygulamayı silmeden önce yedek almayı unutma.</p>
-      <h4>Hatırlatma</h4>
-      <div id="ajLsRem"></div>
+      ${notif() ? '<h4>Hatırlatma</h4><div id="ajLsRem"></div>' : ''}
       <h4>Depolama</h4>
       <p class="tip" id="ajLsStore">Hesaplanıyor…</p>
       <button type="button" class="act" id="ajLsPersist" hidden>Verileri kalıcı olarak koru</button>`;
     box.querySelectorAll('.sw[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; p[k] = !p[k]; b.classList.toggle('on', p[k]); saveLib(); renderAll(); });
     box.querySelector('[data-cover]').onclick = e => { p.cover = p.cover === 'color' ? 'auto' : 'color'; e.currentTarget.classList.toggle('on', p.cover !== 'color'); saveLib(); renderAll(); };
-    box.querySelector('#ajLsSize').oninput = e => { p.size = +e.target.value; saveLib(); const c = ui.root.querySelector('.cards'); if (c) c.style.setProperty('--cs', p.size + 'px'); };
     box.querySelector('#ajLsBackup').onclick = async () => {
       if (!lib.docs.length) return toast('Yedeklenecek defter yok');
       try {
@@ -843,7 +839,7 @@
     };
     (function paintAuto() {
       const a = box.querySelector('#ajLsAuto'); if (!a) return;
-      if (!nativeFS()) { a.innerHTML = '<p class="tip">Otomatik yedek Android uygulamasında çalışır: her değişiklikten sonra defterler tabletin Belgeler/Efnotes klasörüne kaydedilir.</p>'; return; }
+      if (!nativeFS()) { a.remove(); return; }
       const st = autoState(), on = autoOn();
       const when = st.last ? new Date(st.last).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'henüz yok';
       a.innerHTML = `<div class="row"><span>Otomatik yedek</span><button type="button" class="sw${on ? ' on' : ''}" data-auto aria-label="Otomatik yedek"></button></div>
@@ -880,7 +876,7 @@
         const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
         const per = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null;
         el.textContent = (est ? 'Kullanılan alan: ' + mb(est.usage || 0) + (est.quota ? ' / ' + mb(est.quota) : '') + '. ' : '') + lib.docs.length + ' defter. ' + (per ? 'Veriler kalıcı olarak korunuyor.' : per === false ? 'Tarayıcı yer açmak için verileri silebilir.' : '');
-        if (per === false && navigator.storage.persist) { pb.hidden = false; pb.onclick = async () => { const ok = await navigator.storage.persist(); toast(ok ? 'Veriler artık korunuyor' : 'Tarayıcı izin vermedi'); if (ok) { pb.hidden = true; el.textContent = el.textContent.replace('Tarayıcı yer açmak için verileri silebilir.', 'Veriler kalıcı olarak korunuyor.'); } }; }
+        if (per === false && navigator.storage.persist) { pb.hidden = false; pb.onclick = async () => { const ok = await navigator.storage.persist(); toast(ok ? 'Veriler artık korunuyor' : (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'Safari bu izni yalnızca Ana Ekrana eklenen uygulamaya veriyor: Paylaş → Ana Ekrana Ekle' : 'Tarayıcı izin vermedi')); if (ok) { pb.hidden = true; el.textContent = el.textContent.replace('Tarayıcı yer açmak için verileri silebilir.', 'Veriler kalıcı olarak korunuyor.'); } }; }
       } catch (_) { el.textContent = lib.docs.length + ' defter.'; }
     })();
   }
