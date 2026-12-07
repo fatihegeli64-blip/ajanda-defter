@@ -40,6 +40,10 @@
 .studio-object .edit-handle{position:absolute;left:50%;top:0;width:30px;height:30px;padding:0;border-radius:50%;background:var(--card);color:var(--accent);border:2px solid #a66e87;display:none;place-items:center;transform:translate(-50%,-50%) scale(var(--aj-inv,1));z-index:3}
 .studio-object .edit-handle svg{width:15px;height:15px}
 .studio-object.selected .edit-handle{display:grid}
+.studio-object .rotate-handle{position:absolute;left:50%;bottom:0;width:30px;height:30px;box-sizing:border-box;border-radius:50%;background:var(--card);color:var(--accent);border:2px solid #a66e87;display:none;place-items:center;touch-action:none;cursor:grab;transform:translate(-50%,150%) scale(var(--aj-inv,1));transform-origin:50% 0}
+.studio-object .rotate-handle svg{width:15px;height:15px;pointer-events:none}
+.studio-object.selected .rotate-handle{display:grid}
+.studio-object.selected .rotate-handle::before{content:'';position:absolute;left:50%;bottom:100%;width:2px;height:22px;background:#a66e87;transform:translateX(-50%);opacity:.6}
 .studio-object.selected{outline-width:calc(2px*var(--aj-inv,1))!important;outline-offset:calc(3px*var(--aj-inv,1))!important}
 /* sticker yapıcı */
 html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) #ajZoomBadge,html body:has(.aj-ie) #ajZoomBadge{display:none!important}
