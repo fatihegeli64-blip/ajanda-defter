@@ -107,9 +107,10 @@
   html body.bar-min #toolNav{display:none!important}
   body.bar-grow #toolNav{animation:ajBarGrow .3s cubic-bezier(.2,.8,.2,1)}
   @keyframes ajBarGrow{from{transform:scale(.06,.3);opacity:0}to{transform:none;opacity:1}}
-  #ajDot{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;z-index:2147483000;width:48px;height:40px;padding:0;border:0;background:transparent;display:none;place-items:center;transform:translateX(-50%);cursor:pointer}
-  #ajDot::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 22%,transparent),0 3px 10px rgba(30,32,70,.3);animation:ajDotIn .28s cubic-bezier(.2,.8,.2,1)}
-  @keyframes ajDotIn{from{transform:scale(0)}to{transform:scale(1)}}
+  #ajDot{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;z-index:2147483000;width:64px;height:34px;padding:0;border-radius:17px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 80%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 4px 14px rgba(30,32,70,.14);color:var(--ink2);display:none;place-items:center;transform:translateX(-50%);cursor:pointer;animation:ajDotIn .28s cubic-bezier(.2,.8,.2,1)}
+  #ajDot svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  #ajDot:active{background:var(--soft);color:var(--accent)}
+  @keyframes ajDotIn{from{transform:translateX(-50%) scale(.3);opacity:0}to{transform:translateX(-50%);opacity:1}}
   body.ajr-on.bar-min:not(.reading) #ajDot{display:grid}
   html body.reading #toolNav,html body.reading #ajSide,html body.reading #ajMore,html body.reading .pen-pop{display:none!important}
   html body.reading #ajReadExit{opacity:.35}
@@ -139,7 +140,7 @@
     const fsOk = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
     R.append(addBtn); if (fsOk) R.append(fullBtn); R.append(shareBtn, moreBtn);
     const minBtn = btn('ajMinBtn', 'Çubuğu küçült', IC.mini, () => setMin(true)); R.append(minBtn);
-    const dot = mk('button', null, '', { id: 'ajDot', type: 'button', title: 'Çubuğu göster', 'aria-label': 'Çubuğu göster' });
+    const dot = mk('button', null, SV('<path d="M6 9.5l6 6 6-6"/>'), { id: 'ajDot', type: 'button', title: 'Çubuğu göster', 'aria-label': 'Çubuğu göster' });
     dot.addEventListener('click', e => { e.stopPropagation(); setMin(false); }); document.body.appendChild(dot);
     nav.append(L, M, R);
 
