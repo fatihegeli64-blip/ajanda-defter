@@ -72,8 +72,17 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
 .aj-sm.v2 .foot .ol{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2)}
 .aj-sm.v2 .foot .ol input{width:110px;accent-color:var(--accent)}
 .aj-sm.v2 canvas{max-height:calc(100dvh - 300px)}
-#handBtn{display:none!important}
+#handBtn,#selectBtn{display:none!important}
 .aj-fontrow{flex-direction:column!important;align-items:stretch!important;gap:6px!important}
+.aj-fontbtn{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-width:0}
+.aj-fontbtn b{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aj-fontbtn i{font-style:normal;font-size:22px;color:var(--muted,#8a8195)}
+.aj-fontpick{position:absolute;inset:0;z-index:5;background:var(--card);border-radius:inherit;display:flex;flex-direction:column;padding:16px;box-sizing:border-box}
+.aj-fontpick .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}.aj-fontpick .hd h4{margin:0;font-size:17px}
+.aj-fontpick .hd button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
+.aj-fontpick .grid{flex:1;overflow-y:auto;overflow-x:hidden;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start;-webkit-overflow-scrolling:touch}
+.aj-fontpick .grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:78px;padding:8px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;overflow:hidden}
+.aj-fontpick .grid button .aa{font-size:22px;line-height:1.2;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aj-fontpick .grid button small{font-size:12px;color:var(--muted,#8a8195)}
+.aj-fontpick .grid button.on{border-color:#b0577f;box-shadow:0 0 0 1.5px #b0577f inset;background:rgba(176,87,127,.08)}
 .aj-fonts{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .aj-fonts::-webkit-scrollbar{display:none}
 .aj-fonts button{flex:0 0 auto;height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:17px;white-space:nowrap;cursor:pointer}
@@ -114,6 +123,12 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
 .studio-object.selected .rotate-handle::before{display:none!important}
 .studio-object .resize-handle{width:24px!important;height:24px!important;background:var(--card)!important;border:3px solid #b0577f!important;box-shadow:0 2px 8px rgba(0,0,0,.18)!important}
 .studio-object.selected{outline-color:#b0577f}
+.studio-object .side-handle{position:absolute;display:none;box-sizing:border-box;background:var(--card);border:2.5px solid #b0577f;border-radius:8px;box-shadow:0 1px 5px rgba(0,0,0,.2);touch-action:none;z-index:2}
+.studio-object.selected .side-handle{display:block}
+.studio-object .side-handle::before{content:'';position:absolute;inset:-12px}
+.studio-object .side-b{left:50%;bottom:0;width:30px;height:12px;transform:translate(-50%,50%) scale(var(--aj-inv,1));cursor:ns-resize}
+.studio-object .side-r{right:0;top:50%;width:12px;height:30px;transform:translate(50%,-50%) scale(var(--aj-inv,1));cursor:ew-resize}
+.studio-object[data-type=text] .rotate-handle{top:0!important;bottom:auto!important;transform:translate(-50%,-125%) scale(var(--aj-inv,1))!important;transform-origin:50% 100%!important}
 .bottombar .aj-mini.lockon{background:var(--accent);border-color:var(--accent);color:#fff}
 /* kalem uçları */
 .pop-tips{display:flex;gap:6px;flex:1;justify-content:flex-end}
@@ -207,9 +222,25 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         const upd = () => { const F = window.ajandaFonts.get(font); prev.textContent = ta.value || 'Önizleme'; prev.style.color = color; prev.style.fontWeight = F.w; prev.style.fontFamily = F.f || ''; prev.style.fontSize = Math.min(size, 40) + 'px'; };
         ta.addEventListener('input', upd);
         const rf = el('div', 'aj-row aj-fontrow'); rf.appendChild(el('span', null, 'Yazı tipi'));
-        const fl = el('div', 'aj-fonts');
-        FONTS.forEach(F => { const b = el('button', F.k === font ? 'on' : ''); b.type = 'button'; b.textContent = F.n; b.style.fontFamily = F.f || ''; b.style.fontWeight = F.w; b.onclick = () => { font = F.k; fl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); upd(); }; fl.appendChild(b); });
-        rf.appendChild(fl); card.appendChild(rf);
+        // Yazı tipi: tek düğme → ayrı seçim ekranı (yatay kaydırma yok, pencere kaymaz).
+        const fb = el('button', 'aj-fontbtn'); fb.type = 'button';
+        const syncFb = () => { const F = window.ajandaFonts.get(font); fb.innerHTML = '<b></b><i>›</i>'; fb.firstChild.textContent = F.n; fb.firstChild.style.fontFamily = F.f || ''; fb.firstChild.style.fontWeight = F.w; };
+        fb.onclick = () => {
+          card.style.position = 'relative';
+          const pk = el('div', 'aj-fontpick');
+          pk.style.cssText = 'inset:auto;left:0;right:0;top:' + card.scrollTop + 'px;height:' + card.clientHeight + 'px';
+          const hd = el('div', 'hd'); const back = el('button', null, '‹'); back.type = 'button'; back.setAttribute('aria-label', 'Geri'); hd.append(back, el('h4', null, 'Yazı tipi seç')); pk.appendChild(hd);
+          const grid = el('div', 'grid');
+          FONTS.forEach(F => {
+            const b = el('button', F.k === font ? 'on' : ''); b.type = 'button';
+            const sm = el('span', 'aa', (ta.value.trim() || 'Aa Bb Çç').slice(0, 18)); sm.style.fontFamily = F.f || ''; sm.style.fontWeight = F.w;
+            b.append(sm, el('small', null, F.n));
+            b.onclick = () => { font = F.k; syncFb(); upd(); pk.remove(); };
+            grid.appendChild(b);
+          });
+          pk.appendChild(grid); back.onclick = () => pk.remove(); card.appendChild(pk);
+        };
+        syncFb(); rf.appendChild(fb); card.appendChild(rf);
         const r1 = el('div', 'aj-row'); r1.appendChild(el('span', null, 'Renk')); r1.appendChild(swatches(color, c => { color = c; upd(); })); card.appendChild(r1);
         const r2 = el('div', 'aj-row'); r2.appendChild(el('span', null, 'Boyut'));
         const rg = el('input'); rg.type = 'range'; rg.min = 12; rg.max = 72; rg.value = size; rg.addEventListener('input', () => { size = Number(rg.value); upd(); });
@@ -346,13 +377,15 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
       const vp = page.getViewport({ scale: 1 }), fr = pageFit[i], size = pageSize(i);
       if (!fr || !fr.w) continue;
       const layer = el('div', 'aj-link-layer'); pages[i].appendChild(layer);
+      // Çok bağlantılı sayfalar (aylık takvim gibi): gün kutuları atlanır, küçük düğmeler/sekmeler kalır.
+      const many = annots.filter(a => a.subtype === 'Link').length >= 25;
       for (const a of annots) {
         if (a.subtype !== 'Link' || !a.rect) continue;
         if (!(a.url || a.unsafeUrl || a.dest || a.action)) continue;
         const r = vp.convertToViewportRectangle(a.rect);
         const x0 = Math.min(r[0], r[2]), y0 = Math.min(r[1], r[3]), w = Math.abs(r[2] - r[0]), h = Math.abs(r[3] - r[1]);
         // Takvimdeki büyük gün kutuları gibi geniş bağlantılar atlanır: üzerine yazarken/dokunurken sayfa değişmez. Küçük düğmeler ve sekmeler çalışır.
-        if ((w / vp.width) * (h / vp.height) > 0.012) continue;
+        if ((w / vp.width) * (h / vp.height) > (many ? 0.0045 : 0.012)) continue;
         const d = el('div', 'aj-link');
         d.style.left = ((fr.x + x0 / vp.width * fr.w) / size.width * 100) + '%';
         d.style.top = ((fr.y + y0 / vp.height * fr.h) / size.height * 100) + '%';

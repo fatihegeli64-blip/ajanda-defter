@@ -120,11 +120,12 @@
     refresh();
     status('Seçili sticker/nesne silindi.');
   }
-  function renderPage(i){ const layer=ensureLayer(i); layer.replaceChildren(); const n=pageNumber(i); getItems(n).forEach(item=>{ fixBox(item,pages[i].offsetWidth,pages[i].offsetHeight); const el=document.createElement('div'); el.className='studio-object'+(item.locked?' locked':''); el.dataset.id=item.id; el.style.left=(item.x*100)+'%'; el.style.top=(item.y*100)+'%'; el.style.width=(item.w*100)+'%'; el.style.height=(item.h*100)+'%'; el.style.transform=`rotate(${item.rotation||0}deg)`; el.style.fontSize=(item.fontSize||36)+'px';
+  function renderPage(i){ const layer=ensureLayer(i); layer.replaceChildren(); const n=pageNumber(i); getItems(n).forEach(item=>{ fixBox(item,pages[i].offsetWidth,pages[i].offsetHeight); const el=document.createElement('div'); el.className='studio-object'+(item.locked?' locked':''); el.dataset.id=item.id; el.dataset.type=item.type; el.style.left=(item.x*100)+'%'; el.style.top=(item.y*100)+'%'; el.style.width=(item.w*100)+'%'; el.style.height=(item.h*100)+'%'; el.style.transform=`rotate(${item.rotation||0}deg)`; el.style.fontSize=(item.fontSize||36)+'px';
       if(item.type==='image'){ const img=document.createElement('img'); img.alt='Sticker'; img.decoding='async'; const u=itemSrc(item); if(u) img.src=u; else if(item.imgId) ensureUrl(item.imgId).then(url=>{ if(url) img.src=url; }); el.appendChild(img); }
       else if(item.type==='shape'){ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 100 100'); svg.setAttribute('width','100%'); svg.setAttribute('height','100%'); const isPath=!!SHAPE_PATHS[item.shape]; const shape=document.createElementNS('http://www.w3.org/2000/svg',isPath?'path':(item.shape==='circle'?'circle':'rect')); if(isPath){shape.setAttribute('d',SHAPE_PATHS[item.shape]);shape.setAttribute('stroke-linejoin','round');} else if(item.shape==='circle'){shape.setAttribute('cx','50');shape.setAttribute('cy','50');shape.setAttribute('r','43');} else {shape.setAttribute('x','7');shape.setAttribute('y','7');shape.setAttribute('width','86');shape.setAttribute('height','86');shape.setAttribute('rx','7');} shape.setAttribute('fill',item.fill||'#f3d8df'); shape.setAttribute('stroke',item.stroke||'#a66e87'); shape.setAttribute('stroke-width','4'); svg.appendChild(shape); el.appendChild(svg); }
       else { const t=document.createElement('div'); t.className='sticker-text'; t.textContent=item.text||''; t.style.color=item.color||'#483641'; t.style.fontSize='100%'; if(item.font&&window.ajandaFonts){ const F=window.ajandaFonts.get(item.font); t.style.fontFamily=F.f; t.style.fontWeight=F.w; } el.appendChild(t); }
       const handle=document.createElement('span'); handle.className='resize-handle'; el.appendChild(handle);
+      if(item.type==='text'){ for(const sd of ['r','b']){ const sh=document.createElement('span'); sh.className='side-handle side-'+sd; sh.dataset.side=sd; sh.title=sd==='r'?'Genişlik':'Yükseklik'; el.appendChild(sh); } }
       const rh=document.createElement('span'); rh.className='rotate-handle'; rh.title='Döndür'; rh.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>'; el.appendChild(rh);
       const lk=document.createElement('button'); lk.type='button'; lk.className='lock-handle';
       lk.innerHTML=item.locked?ICO.lock:ICO.unlock; if(item.locked)lk.classList.add('on'); lk.title=item.locked?'Kilitli · dokun: kilidi aç':'Kilitsiz · dokun: sayfaya kilitle'; lk.setAttribute('aria-label',lk.title);
@@ -224,8 +225,8 @@
   function bindObject(el,i,item){
     const snap=()=>{const o={x:item.x,y:item.y,w:item.w,h:item.h,rotation:item.rotation||0};if(item.type==='text')o.fontSize=item.fontSize||36;return o;};
     el.addEventListener('pointerdown',e=>{
-      const hk=e.target.closest&&e.target.closest('.resize-handle,.rotate-handle');
-      const base={kind:!hk?'move':hk.classList.contains('rotate-handle')?'rotate':'resize',pid:e.pointerId,lx:e.clientX,ly:e.clientY,moved:false,el,item,i,n:pageNumber(i),x:e.clientX,y:e.clientY,rot0:item.rotation||0,x0:item.x,y0:item.y,w0:item.w,h0:item.h,fs0:item.fontSize||36,before:snap()};
+      const hk=e.target.closest&&e.target.closest('.resize-handle,.rotate-handle,.side-handle');
+      const base={kind:!hk?'move':hk.classList.contains('rotate-handle')?'rotate':hk.classList.contains('side-handle')?'side':'resize',side:hk&&hk.dataset.side,pid:e.pointerId,lx:e.clientX,ly:e.clientY,moved:false,el,item,i,n:pageNumber(i),x:e.clientX,y:e.clientY,rot0:item.rotation||0,x0:item.x,y0:item.y,w0:item.w,h0:item.h,fs0:item.fontSize||36,before:snap()};
       // Keskin (yakınlaşma) katmanı atılmaz: nesne o katmanda çiziliyse katman nesnesiz hâliyle hemen yeniden çizilir; sayfa bulanıklaşıp kaymaz.
       if(window.ajandaHDHasObj&&window.ajandaHDHasObj(item.id)){ if(window.ajandaHDChange)window.ajandaHDChange(); if(window.ajandaHDRefresh)window.ajandaHDRefresh(1); }
       activeGesture=base; selectById(item.id); el.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
@@ -241,6 +242,15 @@
         if(g.a0==null)g.a0=Math.atan2(g.y-cy,g.x-cx);
         item.rotation=snapRot(g.rot0+(Math.atan2(e.clientY-cy,e.clientX-cx)-g.a0)*180/Math.PI);
         el.style.transform=`rotate(${item.rotation}deg)`; e.preventDefault(); return;
+      }
+      if(g.kind==='side'){
+        // Metin kutusunun yalnızca genişliği (sağ) veya yüksekliği (alt) değişir; yazı boyutu aynı kalır, yazı kutuya göre satır kaydırır.
+        const th=(item.rotation||0)*Math.PI/180, dx=e.clientX-g.x, dy=e.clientY-g.y;
+        const lx=dx*Math.cos(th)+dy*Math.sin(th), ly=-dx*Math.sin(th)+dy*Math.cos(th);
+        const fsPx=(item.fontSize||22)*(r.width/Math.max(1,pages[i].offsetWidth));
+        if(g.side==='r'){ item.w=Math.max(fsPx*1.2/r.width,Math.min(1-item.x,g.w0+lx/r.width)); el.style.width=item.w*100+'%'; }
+        else { item.h=Math.max(fsPx*1.25/r.height,Math.min(1-item.y,g.h0+ly/r.height)); el.style.height=item.h*100+'%'; }
+        e.preventDefault(); return;
       }
       if(g.kind==='move'){
         const rx=g.x0+(e.clientX-g.x)/r.width, ry=g.y0+(e.clientY-g.y)/r.height;
