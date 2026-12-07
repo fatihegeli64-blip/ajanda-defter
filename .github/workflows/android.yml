@@ -40,6 +40,42 @@ jobs:
           npx cap add android
           npx @capacitor/assets generate --android --assetPath .
           sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          cat > android/app/src/main/java/com/efnotes/app/MainActivity.java <<'JAVA'
+          package com.efnotes.app;
+
+          import android.os.Bundle;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  hideNavigation();
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  hideNavigation();
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) hideNavigation();
+              }
+
+              // Alttaki gezinme tuşları gizlenir; ekranın altından yukarı kaydırınca geçici olarak görünür.
+              private void hideNavigation() {
+                  WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                  c.hide(WindowInsetsCompat.Type.navigationBars());
+              }
+          }
+          JAVA
           npx cap sync android
 
       - name: APK derle
