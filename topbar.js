@@ -39,11 +39,11 @@
   #toolNav>.ajM::-webkit-scrollbar{display:none}
   #toolNav>.ajM>*{flex:0 0 auto}
   html body #toolNav .ajM .tg{height:70px!important;align-items:center!important}
-  html body #toolNav .ajM .pens,html body #toolNav .ajM .tg.pens{flex:0 0 auto!important;min-width:0!important;justify-content:flex-start!important;gap:1px!important;align-items:flex-start!important;align-self:flex-start!important}
+  html body #toolNav .ajM .pens,html body #toolNav .ajM .tg.pens{flex:0 0 auto!important;min-width:0!important;justify-content:flex-start!important;gap:12px!important;padding:0 10px!important;align-items:flex-start!important;align-self:flex-start!important}
   html body #toolNav .pen{width:32px!important;height:66px!important}
-  html body #toolNav .pen{width:30px!important;height:68px!important}
+  html body #toolNav .pen{width:23px!important;min-width:23px!important;height:68px!important;padding:0!important;margin:0!important}
   /* Kalemin arka ucu her zaman çubuğun üst kenarına değer (kesilmez, boşluk kalmaz); seçili kalem uzayarak aşağı iner */
-  html body #toolNav .pen svg{width:30px!important;height:65px!important;transform:scaleY(-1)!important;filter:drop-shadow(0 2px 2px rgba(0,0,0,.2))!important}
+  html body #toolNav .pen svg{width:23px!important;height:65px!important;transform:scaleY(-1)!important;filter:drop-shadow(0 2px 2px rgba(0,0,0,.2))!important}
   html body #toolNav .pen.active svg{filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))!important}
   html body #toolNav .pen svg .ps{display:none}html body #toolNav .pen.active svg .pn{display:none}html body #toolNav .pen.active svg .ps{display:inline}
   html body #toolNav .tbtn,html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #shapeAddBtn{width:34px!important;height:34px!important;border-radius:10px!important;align-self:center}
@@ -241,7 +241,7 @@
     // Kalem görselleri (kullanıcının kalem seti): arka uçlar y=80'de hizalı, en uzun kalem 80 birim.
     const IMG = { fountain: ['kalem-dolma.png', 55, 240], ballpoint: ['kalem-tukenmez.png', 48, 240], pencil: ['kalem-kursun.png', 39, 240], fine: ['kalem-inceuc.png', 47, 240], highlighter: ['kalem-fosforlu.png', 60, 240], marker: ['kalem-keceli.png', 57, 240], eraser: ['kalem-silgi.png', 67, 238] };
     const im = IMG[k]; if (!im) return null;
-    const u = 80 / 240, iw = im[1] * u, ih = im[2] * u;
+    const u = 80 / 240, iw = im[1] * u, ih = im[2] * u; penSvg.lastW = iw;
     const o = `<image href="${im[0]}" x="${(15 - iw / 2).toFixed(2)}" y="${(80 - ih).toFixed(2)}" width="${iw.toFixed(2)}" height="${ih.toFixed(2)}" preserveAspectRatio="none"/>`;
     // Seçili kalem aşağı iner ama arkası çubuğun üst kenarından kopmaz: gövde 12 birim uzar (y 58–70 arası gövde şeridi tekrarlanır).
     const id = 'ajpen' + (penGid++);
@@ -259,7 +259,11 @@
     document.querySelectorAll('#toolNav .pens .pen').forEach(b => {
       const k = b.dataset.kind || b.dataset.preset, html = penSvg(k); if (!html) return;
       const svg = b.querySelector('svg'); if (!svg) return;
-      svg.setAttribute('viewBox', '0 0 30 90'); svg.setAttribute('preserveAspectRatio', 'xMidYMin meet'); svg.innerHTML = html;
+      svg.setAttribute('preserveAspectRatio', 'xMidYMin meet'); svg.innerHTML = html;
+      // Her kalem kendi genişliği kadar yer kaplar: aralarındaki boşluk eşit olur.
+      const vw = (penSvg.lastW || 20) + .6, px = (vw * 65 / 90).toFixed(2) + 'px';
+      svg.setAttribute('viewBox', `${(15 - vw / 2).toFixed(2)} 0 ${vw.toFixed(2)} 90`);
+      svg.style.setProperty('width', px, 'important'); b.style.setProperty('width', px, 'important'); b.style.setProperty('min-width', px, 'important');
       if (INK_DEF[k]) b.style.setProperty('--ink', INK_DEF[k]);
     });
     syncPenInk();
