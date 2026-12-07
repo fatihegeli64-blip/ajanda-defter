@@ -44,7 +44,8 @@
   html body #toolNav .pen{width:23px!important;min-width:23px!important;height:68px!important;padding:0!important;margin:0!important}
   /* Kalemin arka ucu her zaman çubuğun üst kenarına değer (kesilmez, boşluk kalmaz); seçili kalem uzayarak aşağı iner */
   html body #toolNav .pen svg{width:23px!important;height:65px!important;transform:scaleY(-1)!important;filter:drop-shadow(0 2px 2px rgba(0,0,0,.2))!important}
-  html body #toolNav .pen.active svg{filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))!important}
+  html body #toolNav .pen.active svg{filter:drop-shadow(0 2px 2px rgba(0,0,0,.2))!important}
+  html body #toolNav .pen,html body #toolNav .pen:active,html body #toolNav .pen.active{background:transparent!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent}
   html body #toolNav .pen svg .ps{display:none}html body #toolNav .pen.active svg .pn{display:none}html body #toolNav .pen.active svg .ps{display:inline}
   html body #toolNav .tbtn,html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #shapeAddBtn{width:34px!important;height:34px!important;border-radius:10px!important;align-self:center}
   html body #toolNav .tbtn svg,html body #toolNav #ajStickerBtn svg,html body #toolNav #stickerUploadBtn svg,html body #toolNav #shapeAddBtn svg{width:22px!important;height:22px!important}
