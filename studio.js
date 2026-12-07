@@ -73,6 +73,11 @@
     clearStrokeRedo();
   }
   window.studioPushHist = action => pushHist(action);
+  const ICO={
+    lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
+    unlock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 7.7-1.5"/></svg>',
+    magic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4 5 5L8 21H3v-5z"/><path d="M19 2v3M17.5 3.5h3M5 3v3M3.5 4.5h3"/></svg>',
+    x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'};
   const status = (message) => { const el=$('studioStatus'); if(el) el.textContent=message; };
   function loadObjects(){ try { return JSON.parse(localStorage.getItem(STORE)||'{}'); } catch { return {}; } }
   function persist(){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ try { localStorage.setItem(STORE,JSON.stringify(objects)); status('✓ Otomatik kaydedildi'); if(window.ajandaHDRefresh)window.ajandaHDRefresh(120); } catch(e){ status('Kayıt alanı dolu olabilir. Projeyi dışa aktarın.'); } },180); }
@@ -122,7 +127,7 @@
       const handle=document.createElement('span'); handle.className='resize-handle'; el.appendChild(handle);
       const rh=document.createElement('span'); rh.className='rotate-handle'; rh.title='Döndür'; rh.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>'; el.appendChild(rh);
       const lk=document.createElement('button'); lk.type='button'; lk.className='lock-handle';
-      lk.textContent=item.locked?'🔓':'🔒'; lk.title=item.locked?'Kilidi aç':'Sayfaya kilitle'; lk.setAttribute('aria-label',lk.title);
+      lk.innerHTML=item.locked?ICO.lock:ICO.unlock; if(item.locked)lk.classList.add('on'); lk.title=item.locked?'Kilitli · dokun: kilidi aç':'Kilitsiz · dokun: sayfaya kilitle'; lk.setAttribute('aria-label',lk.title);
       lk.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();});
       lk.addEventListener('click',e=>{
         e.stopPropagation();
@@ -141,12 +146,12 @@
         el.appendChild(ed);
       }
       if(item.type==='image'&&window.ajandaStickerMaker){
-        const cut=document.createElement('button'); cut.type='button'; cut.className='cut-handle'; cut.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:auto"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4L19.5 17.5M8.6 15.6L19.5 6.5"/></svg>'; cut.title='Sticker yap (arka planı sil)'; cut.setAttribute('aria-label','Sticker yap');
+        const cut=document.createElement('button'); cut.type='button'; cut.className='cut-handle'; cut.innerHTML=ICO.magic; cut.title='Sticker yap (arka planı sil)'; cut.setAttribute('aria-label','Sticker yap');
         cut.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();});
         cut.addEventListener('click',e=>{e.stopPropagation();editImageAsSticker(item,i);});
         el.appendChild(cut);
       }
-      const remove=document.createElement('button'); remove.type='button'; remove.className='delete-handle'; remove.textContent='×'; remove.setAttribute('aria-label','Stickerı sil');
+      const remove=document.createElement('button'); remove.type='button'; remove.className='delete-handle'; remove.innerHTML=ICO.x; remove.setAttribute('aria-label','Stickerı sil');
       remove.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();});
       remove.addEventListener('click',e=>{e.stopPropagation();selectById(item.id);deleteSelected();});
       el.appendChild(remove);

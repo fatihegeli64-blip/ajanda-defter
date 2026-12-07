@@ -104,6 +104,16 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
 .book.edit-locked .studio-object.locked{pointer-events:auto!important;outline:1.5px dotted #a66e87;outline-offset:2px}
 .studio-object .lock-handle{position:absolute;left:0;bottom:0;width:30px;height:30px;padding:0;border-radius:50%;background:var(--card);border:2px solid #a66e87;font-size:14px;line-height:1;display:none;transform:translate(-50%,50%) scale(var(--aj-inv,1))}
 .studio-object.selected .lock-handle{display:block}
+/* Seçim tutamaçları (A): beyaz yuvarlak düğme, tek renk ikon; kilitliyken dolu renk */
+.studio-object .cut-handle,.studio-object .edit-handle,.studio-object .lock-handle,.studio-object .rotate-handle,.studio-object .delete-handle{width:34px!important;height:34px!important;box-sizing:border-box!important;padding:0!important;border:0!important;border-radius:50%!important;background:var(--card)!important;color:var(--ink)!important;box-shadow:0 2px 10px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.06)!important;place-items:center!important;font-size:0!important;line-height:0!important;-webkit-tap-highlight-color:transparent}
+.studio-object.selected .cut-handle,.studio-object.selected .edit-handle,.studio-object.selected .lock-handle,.studio-object.selected .rotate-handle,.studio-object.selected .delete-handle{display:grid!important}
+.studio-object .cut-handle svg,.studio-object .edit-handle svg,.studio-object .lock-handle svg,.studio-object .rotate-handle svg,.studio-object .delete-handle svg{width:18px!important;height:18px!important;display:block!important;margin:0!important;pointer-events:none}
+.studio-object .delete-handle{color:#d0384d!important}
+.studio-object .lock-handle.on{background:#b0577f!important;color:#fff!important;box-shadow:0 2px 10px rgba(176,87,127,.45)!important}
+.studio-object .rotate-handle{transform:translate(-50%,125%) scale(var(--aj-inv,1))!important;transform-origin:50% 0!important;cursor:grab}
+.studio-object.selected .rotate-handle::before{display:none!important}
+.studio-object .resize-handle{width:24px!important;height:24px!important;background:var(--card)!important;border:3px solid #b0577f!important;box-shadow:0 2px 8px rgba(0,0,0,.18)!important}
+.studio-object.selected{outline-color:#b0577f}
 .bottombar .aj-mini.lockon{background:var(--accent);border-color:var(--accent);color:#fff}
 /* kalem uçları */
 .pop-tips{display:flex;gap:6px;flex:1;justify-content:flex-end}
