@@ -1,0 +1,8 @@
+{
+  "appId": "com.efnotes.app",
+  "appName": "Efnotes",
+  "webDir": "www",
+  "backgroundColor": "#fcfcfe",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false }
+}

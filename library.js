@@ -98,7 +98,15 @@
     const u = URL.createObjectURL(b); thumbUrls.set(id, u); return u;
   }
   function downloadBlob(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+  window.ajandaNativeShare = async (name, blob) => {
+    const C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) return false;
+    const P = C.Plugins || {}, FS = P.Filesystem, SH = P.Share; if (!FS || !SH) return false;
+    const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+    const w = await FS.writeFile({ path: name, data, directory: 'CACHE' });
+    await SH.share({ title: name, url: w.uri, dialogTitle: name }); return true;
+  };
   async function shareOrDownload(name, blob) {
+    try { if (await window.ajandaNativeShare(name, blob)) return 'share'; } catch (e) { console.warn(e); }
     try { const f = new File([blob], name, { type: blob.type || 'application/octet-stream' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return 'share'; } } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
     downloadBlob(name, blob); return 'download';
   }

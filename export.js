@@ -48,6 +48,7 @@
       }
       const blob = buildPdf(out), name = (title || 'Efnotes').replace(/[^\p{L}\p{N} ._-]/gu, ' ').trim() + ' (notlu).pdf';
       toast('');
+      try { if (window.ajandaNativeShare && await window.ajandaNativeShare(name, blob)) return; } catch (err) { console.warn(err); }
       try { const f = new File([blob], name, { type: 'application/pdf' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
     } catch (e) { console.error(e); toast('PDF oluşturulamadı: ' + (e.message || e)); setTimeout(() => toast(''), 3500); }
