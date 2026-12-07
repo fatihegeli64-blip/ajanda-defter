@@ -272,13 +272,13 @@
     if(!files.length)return;
     let makeSticker=false;
     if(files.length===1&&dlg()&&window.ajandaStickerMaker){
-      const v=await dlg().choice({title:'Görsel nasıl eklensin?',options:[{label:'📷 Fotoğraf olarak ekle',value:'photo'},{label:'✂ Sticker yap (arka planı sil)',value:'sticker'}]});
-      if(!v)return; makeSticker=v==='sticker';
+      const v=await dlg().choice({title:'Görsel nasıl eklensin?',options:[{label:'✨ Otomatik sticker (yapay zekâ)',value:'ai'},{label:'📷 Fotoğraf olarak ekle',value:'photo'},{label:'✂ Sticker yap (elle)',value:'sticker'}]});
+      if(!v)return; makeSticker=v==='sticker'||v==='ai'; var aiMode=v==='ai';
     }
     for(const file of files){
       try{
         const blob=await fileToBlob(file,2400);
-        if(makeSticker){ const res=await window.ajandaStickerMaker.open(blob); if(!res)continue; await addImageBlob(res.blob); }
+        if(makeSticker){ const res=await window.ajandaStickerMaker.open(blob,{ai:typeof aiMode!=='undefined'&&aiMode}); if(!res)continue; await addImageBlob(res.blob); }
         else await addImageBlob(blob);
       }catch(err){ console.warn(err); status('Görsel eklenemedi.'); }
     }

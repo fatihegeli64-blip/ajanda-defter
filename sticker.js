@@ -12,7 +12,7 @@
     finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
   }
 
-  function open(blob) {
+  function open(blob, opts) {
     return new Promise(async resolve => {
       let img;
       try { img = await decode(blob); } catch (e) { console.warn(e); resolve(null); return; }
@@ -34,7 +34,7 @@
         '<div class="sl" data-for="wand"><span>Hassasiyet</span><input type="range" min="6" max="90" value="30" data-tol></div>' +
         '<div class="sl" data-for="brush" hidden><span>Fırça</span><input type="range" min="1" max="14" value="4" data-br></div>' +
         '<div class="sl"><span>Beyaz kenar</span><input type="range" min="0" max="12" value="5" data-ol></div>' +
-        '<div class="acts"><button type="button" data-auto>⚡ Otomatik</button><button type="button" data-undo disabled>↶ Geri al</button><button type="button" data-reset>Sıfırla</button><button type="button" data-shadow class="on">Gölge</button><button type="button" data-prev>👁 Önizle</button></div></div>';
+        '<div class="acts"><button type="button" data-ai class="ai">✨ Yapay zekâ</button><button type="button" data-auto>⚡ Kenarlardan</button><button type="button" data-undo disabled>↶ Geri al</button><button type="button" data-reset>Sıfırla</button><button type="button" data-shadow class="on">Gölge</button><button type="button" data-prev>👁 Önizle</button></div></div>';
       document.body.appendChild(root);
       const q = s => root.querySelector(s);
       const canvas = q('canvas'), ctx = canvas.getContext('2d'), poly = q('polyline'), pimg = q('img'), hint = q('.hint');
@@ -215,6 +215,27 @@
         done({ blob: b, aspect: res.canvas.width / res.canvas.height });
       });
       setMode('wand');
+      /* yapay zekâ ile otomatik ayırma */
+      const aiBtn = q('[data-ai]');
+      async function runAI() {
+        if (!window.ajandaAICut) { hint.textContent = 'Yapay zekâ modülü yüklenmedi.'; return; }
+        showCanvas(); aiBtn.disabled = true; root.classList.add('busy');
+        hint.textContent = 'Yapay zekâ hazırlanıyor…';
+        try {
+          await window.ajandaAICut.load((f, t) => { hint.textContent = 'Model indiriliyor (yalnızca ilk seferde, ~' + Math.max(1, Math.round((t || 45e6) / 1e6)) + ' MB): %' + Math.round(f * 100); });
+          hint.textContent = 'Nesne ayrılıyor…';
+          await new Promise(r => setTimeout(r, 30));
+          const a = await window.ajandaAICut.alpha(oc);
+          pushHist(); for (let i = 0; i < w * h; i++) mask[i] = a[i]; render();
+          let any = 0; for (let i = 0; i < w * h; i += 97) if (a[i] > 128) { any = 1; break; }
+          hint.textContent = any ? 'Nesne ayrıldı ✨ Gerekirse Sil / Geri getir fırçasıyla düzelt, sonra Bitti\'ye bas.' : 'Belirgin bir nesne bulunamadı. Kement veya değnek ile dene.';
+        } catch (e) {
+          console.warn('yapay zekâ', e);
+          hint.textContent = 'Yapay zekâ çalıştırılamadı. İlk kullanımda internet gerekiyor. (' + String(e && e.message || e).slice(0, 80) + ')';
+        } finally { aiBtn.disabled = false; root.classList.remove('busy'); }
+      }
+      aiBtn.addEventListener('click', runAI);
+      if (opts && opts.ai) setTimeout(runAI, 60);
     });
   }
 

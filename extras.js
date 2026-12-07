@@ -42,6 +42,10 @@
 .studio-object.selected .edit-handle{display:grid}
 .studio-object.selected{outline-width:calc(2px*var(--aj-inv,1))!important;outline-offset:calc(3px*var(--aj-inv,1))!important}
 /* sticker yapıcı */
+html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) #ajZoomBadge,html body:has(.aj-ie) #ajZoomBadge{display:none!important}
+.aj-sm .acts button.ai{background:linear-gradient(135deg,var(--accent),#c85993)!important;color:#fff!important;border-color:transparent!important;font-weight:600}
+.aj-sm.busy .stage{animation:ajAiPulse 1.2s ease-in-out infinite}
+@keyframes ajAiPulse{50%{opacity:.6}}
 .aj-sm{position:fixed;inset:0;z-index:100001;background:var(--panel);display:flex;flex-direction:column;color:var(--ink);font:14px system-ui,-apple-system,sans-serif;touch-action:none}
 .aj-sm header{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
 .aj-sm header b{flex:1;font-size:16px}
