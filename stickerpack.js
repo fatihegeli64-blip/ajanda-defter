@@ -96,15 +96,31 @@
 
   /* ---- Yaptığım sticker'lar (IndexedDB) ---- */
   const MY = (() => {
-    const open = () => new Promise((res, rej) => { const r = indexedDB.open('ajanda-mystickers', 1); r.onupgradeneeded = () => r.result.createObjectStore('s', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('ajanda-mystickers', 1); r.onupgradeneeded = () => r.result.createObjectStore('s', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
     const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('s', mode), st = t.objectStore('s'), rq = fn(st); t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error); }); };
     return {
+      addMany: (blobs, pack, t0) => tx('readwrite', st => { blobs.forEach((blob, k) => st.put({ id: Date.now() + '-' + k + '-' + Math.random().toString(36).slice(2, 6), blob, t: t0 - k, pack: pack || null })); return null; }),
       add: (blob, pack, t) => tx('readwrite', st => st.put({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), blob, t: t || Date.now(), pack: pack || null })),
       all: async () => ((await tx('readonly', st => st.getAll())) || []).sort((a, b) => b.t - a.t),
       del: id => tx('readwrite', st => st.delete(id)),
       delPack: async name => { const all = (await tx('readonly', st => st.getAll())) || []; for (const r of all) if (r.pack === name) await tx('readwrite', st => st.delete(r.id)); }
     };
   })();
+  // Küçük önizlemeler bellekte tutulur: paket eklenince hepsi hemen görünür, tek tek dokunmak gerekmez.
+  const THUMBS = new Map();
+  function thumb(it) {
+    if (THUMBS.has(it.id)) return THUMBS.get(it.id);
+    const p = (async () => {
+      try {
+        const bm = await createImageBitmap(it.blob), S = 192, k = Math.min(1, S / Math.max(bm.width, bm.height));
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k));
+        const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bm, 0, 0, c.width, c.height); try { bm.close(); } catch (_) {}
+        return c.toDataURL('image/png');
+      } catch (_) { return URL.createObjectURL(it.blob); }
+    })();
+    THUMBS.set(it.id, p); return p;
+  }
   window.ajandaSaveSticker = blob => MY.add(blob).catch(e => console.warn('sticker kaydedilemedi', e));
 
   function build() {
@@ -187,13 +203,24 @@
         for (const [g, s] of Object.entries(EMOJI)) { const h = document.createElement('h4'); h.textContent = g; const grid = document.createElement('div'); grid.className = 'eg'; splitEmoji(s).forEach(e => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.onclick = () => { close(); window.studioAddEmoji(e); }; grid.appendChild(b); }); body.append(h, grid); }
       } else if (cur === 'mine') {
         const d = document.createElement('div'); d.className = 'mine';
-        d.innerHTML = '<button type="button" id="ajMine1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>Fotoğraftan sticker yap</button><button type="button" id="ajMine2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="3.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="3.5"/><path d="M17 13.5l1.2 2.3 2.3 1.2-2.3 1.2L17 20.5l-1.2-2.3-2.3-1.2 2.3-1.2z"/></svg><span>Sticker sayfasından paket oluştur<small>Çok stickerlı bir görseli tek tek ayırır</small></span></button><input type="file" id="ajSheetFile" accept="image/*" hidden><div class="sg" id="ajMineGrid" style="--m:96px"></div><p id="ajMineEmpty" style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.5">Yaptığın stickerlar burada saklanır; istediğin zaman tekrar ekleyebilirsin. Silmek için üzerindeki ✕ işaretine dokun.</p>';
-        body.appendChild(d); $('ajMine1').onclick = () => { close(); $('stickerUploadBtn') && $('stickerUploadBtn').click(); };
+        d.innerHTML = '<button type="button" id="ajMine1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>Fotoğraftan sticker yap</button><button type="button" id="ajMine2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="3.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="3.5"/><path d="M17 13.5l1.2 2.3 2.3 1.2-2.3 1.2L17 20.5l-1.2-2.3-2.3-1.2 2.3-1.2z"/></svg><span>Sticker sayfasından paket oluştur<small>Çok stickerlı bir görseli tek tek ayırır</small></span></button><input type="file" id="ajSheetFile" accept="image/*" hidden><input type="file" id="ajMineFile" accept="image/*" hidden><div class="sg" id="ajMineGrid" style="--m:96px"></div><p id="ajMineEmpty" style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.5">Yaptığın stickerlar burada saklanır; istediğin zaman tekrar ekleyebilirsin. Silmek için üzerindeki ✕ işaretine dokun.</p>';
+        body.appendChild(d); $('ajMine1').onclick = () => $('ajMineFile').click();
+        // Panel kapanmadan fotoğraf seçilir; otomatik (yapay zekâ) sticker düzenleyicisi açılır. Sticker "Benimkiler"e kaydedilir ve sayfaya eklenir.
+        $('ajMineFile').onchange = async e => {
+          const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+          try {
+            const I = window.studioImages, blob = I && I.fileToBlob ? await I.fileToBlob(f, 2400) : f;
+            if (!window.ajandaStickerMaker) { close(); await I.addImageBlob(blob); return; }
+            const res = await window.ajandaStickerMaker.open(blob, { ai: true }); if (!res) return;
+            close(); await I.addImageBlob(res.blob);
+          } catch (err) { console.warn(err); }
+          if (cur === 'mine' && w.classList.contains('open')) render();
+        };
         $('ajMine2').onclick = () => $('ajSheetFile').click();
         $('ajSheetFile').onchange = async e => {
           const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f || !window.ajandaStickerSheet) return;
           const r = await window.ajandaStickerSheet.open(f, f.name); if (!r || !r.blobs.length) return;
-          const t0 = Date.now(); for (let k = 0; k < r.blobs.length; k++) await MY.add(r.blobs[k], r.pack, t0 - k);
+          await MY.addMany(r.blobs, r.pack, Date.now());
           cur = 'mine'; render();
         };
         MY.all().then(list => {
@@ -214,7 +241,7 @@
             items.forEach(it => {
               const wrap = document.createElement('div'); wrap.style.cssText = 'position:relative';
               const b = document.createElement('button'); b.type = 'button'; b.style.width = '100%';
-              const im = document.createElement('img'); const u = URL.createObjectURL(it.blob); im.src = u; im.onload = () => setTimeout(() => URL.revokeObjectURL(u), 3000); b.appendChild(im);
+              const im = document.createElement('img'); im.decoding = 'async'; im.alt = ''; thumb(it).then(u => { if (u) im.src = u; }); b.appendChild(im);
               b.onclick = async () => { close(); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } };
               const x = document.createElement('span'); x.textContent = '✕'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Sil');
               x.style.cssText = 'position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;cursor:pointer';

@@ -71,7 +71,11 @@
   #ajMore .tile svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   #ajMore h5{margin:12px 10px 4px;font-size:12px;font-weight:600;color:var(--muted)}
   #ajMore .it{display:flex;align-items:center;gap:12px;width:100%;padding:10px;border:0;border-radius:12px;background:transparent;color:var(--ink);font-size:14.5px;text-align:left;cursor:pointer}
-  #ajMore .it svg{width:21px;height:21px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  #ajMore .it .tx{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}#ajMore .it .tx small{font-size:12px;color:var(--muted,#8a8195);line-height:1.25}
+#ajMore .it .sw{flex:0 0 auto;width:42px;height:25px;border-radius:13px;background:rgba(120,120,140,.28);position:relative;transition:background .18s}
+#ajMore .it .sw::after{content:'';position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s}
+#ajMore .it.on .sw{background:#b0577f}#ajMore .it.on .sw::after{transform:translateX(17px)}
+#ajMore .it svg{width:21px;height:21px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   #ajMore .tile:active,#ajMore .it:active{background:var(--soft)}
   /* sol panel */
   #ajSide{position:fixed;left:10px;top:92px;bottom:10px;width:min(330px,calc(100vw - 20px));z-index:2147483050;display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 40px rgba(30,32,70,.22);transform:translateX(calc(-100% - 24px));transition:transform .2s ease;overflow:hidden;font:14px system-ui,sans-serif}
@@ -221,15 +225,18 @@
     A.push({ ic: IC.plus, t: 'Sayfa ekle / sayfa işlemleri', fn: () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current)); } });
     if (star) A.push({ ic: IC.mark, t: starOn ? 'Yer imini kaldır' : 'Yer imi ekle', fn: () => star.click() });
     B.push({ ic: IC.mic, t: 'Ses kaydı', fn: () => window.ajandaAudio && window.ajandaAudio() });
-    if (lock) B.push({ ic: IC.lock, t: lockOn ? 'Kilitli nesneleri düzenleme: açık' : 'Kilitli nesneleri düzenle', fn: () => lock.click() });
+    if (lock) B.push({ ic: IC.lock, t: 'Kilitli stickerları düzenle', sw: 1, on: lockOn, sub: on => on ? 'Açık · kilitliler de taşınabilir' : 'Kapalı · kilitliler yerinde sabit', fn: () => lock.click() });
     B.push({ ic: IC.share, t: 'Notlarıyla PDF olarak paylaş', fn: () => clickLegacy('ajPdfBtn') });
     B.push({ ic: IC.lib, t: 'Kütüphane', fn: () => clickLegacy('ajLibBtn') });
     B.push({ ic: IC.gear, t: 'Ayarlar', fn: () => clickLegacy('ajSetBtn') });
     const all = items.filter(x => x.tile).concat(A, B);
-    const itHtml = (list, base) => list.map((x, i) => `<button type="button" class="it" data-i="${base + i}">${SV(x.ic)}<span>${x.t}</span></button>`).join('');
+    const itHtml = (list, base) => list.map((x, i) => x.sw
+      ? `<button type="button" class="it${x.on ? ' on' : ''}" data-i="${base + i}" data-sw="1" role="switch" aria-checked="${x.on ? 'true' : 'false'}">${SV(x.ic)}<span class="tx"><span>${x.t}</span><small>${x.sub(x.on)}</small></span><i class="sw"></i></button>`
+      : `<button type="button" class="it" data-i="${base + i}">${SV(x.ic)}<span>${x.t}</span></button>`).join('');
     const nT = items.filter(x => x.tile).length;
     more.innerHTML = `<div class="tiles">${tilesHtml}</div><h5>Sayfa</h5>${itHtml(A, nT)}<h5>Belge</h5>${itHtml(B, nT + A.length)}`;
-    more.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { more.classList.remove('open'); const x = all[+b.dataset.i]; setTimeout(() => x && x.fn(), 30); });
+    more.querySelectorAll('[data-sw]').forEach(b => b.onclick = e => { e.stopPropagation(); const x = all[+b.dataset.i]; x.fn(); x.on = !x.on; b.classList.toggle('on', x.on); b.setAttribute('aria-checked', x.on ? 'true' : 'false'); b.querySelector('small').textContent = x.sub(x.on); });
+    more.querySelectorAll('[data-i]:not([data-sw])').forEach(b => b.onclick = () => { more.classList.remove('open'); const x = all[+b.dataset.i]; setTimeout(() => x && x.fn(), 30); });
     const r = $('toolNav').getBoundingClientRect();
     more.style.top = Math.round(r.bottom + 8) + 'px'; more.style.right = '12px'; more.style.left = 'auto';
     more.classList.add('open');

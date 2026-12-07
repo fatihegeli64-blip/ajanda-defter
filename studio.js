@@ -167,6 +167,22 @@
     if(el) el.classList.add('selected');
     updateDeleteButton();
   }
+  // Metin kutusu yazının kendi boyutuna oturtulur: tutamaçlar yazının köşesinde olur, büyütüp küçültmek doğal çalışır.
+  async function fitText(it,i){
+    try{
+      const pg=pages[i], W=pg.offsetWidth, H=pg.offsetHeight; if(!W||!H)return;
+      const F=it.font&&window.ajandaFonts?window.ajandaFonts.get(it.font):null, fs=it.fontSize||22;
+      const fam=F&&F.f?F.f:getComputedStyle(document.body).fontFamily, wt=F?F.w:600;
+      try{ if(document.fonts&&document.fonts.load) await document.fonts.load(wt+' '+fs+'px '+fam); }catch(_){}
+      const c=fitText.c||(fitText.c=document.createElement('canvas').getContext('2d')); c.font=wt+' '+fs+'px '+fam;
+      const lines=String(it.text||'').split('\n'); let mw=0; for(const l of lines) mw=Math.max(mw,c.measureText(l).width);
+      let w=(mw+fs*.25)/W; const maxW=.92;
+      let rows=lines.length;
+      if(w>maxW){ w=maxW; rows=0; for(const l of lines){ rows+=Math.max(1,Math.ceil((c.measureText(l).width+fs*.25)/(maxW*W))); } }
+      it.w=Math.max(.02,w); it.h=Math.min(.95,Math.max(.015,(rows*fs*1.2+fs*.1)/H));
+      if(it.x+it.w>1) it.x=Math.max(0,1-it.w); if(it.y+it.h>1) it.y=Math.max(0,1-it.h);
+    }catch(_){}
+  }
   function snapRot(d){ d=((d%360)+540)%360-180; const q=Math.round(d/90)*90; return Math.abs(d-q)<5?(q===-180?180:q):Math.round(d*10)/10; }
   // İki parmak: seçili nesneyi büyüt/küçült ve kendi ekseninde döndür (ilk parmak nesnenin üzerinde olmalı).
   function pinchApply(g){
@@ -240,20 +256,20 @@
         item.y=Math.max(0,Math.min(.95,ry));
         el.style.left=item.x*100+'%'; el.style.top=item.y*100+'%';
       } else {
-        // Boyut sayfa oranı olarak tutulur; yakınlaştırma açıkken de doğru çalışır.
+        // Boyut, tutamacın nesne merkezine uzaklığıyla orantılı değişir: her yöne çekmek ve döndürülmüş nesneler doğru çalışır.
+        if(!g.c){ const b=el.getBoundingClientRect(); g.c={x:b.left+b.width/2,y:b.top+b.height/2}; g.d0=Math.max(8,Math.hypot(g.x-g.c.x,g.y-g.c.y)); g.cx0=g.x0+g.w0/2; g.cy0=g.y0+g.h0/2; }
+        let k=Math.hypot(e.clientX-g.c.x,e.clientY-g.c.y)/g.d0;
         if(item.type==='text'){
-          // Metin/emoji: kutu ile birlikte yazı boyutu da orantılı büyür-küçülür (yarım kalmaz).
-          let k=1+(e.clientX-g.x)/Math.max(1,g.w0*r.width);
-          k=Math.max(3/Math.max(1,g.fs0),.02,Math.min(k,.9/Math.max(g.w0,g.h0),12));
-          item.w=g.w0*k; item.h=g.h0*k; item.fontSize=Math.max(2,Math.round(g.fs0*k*100)/100);
+          k=Math.max(3/Math.max(1,g.fs0),Math.min(k,.95/Math.max(g.w0,g.h0),12));
+          item.fontSize=Math.max(2,Math.round(g.fs0*k*100)/100);
           el.style.fontSize=item.fontSize+'px';
         } else {
-          // Görsel ve şekillerde oran korunur.
-          const asp=(g.w0*r.width)/Math.max(1,g.h0*r.height);
-          let w=g.w0+(e.clientX-g.x)/r.width; w=Math.max(.05,Math.min(.95,w));
-          let h=w*r.width/(asp*r.height); if(h>.95){h=.95;w=h*asp*r.height/r.width;} if(h<.04){h=.04;w=h*asp*r.height/r.width;}
-          item.w=w; item.h=h;
+          k=Math.max(.03/Math.min(g.w0,g.h0),Math.min(k,.95/Math.max(g.w0,g.h0)));
         }
+        item.w=g.w0*k; item.h=g.h0*k;
+        // Merkez sabit kalır (nesne kayıp gitmez).
+        item.x=g.cx0-item.w/2; item.y=g.cy0-item.h/2;
+        el.style.left=item.x*100+'%'; el.style.top=item.y*100+'%';
         el.style.width=item.w*100+'%'; el.style.height=item.h*100+'%';
       }
       e.preventDefault();
@@ -304,6 +320,7 @@
           else { const v=prompt('Metni düzenle:',item.text||''); r=v===null?null:{text:v,color:item.color,size:item.fontSize}; }
           if(!r||(r.text===item.text&&r.color===item.color&&r.size===item.fontSize&&(r.font||'default')===(item.font||'default')))return;
           const before={text:item.text||'',color:item.color,fontSize:item.fontSize,font:item.font},after={text:r.text,color:r.color,fontSize:r.size,font:r.font&&r.font!=='default'?r.font:undefined};
+          const tmp=Object.assign({},item,after); await fitText(tmp,i); after.w=tmp.w; after.h=tmp.h; before.w=item.w; before.h=item.h;
           pushHist({t:'mod',n:pageNumber(i),id:item.id,before,after}); Object.assign(item,after);
           persist();renderPage(i);selectById(item.id);
         })();
@@ -352,7 +369,8 @@
     else { const t=prompt('Sayfaya eklenecek metin:'); r=t?{text:t,color:$('studioColor').value,size:22}:null; }
     if(!r||!r.text)return;
     const i=targetPage(); if(i<0)return;
-    addItem(i,{type:'text',text:r.text,x:.25,y:.3,w:.42,h:.12,fontSize:r.size,color:r.color,font:r.font&&r.font!=='default'?r.font:undefined});
+    const it={type:'text',text:r.text,x:.25,y:.3,w:.42,h:.12,fontSize:r.size,color:r.color,font:r.font&&r.font!=='default'?r.font:undefined};
+    await fitText(it,i); addItem(i,it);
   });
   $('shapeAddBtn')?.addEventListener('click',async()=>{
     let r;

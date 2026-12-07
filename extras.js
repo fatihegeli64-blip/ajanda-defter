@@ -351,6 +351,8 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         if (!(a.url || a.unsafeUrl || a.dest || a.action)) continue;
         const r = vp.convertToViewportRectangle(a.rect);
         const x0 = Math.min(r[0], r[2]), y0 = Math.min(r[1], r[3]), w = Math.abs(r[2] - r[0]), h = Math.abs(r[3] - r[1]);
+        // Takvimdeki büyük gün kutuları gibi geniş bağlantılar atlanır: üzerine yazarken/dokunurken sayfa değişmez. Küçük düğmeler ve sekmeler çalışır.
+        if ((w / vp.width) * (h / vp.height) > 0.012) continue;
         const d = el('div', 'aj-link');
         d.style.left = ((fr.x + x0 / vp.width * fr.w) / size.width * 100) + '%';
         d.style.top = ((fr.y + y0 / vp.height * fr.h) / size.height * 100) + '%';

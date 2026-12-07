@@ -23,6 +23,8 @@
       if (localModel) T.env.localModelPath = base + 'models/';
       T.env.allowRemoteModels = true;
       T.env.useBrowserCache = true;
+      // Tablette bellek taşmasını (sekmenin çökmesini) önlemek için tek iş parçacığı.
+      try { T.env.backends.onnx.wasm.numThreads = 1; T.env.backends.onnx.wasm.proxy = false; } catch (_) {}
       window.ajandaAICut.offline = usedLocal && localModel;
       const files = {};
       const cb = p => {
@@ -44,13 +46,26 @@
 
   async function alpha(canvas, onProgress) {
     const { T, model, processor } = await load(onProgress);
-    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    // Model zaten 1024 px ile çalışır; büyük fotoğraf küçültülerek verilir (bellek ve hız), maske sonra büyütülür.
+    const W = canvas.width, H = canvas.height, sc = Math.min(1, 1024 / Math.max(W, H));
+    let src = canvas;
+    if (sc < 1) { src = document.createElement('canvas'); src.width = Math.max(1, Math.round(W * sc)); src.height = Math.max(1, Math.round(H * sc)); src.getContext('2d').drawImage(canvas, 0, 0, src.width, src.height); }
+    const blob = await new Promise(r => src.toBlob(r, 'image/png'));
     const image = await T.RawImage.fromBlob(blob);
     const { pixel_values } = await processor(image);
     const { output } = await model({ input: pixel_values });
-    const m = await T.RawImage.fromTensor(output[0].mul(255).to('uint8')).resize(image.width, image.height);
-    const ch = m.channels || 1, n = image.width * image.height, out = new Uint8Array(n);
-    for (let i = 0; i < n; i++) out[i] = m.data[i * ch];
+    const t8 = output[0].mul(255).to('uint8');
+    const m = await T.RawImage.fromTensor(t8).resize(image.width, image.height);
+    try { pixel_values.dispose && pixel_values.dispose(); output.dispose && output.dispose(); t8.dispose && t8.dispose(); } catch (_) {}
+    const ch = m.channels || 1, sw = image.width, sh = image.height;
+    const small = document.createElement('canvas'); small.width = sw; small.height = sh;
+    const sx = small.getContext('2d'), id = sx.createImageData(sw, sh);
+    for (let i = 0; i < sw * sh; i++) { id.data[i * 4 + 3] = m.data[i * ch]; }
+    sx.putImageData(id, 0, 0);
+    const big = document.createElement('canvas'); big.width = W; big.height = H;
+    const bx = big.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.drawImage(small, 0, 0, W, H);
+    const bd = bx.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) out[i] = bd[i * 4 + 3];
     return out;
   }
 

@@ -74,7 +74,8 @@ function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(strokes));
+      const o={};for(const k in strokes){const a=strokes[k];o[k]=Array.isArray(a)?a.filter(x=>!x.cut):a;}
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(o));
     } catch(e) {
       console.error("Notlar kaydedilemedi", e);
       alert("Notlar kaydedilemedi. Cihaz depolama alanını kontrol et.");
@@ -689,10 +690,53 @@ function redrawHistoryPage(number) {
   if(i>=0&&i<2&&!pages[i].hidden)drawInk(i,number);
 }
 
+/* Gerçek silgi: silginin geçtiği yerlerdeki çizgi noktaları verinin içinden çıkarılır (çizgiler bölünür).
+   Yalnızca el yazısı silinir; PDF sayfası hiçbir zaman etkilenmez. Geri al ile tek adımda geri gelir. */
+const CUT=new WeakMap();
+function realErase(number,er,index){
+  const list=strokes[number];if(!list)return;
+  const k=list.lastIndexOf(er);if(k<0)return;
+  const others=list.slice(0,k).concat(list.slice(k+1));
+  const S=pageSize(index),W=S.width||1,H=S.height||1;
+  const R0=Math.max(.5,Number(er.width)||3)*2;
+  const ep=er.points.map(p=>[p.x*W,p.y*H]);
+  let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;for(const [x,y] of ep){bx0=Math.min(bx0,x);by0=Math.min(by0,y);bx1=Math.max(bx1,x);by1=Math.max(by1,y);}
+  const d2seg=(px,py,ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=t<0?0:t>1?1:t;const qx=ax+t*dx-px,qy=ay+t*dy-py;return qx*qx+qy*qy;};
+  const hit=(x,y,r)=>{const r2=r*r;if(ep.length===1){const dx=x-ep[0][0],dy=y-ep[0][1];return dx*dx+dy*dy<=r2;}
+    for(let i=1;i<ep.length;i++)if(d2seg(x,y,ep[i-1][0],ep[i-1][1],ep[i][0],ep[i][1])<=r2)return true;return false;};
+  let changed=false;const out=[];
+  for(const st of others){
+    if(st.erase||st.cut||!st.points||!st.points.length){out.push(st);continue;}
+    const sw=Math.max(.5,Number(st.width)||3),r=R0+sw*.35,m=r+sw;
+    let sx0=1e9,sy0=1e9,sx1=-1e9,sy1=-1e9;for(const p of st.points){const x=p.x*W,y=p.y*H;if(x<sx0)sx0=x;if(y<sy0)sy0=y;if(x>sx1)sx1=x;if(y>sy1)sy1=y;}
+    if(sx1<bx0-m||sx0>bx1+m||sy1<by0-m||sy0>by1+m){out.push(st);continue;}
+    // Seyrek noktalar (düz çizgi, şekil) silinebilsin diye çizgi sık noktalarla yeniden örneklenir.
+    const P=[];const step=Math.max(1,Math.min(3,sw*.5));
+    for(let i=0;i<st.points.length;i++){const a=st.points[i];
+      if(i){const b=st.points[i-1],dx=(a.x-b.x)*W,dy=(a.y-b.y)*H,n=Math.floor(Math.hypot(dx,dy)/step);
+        for(let j=1;j<n;j++){const t=j/n,q={x:b.x+(a.x-b.x)*t,y:b.y+(a.y-b.y)*t};if(a.pr!=null&&b.pr!=null)q.pr=Math.round((b.pr+(a.pr-b.pr)*t)*100)/100;else if(a.pr!=null)q.pr=a.pr;P.push(q);}}
+      P.push(a);}
+    const keep=P.map(p=>!hit(p.x*W,p.y*H,r));
+    if(keep.every(Boolean)){out.push(st);continue;}
+    changed=true;
+    let run=[];const flush=()=>{if(run.length>=2||(run.length===1&&st.points.length===1)){const c=Object.assign({},st,{points:run});delete c._s;delete c._ratio;delete c._snapped;out.push(c);}run=[];};
+    for(let i=0;i<P.length;i++){if(keep[i])run.push(P[i]);else flush();}flush();
+  }
+  const u=undo.lastIndexOf(number);
+  if(!changed){strokes[number]=others;if(u>=0)undo.splice(u,1);return;}
+  const mark={cut:true,points:[]};CUT.set(mark,others);
+  strokes[number]=out.concat([mark]);
+}
+
 function undoLastStroke() {
   const number=undo.pop();
   if(number===undefined||!strokes[number]?.length)return;
   const stroke=strokes[number].pop();
+  if(stroke&&stroke.cut){ // gerçek silme geri alınır: sayfanın silmeden önceki çizgileri geri gelir
+    const prev=CUT.get(stroke);redoStack.push({number,stroke,next:strokes[number].slice()});
+    if(prev)strokes[number]=prev.slice();
+    save();redrawHistoryPage(number);return;
+  }
   redoStack.push({number,stroke});
   save();redrawHistoryPage(number);
 }
@@ -701,7 +745,8 @@ function redoLastStroke() {
   const entry=redoStack.pop();
   if(!entry)return;
   if(!strokes[entry.number])strokes[entry.number]=[];
-  strokes[entry.number].push(entry.stroke);
+  if(entry.next)strokes[entry.number]=entry.next.concat([entry.stroke]);
+  else strokes[entry.number].push(entry.stroke);
   undo.push(entry.number);
   save();redrawHistoryPage(entry.number);
 }
@@ -821,7 +866,7 @@ inkC.forEach((canvas,index)=>{
     e.stopPropagation();
     if(active._snapped)return;
     clearTimeout(holdTimer);if(isRoundPen(active))holdTimer=setTimeout(()=>trySnap(index),560);
-    const samples=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+    let samples=e.getCoalescedEvents?e.getCoalescedEvents():[e];if(!samples||!samples.length)samples=[e];
     for(const sample of samples){
       const p=inkPoint(sample,index,active.tip==="brush"||active.ps>0),previous=active.points[active.points.length-1];
       const sm=window.ajandaInk.smooth;
@@ -840,6 +885,7 @@ inkC.forEach((canvas,index)=>{
     clearTimeout(holdTimer);
     const done=active,doneNumber=activePage.number;
     if(isRoundPen(done))liveCommit(activePage.index,done);
+    if(done.erase){realErase(doneNumber,done,activePage.index);save();active=null;activePage=null;ensureInkLive();redrawHistoryPage(doneNumber);if(zoom>TILE_FROM_ZOOM)scheduleTileRender(650);return;}
     save();active=null;activePage=null;ensureInkLive();
     // Yarı saydam kesik/fırça uçlarında üst üste binen parçalar koyulaşmasın diye çizgi bir kez yeniden çizilir.
     if(done.tip==="chisel"||done.tip==="brush")redrawHistoryPage(doneNumber);
