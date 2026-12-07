@@ -7,6 +7,7 @@
   const defaults = { theme: 'indigo', dark: false, pressure: 1, smooth: 0, focus: false, snap: true, details: true, tone: 'none' };
   let S = { ...defaults };
   try { S = { ...defaults, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; } catch (_) {}
+  S.focus = false;
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {} };
 
   /* ---------- Stil ---------- */
@@ -338,7 +339,7 @@
       <div class="chips" id="ajTones"></div>
       <div class="rd-only">
       <h4>Ekran</h4>
-      <button type="button" class="act" id="ajFocus">Odak modu: üst çubuğu gizle</button>
+      <button type="button" class="act" id="ajFocus" hidden>Odak modu: üst çubuğu gizle</button>
       <button type="button" class="act" id="ajFull">Tam ekran yap</button>
       <h4>Uygulama</h4>
       <p class="tip" id="ajInstallTip"></p>

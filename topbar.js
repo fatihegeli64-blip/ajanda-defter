@@ -158,7 +158,6 @@
     const tile = (ic, t, fn) => items.push({ tile: 1, ic, t, fn });
     const it = (ic, t, fn) => items.push({ ic, t, fn });
     tile(IC.read, 'Okuma', () => clickLegacy('ajReadBtn'));
-    tile(IC.focus, 'Odaklanma', () => { const s = window.ajandaSettings; if (s) s.set('focus', true); });
     if (fsOk) tile(IC.expand, 'Tam ekran', () => clickLegacy('ajFull'));
     const tilesHtml = items.filter(x => x.tile).map((x, i) => `<button type="button" class="tile" data-i="${i}">${SV(x.ic)}<span>${x.t}</span></button>`).join('');
     const rows = [];
