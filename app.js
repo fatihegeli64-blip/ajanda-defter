@@ -48,7 +48,7 @@ function dropHD(){
   }
   if(!hdState)return;
   hdState=null;book.classList.remove("hd-on","hd-stale");
-  if(hdCanvas)hdCanvas.style.visibility="hidden";
+  if(hdCanvas){hdCanvas.style.visibility="hidden";hdCanvas.style.transform="";}
 }
 let saveTimer = null;
 let appliedZoom = 1, appliedPanX = 0, appliedPanY = 0;
@@ -99,8 +99,8 @@ function liveBase() {
   };
 }
 
-function captureBaseRect() {
-  dropHD();
+function captureBaseRect(keepHD) {
+  if(!keepHD)dropHD();
   const r = liveBase();
   if (r.width > 0 && r.height > 0) baseRect = r;
 }
@@ -165,7 +165,12 @@ function writeTransform() {
   // sayfayı yeni ölçekte yeniden çizsin (aksi halde özellikle Safari yakınlaşmış görüntüyü bulanık büyütür).
   book.style.willChange=(pointers.size>0||settleRaf)?"transform":"auto";
   book.style.transform=`translate(${panX}px,${panY}px) scale(${zoom})`;
-  if(hdState&&(hdState.z!==zoom||hdState.x!==panX||hdState.y!==panY))dropHD();
+  if(hdState){
+    // Yalnızca kaydırma değiştiyse keskin katman atılmaz, birlikte kaydırılır (avuç içi kayması yazarken sayfayı bulanıklaştırmasın).
+    const sx=panX-hdState.x,sy=panY-hdState.y;
+    if(hdState.z!==zoom||Math.hypot(sx,sy)>80)dropHD();
+    else if(hdCanvas){hdCanvas.style.transform=(sx||sy)?`translate(${sx}px,${sy}px)`:"";if(sx||sy)scheduleTileRender(320);}
+  }
   appliedZoom=zoom; appliedPanX=panX; appliedPanY=panY;
   book.classList.toggle("is-zoomed",zoom>1.01);
   try{updateZoomBadge();}catch(_){}
@@ -511,7 +516,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if(version!==renderVersion||z!==zoom||px0!==panX||py0!==panY)return;
   // Katman hazırlanırken kalemle çizgi başladı/bittiyse keskin katmanda eksik kalır ve canlı yazı gizlenir: şimdi uygulama, sonra yeniden çiz.
   if(active||[0,1].some(i=>!pages[i].hidden&&(strokes[current+i]||[]).length!==(bakedNow[current+i]||0))){scheduleTileRender(450);return;}
-  hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.getContext("2d").drawImage(st,0,0);
+  hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.style.transform="";hdCanvas.getContext("2d").drawImage(st,0,0);
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
   hdState={z,x:px0,y:py0};hdBaked=bakedNow;book.classList.remove("hd-stale");
   if(book.classList.contains("hd-live")){book.classList.remove("hd-live");redrawInk();}
@@ -880,7 +885,10 @@ book.addEventListener("pointercancel",finishStylusPan);
 let lastPenT=0,penDown=false;const palmIds=new Set();
 ["pointerdown","pointermove","pointerrawupdate","pointerup","pointercancel","pointerover"].forEach(t=>window.addEventListener(t,e=>{
   if(e.pointerType==="pen"){lastPenT=performance.now();if(t==="pointerdown")penDown=true;if(t==="pointerup"||t==="pointercancel")penDown=false;
-    if(t==="pointerdown"&&pointers.size){pointers.clear();gesture=null;pinchSession=false;}
+    if(t==="pointerdown"&&pointers.size){
+      // Kalemden hemen önce avuç içi sayfayı kaydırdıysa kayma geri alınır.
+      if(gesture&&(gesture.type==="pan"||gesture.type==="swipe")&&gesture.startPanX!=null&&zoom>1.01&&(panX!==gesture.startPanX||panY!==gesture.startPanY)){panX=gesture.startPanX;panY=gesture.startPanY;try{applyTransform();}catch(_){}}
+      pointers.clear();gesture=null;pinchSession=false;}
     return;}
   if(e.pointerType!=="touch")return;
   if(t==="pointerdown"){
@@ -904,7 +912,7 @@ book.addEventListener("pointerdown",e=>{
   try{book.setPointerCapture(e.pointerId);}catch(_){}
   cancelAnimationFrame(settleRaf);settleRaf=0;
   if(pointers.size===0)pinchSession=false;
-  pointers.set(e.pointerId,pos(e));captureBaseRect();
+  pointers.set(e.pointerId,pos(e));captureBaseRect(zoom>1.01);
   if(pointers.size===1){
     const p=pos(e);
     gesture={type:zoom>1.01?"pan":"swipe",startX:p.x,startY:p.y,startPanX:panX,startPanY:panY,t0:performance.now()};

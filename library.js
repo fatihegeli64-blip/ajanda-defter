@@ -294,7 +294,13 @@
   #ajLib .sortb .sl{display:flex;align-items:center;gap:10px}
   #ajLib .sortb .mi{margin:0;width:22px;height:22px;opacity:1}
   #ajLib .sortb b{font-weight:500;white-space:nowrap}
-  #ajLib .selbar{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--panel);border-radius:20px;box-shadow:0 8px 30px rgba(20,22,50,.25);border:1px solid var(--line)}
+  #ajLib .selbar{position:absolute;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--panel);border-radius:20px;box-shadow:0 8px 30px rgba(20,22,50,.25);border:1px solid var(--line)}
+  #ajLib .lb-tabs{flex:0 0 auto;display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  #ajLib .lb-tabs button{flex:1;height:62px;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:500 12px Inter,system-ui,sans-serif;cursor:pointer;padding:0}
+  #ajLib .lb-tabs button.on{color:var(--accent)}
+  #ajLib .lb-tabs svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #ajLib .lb-tabs button:active{background:var(--soft)}
+  html body.aj-lib-open #ajNav,html body.aj-lib-open #ajZoomBadge{display:none!important}
   #ajLib .selbar .cnt{flex:1;font-weight:600}
   #ajLib .selbar button{border:0;background:var(--soft);color:var(--ink);padding:10px 16px;border-radius:12px;font-weight:600}
   #ajLib .selbar button.bad{color:#d1344f}#ajLib .selbar button:disabled{opacity:.35}
@@ -672,8 +678,11 @@
       <div class="lb-tools"><button class="sortb" data-act="sort"><span class="sl">${MI('sort')}<b></b></span></button><span class="sp"></span><button class="primary" data-act="new">${ICON.plus}Yeni</button><button class="ib" data-act="view" title="Görünüm"></button></div></div>
       <div class="lb-row"><div class="lb-col"><div class="crumbs"></div><div class="sync"></div><div class="body"></div></div></div>
       <div class="selbar" style="display:none"><span class="cnt">0 seçili</span><button data-act="selMove" disabled>Taşı</button><button data-act="selDel" class="bad" disabled>Sil</button><button data-act="selEnd">Bitti</button></div>
+      <nav class="lb-tabs"><button type="button" class="on" data-tab="lib"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Kütüphane</span></button><button type="button" data-tab="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Ayarlar</span></button></nav>
       <input type="file" id="ajImp" accept="application/pdf,.pdf" multiple hidden>`;
     document.body.appendChild(r); ui.root = r;
+    r.querySelector('.lb-tabs [data-tab=lib]').onclick = () => { const b = r.querySelector('.body'); if (b) b.scrollTo({ top: 0, behavior: 'smooth' }); };
+    r.querySelector('.lb-tabs [data-tab=set]').onclick = () => { const g = document.getElementById('ajSetBtn'); if (g) g.click(); };
     r.addEventListener('click', async e => {
       const t = e.target, q = s => t.closest(s);
       const mb = q('[data-menu]'); if (mb) { e.stopPropagation(); const id = mb.dataset.id; mb.dataset.menu === 'f' ? folderMenu(mb, id) : docMenu(mb, id); return; }
