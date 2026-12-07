@@ -122,6 +122,8 @@
   body.ajr-on.bar-min:not(.reading) #ajDot{display:grid}
   html body.reading #toolNav,html body.reading #ajSide,html body.reading #ajMore,html body.reading .pen-pop{display:none!important}
   html body.reading #ajReadExit{opacity:.35}
+  /* Üst çubuk temadan bağımsız: her temada beyaz, yarı saydam buzlu cam; ikonlar sabit koyu */
+  html body #toolNav{--ink:#1d2033;--ink2:#4a5068;--line:rgba(30,32,70,.1);--soft:rgba(255,255,255,.6);background:rgba(255,255,255,.8)!important;background-image:none!important;-webkit-backdrop-filter:blur(22px) saturate(1.7)!important;backdrop-filter:blur(22px) saturate(1.7)!important;border:0!important;box-shadow:0 10px 30px rgba(30,32,70,.16)!important;color:#1d2033!important}
   /* Ekleme düğmeleri: ikon + altında yazı (sticker ve fotoğraf karışmasın) */
   html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #textAddBtn,html body #toolNav #shapeAddBtn{width:auto!important;min-width:50px!important;height:56px!important;padding:2px 5px!important;border-radius:12px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;align-self:center!important}
   html body #toolNav #ajStickerBtn svg,html body #toolNav #stickerUploadBtn svg,html body #toolNav #textAddBtn svg,html body #toolNav #shapeAddBtn svg{width:22px!important;height:22px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important}
