@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Efnotes">
-<style>
+<style>#welcome{display:none!important}
 :root{--bg:#eceef5;--panel:#ffffff;--card:#ffffff;--paper:#fffdf8;--ink:#1d2033;--ink2:#4a5068;--muted:#8b90a6;--line:#e3e6f0;--accent:#4f46e5;--accent2:#7c6cf6;--soft:#eceafe;--shadow:0 6px 24px rgba(30,32,70,.12);--stage:#dfe2ee}
 html[data-theme=dark]{--bg:#12131a;--panel:#1b1d27;--card:#232634;--paper:#fffdf8;--ink:#eceef7;--ink2:#b7bbd0;--muted:#8186a0;--line:#2c3040;--accent:#8b7cff;--accent2:#a99cff;--soft:#2b2c4a;--shadow:0 6px 24px rgba(0,0,0,.45);--stage:#0d0e13;color-scheme:dark}
 html[data-theme=emerald]{--accent:#0f9d74;--accent2:#34c79b;--soft:#dcf5ec;--bg:#ecf3f0;--stage:#dce9e4}
@@ -120,8 +120,9 @@ button{font:inherit;border:1px solid var(--line);background:var(--card);color:va
 @media(max-width:650px){.inspector{top:50px}}
 button:focus-visible,.fileButton:focus-visible{outline:2px solid #a78a6c;outline-offset:2px}
 </style>
-<script>(function(){function show(np){try{var b=JSON.parse(sessionStorage.getItem('ajanda-boot')||'null');if(!b||document.getElementById('ajBoot'))return;var d=document.createElement('div');d.id='ajBoot';d.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(160deg,'+b.c+',#1d2033);color:#fff;font:700 24px Georgia,serif;transition:opacity .25s';d.innerHTML='<div style="text-align:center;padding:0 24px;text-shadow:0 2px 8px rgba(0,0,0,.35)"></div><div style="width:30px;height:30px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:ajbs .8s linear infinite"></div><style>@keyframes ajbs{to{transform:rotate(360deg)}}</style>';d.firstChild.textContent=b.t;(document.body||document.documentElement).appendChild(d);if(np)return;var n=0,iv=setInterval(function(){n++;var r=document.getElementById('reader'),l=document.getElementById('spreadLabel');if((r&&!r.hidden&&l&&l.textContent)||n>160){clearInterval(iv);setTimeout(hide,250)}},100)}catch(e){}}
-function hide(){var d=document.getElementById('ajBoot');try{sessionStorage.removeItem('ajanda-boot')}catch(e){}if(!d)return;d.style.opacity='0';setTimeout(function(){d.remove()},300)}
+<script>(function(){try{var b0=JSON.parse(sessionStorage.getItem('ajanda-boot')||'null');if(b0){var st=document.createElement('style');st.id='ajBootCss';st.textContent='html{background:'+b0.c+'}body{visibility:hidden}#ajBoot{visibility:visible}';document.head.appendChild(st)}}catch(e){}
+function show(np){try{var b=JSON.parse(sessionStorage.getItem('ajanda-boot')||'null');if(!b||document.getElementById('ajBoot'))return;var d=document.createElement('div');d.id='ajBoot';d.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(160deg,'+b.c+',#1d2033);color:#fff;font:700 24px Georgia,serif;transition:opacity .25s';d.innerHTML='<div style="text-align:center;padding:0 24px;text-shadow:0 2px 8px rgba(0,0,0,.35)"></div><div style="width:30px;height:30px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:ajbs .8s linear infinite"></div><style>@keyframes ajbs{to{transform:rotate(360deg)}}</style>';d.firstChild.textContent=b.t;(document.body||document.documentElement).appendChild(d);if(np)return;var n=0,iv=setInterval(function(){n++;var r=document.getElementById('reader'),l=document.getElementById('spreadLabel');if((r&&!r.hidden&&l&&l.textContent)||n>160){clearInterval(iv);setTimeout(hide,250)}},100)}catch(e){}}
+function hide(){var d=document.getElementById('ajBoot');try{sessionStorage.removeItem('ajanda-boot')}catch(e){}var c=document.getElementById('ajBootCss');if(c)c.remove();if(!d)return;d.style.opacity='0';setTimeout(function(){d.remove()},300)}
 window.ajandaBootShow=function(){show(true)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){show(false)});else show(false);})();</script>
 </head>
 <body>
@@ -194,7 +195,7 @@ window.ajandaBootShow=function(){show(true)};if(document.readyState==='loading')
 </div></aside></div>
 <div class="legacy-controls"><label>Renk<input id="penColor" type="color" value="#29202a"></label><label>Kalınlık<input id="penSize" type="range" min="1" max="12" value="3"></label><input id="stickerFileInput" type="file" accept="image/*" multiple hidden><input id="projectFileInput" type="file" accept="application/json,.json" hidden></div></section>
 <script>if(/[?&]debug(?:=|&|$)/.test(location.search)){const u=new URL(location.href);u.searchParams.delete('debug');history.replaceState(null,'',u.pathname+u.search+u.hash);}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="library.js?v=10"></script><script src="app.js?v=20261207-ink19"></script><script src="sticker.js?v=3"></script><script src="studio.js?v=7"></script><script src="pageturn.js?v=12"></script><script src="extras.js?v=7"></script><script src="export.js?v=1"></script><script src="stickerpack.js?v=3"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="library.js?v=11"></script><script src="app.js?v=20261207-ink19"></script><script src="sticker.js?v=3"></script><script src="studio.js?v=7"></script><script src="pageturn.js?v=12"></script><script src="extras.js?v=7"></script><script src="export.js?v=1"></script><script src="stickerpack.js?v=3"></script>
 <script src="pages.js?v=8"></script><script src="modern.js?v=22"></script>
 <script>
 (()=>{const $=id=>document.getElementById(id);
