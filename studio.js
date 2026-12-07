@@ -165,7 +165,8 @@
     const snap=()=>{const o={x:item.x,y:item.y,w:item.w,h:item.h};if(item.type==='text')o.fontSize=item.fontSize||36;return o;};
     el.addEventListener('pointerdown',e=>{
       const base={kind:e.target.classList.contains('resize-handle')?'resize':'move',el,item,i,n:pageNumber(i),x:e.clientX,y:e.clientY,x0:item.x,y0:item.y,w0:item.w,h0:item.h,fs0:item.fontSize||36,before:snap()};
-      if(window.ajandaHDDrop)window.ajandaHDDrop();
+      // Keskin (yakınlaşma) katmanı atılmaz: nesne o katmanda çiziliyse katman nesnesiz hâliyle hemen yeniden çizilir; sayfa bulanıklaşıp kaymaz.
+      if(window.ajandaHDHasObj&&window.ajandaHDHasObj(item.id)){ if(window.ajandaHDChange)window.ajandaHDChange(); if(window.ajandaHDRefresh)window.ajandaHDRefresh(1); }
       activeGesture=base; selectById(item.id); el.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
     });
     el.addEventListener('pointermove',e=>{
@@ -189,8 +190,8 @@
         if(item.type==='text'){
           // Metin/emoji: kutu ile birlikte yazı boyutu da orantılı büyür-küçülür (yarım kalmaz).
           let k=1+(e.clientX-g.x)/Math.max(1,g.w0*r.width);
-          k=Math.max(.25,Math.min(k,.9/Math.max(g.w0,g.h0),12));
-          item.w=g.w0*k; item.h=g.h0*k; item.fontSize=Math.max(8,Math.round(g.fs0*k));
+          k=Math.max(3/Math.max(1,g.fs0),.02,Math.min(k,.9/Math.max(g.w0,g.h0),12));
+          item.w=g.w0*k; item.h=g.h0*k; item.fontSize=Math.max(2,Math.round(g.fs0*k*100)/100);
           el.style.fontSize=item.fontSize+'px';
         } else {
           // Görsel ve şekillerde oran korunur.
@@ -383,7 +384,6 @@
         ctx.fill(); ctx.stroke();
       } else {
         const fs=it.fontSize||36, lh=fs*1.2;
-        ctx.beginPath(); ctx.rect(0,0,w,h); ctx.clip();
         const F=it.font&&window.ajandaFonts?window.ajandaFonts.get(it.font):null;
         ctx.font=(F?F.w:600)+' '+fs+'px '+(F&&F.f?F.f:family); ctx.fillStyle=it.color||'#483641'; ctx.textBaseline='top';
         let row=0;
@@ -391,7 +391,7 @@
           let line='';
           for(const word of para.split(' ')){
             const test=line?line+' '+word:word;
-            if(line&&ctx.measureText(test).width>w){ ctx.fillText(line,0,row*lh); row++; line=word; } else line=test;
+            if(line&&ctx.measureText(test).width>w*1.06+2){ ctx.fillText(line,0,row*lh); row++; line=word; } else line=test;
           }
           ctx.fillText(line,0,row*lh); row++;
         }

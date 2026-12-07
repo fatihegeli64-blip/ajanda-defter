@@ -24,7 +24,8 @@ let pinchSession = false;
 let renderVersion = 0, renderTimer = null, tileTasks = [];
 let sharpTasks = [null, null];
 let sharpKey = [null, null];
-let hdCanvas=null,hdState=null,hdBaked={};
+let hdCanvas=null,hdState=null,hdBaked={},hdSkipNow=null;
+window.ajandaHDHasObj=id=>!!hdState&&hdState.skip!==id;
 window.ajandaCover=()=>{try{if(!document.body.classList.contains('pg-details'))return null;const t=document.createElement('div');t.style.cssText='position:absolute;width:0;height:0;background-color:var(--cover)';document.body.appendChild(t);const c=getComputedStyle(t).backgroundColor;t.remove();return c&&c!=='rgba(0, 0, 0, 0)'?c:null;}catch(e){return null;}};
 window.ajandaHDDrop=()=>dropHD();
 window.ajandaHDRefresh=(d)=>{if(hdState||zoom>1.01)scheduleTileRender(d||300);};
@@ -500,7 +501,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
     if(window.studioPrepare)await window.studioPrepare(nums);
     if(version!==renderVersion)return;
     const layer=document.createElement("canvas");layer.width=st.width;layer.height=st.height;
-    const lc=layer.getContext("2d"),skip=window.studioSelectedId?window.studioSelectedId():null;
+    const lc=layer.getContext("2d"),skip=window.studioSelectedId?window.studioSelectedId():null;hdSkipNow=skip;
     for(let i=0;i<2;i++){
       if(pages[i].hidden)continue;
       const r=pages[i].getBoundingClientRect(),size=pageSize(i),n=current+i;
@@ -518,7 +519,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if(active||[0,1].some(i=>!pages[i].hidden&&(strokes[current+i]||[]).length!==(bakedNow[current+i]||0))){scheduleTileRender(450);return;}
   hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.style.transform="";hdCanvas.getContext("2d").drawImage(st,0,0);
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
-  hdState={z,x:px0,y:py0};hdBaked=bakedNow;book.classList.remove("hd-stale");
+  hdState={z,x:px0,y:py0,skip:hdSkipNow};hdBaked=bakedNow;book.classList.remove("hd-stale");
   if(book.classList.contains("hd-live")){book.classList.remove("hd-live");redrawInk();}
   window.__tileErr="";window.__tileInfo=st.width+"x"+st.height+" r"+ratio;
 }
