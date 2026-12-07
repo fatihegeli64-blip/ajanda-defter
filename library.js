@@ -524,7 +524,6 @@
     { label: MI('play') + 'Aç', fn: () => openDoc(id) }, { label: MI('edit') + 'Yeniden adlandır', fn: () => renameDoc(id) }, { label: MI('folder') + 'Klasöre taşı', fn: () => moveDoc(id) },
     { label: MI('star') + (d.fav ? 'Favoriden çıkar' : 'Favori yap'), fn: () => { d.fav = !d.fav; saveLib(); renderAll(); } },
     ...(raw.get(docKey(id, 'ajanda-pagemap-v1')) && String(raw.get(docKey(id, 'ajanda-pagemap-v1'))).includes('"cover":{') ? [{ label: MI('sparkle') + 'Kapağı düzenle', fn: () => window.ajandaEditCover && window.ajandaEditCover(id) }] : []),
-    { label: MI('palette') + 'Kapak rengi', fn: () => pickColor(id) },
     '-', { label: MI('copy') + 'Kopyala', fn: () => dupDoc(id) }, { label: MI('upload') + 'PDF olarak dışa aktar', fn: () => exportPdfDoc(id) },
     '-', { label: MI('trash') + 'Sil', fn: () => deleteDoc(id) }]); };
   const folderMenu = (btn, id) => { showMenu(btn, [{ label: MI('folder') + 'Aç', fn: () => { ui.cwd = id; ui.sel = null; renderAll(); } }, { label: MI('edit') + 'Yeniden adlandır', fn: () => renameFolder(id) },
