@@ -31,7 +31,21 @@ window.ajandaHDRefresh=(d)=>{if(hdState||zoom>1.01)scheduleTileRender(d||300);};
 window.ajandaHDChange=()=>{if(hdState){book.classList.add("hd-stale");scheduleTileRender(450);}};
 function dropHD(){
   const wasLive=book.classList.contains("hd-live");
-  if(wasLive){book.classList.remove("hd-live");if(!active)redrawInk();}
+  if(wasLive){
+    book.classList.remove("hd-live");
+    if(!active)redrawInk();
+    else if(hdState){
+      // Yazarken keskin katman düşerse eski yazılar canlı katmanda yok: devam eden çizgiyi silmeden altlarına geri çizilir.
+      for(let k=0;k<2;k++){
+        if(pages[k].hidden)continue;
+        const n=current+k,old=(strokes[n]||[]).slice(0,hdBaked[n]||0);
+        if(!old.length)continue;
+        const o=inkCanvasSetup(k);o.ctx.save();o.ctx.globalCompositeOperation="destination-over";
+        try{paintStrokes(o.ctx,old,o.width,o.height);}catch(_){}
+        o.ctx.restore();
+      }
+    }
+  }
   if(!hdState)return;
   hdState=null;book.classList.remove("hd-on","hd-stale");
   if(hdCanvas)hdCanvas.style.visibility="hidden";
@@ -856,6 +870,8 @@ let lastPenT=0,penDown=false;const palmIds=new Set();
   }
 },{capture:true,passive:false}));
 
+window.addEventListener("pointerdown",e=>{if(e.pointerType==="pen")window.__ajPenSeen=performance.now();},true);
+window.addEventListener("pointermove",e=>{if(e.pointerType==="pen")window.__ajPenSeen=performance.now();},true);
 /* Parmak hareketleri: kalem bu akışa girmez. Pinch hareketi küçük dokunuşlardan ayrılır. */
 book.addEventListener("pointerdown",e=>{
   if(e.pointerType!=="touch"||!pdf||turning||active)return;
@@ -893,9 +909,9 @@ book.addEventListener("pointermove",e=>{
     }
     return;
   }
-  if(pointers.size===1&&gesture.type==="swipe"&&zoom<=1.01&&window.ajandaTurnDrag){
+  if(pointers.size===1&&gesture.type==="swipe"&&zoom<=1.01&&window.ajandaTurnDrag&&performance.now()-(window.__ajPenSeen||0)>1500){
     const p=pos(e),dx=p.x-gesture.startX,dy=p.y-gesture.startY;
-    if(!gesture.drag&&Math.abs(dx)>14&&Math.abs(dx)>Math.abs(dy)*1.3){
+    if(!gesture.drag&&Math.abs(dx)>28&&Math.abs(dx)>Math.abs(dy)*1.5){
       gesture.drag="starting";gesture.dir=dx<0?"next":"prev";gesture.dx=dx;
       const g=gesture;
       window.ajandaTurnDrag.begin(g.dir).then(ok=>{

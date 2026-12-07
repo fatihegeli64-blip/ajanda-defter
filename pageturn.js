@@ -648,14 +648,27 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   };
   window.ajandaTurnDrag = {
     async begin(direction) {
-      if (!pdf || turning || active || reduceMotion()) return false;
+      if (!pdf || turning || active || reduceMotion() || window.__ajNoDrag) return false;
       const dest = direction === "next" ? nextNumber() : previousNumber();
       if (dest < 1 || dest > pdf.numPages) return false;
       turning = true; clearTimeout(renderTimer); cancelTiles();
       try {
         const scene = await buildScene(direction, dest);
+        scene.wrap.style.visibility = "hidden";
         document.body.appendChild(scene.wrap);
         renderFrame(scene, 0);
+        await nextFrame(); await nextFrame();          // ilk kare tuvale işlensin, siyah kare görünmesin
+        renderFrame(scene, 0);
+        // Yaprak ilk karede siyah çıkıyorsa (bazı cihazlarda WebGL dokusu) sürüklemeyi hiç başlatma.
+        if (scene.useGL && GLS && GLS.gl) {
+          try {
+            const gl = GLS.gl, px = new Uint8Array(4), r = scene.O.R || scene.O.L;
+            const cx = Math.round((r.left + r.width * 0.5 - scene.area.left) * scene.ratio), cy = Math.round(GLS.canvas.height - (r.top + r.height * 0.5 - scene.area.top) * scene.ratio);
+            renderFrame(scene, 0); gl.readPixels(clamp(cx, 0, GLS.canvas.width - 1), clamp(cy, 0, GLS.canvas.height - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            if (px[3] > 200 && px[0] + px[1] + px[2] < 60) { scene.wrap.remove(); disposeScene(scene); turning = false; window.__ajNoDrag = true; return false; }
+          } catch (_) {}
+        }
+        scene.wrap.style.visibility = "";
         book.style.opacity = "0";
         DR = { scene, dest, p: 0 };
         return true;
