@@ -604,10 +604,15 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   }
 
   /* app.js'teki işlevin yerine geçer; düğmeler ve parmak kaydırma bunu adıyla çağırır. */
+  /* Küçültme modunda (zoom<1) sayfa çevirince mod korunur */
+  const smallZ = () => (typeof zoom === "number" && zoom < 0.99) ? zoom : 0;
+  const afterSpread = z => { if (!z) return; try { zoom = z; panX = (1 - z) * baseRect.width / 2; panY = (1 - z) * baseRect.height / 2; applyTransform(true); } catch (_) {} };
+
   window.animatePageTurn = async function animatePageTurn(direction) {
     if (!pdf || turning || active) return;
     const destination = direction === "next" ? nextNumber() : previousNumber();
     if (destination < 1 || destination > pdf.numPages) return;
+    const KZ = smallZ();
     turning = true;
     clearTimeout(renderTimer);
     cancelTiles();
@@ -626,8 +631,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     } finally {
       try {
         current = destination;
-        resetZoom();
+        if (!KZ) resetZoom();
         await spread();
+        afterSpread(KZ);
       } catch (e) {
         console.error("Sayfa açılamadı:", e);
       }
@@ -644,7 +650,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   /* ===== Parmakla sürükleyerek sayfa çevirme: yaprak parmağı izler ===== */
   let DR = null;   // {scene, dest, p}
   const settlePage = async dest => {
-    try { current = dest; resetZoom(); await spread(); } catch (e) { console.error("Sayfa açılamadı:", e); }
+    try { const KZ = smallZ(); current = dest; if (!KZ) resetZoom(); await spread(); afterSpread(KZ); } catch (e) { console.error("Sayfa açılamadı:", e); }
   };
   window.ajandaTurnDrag = {
     async begin(direction) {
