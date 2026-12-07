@@ -732,7 +732,7 @@ function installNoteinTools() {
   };
   let last=undoButton;
   last=insertAfter(last,"redoBtn","İleri al","↷",redoLastStroke);
-  last=insertAfter(last,"selectBtn","Seçim aracı","⌖",()=>setToolMode("select"));
+  last=insertAfter(last,"selectBtn","Seç: yazı ve çizimlerin etrafını çiz","⌖",()=>setToolMode("select"));
   last=insertAfter(last,"handBtn","El / sayfayı taşı","✋",()=>setToolMode("hand"));
   // index.html zaten kalem profil düğmelerini içeriyor; yenilerini üretme.
   document.querySelectorAll("[data-preset]").forEach(button=>{

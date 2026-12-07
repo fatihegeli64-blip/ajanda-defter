@@ -118,7 +118,7 @@
   function renderPage(i){ const layer=ensureLayer(i); layer.replaceChildren(); const n=pageNumber(i); getItems(n).forEach(item=>{ fixBox(item,pages[i].offsetWidth,pages[i].offsetHeight); const el=document.createElement('div'); el.className='studio-object'+(item.locked?' locked':''); el.dataset.id=item.id; el.style.left=(item.x*100)+'%'; el.style.top=(item.y*100)+'%'; el.style.width=(item.w*100)+'%'; el.style.height=(item.h*100)+'%'; el.style.transform=`rotate(${item.rotation||0}deg)`; el.style.fontSize=(item.fontSize||36)+'px';
       if(item.type==='image'){ const img=document.createElement('img'); img.alt='Sticker'; img.decoding='async'; const u=itemSrc(item); if(u) img.src=u; else if(item.imgId) ensureUrl(item.imgId).then(url=>{ if(url) img.src=url; }); el.appendChild(img); }
       else if(item.type==='shape'){ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 100 100'); svg.setAttribute('width','100%'); svg.setAttribute('height','100%'); const isPath=!!SHAPE_PATHS[item.shape]; const shape=document.createElementNS('http://www.w3.org/2000/svg',isPath?'path':(item.shape==='circle'?'circle':'rect')); if(isPath){shape.setAttribute('d',SHAPE_PATHS[item.shape]);shape.setAttribute('stroke-linejoin','round');} else if(item.shape==='circle'){shape.setAttribute('cx','50');shape.setAttribute('cy','50');shape.setAttribute('r','43');} else {shape.setAttribute('x','7');shape.setAttribute('y','7');shape.setAttribute('width','86');shape.setAttribute('height','86');shape.setAttribute('rx','7');} shape.setAttribute('fill',item.fill||'#f3d8df'); shape.setAttribute('stroke',item.stroke||'#a66e87'); shape.setAttribute('stroke-width','4'); svg.appendChild(shape); el.appendChild(svg); }
-      else { const t=document.createElement('div'); t.className='sticker-text'; t.textContent=item.text||''; t.style.color=item.color||'#483641'; t.style.fontSize='100%'; el.appendChild(t); }
+      else { const t=document.createElement('div'); t.className='sticker-text'; t.textContent=item.text||''; t.style.color=item.color||'#483641'; t.style.fontSize='100%'; if(item.font&&window.ajandaFonts){ const F=window.ajandaFonts.get(item.font); t.style.fontFamily=F.f; t.style.fontWeight=F.w; } el.appendChild(t); }
       const handle=document.createElement('span'); handle.className='resize-handle'; el.appendChild(handle);
       const lk=document.createElement('button'); lk.type='button'; lk.className='lock-handle';
       lk.textContent=item.locked?'🔓':'🔒'; lk.title=item.locked?'Kilidi aç':'Sayfaya kilitle'; lk.setAttribute('aria-label',lk.title);
@@ -238,10 +238,10 @@
       if(item.type==='text'){
         (async()=>{
           let r;
-          if(dlg()) r=await dlg().text({title:'Metni düzenle',value:item.text||'',color:item.color||'#483641',size:item.fontSize||22,okText:'Kaydet'});
+          if(dlg()) r=await dlg().text({title:'Metni düzenle',value:item.text||'',color:item.color||'#483641',size:item.fontSize||22,font:item.font||'default',okText:'Kaydet'});
           else { const v=prompt('Metni düzenle:',item.text||''); r=v===null?null:{text:v,color:item.color,size:item.fontSize}; }
-          if(!r||(r.text===item.text&&r.color===item.color&&r.size===item.fontSize))return;
-          const before={text:item.text||'',color:item.color,fontSize:item.fontSize},after={text:r.text,color:r.color,fontSize:r.size};
+          if(!r||(r.text===item.text&&r.color===item.color&&r.size===item.fontSize&&(r.font||'default')===(item.font||'default')))return;
+          const before={text:item.text||'',color:item.color,fontSize:item.fontSize,font:item.font},after={text:r.text,color:r.color,fontSize:r.size,font:r.font&&r.font!=='default'?r.font:undefined};
           pushHist({t:'mod',n:pageNumber(i),id:item.id,before,after}); Object.assign(item,after);
           persist();renderPage(i);selectById(item.id);
         })();
@@ -290,7 +290,7 @@
     else { const t=prompt('Sayfaya eklenecek metin:'); r=t?{text:t,color:$('studioColor').value,size:22}:null; }
     if(!r||!r.text)return;
     const i=targetPage(); if(i<0)return;
-    addItem(i,{type:'text',text:r.text,x:.25,y:.3,w:.42,h:.12,fontSize:r.size,color:r.color});
+    addItem(i,{type:'text',text:r.text,x:.25,y:.3,w:.42,h:.12,fontSize:r.size,color:r.color,font:r.font&&r.font!=='default'?r.font:undefined});
   });
   $('shapeAddBtn')?.addEventListener('click',async()=>{
     let r;
@@ -359,6 +359,7 @@
   window.studioPrepare=async numbers=>{
     const jobs=[];
     for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='image'){ if(it.imgId&&!imgUrls.has(it.imgId)) await ensureUrl(it.imgId); const im=getImg(itemSrc(it)||''); if(!im.complete||!im.naturalWidth) jobs.push((im.decode?im.decode():Promise.resolve()).catch(()=>{})); }
+    try{ if(document.fonts&&window.ajandaFonts) for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='text'&&it.font){ const F=window.ajandaFonts.get(it.font); if(F.f) jobs.push(document.fonts.load(F.w+' 32px '+F.f).catch(()=>{})); } }catch(_){}
     await Promise.all(jobs);
   };
   window.studioSelectedId=()=>selected;
@@ -383,7 +384,8 @@
       } else {
         const fs=it.fontSize||36, lh=fs*1.2;
         ctx.beginPath(); ctx.rect(0,0,w,h); ctx.clip();
-        ctx.font='600 '+fs+'px '+family; ctx.fillStyle=it.color||'#483641'; ctx.textBaseline='top';
+        const F=it.font&&window.ajandaFonts?window.ajandaFonts.get(it.font):null;
+        ctx.font=(F?F.w:600)+' '+fs+'px '+(F&&F.f?F.f:family); ctx.fillStyle=it.color||'#483641'; ctx.textBaseline='top';
         let row=0;
         for(const para of String(it.text||'').split('\n')){
           let line='';

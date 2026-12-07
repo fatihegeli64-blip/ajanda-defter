@@ -68,6 +68,12 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
 .aj-sm.v2 .foot .ol{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2)}
 .aj-sm.v2 .foot .ol input{width:110px;accent-color:var(--accent)}
 .aj-sm.v2 canvas{max-height:calc(100dvh - 300px)}
+#handBtn{display:none!important}
+.aj-fontrow{flex-direction:column!important;align-items:stretch!important;gap:6px!important}
+.aj-fonts{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.aj-fonts::-webkit-scrollbar{display:none}
+.aj-fonts button{flex:0 0 auto;height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:17px;white-space:nowrap;cursor:pointer}
+.aj-fonts button.on{border-color:var(--accent);background:var(--soft);color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .aj-sm .acts button.ai{background:linear-gradient(135deg,var(--accent),#c85993)!important;color:#fff!important;border-color:transparent!important;font-weight:600}
 .aj-sm.busy .stage{animation:ajAiPulse 1.2s ease-in-out infinite}
 @keyframes ajAiPulse{50%{opacity:.6}}
@@ -157,21 +163,45 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
     btns.forEach(b => b.classList.toggle('on', b.dataset.c.toLowerCase() === String(selected).toLowerCase()));
     return wrap;
   }
+  /* yazı tipleri (Google Fonts; ilk kullanımda iner, sonra önbellekte) */
+  const FONTS = [
+    { k: 'default', n: 'Varsayılan', f: '', w: 600 },
+    { k: 'caveat', n: 'El yazısı', f: "'Caveat', cursive", w: 600 },
+    { k: 'dancing', n: 'Kaligrafi', f: "'Dancing Script', cursive", w: 600 },
+    { k: 'patrick', n: 'Defter', f: "'Patrick Hand', cursive", w: 400 },
+    { k: 'amatic', n: 'İnce başlık', f: "'Amatic SC', cursive", w: 700 },
+    { k: 'pacifico', n: 'Retro', f: "'Pacifico', cursive", w: 400 },
+    { k: 'playfair', n: 'Zarif', f: "'Playfair Display', serif", w: 600 },
+    { k: 'comfortaa', n: 'Yuvarlak', f: "'Comfortaa', sans-serif", w: 600 },
+    { k: 'courier', n: 'Daktilo', f: "'Courier Prime', monospace", w: 700 }
+  ];
+  (function loadFonts() {
+    if (document.getElementById('ajFonts')) return;
+    const l = document.createElement('link'); l.id = 'ajFonts'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Dancing+Script:wght@600&family=Patrick+Hand&family=Amatic+SC:wght@700&family=Pacifico&family=Playfair+Display:wght@600&family=Comfortaa:wght@600&family=Courier+Prime:wght@700&display=swap';
+    document.head.appendChild(l);
+  })();
+  window.ajandaFonts = { list: FONTS, get: k => FONTS.find(x => x.k === k) || FONTS[0] };
+
   const dialogs = {
     text(o = {}) {
       return modal((card, close) => {
-        let color = o.color || '#483641', size = o.size || 22;
+        let color = o.color || '#483641', size = o.size || 22, font = o.font || 'default';
         card.appendChild(el('h3', null, o.title || 'Metin'));
         const ta = el('textarea'); ta.value = o.value || ''; ta.placeholder = 'Yazını buraya yaz…'; card.appendChild(ta);
         const prev = el('div', 'aj-preview'); card.appendChild(prev);
-        const upd = () => { prev.textContent = ta.value || 'Önizleme'; prev.style.color = color; prev.style.fontWeight = 600; prev.style.fontSize = Math.min(size, 40) + 'px'; };
+        const upd = () => { const F = window.ajandaFonts.get(font); prev.textContent = ta.value || 'Önizleme'; prev.style.color = color; prev.style.fontWeight = F.w; prev.style.fontFamily = F.f || ''; prev.style.fontSize = Math.min(size, 40) + 'px'; };
         ta.addEventListener('input', upd);
+        const rf = el('div', 'aj-row aj-fontrow'); rf.appendChild(el('span', null, 'Yazı tipi'));
+        const fl = el('div', 'aj-fonts');
+        FONTS.forEach(F => { const b = el('button', F.k === font ? 'on' : ''); b.type = 'button'; b.textContent = F.n; b.style.fontFamily = F.f || ''; b.style.fontWeight = F.w; b.onclick = () => { font = F.k; fl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); upd(); }; fl.appendChild(b); });
+        rf.appendChild(fl); card.appendChild(rf);
         const r1 = el('div', 'aj-row'); r1.appendChild(el('span', null, 'Renk')); r1.appendChild(swatches(color, c => { color = c; upd(); })); card.appendChild(r1);
         const r2 = el('div', 'aj-row'); r2.appendChild(el('span', null, 'Boyut'));
         const rg = el('input'); rg.type = 'range'; rg.min = 12; rg.max = 72; rg.value = size; rg.addEventListener('input', () => { size = Number(rg.value); upd(); });
         r2.appendChild(rg); card.appendChild(r2);
         const b = el('div', 'aj-btns'); const c1 = el('button', null, 'İptal'), c2 = el('button', 'ok', o.okText || 'Tamam');
-        c1.type = c2.type = 'button'; c1.onclick = () => close(null); c2.onclick = () => close({ text: ta.value.trim() ? ta.value : '', color, size });
+        c1.type = c2.type = 'button'; c1.onclick = () => close(null); c2.onclick = () => close({ text: ta.value.trim() ? ta.value : '', color, size, font });
         b.append(c1, c2); card.appendChild(b); upd();
         ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) c2.click(); });
         setTimeout(() => { try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (_) {} }, 30);
@@ -492,7 +522,8 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
   }
   inkC.forEach((c, index) => {
     c.addEventListener('pointerdown', e => {
-      if (tool !== 'select' || e.pointerType === 'touch' || !pdf || turning || pages[index].hidden) return;
+      // Kalemi olmayan cihazlarda (iPhone) kement parmakla çizilir.
+      if (tool !== 'select' || (e.pointerType === 'touch' && window.__ajPenSeen) || !pdf || turning || pages[index].hidden) return;
       e.preventDefault(); e.stopPropagation();
       clearSel();
       lassoState = { id: e.pointerId, index, pts: [] };
