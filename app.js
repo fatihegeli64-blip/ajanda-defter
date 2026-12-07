@@ -542,6 +542,7 @@ async function spread() {
   $("pageLabel").textContent=pdf.numPages+" sayfa";
   $("spreadLabel").textContent=cover?"1":current+" – "+Math.min(current+1,pdf.numPages);
   $("prevBtn").disabled=current<=1;$("nextBtn").disabled=cover?pdf.numPages<2:current+1>=pdf.numPages;
+  if(current>1){resumeTo=0;try{localStorage.setItem('ajanda-lastpage-v1',String(current));}catch(_){}}
   captureBaseRect();scheduleTileRender(100);
 }
 
@@ -552,7 +553,7 @@ async function openPDF(file) {
     if(pdf){try{await pdf.destroy();}catch(_){}}
     pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     if(window.ajandaWrapPdf)pdf=await window.ajandaWrapPdf(pdf);
-    current=1;loadNotes();undo=[];redoStack=[];
+    current=1;loadNotes();undo=[];redoStack=[];resumeTo=readLast();
     $("welcome").hidden=true;$("reader").hidden=false;
     resetZoom();await spread();
   }catch(e){console.error(e);alert("PDF açılamadı: "+e.message);}
@@ -560,7 +561,9 @@ async function openPDF(file) {
 
 $("pdfInput").addEventListener("change",e=>openPDF(e.target.files[0]));
 $("welcomeInput").addEventListener("change",e=>openPDF(e.target.files[0]));
-function nextNumber(){return current===1?2:current+2;}
+let resumeTo=0;
+function readLast(){try{const n=parseInt(localStorage.getItem('ajanda-lastpage-v1')||'0',10);if(!(n>2)||n>=pdf.numPages)return 0;return n%2?n-1:n;}catch(_){return 0;}}
+function nextNumber(){return current===1?(resumeTo>=2&&resumeTo<pdf.numPages?resumeTo:2):current+2;}
 function previousNumber(){return current===2?1:current-2;}
 
 function compositePage(index) {

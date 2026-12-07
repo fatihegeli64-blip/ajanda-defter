@@ -1,7 +1,7 @@
 {
-  "name": "Ajanda Studio",
-  "short_name": "Ajanda",
-  "description": "Dijital ajanda ve defter",
+  "name": "Efnotes",
+  "short_name": "Efnotes",
+  "description": "Dijital not defteri",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

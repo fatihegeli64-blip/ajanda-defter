@@ -1,5 +1,5 @@
-/* Ajanda Studio — çevrimdışı çalışma için basit önbellek (önce ağ, olmazsa önbellek). */
-const CACHE = 'ajanda-shell-v1';
+/* Efnotes — çevrimdışı çalışma için basit önbellek (önce ağ, olmazsa önbellek). */
+const CACHE = 'efnotes-shell-v2';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));

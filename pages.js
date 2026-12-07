@@ -609,7 +609,7 @@
       box.appendChild(b);
     }, 400); setTimeout(() => clearInterval(iv), 12000);
   }
-  addAudioButton();
+  window.ajandaAudio = () => audioSheet();
 
   window.ajandaEditCover = async function (id) {
     const lib = window.ajandaLib; if (!lib) return;

@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="Ajanda Studio — dijital defter ve not alanı.">
-<title>Ajanda Studio</title>
+<meta name="description" content="Efnotes — dijital not defteri.">
+<title>Efnotes</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Ajanda">
+<meta name="apple-mobile-web-app-title" content="Efnotes">
 <style>
 :root{--bg:#eceef5;--panel:#ffffff;--card:#ffffff;--paper:#fffdf8;--ink:#1d2033;--ink2:#4a5068;--muted:#8b90a6;--line:#e3e6f0;--accent:#4f46e5;--accent2:#7c6cf6;--soft:#eceafe;--shadow:0 6px 24px rgba(30,32,70,.12);--stage:#dfe2ee}
 html[data-theme=dark]{--bg:#12131a;--panel:#1b1d27;--card:#232634;--paper:#fffdf8;--ink:#eceef7;--ink2:#b7bbd0;--muted:#8186a0;--line:#2c3040;--accent:#8b7cff;--accent2:#a99cff;--soft:#2b2c4a;--shadow:0 6px 24px rgba(0,0,0,.45);--stage:#0d0e13;color-scheme:dark}
@@ -120,9 +120,9 @@ button{font:inherit;border:1px solid var(--line);background:var(--card);color:va
 @media(max-width:650px){.inspector{top:50px}}
 button:focus-visible,.fileButton:focus-visible{outline:2px solid #a78a6c;outline-offset:2px}
 </style>
-<script>(function(){function show(){try{var b=JSON.parse(sessionStorage.getItem('ajanda-boot')||'null');if(!b||document.getElementById('ajBoot'))return;var d=document.createElement('div');d.id='ajBoot';d.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(160deg,'+b.c+',#1d2033);color:#fff;font:700 24px Georgia,serif;transition:opacity .25s';d.innerHTML='<div style="text-align:center;padding:0 24px;text-shadow:0 2px 8px rgba(0,0,0,.35)"></div><div style="width:30px;height:30px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:ajbs .8s linear infinite"></div><style>@keyframes ajbs{to{transform:rotate(360deg)}}</style>';d.firstChild.textContent=b.t;(document.body||document.documentElement).appendChild(d);var n=0,iv=setInterval(function(){n++;var r=document.getElementById('reader'),l=document.getElementById('spreadLabel');if((r&&!r.hidden&&l&&l.textContent)||n>160){clearInterval(iv);setTimeout(hide,250)}},100)}catch(e){}}
+<script>(function(){function show(np){try{var b=JSON.parse(sessionStorage.getItem('ajanda-boot')||'null');if(!b||document.getElementById('ajBoot'))return;var d=document.createElement('div');d.id='ajBoot';d.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(160deg,'+b.c+',#1d2033);color:#fff;font:700 24px Georgia,serif;transition:opacity .25s';d.innerHTML='<div style="text-align:center;padding:0 24px;text-shadow:0 2px 8px rgba(0,0,0,.35)"></div><div style="width:30px;height:30px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:ajbs .8s linear infinite"></div><style>@keyframes ajbs{to{transform:rotate(360deg)}}</style>';d.firstChild.textContent=b.t;(document.body||document.documentElement).appendChild(d);if(np)return;var n=0,iv=setInterval(function(){n++;var r=document.getElementById('reader'),l=document.getElementById('spreadLabel');if((r&&!r.hidden&&l&&l.textContent)||n>160){clearInterval(iv);setTimeout(hide,250)}},100)}catch(e){}}
 function hide(){var d=document.getElementById('ajBoot');try{sessionStorage.removeItem('ajanda-boot')}catch(e){}if(!d)return;d.style.opacity='0';setTimeout(function(){d.remove()},300)}
-window.ajandaBootShow=show;if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show);else show();})();</script>
+window.ajandaBootShow=function(){show(true)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){show(false)});else show(false);})();</script>
 </head>
 <body>
 <header class="appbar notein-header">
@@ -130,14 +130,14 @@ window.ajandaBootShow=show;if(document.readyState==='loading')document.addEventL
 <span class="hsep"></span>
 <button class="hbtn" id="undoBtn" type="button" title="Geri al" aria-label="Geri al"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
 <button class="hbtn" id="redoBtn" type="button" title="İleri al" aria-label="İleri al"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
-<div class="doc-heading"><span class="docname" id="pageLabel">Ajanda Studio</span><small>Belge çalışma alanı</small></div>
+<div class="doc-heading"><span class="docname" id="pageLabel">Efnotes</span><small>Not defteri</small></div>
 <div class="spacer"></div>
 <button class="hbtn" id="stickerUploadBtn" type="button" title="Görsel ekle" aria-label="Görsel ekle"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m3 17 5-4 4 3 3-2 6 4"/></svg></button>
 <button class="hbtn" id="projectSaveBtn" type="button" title="Projeyi dışa aktar" aria-label="Projeyi dışa aktar"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
 <button class="hbtn" id="clearBtn" type="button" title="Sayfadaki notları temizle" aria-label="Sayfadaki notları temizle"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
 <label class="fileButton">PDF değiştir<input id="pdfInput" type="file" accept="application/pdf"></label>
 </header>
-<section id="welcome" class="welcome autoloading"><h1>Sayfalarını aç, kendi düzenini kur.</h1><p class="autostatus" id="autoStatus" role="status">Ajandan açılıyor…</p><p class="manual">Ajanda dosyası bu cihazda henüz yok. Bir kez seç; sonraki açılışlarda otomatik açılır.</p><label class="bigButton">AJANDAMI AÇ<input id="welcomeInput" type="file" accept="application/pdf"></label><small>Dosyan cihazında işlenir; sunucuya yüklenmez.</small></section>
+<section id="welcome" class="welcome autoloading"><h1>Efnotes</h1><p class="autostatus" id="autoStatus" role="status">Açılıyor…</p><p class="manual">Kütüphaneden bir defter aç ya da yeni bir tane oluştur.</p><input id="welcomeInput" type="file" accept="application/pdf" hidden></section>
 <section id="reader" class="reader" hidden><div class="workspace">
 <aside class="rail"><button type="button" data-panel="tools" title="Kalem ayarları">✎</button><button type="button" data-panel="stickers" title="Sticker koleksiyonu">✿</button><button type="button" data-panel="pages" title="Sayfa ve belge">▤</button><div class="rail-sep"></div><button type="button" id="projectSaveRail" title="Projeyi kaydet">↓</button><button type="button" id="projectOpenBtn" title="Projeyi aç">↥</button></aside>
 <div class="center">
@@ -194,8 +194,8 @@ window.ajandaBootShow=show;if(document.readyState==='loading')document.addEventL
 </div></aside></div>
 <div class="legacy-controls"><label>Renk<input id="penColor" type="color" value="#29202a"></label><label>Kalınlık<input id="penSize" type="range" min="1" max="12" value="3"></label><input id="stickerFileInput" type="file" accept="image/*" multiple hidden><input id="projectFileInput" type="file" accept="application/json,.json" hidden></div></section>
 <script>if(/[?&]debug(?:=|&|$)/.test(location.search)){const u=new URL(location.href);u.searchParams.delete('debug');history.replaceState(null,'',u.pathname+u.search+u.hash);}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="library.js?v=9"></script><script src="app.js?v=20261207-ink18"></script><script src="sticker.js?v=3"></script><script src="studio.js?v=7"></script><script src="pageturn.js?v=12"></script><script src="extras.js?v=7"></script><script src="export.js?v=1"></script><script src="stickerpack.js?v=3"></script>
-<script src="pages.js?v=7"></script><script src="modern.js?v=21"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="library.js?v=10"></script><script src="app.js?v=20261207-ink19"></script><script src="sticker.js?v=3"></script><script src="studio.js?v=7"></script><script src="pageturn.js?v=12"></script><script src="extras.js?v=7"></script><script src="export.js?v=1"></script><script src="stickerpack.js?v=3"></script>
+<script src="pages.js?v=8"></script><script src="modern.js?v=22"></script>
 <script>
 (()=>{const $=id=>document.getElementById(id);
 const panels={tools:['toolPanel','Kalem ayarları'],stickers:['stickerPanel','Sticker ve içerik'],pages:['pagePanel','Sayfa ve belge yönetimi']};
@@ -354,8 +354,7 @@ syncTools(true);
     const L=window.ajandaLib,D=L?L.docId:'default';
     let blob=null;
     if(D!=='default'){blob=await L.getPdf(D);}
-    else{blob=await bundled();if(!blob)blob=await saved();}
-    if(blob){try{await openPDF(new File([blob],D==='default'?BUNDLED:'defter.pdf',{type:'application/pdf'}));}catch(e){console.error(e);}}
+    if(blob){try{await openPDF(new File([blob],'defter.pdf',{type:'application/pdf'}));}catch(e){console.error(e);}}
     $('welcome').classList.remove('autoloading');
   })();
 })();

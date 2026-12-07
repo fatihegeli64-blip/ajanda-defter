@@ -4,7 +4,7 @@
    NOT: Bu dosya app.js'den ÖNCE yüklenmelidir (depolama anahtarlarını belge başına ayırır). */
 (() => {
   'use strict';
-  const NS_KEYS = ['ajanda-ink-v1', 'ajanda-studio-objects-v1', 'ajanda-bookmarks-v1', 'ajanda-pagemap-v1', 'ajanda-audio-v1'];
+  const NS_KEYS = ['ajanda-ink-v1', 'ajanda-studio-objects-v1', 'ajanda-bookmarks-v1', 'ajanda-pagemap-v1', 'ajanda-audio-v1', 'ajanda-lastpage-v1'];
   const LIBKEY = 'ajanda-library-v1', ACTIVE = 'ajanda-active-doc';
   const nget = Storage.prototype.getItem, nset = Storage.prototype.setItem, nrem = Storage.prototype.removeItem;
   let DOC = 'default';
@@ -30,7 +30,8 @@
     try { lib = JSON.parse(raw.get(LIBKEY)) || {}; } catch (_) { lib = {}; }
     lib.docs = lib.docs || []; lib.folders = lib.folders || []; lib.prefs = { ...PREF0, ...(lib.prefs || {}) }; if (!lib.prefs.homeSet) { lib.prefs.startLib = true; lib.prefs.homeSet = 1; }
     if (!lib.prefs._v2) { lib.prefs.startLib = true; lib.prefs._v2 = true; }
-    if (!lib.docs.find(d => d.id === 'default')) lib.docs.unshift({ id: 'default', title: 'Ajanda', folder: null, created: Date.now() - 1, modified: Date.now() - 1, pages: 0, color: COLORS[0], type: 'pdf', fav: true });
+    lib.docs = lib.docs.filter(d => d.id !== 'default');
+    if (false) lib.docs.unshift({ id: 'default', title: 'Ajanda', folder: null, created: Date.now() - 1, modified: Date.now() - 1, pages: 0, color: COLORS[0], type: 'pdf', fav: true });
   }
   loadLib();
   const saveLib = () => raw.set(LIBKEY, JSON.stringify(lib));
@@ -474,13 +475,13 @@
   }
   async function deleteDoc(id, quiet) {
     const d = docById(id); if (!d) return;
-    if (id === 'default') { toast('Ana ajanda silinemez; ama başka defter oluşturabilirsin.'); return; }
+    if (id === 'default') return;
     if (!quiet && !(await askConfirm('Defter silinsin mi?', `“${d.title}” ve üzerindeki tüm notlar bu cihazdan silinecek.${sync.handle ? ' Bağlı klasördeki dosyalar da silinir.' : ''}`))) return;
     if (sync.handle && d.syncRel) { try { const parts = d.syncRel.split('/'), nm = parts.pop(); let od = sync.handle; for (const p of parts) od = await od.getDirectoryHandle(p); await od.removeEntry(nm + '.ajanda').catch(() => {}); await od.removeEntry(nm + '.pdf').catch(() => {}); } catch (_) {} }
     for (const k of NS_KEYS) raw.del(docKey(id, k));
     await dbDel('pdfs', id); await dbDel('thumbs', id); thumbUrls.delete(id);
     lib.docs = lib.docs.filter(x => x.id !== id); saveLib();
-    if (id === DOC) { bootCover('Ajanda', '#4f46e5'); raw.set(ACTIVE, 'default'); raw.set('ajanda-skip-lib', '1'); location.reload(); return; }
+    if (id === DOC) { raw.set(ACTIVE, 'default'); location.reload(); return; }
     if (ui.sel === id) ui.sel = null; renderAll();
   }
   async function exportOne(id) {
@@ -558,7 +559,7 @@
   async function renderBody() {
     const body = ui.root.querySelector('.body'), { docs, folders } = items(), v = P().view;
     body.style.padding = (v === 'column' || v === 'gallery') ? '6px 16px 6px' : '';
-    if (!docs.length && !folders.length) { body.innerHTML = `<div class="empty">${ui.q ? 'Sonuç yok.' : 'Burada henüz bir şey yok.<br>Sağ üstteki <b>＋ Yeni</b> ile defter oluştur ya da PDF ekle.'}</div>`; return; }
+    if (!docs.length && !folders.length) { body.innerHTML = `<div class="empty">${ui.q ? 'Sonuç yok.' : 'Burada henüz bir şey yok.<br><b>Yeni</b> ile defter oluştur ya da PDF ekle.'}</div>`; return; }
     let h = '';
     if (v === 'grid') {
       const cards = await Promise.all(docs.map(docCard));
@@ -601,7 +602,8 @@
     body.innerHTML = h;
   }
   function syncLabel() {
-    if (!fsSupported) return `<span>📂 Klasöre otomatik kayıt bu tarayıcıda desteklenmiyor (iPhone/iPad Safari). Defterleri <b>⋯ → Dışa aktar</b> ile Dosyalar uygulamasına kaydedebilirsin.</span>`;
+    if (!fsSupported) return '';
+    if (false) return `<span>📂 Klasöre otomatik kayıt bu tarayıcıda desteklenmiyor (iPhone/iPad Safari). Defterleri <b>⋯ → Dışa aktar</b> ile Dosyalar uygulamasına kaydedebilirsin.</span>`;
     if (!sync.handle) return `<span>📂 Notlarını kendi klasörüne dosya olarak kaydedebilirsin.</span><button data-act="pickdir">Klasör bağla</button>`;
     const when = sync.last ? ' · son kayıt ' + fmtDate(sync.last) : '';
     if (sync.state === 'needperm') return `<span>📂 <b>${esc(sync.handle.name)}</b> klasörü bağlı — erişim izni gerekiyor</span><button data-act="perm">İzni ver</button><button data-act="unlink">Bağlantıyı kaldır</button>`;
@@ -721,7 +723,7 @@
     let tries = 0; const iv = setInterval(() => { tries++; if (typeof pdf !== 'undefined' && pdf) { clearInterval(iv); setTimeout(makeThumb, 2500); } else if (tries > 60) clearInterval(iv); }, 800);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { makeThumb(); } });
     const skip = raw.get('ajanda-skip-lib'); raw.del('ajanda-skip-lib');
-    if (P().startLib && !skip) openLib();
+    if (DOC === 'default' || !skip) openLib();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

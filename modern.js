@@ -113,6 +113,11 @@
   .rail #ajNav .aj-mini:nth-of-type(1){order:4}
   .rail #ajNav button:disabled{opacity:.3}
   .rail #ajNav .aj-mini{order:5}
+  .rail{overflow-y:auto!important;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}
+  #ajExtra{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
+  .rail #ajExtra .hbtn{width:40px;height:40px;min-height:40px;padding:0!important;border:0!important;border-radius:12px;background:transparent!important;display:grid;place-items:center}
+  .rail #ajExtra .hbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .rail #ajExtra .hbtn:active{background:var(--soft)!important;color:var(--accent)!important}
   #ajRailTab{position:fixed;left:0;top:46%;z-index:89;width:22px;height:70px;padding:0;border-radius:0 14px 14px 0;background:var(--panel)!important;color:var(--ink2)!important;border:1px solid var(--line)!important;border-left:0!important;opacity:.8;display:grid;place-items:center;transition:left .2s ease;box-shadow:2px 0 10px rgba(20,22,50,.1)}
   #ajRailTab svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   body.rail-open #ajRailTab{left:60px}
@@ -204,7 +209,7 @@
   html[data-theme=dark] .notein-toolbar{background:rgba(34,36,54,.5)!important;border-color:rgba(255,255,255,.1)!important}
   .pen-pop{top:100px!important}
   /* ayarlar */
-  #ajSet{position:fixed;inset:0;z-index:99990;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+  #ajSet{position:fixed;inset:0;z-index:2147483400;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajSet.open{display:block}
   #ajSet .sheet{position:absolute;right:0;top:0;bottom:0;width:min(380px,100%);background:var(--panel);color:var(--ink);padding:18px 18px 28px;overflow:auto;box-shadow:var(--shadow);animation:ajIn .18s ease}
   @keyframes ajIn{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
@@ -317,29 +322,25 @@
     const wrap = document.createElement('div'); wrap.id = 'ajSet';
     wrap.innerHTML = `<div class="sheet" role="dialog" aria-label="Ayarlar">
       <h3>Ayarlar <button type="button" id="ajSetClose" style="width:36px;height:36px;padding:0;border-radius:50%">✕</button></h3>
-      <h4>Araçlar</h4>
-      <div id="ajToolsBox"></div>
-      <div class="row"><span>Sol çubuğu sabit açık tut</span><button type="button" class="sw" id="ajPin" aria-label="Sol çubuk sabit"></button></div>
+      <div id="ajToolsBox" hidden></div>
       <h4>Görünüm</h4>
       <div class="chips" id="ajThemes"></div>
       <div class="row"><span>Koyu mod</span><button type="button" class="sw" id="ajDark" aria-label="Koyu mod"></button></div>
-      <h4>Kalem hissi</h4>
+      <div class="row"><span>Sayfa detayları (kapak, sayfa yığını)</span><button type="button" class="sw" id="ajDetails" aria-label="Sayfa detayları"></button></div>
+      <div class="row"><span>Sol çubuğu sabit açık tut</span><button type="button" class="sw" id="ajPin" aria-label="Sol çubuk sabit"></button></div>
+      <h4>Kalem</h4>
       <div class="row"><span>Basınç duyarlılığı</span><input type="range" id="ajPress" min="0" max="150" step="5"><b id="ajPressV" style="min-width:42px;text-align:right"></b></div>
       <div class="row"><span>Çizgi stabilizasyonu</span><input type="range" id="ajSmooth" min="0" max="70" step="5"><b id="ajSmoothV" style="min-width:42px;text-align:right"></b></div>
-      <p class="tip">Basınç duyarlılığı: dolma kalemde en belirgin, tükenmezde hafif, fosforlu kalemde yoktur. Stabilizasyon titrek elleri yumuşatır; yüksek değerde çizgi kalemi biraz geriden takip eder.</p>
       <div class="row"><span>Basılı tutunca şekli düzelt</span><button type="button" class="sw" id="ajSnap" aria-label="Şekil düzeltme"></button></div>
-      <p class="tip">Çizgiyi bitirmeden kalemi ~yarım saniye sabit tut: eğri çizgi düzleşir, el çizimi daire/elips olur. İki parmakla kısa dokunuş = geri al.</p>
-      <h4>Okuma ve sayfa</h4>
-      <button type="button" class="act" id="ajRead">📖 Okuma modunu aç</button>
-      <label class="tip" style="display:block">Okuma tonu</label>
+      <p class="tip">Çizgiyi bitirmeden kalemi yarım saniye sabit tut: eğri çizgi düzleşir, el çizimi daire veya elips olur. İki parmakla kısa dokunuş geri alır.</p>
+      <h4>Okuma tonu</h4>
       <div class="chips" id="ajTones"></div>
-      <div class="row"><span>Sayfa detayları (kapak, sayfa yığını)</span><button type="button" class="sw" id="ajDetails" aria-label="Sayfa detayları"></button></div>
-      <h4>Paylaş</h4>
-      <button type="button" class="act" id="ajPdf">Notlarıyla birlikte PDF olarak paylaş</button>
       <h4>Ekran</h4>
       <button type="button" class="act" id="ajFocus">Odak modu: üst çubuğu gizle</button>
       <button type="button" class="act" id="ajFull">Tam ekran yap</button>
+      <h4>Uygulama</h4>
       <p class="tip" id="ajInstallTip"></p>
+      <p class="tip">Efnotes · Notların bu cihazda saklanır.</p>
     </div>`;
     document.body.appendChild(wrap);
     const x = document.createElement('button'); x.id = 'ajFocusExit'; x.type = 'button'; x.title = 'Odak modundan çık'; x.textContent = '⤢';
@@ -361,9 +362,7 @@
     const tones = $('ajTones'); [['none', 'Normal'], ['warm', 'Sıcak'], ['night', 'Gece']].forEach(([k, n]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.t = k; b.textContent = n; b.style.cssText = 'padding:8px 14px;border-radius:11px'; b.onclick = () => { S.tone = k; store(); applyTheme(); sync(); }; tones.appendChild(b); });
     $('ajPin').onclick = () => { S.railPin = !S.railPin; store(); sync(); window.ajandaRail && window.ajandaRail(!!S.railPin); };
     $('ajDetails').onclick = () => { S.details = !S.details; store(); applyTheme(); sync(); };
-    $('ajRead').onclick = () => { close(); setReading(true); };
     $('ajSnap').onclick = () => { S.snap = !S.snap; store(); applyInk(); sync(); };
-    $('ajPdf').onclick = () => { close(); window.ajandaExportPdf && window.ajandaExportPdf((document.title || 'Ajanda').replace(/ — .*/, '')); };
     $('ajFocus').onclick = () => { S.focus = true; store(); applyTheme(); close(); };
     const fsOk = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
     if (!fsOk) $('ajFull').style.display = 'none';
@@ -399,13 +398,14 @@
     const top = document.createElement('div'); top.id = 'ajTop';
     const lib = $('ajLibBtn'), img = $('stickerUploadBtn');
     const undo0 = $('undoBtn'); if (undo0) { undo0.classList.remove('tbtn'); undo0.classList.add('hbtn'); undo0.title = 'Geri al'; top.appendChild(undo0); }
+    const redo0 = $('redoBtn'); if (redo0) { redo0.title = 'İleri al'; top.appendChild(redo0); }
     [lib].forEach(x => x && top.appendChild(x));
     if (img) { img.classList.add('tbtn'); img.title = 'Fotoğraf ekle'; const anchor = $('ajStickerBtn') || $('shapeAddBtn'); const cc0 = document.querySelector('#toolNav .color-custom'); if (cc0) { const sb = $('ajStickerBtn'); if (sb) cc0.insertAdjacentElement('afterend', sb); cc0.parentNode.insertBefore(img, sb ? sb.nextSibling : cc0.nextSibling); } else if (anchor) anchor.insertAdjacentElement('afterend', img); }
     if (document.querySelector('.bottombar')) { const mi = [...document.querySelectorAll('.bottombar .aj-mini')]; mi.slice(1).forEach(b => b.style.setProperty('display', 'none', 'important')); const bx0 = $('ajToolsBox'); if (mi[0] && bx0) { mi[0].textContent = '▦ Sayfalar'; mi[0].style.removeProperty('display'); bx0.appendChild(mi[0]); } }
     const nav = document.querySelector('.bottombar'); if (nav) nav.id = 'ajNav';
     // Ayarlar sayfasındaki "Araçlar" bölümü
     const box = $('ajToolsBox');
-    const tools = [$('menuToggle'), $('redoBtn'), $('projectSaveBtn'), $('clearBtn'), bar && bar.querySelector('.fileButton'), ...rail.querySelectorAll('[data-panel],#projectSaveRail,#projectOpenBtn')];
+    const tools = [$('menuToggle'), $('projectSaveBtn'), $('clearBtn'), bar && bar.querySelector('.fileButton'), ...rail.querySelectorAll('[data-panel],#projectSaveRail,#projectOpenBtn')];
     tools.forEach(t => {
       if (!t || !box) return;
       if (t.classList.contains('fileButton')) {
@@ -418,7 +418,13 @@
       box.appendChild(t);
     });
     const gear = $('ajSetBtn');
-    rail.replaceChildren(top, Object.assign(document.createElement('hr'), {}), ...(nav ? [nav] : []), Object.assign(document.createElement('div'), { className: 'ajSpacer' }), ...(gear ? [gear] : []));
+    const rb = (id, title, svg, fn) => { const b = document.createElement('button'); b.id = id; b.type = 'button'; b.className = 'hbtn'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = '<svg viewBox="0 0 24 24">' + svg + '</svg>'; b.onclick = fn; return b; };
+    const extra = document.createElement('div'); extra.id = 'ajExtra';
+    extra.append(
+      rb('ajReadBtn', 'Okuma modu', '<path d="M3 5.5C5.5 4 9 4 12 6c3-2 6.5-2 9-.5V19c-2.5-1.500-6-1.500-9 .5-3-2-6.5-2-9-.5z"/><path d="M12 6v13"/>', () => setReading(true)),
+      rb('ajMicBtn', 'Ses kaydı', '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>', () => window.ajandaAudio && window.ajandaAudio()),
+      rb('ajPdfBtn', 'Notlarıyla PDF olarak paylaş', '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>', () => window.ajandaExportPdf && window.ajandaExportPdf((document.title || 'Efnotes').replace(/ — .*/, ''))));
+    rail.replaceChildren(top, Object.assign(document.createElement('hr'), {}), ...(nav ? [nav] : []), Object.assign(document.createElement('hr'), {}), extra, Object.assign(document.createElement('div'), { className: 'ajSpacer' }), ...(gear ? [gear] : []));
     // Geri al: renk paletinin soluna
     const navbar = $('toolNav'), pens = navbar && navbar.querySelector('.pens'), undo = null, pal = navbar && navbar.querySelector('.palette'), cc = navbar && navbar.querySelector('.color-custom');
     if (pens && pal && pens.nextElementSibling !== pal) { pens.after(pal); if (cc) pal.after(cc); }

@@ -46,7 +46,7 @@
         out.push({ jpeg: new Uint8Array(await b.arrayBuffer()), w: c.width, h: c.height });
         await new Promise(r => setTimeout(r, 0));
       }
-      const blob = buildPdf(out), name = (title || 'Ajanda').replace(/[^\p{L}\p{N} ._-]/gu, ' ').trim() + ' (notlu).pdf';
+      const blob = buildPdf(out), name = (title || 'Efnotes').replace(/[^\p{L}\p{N} ._-]/gu, ' ').trim() + ' (notlu).pdf';
       toast('');
       try { const f = new File([blob], name, { type: 'application/pdf' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
