@@ -489,7 +489,7 @@
   function setReading(on) {
     document.body.classList.toggle('reading', !!on); window.ajandaReading = !!on;
     try { if (typeof tool !== 'undefined' && on) { window.__ajPrevTool = tool; } } catch (_) {}
-    setTimeout(() => { try { captureBaseRect(); applyTransform(); window.dispatchEvent(new Event('resize')); } catch (_) {} }, 60);
+    setTimeout(() => { try { if (typeof pdf !== 'undefined' && pdf && !turning && typeof spread === 'function') { resetZoom(); spread(); } else { captureBaseRect(); applyTransform(); } } catch (_) {} }, 60);
   }
   function readingUi() {
     const x = document.createElement('button'); x.id = 'ajReadExit'; x.type = 'button'; x.title = 'Okuma modundan çık'; x.setAttribute('aria-label', 'Okuma modundan çık');
