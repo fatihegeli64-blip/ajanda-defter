@@ -77,9 +77,15 @@
     const now = new Date(), today = iso(now.getFullYear(), now.getMonth() + 1, now.getDate());
     let k = today, note = '';
     if (!(today in map)) {
-      const after = keys.find(x => x > today);
-      k = after || keys[keys.length - 1];
-      note = 'Bugün bu ajandada yok. En yakın gün açıldı: ' + human(k);
+      // Ajanda başka bir yıla aitse (ör. 2027) aynı gün ve ay açılır.
+      const md = today.slice(4), y0 = now.getFullYear();
+      const same = keys.filter(x => x.slice(4) === md).sort((a, b) => Math.abs(+a.slice(0, 4) - y0) - Math.abs(+b.slice(0, 4) - y0))[0];
+      if (same) { k = same; note = 'Ajanda ' + same.slice(0, 4) + ' yılına ait: ' + human(same) + ' açıldı'; }
+      else {
+        const after = keys.find(x => x > today);
+        k = after || keys[keys.length - 1];
+        note = 'Bugün bu ajandada yok. En yakın gün açıldı: ' + human(k);
+      }
     }
     if (window.ajandaGoToPage) await window.ajandaGoToPage(map[k]);
     toast(note || 'Bugün: ' + human(k), note ? 4000 : 1800);
