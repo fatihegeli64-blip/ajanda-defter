@@ -75,6 +75,26 @@
   /* ⋯ menüsü */
   #ajMore{position:fixed;z-index:2147483100;width:min(300px,calc(100vw - 20px));max-height:calc(100dvh - 110px);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 40px rgba(30,32,70,.24);padding:10px 8px 8px;display:none;font:14px system-ui,sans-serif}
   #ajMore.open{display:block}
+  html body #ajMore{width:min(360px,calc(100vw - 20px))!important;background:color-mix(in srgb,var(--ink) 4%,var(--card))!important;border:0!important;border-radius:24px!important;padding:12px!important;box-shadow:0 16px 44px rgba(20,22,40,.25)!important;box-sizing:border-box}
+  #ajMore .qs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  html body #ajMore .q{background:var(--card)!important;border:0!important;border-radius:16px;height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:500 12px system-ui;color:var(--ink)!important;padding:0 2px;cursor:pointer}
+  html body #ajMore .q.on{box-shadow:inset 0 0 0 2px #0b7fd6!important}
+  #ajMore .ci{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;flex:0 0 auto}
+  #ajMore .q .ci{width:36px;height:36px;border-radius:11px}
+  #ajMore .ci svg{width:18px!important;height:18px!important;stroke:#fff!important;stroke-width:2!important;fill:none}
+  #ajMore h5{margin:14px 6px 7px!important;font:500 13px system-ui!important;color:var(--muted)!important}
+  #ajMore .cd{background:var(--card);border-radius:16px;overflow:hidden}
+  html body #ajMore .rw{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:0 14px;border:0!important;border-radius:0!important;background:transparent!important;color:var(--ink)!important;font:15.5px system-ui;text-align:left;cursor:pointer;position:relative}
+  #ajMore .rw+.rw::before{content:"";position:absolute;left:56px;right:0;top:0;height:1px;background:var(--line)}
+  #ajMore .rw .tx{flex:1;min-width:0}
+  #ajMore .rw>svg{width:15px;height:15px;stroke:var(--muted);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  #ajMore .rw .sw{flex:0 0 auto;width:48px;height:29px;border-radius:15px;background:color-mix(in srgb,var(--ink) 16%,transparent);position:relative;transition:background .18s}
+  #ajMore .rw .sw::after{content:'';position:absolute;top:2px;left:2px;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s}
+  #ajMore .rw.on .sw{background:var(--accent)}#ajMore .rw.on .sw::after{transform:translateX(19px)}
+  #ajMore .fs{display:flex;gap:10px;margin-top:12px}
+  html body #ajMore .fb{flex:1;height:50px;border-radius:14px!important;border:0!important;background:var(--card)!important;color:var(--ink)!important;display:flex;align-items:center;justify-content:center;gap:8px;font:600 15px system-ui;cursor:pointer}
+  #ajMore .fb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  html body #ajMore .q:active,html body #ajMore .rw:active,html body #ajMore .fb:active{filter:brightness(.94)}
   #ajMore .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding-bottom:8px;border-bottom:1px solid var(--line)}
   #ajMore .tile{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px;border:0;border-radius:12px;background:transparent;color:var(--ink);font-size:12.5px;cursor:pointer}
   #ajMore .tile svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -116,7 +136,7 @@
   #ajAtt .big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card,var(--panel));color:var(--ink);font-size:15px;cursor:pointer;margin-top:8px}
   #ajAtt .big svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   @media(max-width:600px){#ajFullBtn,#ajAddBtn{display:none!important}}
-  html body:has(#ajExp.open) #ajNav,html body:has(#ajAP.open) #ajNav,html body:has(#ajPg.open) #ajNav,html body:has(#ajPO.open) #ajNav{display:none!important}
+  html body:has(#ajExp.open) #ajNav,html body:has(#ajAP.open) #ajNav,html body:has(#ajPg.open) #ajNav,html body:has(#ajPO.open) #ajNav,html body:has(.aj-back) #ajNav{display:none!important}
   #toolNav{transform-origin:50% 0}
   body.bar-shrink #toolNav{transition:transform .22s cubic-bezier(.4,0,.6,1),opacity .22s ease;transform:scale(.06,.3);opacity:0}
   html body.bar-min #toolNav{display:none!important}
@@ -294,31 +314,29 @@
     const star = legacy('[aria-label="Yer imi"]'), lock = legacy('[aria-label="Kilitli nesneleri düzenle"]');
     const starOn = star && star.textContent.trim() === '★', lockOn = lock && lock.classList.contains('lockon');
     const fsOk = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
-    const items = [];
-    const tile = (ic, t, fn) => items.push({ tile: 1, ic, t, fn });
-    const it = (ic, t, fn) => items.push({ ic, t, fn });
-    tile(IC.read, 'Okuma', () => clickLegacy('ajReadBtn'));
-    if (window.ajandaToday) tile(IC.today, 'Bugün', () => window.ajandaToday());
-    if (fsOk) tile(IC.expand, 'Tam ekran', () => clickLegacy('ajFull'));
-    const tilesHtml = items.filter(x => x.tile).map((x, i) => `<button type="button" class="tile" data-i="${i}">${SV(x.ic)}<span>${x.t}</span></button>`).join('');
-    const rows = [];
-    const sec = (title, list) => rows.push({ title, list });
-    const A = [], B = [];
-    A.push({ ic: IC.pageadd, t: 'Sayfa ekle', fn: () => { if (window.ajandaAddPage) window.ajandaAddPage($('ajMoreBtn')); } });
-    A.push({ ic: IC.plus, t: 'Sayfa işlemleri', fn: () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current)); } });
-    if (star) A.push({ ic: IC.mark, t: starOn ? 'Yer imini kaldır' : 'Yer imi ekle', fn: () => star.click() });
-    B.push({ ic: IC.mic, t: 'Ses kaydı', fn: () => window.ajandaAudio && window.ajandaAudio() });
-    if (lock) B.push({ ic: IC.lock, t: 'Kilitli stickerları düzenle', sw: 1, on: lockOn, sub: on => on ? 'Açık · kilitliler de taşınabilir' : 'Kapalı · kilitliler yerinde sabit', fn: () => lock.click() });
-    B.push({ ic: IC.share, t: 'Dışa aktar', fn: () => clickLegacy('ajPdfBtn') });
-    B.push({ ic: IC.lib, t: 'Kütüphane', fn: () => clickLegacy('ajLibBtn') });
-    B.push({ ic: IC.gear, t: 'Ayarlar', fn: () => clickLegacy('ajSetBtn') });
-    const all = items.filter(x => x.tile).concat(A, B);
-    const itHtml = (list, base) => list.map((x, i) => x.sw
-      ? `<button type="button" class="it${x.on ? ' on' : ''}" data-i="${base + i}" data-sw="1" role="switch" aria-checked="${x.on ? 'true' : 'false'}">${SV(x.ic)}<span class="tx"><span>${x.t}</span><small>${x.sub(x.on)}</small></span><i class="sw"></i></button>`
-      : `<button type="button" class="it" data-i="${base + i}">${SV(x.ic)}<span>${x.t}</span></button>`).join('');
-    const nT = items.filter(x => x.tile).length;
-    more.innerHTML = `<div class="tiles">${tilesHtml}</div><h5>Sayfa</h5>${itHtml(A, nT)}<h5>Belge</h5>${itHtml(B, nT + A.length)}`;
-    more.querySelectorAll('[data-sw]').forEach(b => b.onclick = e => { e.stopPropagation(); const x = all[+b.dataset.i]; x.fn(); x.on = !x.on; b.classList.toggle('on', x.on); b.setAttribute('aria-checked', x.on ? 'true' : 'false'); b.querySelector('small').textContent = x.sub(x.on); });
+    const CI = (bg, ic) => `<span class="ci" style="background:${bg}">${SV(ic)}</span>`;
+    const CH = SV('<path d="M9 6l6 6-6 6"/>');
+    const Q = [];
+    Q.push({ c: '#7c4dce', ic: IC.read, t: 'Okuma', fn: () => clickLegacy('ajReadBtn') });
+    if (window.ajandaToday) Q.push({ c: '#e0457b', ic: IC.today, t: 'Bugün', fn: () => window.ajandaToday() });
+    Q.push({ c: '#e07b2e', ic: IC.mic, t: 'Ses kaydı', fn: () => window.ajandaAudio && window.ajandaAudio() });
+    if (star) Q.push({ c: '#0b7fd6', ic: IC.mark, t: starOn ? 'İmi kaldır' : 'Yer imi', on: starOn, fn: () => star.click() });
+    const A = [
+      { c: '#12996e', ic: IC.pageadd, t: 'Sayfa ekle', fn: () => { if (window.ajandaAddPage) window.ajandaAddPage($('ajMoreBtn')); } },
+      { c: '#2f8f9d', ic: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 9h8M8 13h8M8 17h5"/>', t: 'Sayfa işlemleri', fn: () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current)); } }
+    ];
+    const B = [{ c: '#b0577f', ic: IC.share, t: 'Dışa aktar', fn: () => clickLegacy('ajPdfBtn') }];
+    if (lock) B.push({ c: '#8b8fa0', ic: IC.lock, t: 'Kilitli stickerları düzenle', sw: 1, on: lockOn, fn: () => lock.click() });
+    const F = [{ ic: IC.lib, t: 'Kütüphane', fn: () => clickLegacy('ajLibBtn') }, { ic: IC.gear, t: 'Ayarlar', fn: () => clickLegacy('ajSetBtn') }];
+    const all = Q.concat(A, B, F); let k = 0;
+    const qh = Q.map(x => `<button type="button" class="q${x.on ? ' on' : ''}" data-i="${k++}">${CI(x.c, x.ic)}<span>${x.t}</span></button>`).join('');
+    const rows = list => list.map(x => x.sw
+      ? `<button type="button" class="rw${x.on ? ' on' : ''}" data-i="${k++}" data-sw="1" role="switch" aria-checked="${x.on ? 'true' : 'false'}">${CI(x.c, x.ic)}<span class="tx">${x.t}</span><i class="sw"></i></button>`
+      : `<button type="button" class="rw" data-i="${k++}">${CI(x.c, x.ic)}<span class="tx">${x.t}</span>${CH}</button>`).join('');
+    const ah = rows(A), bh = rows(B);
+    const fh = F.map(x => `<button type="button" class="fb" data-i="${k++}">${SV(x.ic)}<span>${x.t}</span></button>`).join('');
+    more.innerHTML = `<div class="qs">${qh}</div><h5>Sayfa</h5><div class="cd">${ah}</div><h5>Belge</h5><div class="cd">${bh}</div><div class="fs">${fh}</div>`;
+    more.querySelectorAll('[data-sw]').forEach(b => b.onclick = e => { e.stopPropagation(); const x = all[+b.dataset.i]; x.fn(); x.on = !x.on; b.classList.toggle('on', x.on); b.setAttribute('aria-checked', x.on ? 'true' : 'false'); });
     more.querySelectorAll('[data-i]:not([data-sw])').forEach(b => b.onclick = () => { more.classList.remove('open'); const x = all[+b.dataset.i]; setTimeout(() => x && x.fn(), 30); });
     const r = $('toolNav').getBoundingClientRect();
     more.style.top = Math.round(r.bottom + 8) + 'px'; more.style.right = '12px'; more.style.left = 'auto';

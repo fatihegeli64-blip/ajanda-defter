@@ -292,7 +292,7 @@
   window.ajandaLib = api;
 
   /* ---------- Arayüz ---------- */
-  const ui = { root: null, cwd: null, sel: null, q: '', path2: [], status() { const el = document.getElementById('ajLibSync'); if (el) el.innerHTML = syncLabel(); }, render() { renderAll(); } };
+  const ui = { root: null, cwd: null, sel: null, q: '', filter: 'all', path2: [], status() { const el = document.getElementById('ajLibSync'); if (el) el.innerHTML = syncLabel(); }, render() { renderAll(); } };
   const P = () => lib.prefs;
   const ICON = {
     grid: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>',
@@ -587,8 +587,8 @@
 
   async function openDoc(id) {
     if (!(await unlockDoc(id))) return;
-    if (id === DOC) { closeLib(); return; }
-    const d = docById(id); bootCover(d && d.title, d && d.color);
+    if (id === DOC) { const d0 = docById(id); if (d0) { d0.opened = Date.now(); saveLib(); } closeLib(); return; }
+    const d = docById(id); if (d) { d.opened = Date.now(); saveLib(); } bootCover(d && d.title, d && d.color);
     ui.root.classList.remove('open'); document.body.classList.remove('aj-lib-open');
     await new Promise(r => setTimeout(r, 350)); // bekleyen otomatik kayıtlar tamamlansın
     raw.set(ACTIVE, id); raw.set('ajanda-skip-lib', '1'); location.reload();
@@ -671,6 +671,8 @@
     const q = ui.q.trim().toLocaleLowerCase('tr'), p = P();
     let docs = lib.docs.filter(d => q ? d.title.toLocaleLowerCase('tr').includes(q) : (d.folder || null) === (ui.cwd || null));
     let folders = q ? lib.folders.filter(f => f.name.toLocaleLowerCase('tr').includes(q)) : lib.folders.filter(f => (f.parent || null) === (ui.cwd || null));
+    if (ui.filter === 'fav') { docs = lib.docs.filter(d => d.fav && (!q || d.title.toLocaleLowerCase('tr').includes(q))); folders = []; }
+    else if (ui.filter === 'folders') docs = [];
     const key = { name: d => (d.title || d.name || '').toLocaleLowerCase('tr'), modified: d => d.modified || 0, created: d => d.created || 0, pages: d => d.pages || 0, type: d => d.type || '' }[p.sort] || (d => d.modified);
     const cmp = (a, b) => { const x = key(a), y = key(b); const r = typeof x === 'string' ? x.localeCompare(y, 'tr') : x - y; return r * (p.dir || 1); };
     docs.sort((a, b) => ((b.fav ? 1 : 0) - (a.fav ? 1 : 0)) || cmp(a, b));
@@ -692,7 +694,7 @@
   async function renderBody() {
     const body = ui.root.querySelector('.body'), { docs, folders } = items(), v = P().view;
     body.style.padding = (v === 'column' || v === 'gallery') ? '6px 16px 6px' : '';
-    if (!docs.length && !folders.length) { body.innerHTML = `<div class="empty">${ui.q ? 'Sonuç yok.' : 'Burada henüz bir şey yok.<br><b>Yeni</b> ile defter oluştur ya da PDF ekle.'}</div>`; return; }
+    if (!docs.length && !folders.length) { body.innerHTML = `<div class="empty">${ui.q ? 'Sonuç yok.' : ui.filter === 'fav' ? 'Henüz favori defter yok.<br>Defterin ⋯ menüsünden <b>Favori yap</b>.' : ui.filter === 'folders' ? 'Henüz klasör yok.<br><b>+</b> ile yeni klasör oluştur.' : 'Burada henüz bir şey yok.<br><b>+</b> ile defter oluştur ya da PDF ekle.'}</div>`; return; }
     let h = '';
     if (v === 'grid') {
       const cards = await Promise.all(docs.map(docCard));
@@ -732,7 +734,39 @@
       if (cur && (cur.folder || null) === (ui.cwd || null)) html += `<div class="pv">${coverHtml(cur, await thumbUrl(cur.id))}<b style="font-size:18px">${esc(cur.title)}</b><small style="color:var(--muted)">${new Date(cur.modified).toLocaleString('tr-TR')}${cur.pages ? ' · ' + cur.pages + ' sayfa' : ''}</small><div class="acts"><button class="pri" data-open="${cur.id}">Aç</button><button data-menu="d" data-id="${cur.id}">Daha fazla…</button></div></div>`;
       h = `<div class="cols">${html}</div>`;
     }
-    body.innerHTML = h;
+    body.innerHTML = (await heroHtml()) + h;
+    wireHero(body);
+  }
+  /* ---------- vitrin: son açılan defterler büyük kapakla ---------- */
+  const lastPage = id => { const n = parseInt(raw.get(docKey(id, 'ajanda-lastpage-v1')) || '0', 10); return id === DOC && typeof current !== 'undefined' && current > 0 ? current : (n > 0 ? n : 1); };
+  const ago = t => { const d = Math.floor((Date.now() - t) / 864e5), td = new Date().toDateString() === new Date(t).toDateString(); return td ? 'bugün düzenlendi' : d < 2 ? 'dün düzenlendi' : d < 7 ? d + ' gün önce' : new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }); };
+  async function heroHtml() {
+    const sech = t => `<div class="lb-sech"><b>${t}</b><button class="cb sm" data-act="sort" title="Sırala" aria-label="Sırala">${MI('sort')}</button><button class="cb sm" data-act="view" title="Görünüm" aria-label="Görünüm">${ICON[P().view] || ICON.grid}</button></div>`;
+    if (ui.cwd || ui.q.trim() || ui.selMode) return sech(ui.q.trim() ? 'Arama sonuçları' : ui.cwd ? esc(folderById(ui.cwd)?.name || 'Klasör') : 'Tüm defterler');
+    const list = [...lib.docs].sort((a, b) => (b.opened || b.modified || 0) - (a.opened || a.modified || 0)).slice(0, 8);
+    if (!list.length) return '';
+    const slides = await Promise.all(list.map(async (d, i) => `<div class="hs${i === 0 ? ' on' : ''}" data-hs="${i}" data-id="${d.id}">${coverHtml(d, await thumbUrl(d.id))}</div>`));
+    ui.heroList = list;
+    return `<section class="hero"><div class="trk">${slides.join('')}</div>
+      ${list.length > 1 ? `<div class="hdots">${list.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+      <div class="hinfo"><b class="ht"></b><small class="hm"></small></div>
+      <button type="button" class="hgo"><svg viewBox="0 0 24 24"><path d="M3 5.5C5.5 4 9 4 12 6c3-2 6.5-2 9-.5V19c-2.5-1.5-6-1.5-9 .5-3-2-6.5-2-9-.5z"/><path d="M12 6v13"/></svg>Devam et</button></section>
+      ${sech('Tüm defterler')}`;
+  }
+  function wireHero(body) {
+    const tr = body.querySelector('.hero .trk'); if (!tr) return;
+    const list = ui.heroList || [], dots = [...body.querySelectorAll('.hdots i')], sl = [...tr.children];
+    let cur = -1;
+    const set = i => {
+      if (i === cur || !list[i]) return; cur = i; const d = list[i];
+      sl.forEach((x, k) => x.classList.toggle('on', k === i)); dots.forEach((x, k) => x.classList.toggle('on', k === i));
+      body.querySelector('.hero .ht').textContent = d.title;
+      body.querySelector('.hero .hm').textContent = 'Sayfa ' + lastPage(d.id) + (d.pages ? ' / ' + d.pages : '') + ' · ' + ago(d.modified || Date.now());
+      body.querySelector('.hero .hgo').onclick = () => openDoc(d.id);
+    };
+    const pick = () => { const r = tr.getBoundingClientRect(), cx = r.left + r.width / 2; let best = 0, bd = 1e9; sl.forEach((x, k) => { const q = x.getBoundingClientRect(), dd = Math.abs(q.left + q.width / 2 - cx); if (dd < bd) { bd = dd; best = k; } }); set(best); };
+    tr.addEventListener('scroll', () => requestAnimationFrame(pick), { passive: true });
+    set(0);
   }
   function syncLabel() {
     return '';
@@ -747,8 +781,8 @@
     if (!ui.root) return;
     const p = P();
     ui.root.style.setProperty('--cs', p.size + 'px');
-    ui.root.querySelector('[data-act=view]').innerHTML = ICON[p.view] || ICON.grid;
-    ui.root.querySelector('.sortb b').textContent = SORTS.find(s => s[0] === p.sort)?.[1] || 'Sırala';
+
+    const hr = new Date().getHours(); ui.root.querySelector('.lb-greet').textContent = hr < 5 ? 'İyi geceler' : hr < 12 ? 'Günaydın' : hr < 18 ? 'İyi günler' : 'İyi akşamlar';
     const crumbs = [{ id: null, name: 'Kütüphane' }, ...folderPath(ui.cwd).map(f => ({ id: f.id, name: f.name }))];
     ui.root.querySelector('.crumbs').style.display = ui.cwd ? '' : 'none';
     ui.root.querySelector('.crumbs').innerHTML = crumbs.map((c, i) => `<button data-go="${c.id ?? ''}">${esc(c.name)}</button>${i < crumbs.length - 1 ? '<span>›</span>' : ''}`).join('');
@@ -845,12 +879,49 @@
     })();
   }
   window.ajandaLibSettings = libSettings;
+  const LIBCSS2 = `
+  #ajLib .lb-top{padding:calc(10px + env(safe-area-inset-top,0px)) 18px 8px!important;gap:10px!important}
+  #ajLib .lb-head{display:flex;align-items:center;gap:10px}
+  #ajLib .lb-head .lb-title{margin:6px auto 0 0!important;font:800 32px/1.1 system-ui!important}
+  html body #ajLib .cb{width:40px!important;height:40px!important;border-radius:50%!important;background:var(--card)!important;border:0!important;box-shadow:0 1px 4px rgba(0,0,0,.08)!important;color:var(--ink2)!important;display:grid!important;place-items:center;padding:0!important}
+  #ajLib .cb svg,#ajLib .cb .mi{width:21px!important;height:21px!important;margin:0!important}
+  #ajLib .lb-ht{margin-right:auto;display:flex;flex-direction:column}
+  #ajLib .lb-greet{color:var(--muted);font:600 13.5px system-ui;margin-top:6px}
+  #ajLib .lb-head .lb-ht .lb-title{margin:0!important}
+  html body #ajLib .lb-head .addb{width:44px!important;height:44px!important;border-radius:50%!important;border:0!important;background:linear-gradient(135deg,var(--accent),var(--accent2))!important;color:#fff!important;display:grid!important;place-items:center;padding:0!important;flex:0 0 auto;box-shadow:0 6px 14px color-mix(in srgb,var(--accent) 38%,transparent)!important}
+  #ajLib .lb-head .addb svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round}
+  html body #ajLib .lb-head .cb{width:44px!important;height:44px!important}
+  #ajLib .lb-bar{position:relative;justify-content:stretch!important}#ajLib .lb-bar[hidden]{display:none!important}
+  #ajLib .lb-bar .sic{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;pointer-events:none}
+  html body #ajLib .lb-bar .search{height:42px!important;border-radius:12px!important;border:0!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;padding:0 12px 0 38px!important;font-size:16px!important;max-width:none!important}
+  #ajLib .hero{margin:4px -16px 6px;text-align:center}
+  #ajLib .hero .trk{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:14px calc(50% - 100px) 40px;margin-bottom:-18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #ajLib .hero .trk::-webkit-scrollbar{display:none}
+  #ajLib .hero .hs{flex:0 0 200px;scroll-snap-align:center;transition:transform .25s,opacity .25s;transform:scale(.86);opacity:.55;cursor:pointer}
+  #ajLib .hero .hs.on{transform:none;opacity:1}
+  #ajLib .hero .hs .cover{width:200px;aspect-ratio:.72;height:auto!important;border-radius:5px 12px 12px 5px!important;box-shadow:0 16px 30px rgba(40,20,35,.28)!important;overflow:hidden}
+  #ajLib .hero .hs .cover img{width:100%;height:100%;object-fit:cover}
+  #ajLib .hdots{display:flex;justify-content:center;gap:6px;margin:0 0 10px}#ajLib .hdots i{width:6px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 16%,transparent);transition:width .2s}#ajLib .hdots i.on{width:18px;background:var(--accent)}
+  #ajLib .hinfo b{display:block;font:700 21px system-ui;color:var(--ink)}#ajLib .hinfo small{color:var(--muted);font-size:13.5px}
+  html body #ajLib .hgo{margin:14px auto 8px;display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 26px;border-radius:14px!important;border:0!important;background:linear-gradient(135deg,var(--accent),var(--accent2))!important;color:#fff!important;font:600 15.5px system-ui;box-shadow:0 8px 18px color-mix(in srgb,var(--accent) 35%,transparent)!important}
+  #ajLib .hgo svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  #ajLib .lb-sech{display:flex;align-items:center;gap:8px;margin:14px 0 12px}#ajLib .lb-sech b{font:700 18px system-ui;margin-right:auto}
+  html body #ajLib .cb.sm{width:36px!important;height:36px!important}
+  #ajLib .cb.sm svg,#ajLib .cb.sm .mi{width:18px!important;height:18px!important}
+  #ajLib .body{padding-bottom:110px!important}
+  html body #ajLib .lb-tabs{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:6px;padding:6px!important;border:0!important;border-radius:99px;background:color-mix(in srgb,var(--card) 92%,transparent)!important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 8px 26px rgba(0,0,0,.16);z-index:5}
+  html body #ajLib .lb-tabs button{flex:0 0 auto!important;height:46px!important;flex-direction:row!important;gap:8px!important;padding:0 20px!important;border-radius:99px!important;font:600 15px system-ui!important;color:var(--muted)!important}
+  html body #ajLib .lb-tabs button.on{background:var(--soft)!important;color:var(--accent)!important}
+  #ajLib .lb-tabs svg{width:21px!important;height:21px!important}
+  #ajLib{position:fixed}
+  `;
   function build() {
-    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    const st = document.createElement('style'); st.textContent = css + LIBCSS2; document.head.appendChild(st);
     const r = document.createElement('div'); r.id = 'ajLib';
-    r.innerHTML = `<div class="lb-top"><div class="lb-bar"><input class="search" type="search" placeholder="Ara…" aria-label="Ara"></div>
-      <h1 class="lb-title">Kütüphane</h1>
-      <div class="lb-tools"><button class="sortb" data-act="sort"><span class="sl">${MI('sort')}<b></b></span></button><span class="sp"></span><button class="primary" data-act="new">${ICON.plus}Yeni</button><button class="ib" data-act="view" title="Görünüm"></button></div></div>
+    const CI = { star: '<svg viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg>', folder: '<svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>' };
+    r.innerHTML = `<div class="lb-top">
+      <div class="lb-head"><div class="lb-ht"><small class="lb-greet"></small><h1 class="lb-title">Kütüphane</h1></div><button class="cb" data-act="srch" title="Ara" aria-label="Ara"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button><button type="button" class="addb" data-act="new" title="Yeni" aria-label="Yeni defter, klasör veya PDF">${ICON.plus}</button></div>
+      <div class="lb-bar" hidden><svg class="sic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input class="search" type="search" placeholder="Defterlerde ara" aria-label="Defterlerde ara"></div></div>
       <div class="lb-row"><div class="lb-col"><div class="crumbs"></div><div class="sync"></div><div class="body"></div></div></div>
       <div class="selbar" style="display:none"><span class="cnt">0 seçili</span><button data-act="selMove" disabled>Taşı</button><button data-act="selDel" class="bad" disabled>Sil</button><button data-act="selEnd">Bitti</button></div>
       <nav class="lb-tabs"><button type="button" class="on" data-tab="lib"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Kütüphane</span></button><button type="button" data-tab="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Ayarlar</span></button></nav>
@@ -865,12 +936,14 @@
       const a = q('[data-act]');
       if (a) {
         const k = a.dataset.act;
+        if (k === 'srch') { const bar = r.querySelector('.lb-bar'), i = bar.querySelector('input'); bar.hidden = !bar.hidden; if (!bar.hidden) setTimeout(() => i.focus(), 30); else if (ui.q) { i.value = ''; ui.q = ''; renderBody(); } return; }
         if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: MI('book') + 'Yeni defter', fn: newNotebook }, { label: MI('folder') + 'Yeni klasör', fn: newFolder }, { label: MI('download') + 'PDF içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
         else if (k === 'opts') optionsMenu(a); else if (k === 'sort' || k === 'view') mainMenu(a); else if (k === 'selDel') delPicked(); else if (k === 'selMove') movePicked(); else if (k === 'selEnd') { ui.selMode = false; ui.picked = new Set(); renderAll(); } else if (k === 'pickdir') pickFolder();
         else if (k === 'perm') { await checkPerm(true); if (sync.state === 'ready') { await scanFolder(); await syncAll(false); } renderAll(); }
         else if (k === 'syncnow') { await syncAll(true); renderAll(); } else if (k === 'scan') { await scanFolder(); await syncAll(false); renderAll(); } else if (k === 'unlink') unlinkFolder();
         return;
       }
+      const hs = q('[data-hs]'); if (hs) { const i = +hs.dataset.hs, tr = ui.root.querySelector('.hero .trk'); if (tr && tr.children[i] && !hs.classList.contains('on')) { tr.children[i].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); return; } return openDoc(hs.dataset.id); }
       const go = q('[data-go]'); if (go) { ui.cwd = go.dataset.go || null; ui.sel = null; return renderAll(); }
       const sort = q('[data-sort]'); if (sort) { const k = sort.dataset.sort; if (P().sort === k) P().dir = -P().dir; else { P().sort = k; P().dir = k === 'name' ? 1 : -1; } saveLib(); return renderAll(); }
       if (ui.selMode) { const t2 = q('[data-doc],[data-open]'); if (t2) { const id = t2.dataset.doc || t2.dataset.open; ui.picked.has(id) ? ui.picked.delete(id) : ui.picked.add(id); return markPicked(); } }
@@ -899,11 +972,11 @@
       if (typeof pdf === 'undefined' || !pdf) return;
       const d = docById(DOC); if (!d) return;
       if (d.pages !== pdf.numPages) { d.pages = pdf.numPages; saveLib(); }
-      const page = await pdf.getPage(1), v0 = page.getViewport({ scale: 1 }), sc = 320 / v0.width, vp = page.getViewport({ scale: sc });
+      const page = await pdf.getPage(1), v0 = page.getViewport({ scale: 1 }), sc = 600 / v0.width, vp = page.getViewport({ scale: sc });
       const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
       try { const list = (typeof strokes !== 'undefined' && strokes[1]) || []; if (list.length && typeof paintStrokes === 'function') { const x = c.getContext('2d'); x.save(); paintStrokes(x, list, c.width, c.height); x.restore(); } } catch (_) {}
-      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .8)); if (b) { await dbPut('thumbs', DOC, b); const old = thumbUrls.get(DOC); if (old) URL.revokeObjectURL(old); thumbUrls.delete(DOC); }
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .82)); if (b) { await dbPut('thumbs', DOC, b); const old = thumbUrls.get(DOC); if (old) URL.revokeObjectURL(old); thumbUrls.delete(DOC); }
     } catch (_) {}
   }
   async function openLib() { relockAll(); document.body.classList.add('aj-lib-open'); ui.root.classList.add('open'); ui.cwd = ui.cwd || null; renderAll(); await makeThumb(); renderBody(); }

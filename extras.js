@@ -11,6 +11,33 @@
   /* ---------------------------------------------------------------- stil */
   const css = document.createElement('style');
   css.textContent = `
+.aj-back.aj-bsheet{align-items:flex-end;padding:0}
+@media(min-width:700px){.aj-back.aj-bsheet{align-items:center;padding:16px}}
+.aj-card.aj-shp{width:min(520px,100%);background:color-mix(in srgb,var(--ink) 4%,var(--card));border:0;border-radius:28px 28px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));animation:ajShpIn .22s ease-out}
+@media(min-width:700px){.aj-card.aj-shp{border-radius:28px}}
+@keyframes ajShpIn{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.aj-shp .grab{width:40px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 20%,transparent);margin:0 auto 10px}
+.aj-shp .hd{display:flex;align-items:center;margin-bottom:12px}.aj-shp .hd h3{margin:0;font:700 19px system-ui}
+html body .aj-shp .hd .x{margin-left:auto;width:34px;height:34px;border-radius:50%;border:0!important;background:color-mix(in srgb,var(--ink) 9%,transparent)!important;color:var(--ink)!important;display:grid;place-items:center;padding:0}
+.aj-shp .hd .x svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.aj-shapes2{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+html body .aj-shapes2 button{height:66px;border-radius:14px!important;background:var(--card)!important;border:2px solid transparent!important;display:grid;place-items:center;padding:0!important;box-shadow:none!important}
+html body .aj-shapes2 button.on{border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 7%,var(--card))!important}
+.aj-shapes2 svg{width:40px;height:40px}
+.aj-shp .sec{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px;transition:opacity .15s}
+.aj-shp .sec .h{font:500 14px system-ui;color:var(--muted);margin-bottom:10px;display:flex;align-items:center}
+.aj-shp .sec .h.kh{margin:14px 0 2px}.aj-shp .sec .h.kh b{margin-left:auto;color:var(--ink);font-weight:600}
+.aj-shp .sec .aj-row{flex-wrap:wrap;gap:9px!important}
+.aj-shp .aj-sw{width:32px!important;height:32px!important}
+.aj-shp .aj-none{background:#fff!important;position:relative}.aj-shp .aj-none::after{content:"";position:absolute;left:5px;right:5px;top:50%;height:2px;background:#d0364f;transform:rotate(-45deg)}
+.aj-shp input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent!important;border:0!important;margin:0;padding:0}
+.aj-shp input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--f,30%),color-mix(in srgb,var(--ink) 14%,transparent) var(--f,30%))}
+.aj-shp input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:22px;border-radius:11px;background:#fff;margin-top:-8px;box-shadow:0 1px 5px rgba(0,0,0,.25)}
+.aj-shp input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--f,30%),#ddd var(--f,30%))}
+.aj-shp input[type=range]::-moz-range-thumb{width:28px;height:22px;border-radius:11px;background:#fff;border:0;box-shadow:0 1px 5px rgba(0,0,0,.25)}
+.aj-shp .aj-btns{display:flex;gap:10px;margin-top:4px}
+html body .aj-shp .aj-btns button{flex:1;height:50px;border-radius:14px!important;font:600 16px system-ui;border:0!important}
+html body .aj-shp .aj-btns button:not(.ok){background:color-mix(in srgb,var(--ink) 9%,transparent)!important;color:var(--ink)!important}
 .aj-back{position:fixed;inset:0;z-index:100000;background:rgba(60,45,38,.42);display:flex;align-items:center;justify-content:center;padding:16px;-webkit-tap-highlight-color:transparent}
 .aj-card{width:min(420px,100%);max-height:92dvh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 50px rgba(60,40,30,.28);padding:16px;color:var(--ink);font:14px/1.4 system-ui,-apple-system,sans-serif}
 .aj-card h3{margin:0 0 10px;font-size:15px}
@@ -275,28 +302,43 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         triangle: 'M50 8 L93 90 L7 90 Z', diamond: 'M50 6 L94 50 L50 94 L6 50 Z',
         star: 'M50 6 L61.8 36.5 L94.5 38.2 L69 58.7 L77.6 90.3 L50 72.4 L22.4 90.3 L31 58.7 L5.5 38.2 L38.2 36.5 Z',
         heart: 'M50 88 C20 66 8 48 8 32 C8 18 19 9 31 9 C40 9 47 14 50 21 C53 14 60 9 69 9 C81 9 92 18 92 32 C92 48 80 66 50 88 Z',
-        arrow: 'M8 38 H58 V16 L94 50 L58 84 V62 H8 Z'
+        arrow: 'M8 38 H58 V16 L94 50 L58 84 V62 H8 Z', line: 'M12 88 L88 12'
       };
+      const NAMES = { circle: 'Daire', square: 'Kare', triangle: 'Üçgen', diamond: 'Eşkenar dörtgen', star: 'Yıldız', heart: 'Kalp', arrow: 'Ok', line: 'Çizgi' };
       return modal((card, close) => {
-        let shape = 'circle', fill = '#f3d8df', stroke = o.stroke || '#a66e87';
-        card.appendChild(el('h3', null, 'Şekil ekle'));
-        const grid = el('div', 'aj-shapes'), cells = [];
-        const paint = () => cells.forEach(c => { c.classList.toggle('on', c.dataset.s === shape); const p = c.querySelector('path'); p.setAttribute('fill', fill); p.setAttribute('stroke', stroke); });
+        let S0 = {}; try { S0 = JSON.parse(localStorage.getItem('ajanda-shape-last') || '{}'); } catch (_) {}
+        let shape = S0.shape || 'circle', fill = S0.fill || '#f3d8df', stroke = S0.stroke || o.stroke || '#a66e87', sw = S0.sw || 4;
+        card.parentNode.classList.add('aj-bsheet'); card.classList.add('aj-shp');
+        const hd = el('div', 'hd'); hd.appendChild(el('h3', null, 'Şekil ekle'));
+        const xb = el('button', 'x', '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'); xb.type = 'button'; xb.setAttribute('aria-label', 'Kapat'); xb.onclick = () => close(null); hd.appendChild(xb);
+        card.append(el('div', 'grab'), hd);
+        const grid = el('div', 'aj-shapes2'), cells = [];
+        const paint = () => cells.forEach(c => { c.classList.toggle('on', c.dataset.s === shape); const p = c.querySelector('path'); p.setAttribute('fill', c.dataset.s === 'line' ? 'none' : fill); p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', Math.max(3, sw * 1.4)); });
         Object.entries(defs).forEach(([k, d]) => {
-          const b = el('button', 'aj-shape', `<svg viewBox="0 0 100 100"><path d="${d}" stroke-width="5" stroke-linejoin="round"/></svg>`);
-          b.type = 'button'; b.dataset.s = k; b.setAttribute('aria-label', k); b.onclick = () => { shape = k; paint(); }; cells.push(b); grid.appendChild(b);
+          const b = el('button', null, `<svg viewBox="-6 -6 112 112"><path d="${d}" stroke-linejoin="round" stroke-linecap="round"/></svg>`);
+          b.type = 'button'; b.dataset.s = k; b.setAttribute('aria-label', NAMES[k]); b.onclick = () => { shape = k; paint(); fillSec.style.opacity = k === 'line' ? '.4' : ''; fillSec.style.pointerEvents = k === 'line' ? 'none' : ''; }; cells.push(b); grid.appendChild(b);
         });
         card.appendChild(grid);
         const FILLS = ['#f3d8df', '#fbe3b8', '#d8ecd2', '#cfe3f3', '#e3d6f0', '#ffffff', '#f6b8c4', '#fff3a8'];
-        const r1 = el('div', 'aj-row'); r1.appendChild(el('span', null, 'Dolgu'));
-        const w1 = el('div', 'aj-row'); w1.style.margin = '0';
-        FILLS.forEach(c => { const b = el('button', 'aj-sw'); b.type = 'button'; b.style.background = c; b.onclick = () => { fill = c; paint(); }; w1.appendChild(b); });
-        const none = el('button', 'aj-sw', '∅'); none.type = 'button'; none.style.background = '#fff'; none.style.fontSize = '14px'; none.onclick = () => { fill = 'none'; paint(); }; w1.appendChild(none);
-        r1.appendChild(w1); card.appendChild(r1);
-        const r2 = el('div', 'aj-row'); r2.appendChild(el('span', null, 'Çizgi')); r2.appendChild(swatches(stroke, c => { stroke = c; paint(); })); card.appendChild(r2);
+        const fillSec = el('div', 'sec'); fillSec.appendChild(el('div', 'h', 'Dolgu'));
+        const w1 = el('div', 'aj-row'); w1.style.margin = '0'; const fbs = [];
+        const markF = () => fbs.forEach(b => b.classList.toggle('on', b.dataset.c === fill));
+        FILLS.forEach(c => { const b = el('button', 'aj-sw'); b.type = 'button'; b.dataset.c = c; b.style.background = c; b.setAttribute('aria-label', c); b.onclick = () => { fill = c; markF(); paint(); }; fbs.push(b); w1.appendChild(b); });
+        const none = el('button', 'aj-sw aj-none'); none.type = 'button'; none.dataset.c = 'none'; none.setAttribute('aria-label', 'Dolgusuz'); none.onclick = () => { fill = 'none'; markF(); paint(); }; fbs.push(none); w1.appendChild(none);
+        const cu = el('button', 'aj-sw aj-swc'); cu.type = 'button'; cu.setAttribute('aria-label', 'Özel dolgu rengi'); cu.style.setProperty('--cc', /^#/.test(fill) ? fill : '#f3d8df');
+        cu.onclick = async () => { const f = window.ajandaPickColor; if (!f) return; const c = await f(/^#/.test(fill) ? fill : '#f3d8df'); if (!c) return; fill = c; cu.style.setProperty('--cc', c); markF(); cu.classList.add('on'); paint(); };
+        w1.appendChild(cu); fillSec.appendChild(w1); card.appendChild(fillSec); markF();
+        const stSec = el('div', 'sec'); stSec.appendChild(el('div', 'h', 'Çizgi'));
+        stSec.appendChild(swatches(stroke, c => { stroke = c; paint(); }));
+        const kh = el('div', 'h kh'); kh.innerHTML = '<span>Kalınlık</span><b></b>'; stSec.appendChild(kh);
+        const rg = el('input'); rg.type = 'range'; rg.min = 1; rg.max = 12; rg.step = 1; rg.value = sw;
+        const syncR = () => { kh.querySelector('b').textContent = sw; rg.style.setProperty('--f', ((sw - 1) / 11 * 100) + '%'); };
+        rg.addEventListener('input', () => { sw = Number(rg.value); syncR(); paint(); }); stSec.appendChild(rg); card.appendChild(stSec); syncR();
         const b = el('div', 'aj-btns'); const c1 = el('button', null, 'İptal'), c2 = el('button', 'ok', 'Ekle');
-        c1.type = c2.type = 'button'; c1.onclick = () => close(null); c2.onclick = () => close({ shape, fill, stroke });
+        c1.type = c2.type = 'button'; c1.onclick = () => close(null);
+        c2.onclick = () => { const r = { shape, fill: shape === 'line' ? 'none' : fill, stroke, sw }; try { localStorage.setItem('ajanda-shape-last', JSON.stringify({ shape, fill, stroke, sw })); } catch (_) {} close(r); };
         b.append(c1, c2); card.appendChild(b); paint();
+        if (shape === 'line') { fillSec.style.opacity = '.4'; fillSec.style.pointerEvents = 'none'; }
       });
     },
     confirm(o = {}) {
