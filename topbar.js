@@ -166,7 +166,7 @@
   #ajSide .empty{padding:26px 16px;text-align:center;color:var(--muted);line-height:1.5}
   #ajAtt .big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card,var(--panel));color:var(--ink);font-size:15px;cursor:pointer;margin-top:8px}
   #ajAtt .big svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  @media(max-width:600px){#ajFullBtn,#ajAddBtn{display:none!important}}
+  #ajAddBtn,#ajFullBtn{display:none!important}
   html body:has(#ajExp.open) #ajNav,html body:has(#ajAP.open) #ajNav,html body:has(#ajPg.open) #ajNav,html body:has(#ajPO.open) #ajNav,html body:has(.aj-back) #ajNav{display:none!important}
   #toolNav{transform-origin:50% 0}
   body.bar-shrink #toolNav{transition:transform .22s cubic-bezier(.4,0,.6,1),opacity .22s ease;transform:scale(.06,.3);opacity:0}
@@ -354,9 +354,9 @@
     if (star) Q.push({ c: '#0b7fd6', ic: IC.mark, t: starOn ? 'İmi kaldır' : 'Yer imi', on: starOn, fn: () => star.click() });
     const A = [
       { c: '#12996e', ic: IC.pageadd, t: 'Sayfa ekle', fn: () => { if (window.ajandaAddPage) window.ajandaAddPage($('ajMoreBtn')); } },
-      { c: '#2f8f9d', ic: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 9h8M8 13h8M8 17h5"/>', t: 'Sayfa işlemleri', fn: () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current)); } }
+      { c: '#2f8f9d', ic: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 9h8M8 13h8M8 17h5"/>', t: 'Sayfa işlemleri', fn: () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current), $('ajMoreBtn')); } }
     ];
-    const B = [{ c: '#b0577f', ic: IC.share, t: 'Dışa aktar', fn: () => clickLegacy('ajPdfBtn') }];
+    const B = [{ c: '#b0577f', ic: IC.share, t: 'Dışa aktar', fn: () => { if (window.ajandaExportDialog) window.ajandaExportDialog((document.title || 'Efnotes').replace(/ — .*/, ''), { anchor: $('ajMoreBtn') }); else clickLegacy('ajPdfBtn'); } }];
     if (lock) B.push({ c: '#8b8fa0', ic: IC.lock, t: 'Kilitli stickerlar', sw: 1, on: lockOn, fn: () => lock.click() });
     const F = [{ ic: IC.lib, t: 'Kütüphane', fn: () => clickLegacy('ajLibBtn') }, { ic: IC.gear, t: 'Ayarlar', fn: () => clickLegacy('ajSetBtn') }];
     const all = Q.concat(A, B, F); let k = 0;
