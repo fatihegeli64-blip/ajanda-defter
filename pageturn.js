@@ -701,6 +701,15 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   /* tau: 0..1 doğrusal zaman. */
   function renderFrame(S, tau) {
     S.tau = tau;
+    // Son %10'da yaprak yavaşça kaybolur ve altındaki gerçek sayfa (zaten yeni sayfa) görünür:
+    // tuval ile tarayıcının sayfa kenarını piksele oturtması arasındaki yarım piksellik fark bitişte sıçrama yapmaz.
+    if (S.keep && S.realNew) {
+      const FO = 0.9;
+      if (tau >= FO) {
+        if (!S.fadeOut) { S.fadeOut = true; S.sameL = true; S.sameR = true; S.baseDrawn = false; }
+        S.wrap.style.opacity = String(clamp((1 - tau) / (1 - FO), 0, 1));
+      }
+    }
     const e = smooth5(tau);                          // kapak ↔ iki sayfa yerleşim geçişi
     const geo = geometryAt(S, e);
     // WebGL yolunda yerleşim sabitse zemin yalnızca bir kez çizilir
