@@ -682,8 +682,8 @@
   const subCount = id => lib.docs.filter(d => d.folder === id).length + lib.folders.filter(f => f.parent === id).length;
   const detail = d => [P().dates ? fmtDate(d.modified) : '', P().pages && d.pages ? d.pages + ' sf.' : '', P().where && d.folder ? '' + (folderById(d.folder)?.name || '') : ''].filter(Boolean).join(' · ');
   const coverHtml = (d, th) => {
-    const useColor = !!d.lock || d.coverMode === 'color' || (P().cover === 'color' && d.coverMode !== 'preview') || !th;
-    return `<div class="cover" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${useColor ? `<div class="ct">${esc(d.title)}</div>` : ''}${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
+    const useColor = d.coverMode === 'color' || (P().cover === 'color' && d.coverMode !== 'preview') || !th;
+    return `<div class="cover" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
   };
   const dotsBtn = (kind, id) => `<button class="dots" data-menu="${kind}" data-id="${id}" aria-label="Seçenekler"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`;
   const folderCard = f => `<div class="card folder" data-folder="${f.id}"><div class="cover"><span class="fi" style="--cv:${f.color || COLORS[0]}">${ICON.folder}</span><span class="count">${subCount(f.id)}</span></div><div class="meta"><b><span>${esc(f.name)}</span></b><small>${subCount(f.id)} öğe</small>${mdots('f', f.id)}</div></div>`;

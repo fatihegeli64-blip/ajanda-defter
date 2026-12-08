@@ -56,6 +56,8 @@ function dropHD(){
 let saveTimer = null;
 let appliedZoom = 1, appliedPanX = 0, appliedPanY = 0;
 let pageFit = [{}, {}];
+// PDF sayfası kutudan yalnızca birkaç piksel küçükse kenarlarda beyaz çizgi kalmasın diye kutuya tam oturtulur.
+const snapFit=(size,fx,fy,fw,fh)=>(Math.abs(size.width-fw)<=3&&Math.abs(size.height-fh)<=3)?{fx:0,fy:0,fw:size.width,fh:size.height}:{fx,fy,fw,fh};
 let lastW = window.innerWidth, lastH = window.innerHeight;
 let settleRaf = 0;
 let penProfile = { kind:"fountain", opacity:1, widthFactor:1 };
@@ -90,6 +92,9 @@ function flushSave(){
 }
 // Uygulama arka plana alınırken / kapanırken bekleyen kayıt hemen yazılır (son çizgi kaybolmasın).
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&saveTimer)flushSave();});
+// iOS arka plana alınca (ekran kilidi) tuvallerin içini boşaltabiliyor: geri dönünce keskin katman yeniden çizilir.
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&pdf&&(hdState||zoom>1.01)){book.classList.add("hd-stale");scheduleTileRender(60);}});
+window.addEventListener("pageshow",e=>{if(e.persisted&&pdf&&(hdState||zoom>1.01)){book.classList.add("hd-stale");scheduleTileRender(60);}});
 window.addEventListener("pagehide",()=>{if(saveTimer)flushSave();});
 // Koordinatlar 5 basamağa yuvarlanır (sayfa genişliğinin 1/100000'i; gözle fark edilmez) — kayıt boyutu yaklaşık yarıya iner.
 const r5=v=>Math.round(v*1e5)/1e5;
@@ -463,7 +468,8 @@ async function renderBase(number,index) {
   }
   const documentRef=pdf,size=pageSize(index),page=await documentRef.getPage(number),v0=page.getViewport({scale:1});
   const fit=Math.min(size.width/v0.width,size.height/v0.height),viewport=page.getViewport({scale:fit*dpr()});
-  const fw=v0.width*fit,fh=v0.height*fit,fx=(size.width-fw)/2,fy=(size.height-fh)/2;
+  let fw=v0.width*fit,fh=v0.height*fit,fx=(size.width-fw)/2,fy=(size.height-fh)/2;
+  ({fx,fy,fw,fh}=snapFit(size,fx,fy,fw,fh));
   const staging=document.createElement("canvas");
   staging.width=Math.max(1,Math.ceil(viewport.width));staging.height=Math.max(1,Math.ceil(viewport.height));
   await page.render({canvasContext:staging.getContext("2d"),viewport}).promise;
@@ -575,8 +581,8 @@ async function renderSharpPage(index,pageNumber,version) {
   if(sharpTasks[index]){try{sharpTasks[index].cancel();}catch(_){}sharpTasks[index]=null;}
   const page=await pdf.getPage(pageNumber);if(version!==renderVersion)return;
   const canvas=pdfC[index],size=pageSize(index),unit=page.getViewport({scale:1});
-  const fit=Math.min(size.width/unit.width,size.height/unit.height),cssWidth=unit.width*fit,cssHeight=unit.height*fit;
-  const fx=(size.width-cssWidth)/2,fy=(size.height-cssHeight)/2;
+  const fit=Math.min(size.width/unit.width,size.height/unit.height);
+  const {fx,fy,fw:cssWidth,fh:cssHeight}=snapFit(size,(size.width-unit.width*fit)/2,(size.height-unit.height*fit)/2,unit.width*fit,unit.height*fit);
   const quality=Math.max(1.5,Math.min(2.2,zoom*1.5)),key=pageNumber+'|'+size.width+'x'+size.height+'|'+quality.toFixed(2)+'|'+dpr();
   if(sharpKey[index]===key)return;
   const scale=fit*dpr()*quality,pixels=page.getViewport({scale}).width*page.getViewport({scale}).height;
