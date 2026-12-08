@@ -548,6 +548,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
 
   /* ================= Sahne ================= */
   async function buildScene(direction, destination) {
+    if (FADING) { try { FADING.wrap.remove(); disposeScene(FADING); } catch (_) {} FADING = null; }
     const next = direction === "next";
     const cover = current === 1;
     const toCover = destination === 1;
@@ -783,11 +784,24 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         // Gerçek sayfa ekrana çizildikten sonra tuval bir anda kaldırılır (yarı saydam geçiş çift görüntü/titreme yapıyordu)
         // Sayfalar önbellekten zaten çizili: tuval aynı karede kaldırılır (kapak geçişinde gerçek kitap ile tuval
         // bir an üst üste gelip gölge koyulaşmasın).
-        scene.wrap.remove(); disposeScene(scene);
+        dropScene(scene, true);
       }
     }
   };
 
+
+  /* Aynı düzende (kitap altta görünürken) tuval kısa bir geçişle kaybolur: tuval ile gerçek sayfanın
+     piksel örneklemesindeki çok küçük fark anlık "titreme" yerine fark edilmeden kaybolur. */
+  let FADING = null;
+  function dropScene(scene, fade) {
+    if (FADING) { try { FADING.wrap.remove(); disposeScene(FADING); } catch (_) {} FADING = null; }
+    if (!fade || !scene.keep) { scene.wrap.remove(); disposeScene(scene); return; }
+    FADING = scene;
+    scene.wrap.style.pointerEvents = "none";
+    scene.wrap.style.transition = "opacity 150ms linear";
+    requestAnimationFrame(() => { scene.wrap.style.opacity = "0"; });
+    setTimeout(() => { if (FADING === scene) { scene.wrap.remove(); disposeScene(scene); FADING = null; } }, 190);
+  }
   /* ===== Parmakla sürükleyerek sayfa çevirme: yaprak parmağı izler ===== */
   let DR = null;   // {scene, dest, p}
   const settlePage = async dest => {
@@ -847,7 +861,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       if (commit) await settlePage(d.dest);
       book.style.opacity = "";
       turning = false;
-      d.scene.wrap.remove(); disposeScene(d.scene);
+      dropScene(d.scene, !!commit);
     }
   };
 })();

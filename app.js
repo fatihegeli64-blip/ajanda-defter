@@ -283,7 +283,8 @@ function writeTransform() {
   // will-change yalnızca parmak/animasyon sürerken açık kalır; dururken kapanır ki tarayıcı
   // sayfayı yeni ölçekte yeniden çizsin (aksi halde özellikle Safari yakınlaşmış görüntüyü bulanık büyütür).
   book.style.willChange=(pointers.size>0||settleRaf)?"transform":"auto";
-  book.style.transform=`translate(${panX}px,${panY}px) scale(${zoom})`;
+  // Tam görünümde resetZoom ile aynı değer yazılır: "none" → "translate(0,0) scale(1)" değişimi Safari'de katmanı yeniden çizdirip sayfa çevirince titreme yapıyordu.
+  book.style.transform=(zoom===1&&!panX&&!panY)?"none":`translate(${panX}px,${panY}px) scale(${zoom})`;
   if(hdState){
     // Yalnızca kaydırma değiştiyse keskin katman atılmaz, birlikte kaydırılır (avuç içi kayması yazarken sayfayı bulanıklaştırmasın).
     const sx=panX-hdState.x,sy=panY-hdState.y;
