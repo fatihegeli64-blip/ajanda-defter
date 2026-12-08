@@ -283,8 +283,7 @@ function writeTransform() {
   // will-change yalnızca parmak/animasyon sürerken açık kalır; dururken kapanır ki tarayıcı
   // sayfayı yeni ölçekte yeniden çizsin (aksi halde özellikle Safari yakınlaşmış görüntüyü bulanık büyütür).
   book.style.willChange=(pointers.size>0||settleRaf)?"transform":"auto";
-  // Tam görünümde resetZoom ile aynı değer yazılır: "none" → "translate(0,0) scale(1)" değişimi Safari'de katmanı yeniden çizdirip sayfa çevirince titreme yapıyordu.
-  book.style.transform=(zoom===1&&!panX&&!panY)?"none":`translate(${panX}px,${panY}px) scale(${zoom})`;
+  book.style.transform=`translate(${panX}px,${panY}px) scale(${zoom})`;
   if(hdState){
     // Yalnızca kaydırma değiştiyse keskin katman atılmaz, birlikte kaydırılır (avuç içi kayması yazarken sayfayı bulanıklaştırmasın).
     const sx=panX-hdState.x,sy=panY-hdState.y;
@@ -620,13 +619,9 @@ async function renderBase(number,index) {
   const r=await pageBitmap(number,size);
   if(pdf!==documentRef||!r)return;
   const {fx,fy,fw,fh}=r;
-  // Ekran pikseline birebir küçültülerek çizilir: Safari büyük tuvali ekranda kendi (daha yumuşak) süzgeciyle küçültüyordu;
-  // sayfa çevirme katmanı ise yüksek kaliteyle küçülttüğü için katman kalkınca sayfa bir anlık bulanıklaşıp "titriyordu".
+  canvas.width=r.canvas.width;canvas.height=r.canvas.height;
   canvas.style.cssText=`position:absolute;left:${fx/size.width*100}%;top:${fy/size.height*100}%;width:${fw/size.width*100}%;height:${fh/size.height*100}%;visibility:visible`;
-  const cs=getComputedStyle(canvas),DR=window.devicePixelRatio||1,W=Math.max(1,Math.round((parseFloat(cs.width)||0)*DR)),H=Math.max(1,Math.round((parseFloat(cs.height)||0)*DR));
-  if(W>1&&W<r.canvas.width){
-    canvas.width=W;canvas.height=H;const cx=canvas.getContext("2d");cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality="high";cx.drawImage(r.canvas,0,0,W,H);
-  }else{canvas.width=r.canvas.width;canvas.height=r.canvas.height;canvas.getContext("2d").drawImage(r.canvas,0,0);}
+  canvas.getContext("2d").drawImage(r.canvas,0,0);
   pageFit[index]={x:fx,y:fy,w:fw,h:fh};sharpKey[index]=pcSharpKey(number,size);
 }
 
@@ -751,10 +746,9 @@ async function renderSharpPage(index,pageNumber,version) {
   try{
     await task.promise;
     if(version===renderVersion){
+      canvas.width=staging.width;canvas.height=staging.height;
       canvas.style.cssText=`position:absolute;left:${fx/size.width*100}%;top:${fy/size.height*100}%;width:${cssWidth/size.width*100}%;height:${cssHeight/size.height*100}%;visibility:visible`;
-      const cs=getComputedStyle(canvas),DR=window.devicePixelRatio||1,W=Math.max(1,Math.round((parseFloat(cs.width)||0)*DR)),H=Math.max(1,Math.round((parseFloat(cs.height)||0)*DR));
-      if(Math.abs(zoom-1)<.01&&W>1&&W<staging.width){canvas.width=W;canvas.height=H;const cx=canvas.getContext("2d");cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality="high";cx.drawImage(staging,0,0,W,H);}
-      else{canvas.width=staging.width;canvas.height=staging.height;canvas.getContext("2d").drawImage(staging,0,0);}pageFit[index]={x:fx,y:fy,w:cssWidth,h:cssHeight};sharpKey[index]=key;
+      canvas.getContext("2d").drawImage(staging,0,0);pageFit[index]={x:fx,y:fy,w:cssWidth,h:cssHeight};sharpKey[index]=key;
     }
   }catch(e){if(e?.name!=="RenderingCancelledException")console.warn("PDF yeniden çizilemedi",e);}
   finally{if(sharpTasks[index]===task)sharpTasks[index]=null;}
