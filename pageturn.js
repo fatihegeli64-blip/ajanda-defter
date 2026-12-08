@@ -721,7 +721,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   /* Son kare: yaprak (WebGL ağı) yerine sayfalar tam yerlerine düz çizilir; gerçek kitaba geçişte 1 piksel bile kayma olmaz. */
   function renderSettled(S, done) {
     try {
-      if (S.realNew && done) {
+      if (S.fadeOut && done) {
         // Gerçek kitap yeni sayfaları zaten gösteriyor: tuval tamamen boşalır, kaldırılması ekranda hiçbir şey değiştirmez
         const x = S.base.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S.base.width, S.base.height);
         if (S.useGL && GLS && GLS.canvas) GLS.canvas.style.visibility = "hidden";
@@ -747,7 +747,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         if (!last) last = now;
         t += Math.min(now - last, 100); last = now;
         const k = clamp(t / DURATION, 0, 1);
-        if (k < 1) { renderFrame(S, k); requestAnimationFrame(step); } else { renderSettled(S, true); resolve(); }
+        if (k < 1) { renderFrame(S, k); requestAnimationFrame(step); } else { renderSettled(S, true); S.done = true; resolve(); }
       };
       renderFrame(S, 0);
       requestAnimationFrame(() => requestAnimationFrame(step));
@@ -778,11 +778,15 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   /* Aynı düzende çevirmede gerçek kitap animasyon sürerken yeni sayfalara geçirilir; tuval eski sayfayı onun üstüne çizer.
      Böylece animasyon bittiğinde ekrandaki görüntü zaten gerçek kitaptır: bitişte çizgi/oturma sıçraması olmaz. */
   async function swapEarly(S, dest, getTau) {
-    S.realNew = true; S.baseDrawn = false;
-    S.sameL = !S.next; S.sameR = S.next;
-    renderFrame(S, getTau());
+    // Gerçek kitap yenilenirken (sayfalar tek tek değişir) tuval iki alt sayfayı da kendisi çizer: yarım değişim görünmez.
+    S.sameL = false; S.sameR = false; S.baseDrawn = false;
+    if (!S.done) renderFrame(S, getTau());
     current = dest;
     await spread();
+    // Gerçek kitap artık yeni sayfaları gösteriyor: tuval yalnızca hâlâ eski görünmesi gereken tarafı çizer.
+    S.realNew = true;
+    S.sameL = !S.next; S.sameR = S.next; S.baseDrawn = false;
+    if (!S.done) renderFrame(S, getTau());
   }
 
   window.animatePageTurn = async function animatePageTurn(direction) {
@@ -801,7 +805,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         document.body.appendChild(scene.wrap);
         renderFrame(scene, 0);
         if (!scene.keep) book.style.opacity = "0";              // kapak geçişinde gerçek kitap tuvalle değiştirilir
-        if (scene.keep && !KZ) { const sc0 = scene; early = swapEarly(sc0, destination, () => sc0.tau || 0).then(() => true, e => { console.error(e); return false; }); }
+        if (scene.keep) { const sc0 = scene; early = swapEarly(sc0, destination, () => sc0.tau || 0).then(() => true, e => { console.error(e); return false; }); }
         await play(scene);
         if (early) early = await early;
       }
@@ -822,7 +826,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         // Gerçek sayfa ekrana çizildikten sonra tuval bir anda kaldırılır (yarı saydam geçiş çift görüntü/titreme yapıyordu)
         // Sayfalar önbellekten zaten çizili: tuval aynı karede kaldırılır (kapak geçişinde gerçek kitap ile tuval
         // bir an üst üste gelip gölge koyulaşmasın).
-        dropScene(scene, !scene.realNew);
+        dropScene(scene, !scene.fadeOut);
       }
     }
   };
@@ -892,17 +896,19 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       const d = DR; if (!d) return; DR = null; if (d.raf) { cancelAnimationFrame(d.raf); d.raf = 0; }
       const from = d.p, to = commit ? 1 : 0, dur = Math.max(260, DURATION * Math.abs(to - from) * (commit ? 0.85 : 0.6));
       let early = null;
-      if (commit && d.scene.keep && !smallZ()) early = swapEarly(d.scene, d.dest, () => d.scene.tau || 0).then(() => true, e => { console.error(e); return false; });
+      const KZd = smallZ();
+      if (commit && d.scene.keep) early = swapEarly(d.scene, d.dest, () => d.scene.tau || 0).then(() => true, e => { console.error(e); return false; });
       await new Promise(res => {
         const t0 = performance.now();
-        const step = now => { const k = clamp((now - t0) / dur, 0, 1), e = k * (2 - k); if (k < 1) { renderFrame(d.scene, lerp(from, to, e)); requestAnimationFrame(step); } else { renderSettled(d.scene, !!commit); res(); } };
+        const step = now => { const k = clamp((now - t0) / dur, 0, 1), e = k * (2 - k); if (k < 1) { renderFrame(d.scene, lerp(from, to, e)); requestAnimationFrame(step); } else { renderSettled(d.scene, !!commit); d.scene.done = true; res(); } };
         requestAnimationFrame(step);
       });
       if (early) early = await early;
       if (commit && early !== true) await settlePage(d.dest);
+      else if (commit) afterSpread(KZd);
       book.style.opacity = "";
       turning = false;
-      dropScene(d.scene, !!commit && !d.scene.realNew);
+      dropScene(d.scene, !!commit && !d.scene.fadeOut);
     }
   };
 })();
