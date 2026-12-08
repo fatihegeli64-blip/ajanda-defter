@@ -118,7 +118,7 @@
   }
 
   /* Ekranda olmayan sayfa: PDF + el yazısı + nesneler */
-  async function renderPageImage(number, w, h, ratio, css) {
+  async function renderPageImage(number, w, h, ratio, css, side) {
     const c = newCanvas(w * ratio, h * ratio);
     const x = c.getContext("2d");
     x.fillStyle = PAPER;
@@ -133,6 +133,10 @@
           x.imageSmoothingQuality = "high";
           // Kapak: gerçek kitaptaki %0,7 büyütme burada tek seferde uygulanır (iki kez örnekleme bulanıklaştırıyordu)
           const k = number === 1 ? 1.007 : 1, dx = (w * ratio) * (k - 1) / 2, dy = (h * ratio) * (k - 1) / 2;
+          // Sayfa detaylarında gerçek kitap PDF'i 1px taşırır (sol sayfa sola, sağ sayfa sağa; kenarda açık çizgi kalmasın): yaprak da birebir aynısını çizer
+          if (side && number !== 1 && document.body.classList.contains("pg-details")) {
+            x.drawImage(b.canvas, (side === "L" ? -1 : b.fx * sx) * ratio, b.fy * sy * ratio, (w + 1) * ratio, b.fh * sy * ratio);
+          } else
           x.drawImage(b.canvas, b.fx * sx * ratio * k - dx, b.fy * sy * ratio * k - dy, b.fw * sx * ratio * k, b.fh * sy * ratio * k);
           c.__k = k;
           x.drawImage(strokesLayer(number, w, h, ratio), 0, 0, c.width, c.height);
@@ -406,8 +410,13 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const { Lr, Rr, bk, W, H, cx, ty } = geo;
     if (S.keep) {
       // Gerçek kitapta zaten aynısı görünen sayfa çizilmez (o taraf animasyon boyunca da tam keskin kalır)
-      if (S.underLImg && !S.sameL) ctx.drawImage(S.underLImg, Lr.left, Lr.top, Lr.width, Lr.height);
-      if (S.underRImg && !S.sameR) ctx.drawImage(S.underRImg, Rr.left, Rr.top, Rr.width, Rr.height);
+      // Kenarlar tam CSS pikseline içeri yuvarlanarak kırpılır (tarayıcı sayfa kutusunu yuvarlar): yarım piksel taşma çerçevede ince çizgi gibi görünmesin
+      const inner = (img, r) => {
+        const l = Math.ceil(r.left), t = Math.ceil(r.top), R = Math.floor(r.left + r.width), B = Math.floor(r.top + r.height);
+        ctx.save(); ctx.beginPath(); ctx.rect(l, t, R - l, B - t); ctx.clip(); ctx.drawImage(img, r.left, r.top, r.width, r.height); ctx.restore();
+      };
+      if (S.underLImg && !S.sameL) inner(S.underLImg, Lr);
+      if (S.underRImg && !S.sameR) inner(S.underRImg, Rr);
       return;
     }
     ctx.save();
@@ -548,6 +557,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
 
   /* ================= Sahne ================= */
   async function buildScene(direction, destination) {
+    if (FADING) { try { FADING.wrap.remove(); disposeScene(FADING); } catch (_) {} FADING = null; }
     const next = direction === "next";
     const cover = current === 1;
     const toCover = destination === 1;
@@ -596,7 +606,8 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         paintObjects(c, n, s.width, s.height);
         return c;
       }
-      return renderPageImage(n, N.R.width, N.R.height, ratio, cssFor(n));
+      const side = (toCover && n === 1) ? null : ((n === lNew || n === lOld) ? "L" : "R");
+      return renderPageImage(n, N.R.width, N.R.height, ratio, cssFor(n), side);
     };
     // Kapak sayfası gerçek kitapta %0,7 büyütülerek gösteriliyor (kenardaki açık çizgi görünmesin); yaprakta da aynısı.
     const coverFix = (c, n) => {
@@ -689,6 +700,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
 
   /* tau: 0..1 doğrusal zaman. */
   function renderFrame(S, tau) {
+    S.tau = tau;
     const e = smooth5(tau);                          // kapak ↔ iki sayfa yerleşim geçişi
     const geo = geometryAt(S, e);
     // WebGL yolunda yerleşim sabitse zemin yalnızca bir kez çizilir
@@ -700,6 +712,12 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   /* Son kare: yaprak (WebGL ağı) yerine sayfalar tam yerlerine düz çizilir; gerçek kitaba geçişte 1 piksel bile kayma olmaz. */
   function renderSettled(S, done) {
     try {
+      if (S.realNew && done) {
+        // Gerçek kitap yeni sayfaları zaten gösteriyor: tuval tamamen boşalır, kaldırılması ekranda hiçbir şey değiştirmez
+        const x = S.base.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S.base.width, S.base.height);
+        if (S.useGL && GLS && GLS.canvas) GLS.canvas.style.visibility = "hidden";
+        return;
+      }
       const geo = geometryAt(S, done ? 1 : 0);
       const L0 = S.underLImg, R0 = S.underRImg;
       const sL = S.sameL, sR = S.sameR;
@@ -748,6 +766,16 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   const smallZ = () => (typeof zoom === "number" && zoom < 0.99) ? zoom : 0;
   const afterSpread = z => { if (!z) return; try { zoom = z; panX = (1 - z) * baseRect.width / 2; panY = (1 - z) * baseRect.height / 2; applyTransform(true); } catch (_) {} };
 
+  /* Aynı düzende çevirmede gerçek kitap animasyon sürerken yeni sayfalara geçirilir; tuval eski sayfayı onun üstüne çizer.
+     Böylece animasyon bittiğinde ekrandaki görüntü zaten gerçek kitaptır: bitişte çizgi/oturma sıçraması olmaz. */
+  async function swapEarly(S, dest, getTau) {
+    S.realNew = true; S.baseDrawn = false;
+    S.sameL = !S.next; S.sameR = S.next;
+    renderFrame(S, getTau());
+    current = dest;
+    await spread();
+  }
+
   window.animatePageTurn = async function animatePageTurn(direction) {
     if (!pdf || turning || active) return;
     const destination = direction === "next" ? nextNumber() : previousNumber();
@@ -756,7 +784,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     turning = true;
     clearTimeout(renderTimer);
     cancelTiles();
-    let scene = null;
+    let scene = null, early = null;
     try {
       if (zoom > 1.01) { await zoomOutSmooth(); resetZoom(); await nextFrame(); await nextFrame(); }
       if (!reduceMotion()) {
@@ -764,15 +792,17 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         document.body.appendChild(scene.wrap);
         renderFrame(scene, 0);
         if (!scene.keep) book.style.opacity = "0";              // kapak geçişinde gerçek kitap tuvalle değiştirilir
+        if (scene.keep && !KZ) { const sc0 = scene; early = swapEarly(sc0, destination, () => sc0.tau || 0).then(() => true, e => { console.error(e); return false; }); }
         await play(scene);
+        if (early) early = await early;
       }
     } catch (e) {
       console.error("Sayfa geçişi animasyonu çalışmadı, sayfa doğrudan değiştiriliyor:", e);
     } finally {
       try {
+        if (early && typeof early.then === "function") early = await early;
         current = destination;
-        if (!KZ) resetZoom();
-        await spread();
+        if (early !== true) { if (!KZ) resetZoom(); await spread(); }
         afterSpread(KZ);
       } catch (e) {
         console.error("Sayfa açılamadı:", e);
@@ -783,11 +813,24 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         // Gerçek sayfa ekrana çizildikten sonra tuval bir anda kaldırılır (yarı saydam geçiş çift görüntü/titreme yapıyordu)
         // Sayfalar önbellekten zaten çizili: tuval aynı karede kaldırılır (kapak geçişinde gerçek kitap ile tuval
         // bir an üst üste gelip gölge koyulaşmasın).
-        scene.wrap.remove(); disposeScene(scene);
+        dropScene(scene, !scene.realNew);
       }
     }
   };
 
+
+  /* Aynı düzende (kitap altta görünürken) tuval kısa bir geçişle kaybolur: tuval ile gerçek sayfanın
+     piksel örneklemesindeki çok küçük fark anlık "titreme" yerine fark edilmeden kaybolur. */
+  let FADING = null;
+  function dropScene(scene, fade) {
+    if (FADING) { try { FADING.wrap.remove(); disposeScene(FADING); } catch (_) {} FADING = null; }
+    if (!fade || !scene.keep) { scene.wrap.remove(); disposeScene(scene); return; }
+    FADING = scene;
+    scene.wrap.style.pointerEvents = "none";
+    scene.wrap.style.transition = "opacity 150ms linear";
+    requestAnimationFrame(() => { scene.wrap.style.opacity = "0"; });
+    setTimeout(() => { if (FADING === scene) { scene.wrap.remove(); disposeScene(scene); FADING = null; } }, 190);
+  }
   /* ===== Parmakla sürükleyerek sayfa çevirme: yaprak parmağı izler ===== */
   let DR = null;   // {scene, dest, p}
   const settlePage = async dest => {
@@ -839,15 +882,18 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     async end(commit) {
       const d = DR; if (!d) return; DR = null; if (d.raf) { cancelAnimationFrame(d.raf); d.raf = 0; }
       const from = d.p, to = commit ? 1 : 0, dur = Math.max(260, DURATION * Math.abs(to - from) * (commit ? 0.85 : 0.6));
+      let early = null;
+      if (commit && d.scene.keep && !smallZ()) early = swapEarly(d.scene, d.dest, () => d.scene.tau || 0).then(() => true, e => { console.error(e); return false; });
       await new Promise(res => {
         const t0 = performance.now();
         const step = now => { const k = clamp((now - t0) / dur, 0, 1), e = k * (2 - k); if (k < 1) { renderFrame(d.scene, lerp(from, to, e)); requestAnimationFrame(step); } else { renderSettled(d.scene, !!commit); res(); } };
         requestAnimationFrame(step);
       });
-      if (commit) await settlePage(d.dest);
+      if (early) early = await early;
+      if (commit && early !== true) await settlePage(d.dest);
       book.style.opacity = "";
       turning = false;
-      d.scene.wrap.remove(); disposeScene(d.scene);
+      dropScene(d.scene, !!commit && !d.scene.realNew);
     }
   };
 })();
