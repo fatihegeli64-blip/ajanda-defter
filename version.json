@@ -1,8 +1,8 @@
 {
  "app": "efnotes",
- "v": 2026120802,
- "name": "1.2.1",
- "note": "Kalemler sadeleşti: gölgeler kaldırıldı, seçilen kalem arkadan kayarak geliyor.",
+ "v": 2026120804,
+ "name": "1.2.3",
+ "note": "Kalem sırası güncellendi.",
  "files": [
   "index.html",
   "manifest.json",
