@@ -332,7 +332,48 @@
     };
     function render() {
       tabs.innerHTML = ''; body.innerHTML = '';
-      const sh = w.querySelector('.sheet'); sh.classList.toggle('sub', cur !== 'home');
+      const sh = w.querySelector('.sheet'); sh.classList.toggle('sub', cur !== 'home' && cur !== 'photo');
+      if (cur === 'photo') {
+        // Fotoğraf kutusu: son eklenen fotoğraflar + ekleme yolları
+        const P = window.studioPhotos, I = window.studioImages;
+        const rec = document.createElement('div'); rec.className = 'rec ph'; body.appendChild(rec);
+        const ids = [];   // son eklenen fotoğraflar gösterilmiyor
+        if (ids.length) {
+          rec.innerHTML = '<div class="lb">Son kullanılanlar</div><div class="rg"></div>';
+          const g = rec.querySelector('.rg');
+          ids.forEach(id => {
+            const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Fotoğrafı ekle');
+            const im = document.createElement('img'); im.alt = ''; b.appendChild(im); g.appendChild(b);
+            I.ensureUrl(id).then(u => { if (u) im.src = u; else { b.remove(); P.forget(id); } }).catch(() => { b.remove(); P.forget(id); });
+            b.onclick = async () => { close(); try { const bl = await I.getBlob(id); if (!bl) return; const nid = await I.addImageBlob(bl); P.forget(id); P.note(nid); } catch (e) { console.warn(e); } };
+          });
+        } else rec.remove();
+        const m = document.createElement('div'); m.className = 'mm';
+        m.innerHTML = `<button type="button" data-ph="lib"><span class="ic" style="color:#e0457b">${SV('<rect x="3.5" y="4" width="17" height="16" rx="4"/><circle cx="15.3" cy="9.2" r="1.7"/><path d="M3.8 17.2l5.4-5.4 4.2 4.2 2.2-2.2 4.9 4.9"/>')}</span>Fotoğraflar</button>
+          <button type="button" data-ph="cam"><span class="ic" style="color:#12996e">${SV('<path d="M4 8.5a2 2 0 0 1 2-2h2l1.5-2h5L16 6.5h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/>')}</span>Fotoğraf çek</button>
+          <button type="button" data-ph="clip"><span class="ic" style="color:#7a5af0">${SV('<rect x="6" y="4.5" width="12" height="16" rx="2.5"/><path d="M9.5 4.5V3.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v.7M9.5 10h5M9.5 13.5h5"/>')}</span>Panodan yapıştır</button>
+          <button type="button" data-ph="ai"><span class="ic" style="color:#0b7fd6">${SV('<path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>')}</span>Fotoğraftan sticker yap</button>`;
+        body.appendChild(m);
+        m.querySelectorAll('[data-ph]').forEach(b => b.onclick = async () => {
+          const k = b.dataset.ph; close();
+          if (k === 'lib') { window.__ajPhotoDirect = true; const fi = $('stickerFileInput'); if (fi) fi.click(); return; }
+          if (k === 'cam') {
+            let ci = $('ajCamFile');
+            if (!ci) { ci = document.createElement('input'); ci.type = 'file'; ci.id = 'ajCamFile'; ci.accept = 'image/*'; ci.setAttribute('capture', 'environment'); ci.hidden = true; document.body.appendChild(ci); ci.addEventListener('change', async () => { const f = [...(ci.files || [])]; ci.value = ''; if (P) await P.add(f, true); }); }
+            return ci.click();
+          }
+          if (k === 'clip') {
+            try {
+              const items = await navigator.clipboard.read(); let got = false;
+              for (const it of items) { const t = it.types.find(x => x.startsWith('image/')); if (t) { const bl = await it.getType(t); await P.add([new File([bl], 'pano.' + (t.split('/')[1] || 'png'), { type: t })], true); got = true; break; } }
+              if (!got) toastMsg('Panoda resim yok');
+            } catch (_) { toastMsg('Panoya erişilemedi'); }
+            return;
+          }
+          if (k === 'ai') return $('ajMineFile').click();
+        });
+        return;
+      }
       if (cur === 'home') {
         const rec = document.createElement('div'); rec.className = 'rec';
         body.appendChild(rec);
@@ -364,8 +405,10 @@
       body.appendChild(hb);
       renderMine(cur === 'fav');
     }
+    let anchorId = 'ajStickerBtn';
+    const toastMsg = t => { try { if (window.ajandaToast) return window.ajandaToast(t); } catch (_) {} const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(30,30,40,.9);color:#fff;padding:8px 14px;border-radius:12px;font:500 14px system-ui;z-index:2147483600'; document.body.appendChild(d); setTimeout(() => d.remove(), 1800); };
     function place() {
-      const sh = w.querySelector('.sheet'), a = $('ajStickerBtn'), r = a && a.getBoundingClientRect();
+      const sh = w.querySelector('.sheet'), a = $(anchorId), r = a && a.getBoundingClientRect();
       const W = Math.min(330, innerWidth - 16);
       if (!r || !r.width) { sh.style.left = Math.max(8, (innerWidth - W) / 2) + 'px'; sh.style.top = '90px'; sh.style.width = W + 'px'; return; }
       const left = Math.max(8, Math.min(innerWidth - W - 8, r.left + r.width / 2 - W / 2));
@@ -373,14 +416,15 @@
       sh.style.maxHeight = (innerHeight - r.bottom - 28) + 'px';
       sh.style.setProperty('--c', Math.max(18, Math.min(W - 30, r.left + r.width / 2 - left - 7)) + 'px');
     }
-    const openPop = () => { cur = 'home'; openPack = null; render(); place(); w.classList.add('open'); };
+    const openPop = () => { cur = 'home'; anchorId = 'ajStickerBtn'; openPack = null; render(); place(); w.classList.add('open'); };
+    window.ajandaPhotoPop = () => { if (w.classList.contains('open') && cur === 'photo') return close(); cur = 'photo'; openPack = null; anchorId = 'stickerUploadBtn'; render(); place(); w.classList.add('open'); };
     $('ajStkX').onclick = close; w.addEventListener('pointerdown', e => { if (e.target === w) close(); });
     // araç çubuğu düğmesi: şekil düğmesinin yanında
     const shapeBtn = $('shapeAddBtn');
     if (shapeBtn && !$('ajStickerBtn')) {
       const b = document.createElement('button'); b.className = 'tbtn'; b.id = 'ajStickerBtn'; b.type = 'button'; b.title = 'Sticker ekle'; b.setAttribute('aria-label', 'Sticker ekle');
       b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8l-6 6H6a2 2 0 0 1-2-2z"/><path d="M14 20v-4a2 2 0 0 1 2-2h4"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="14.5" cy="10" r="1" fill="currentColor"/><path d="M8.5 14c1 1.2 2.2 1.7 3.5 1.5"/></svg>';
-      b.onclick = () => { if (w.classList.contains('open')) return close(); openPop(); };
+      b.onclick = () => { if (w.classList.contains('open') && cur !== 'photo') return close(); openPop(); };
       shapeBtn.insertAdjacentElement('afterend', b);
     }
     window.ajandaStickers = { open: openPop };

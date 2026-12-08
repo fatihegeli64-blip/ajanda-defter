@@ -56,6 +56,7 @@
     let w=(opts&&opts.w)||.42, h=w*r.width/(asp*r.height);
     if(h>.5){ h=.5; w=h*asp*r.height/r.width; }
     addItem(i,{type:'image',imgId:id,x:Math.max(0,.5-w/2),y:Math.max(0,.35-h/2),w,h,rotation:0});
+    return id;
   }
   window.studioImages={ put:imgPut, getBlob:imgBlob, ensureUrl, fileToBlob, addImageBlob, aspect:blobAspect };
   // Eski (veri adresi olarak saklanan) görselleri IndexedDB'ye taşı; localStorage küçülsün.
@@ -361,7 +362,7 @@
   }
   window.studioAddEmoji=emoji=>addEmoji(emoji);
   function addEmoji(emoji){ const i=targetPage(); if(i<0)return; addItem(i,{type:'text',text:emoji,x:.42,y:.35,w:.16,h:.13,fontSize:54,color:'#483641'}); }
-  $('stickerUploadBtn')?.addEventListener('click',()=>$('stickerFileInput').click());
+  $('stickerUploadBtn')?.addEventListener('click',()=>{ if(window.ajandaPhotoPop) return window.ajandaPhotoPop(); $('stickerFileInput').click(); });
   function editImageAsSticker(item,i){ return editImageWith(window.ajandaStickerMaker,item,i); }
   async function editImageWith(maker,item,i){
     if(!maker)return;
@@ -378,11 +379,15 @@
     pushHist({t:'mod',n:pageNumber(i),id:item.id,before,after}); Object.assign(item,after);
     persist(); renderPage(i); selectById(item.id);
   }
-  $('stickerFileInput')?.addEventListener('change',async e=>{
-    const files=[...e.target.files||[]].filter(f=>f.type.startsWith('image/')); e.target.value='';
+  // Son eklenen fotoğraflar (fotoğraf kutusundaki "Son kullanılanlar" için)
+  const RECENT_PH='ajanda-recent-photos';
+  const recentPhotos=()=>{try{return JSON.parse(localStorage.getItem(RECENT_PH)||'[]')}catch(_){return []}};
+  const notePhoto=id=>{ if(!id)return; const l=recentPhotos().filter(x=>x!==id); l.unshift(id); try{localStorage.setItem(RECENT_PH,JSON.stringify(l.slice(0,8)))}catch(_){} };
+  async function addPhotoFiles(files,direct){
+    files=[...files||[]].filter(f=>f.type.startsWith('image/'));
     if(!files.length)return;
     let makeSticker=false;
-    if(files.length===1&&dlg()&&window.ajandaStickerMaker){
+    if(!direct&&files.length===1&&dlg()&&window.ajandaStickerMaker){
       const v=await dlg().choice({title:'Görsel nasıl eklensin?',options:[{icon:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>',label:'Otomatik sticker',sub:'Yapay zekâ nesneyi kendisi ayırır',value:'ai'},{icon:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><circle cx="9" cy="10.5" r="1.6"/><path d="M4.5 16.5l4.5-4 3.5 3 2.5-2 4.5 3.5"/></svg>',label:'Fotoğraf olarak ekle',sub:'Olduğu gibi sayfaya koyar',value:'photo'},{icon:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4L19.5 17.5M8.6 15.6L19.5 6.5"/></svg>',label:'Elle sticker yap',sub:'Değnek, kement ve fırçayla',value:'sticker'}]});
       if(!v)return; makeSticker=v==='sticker'||v==='ai'; var aiMode=v==='ai';
     }
@@ -390,10 +395,12 @@
       try{
         const blob=await fileToBlob(file,2400);
         if(makeSticker){ const res=await window.ajandaStickerMaker.open(blob,{ai:typeof aiMode!=='undefined'&&aiMode}); if(!res)continue; await addImageBlob(res.blob); }
-        else await addImageBlob(blob);
+        else notePhoto(await addImageBlob(blob));
       }catch(err){ console.warn(err); status('Görsel eklenemedi.'); }
     }
-  });
+  }
+  $('stickerFileInput')?.addEventListener('change',async e=>{ const f=[...e.target.files||[]]; e.target.value=''; await addPhotoFiles(f,!!window.__ajPhotoDirect); window.__ajPhotoDirect=false; });
+  window.studioPhotos={ add:addPhotoFiles, recent:recentPhotos, note:notePhoto, forget:id=>{try{localStorage.setItem(RECENT_PH,JSON.stringify(recentPhotos().filter(x=>x!==id)))}catch(_){}} };
   document.querySelectorAll('[data-sticker]').forEach(b=>b.addEventListener('click',()=>addEmoji(b.dataset.sticker)));
   $('textAddBtn')?.addEventListener('click',async()=>{
     let r;
