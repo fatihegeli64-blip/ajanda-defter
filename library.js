@@ -741,6 +741,7 @@
   const lastPage = id => { const n = parseInt(raw.get(docKey(id, 'ajanda-lastpage-v1')) || '0', 10); return id === DOC && typeof current !== 'undefined' && current > 0 ? current : (n > 0 ? n : 1); };
   const ago = t => { const d = Math.floor((Date.now() - t) / 864e5), td = new Date().toDateString() === new Date(t).toDateString(); return td ? 'bugün düzenlendi' : d < 2 ? 'dün düzenlendi' : d < 7 ? d + ' gün önce' : new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }); };
   async function heroHtml() {
+    return '';   // vitrin kaldırıldı: sıralama/görünüm başlıkta, filtreler çiplerde
     const sech = t => `<div class="lb-sech"><b>${t}</b><button class="cb sm" data-act="sort" title="Sırala" aria-label="Sırala">${MI('sort')}</button><button class="cb sm" data-act="view" title="Görünüm" aria-label="Görünüm">${ICON[P().view] || ICON.grid}</button></div>`;
     if (ui.cwd || ui.q.trim() || ui.selMode) return sech(ui.q.trim() ? 'Arama sonuçları' : ui.cwd ? esc(folderById(ui.cwd)?.name || 'Klasör') : 'Tüm defterler');
     const list = [...lib.docs].sort((a, b) => (b.opened || b.modified || 0) - (a.opened || a.modified || 0)).slice(0, 8);
@@ -787,6 +788,7 @@
     ui.root.querySelector('.crumbs').style.display = ui.cwd ? '' : 'none';
     ui.root.querySelector('.crumbs').innerHTML = crumbs.map((c, i) => `<button data-go="${c.id ?? ''}">${esc(c.name)}</button>${i < crumbs.length - 1 ? '<span>›</span>' : ''}`).join('');
     ui.root.querySelector('.sync').innerHTML = `<div id="ajLibSync" style="display:contents">${syncLabel()}</div>`;
+    ui.root.querySelectorAll('.lb-chips [data-filter]').forEach(b => b.classList.toggle('on', b.dataset.filter === (ui.filter || 'all')));
     await renderBody(); markPicked();
   }
   function markPicked() {
@@ -914,14 +916,25 @@
   html body #ajLib .lb-tabs button.on{background:var(--soft)!important;color:var(--accent)!important}
   #ajLib .lb-tabs svg{width:21px!important;height:21px!important}
   #ajLib{position:fixed}
+  html body #ajLib .lb-head .cb{width:46px!important;height:46px!important;box-shadow:0 1px 5px rgba(20,22,50,.08)!important}
+  #ajLib .lb-head .cb svg{width:22px!important;height:22px!important;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  #ajLib .lb-bar{margin-top:6px}
+  #ajLib .lb-chips{display:flex;align-items:center;gap:7px;margin-top:10px;padding:2px 0 4px;min-width:0}
+  html body #ajLib .lb-chips button[data-filter]{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;height:38px;padding:0 13px!important;border-radius:99px!important;border:0!important;background:var(--card)!important;color:var(--ink)!important;font:600 14.5px system-ui!important;white-space:nowrap;box-shadow:0 1px 3px rgba(20,22,50,.07)!important}
+  html body #ajLib .lb-chips button[data-filter].on{background:var(--ink)!important;color:var(--card)!important;box-shadow:none!important}
+  #ajLib .lb-chips button[data-filter] svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+  html body #ajLib .lb-chips .addb{margin-left:auto;width:42px!important;height:42px!important;border-radius:50%!important;border:0!important;background:linear-gradient(135deg,var(--accent),var(--accent2))!important;color:#fff!important;display:grid!important;place-items:center;padding:0!important;flex:0 0 auto;box-shadow:none!important;outline:none}
+  #ajLib .lb-chips .addb svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round}
+  #ajLib .body{padding-top:8px!important}
   `;
   function build() {
     const st = document.createElement('style'); st.textContent = css + LIBCSS2; document.head.appendChild(st);
     const r = document.createElement('div'); r.id = 'ajLib';
     const CI = { star: '<svg viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg>', folder: '<svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>' };
     r.innerHTML = `<div class="lb-top">
-      <div class="lb-head"><div class="lb-ht"><h1 class="lb-title">Kütüphane</h1></div><button class="cb" data-act="srch" title="Ara" aria-label="Ara"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button><button type="button" class="addb" data-act="new" title="Yeni" aria-label="Yeni defter, klasör veya PDF">${ICON.plus}</button></div>
-      <div class="lb-bar" hidden><svg class="sic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input class="search" type="search" placeholder="Defterlerde ara" aria-label="Defterlerde ara"></div></div>
+      <div class="lb-head"><div class="lb-ht"><h1 class="lb-title">Kütüphane</h1></div><button class="cb" data-act="sort" title="Sırala" aria-label="Sırala">${MI('sort')}</button><button class="cb" data-act="view" title="Görünüm" aria-label="Görünüm"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button></div>
+      <div class="lb-bar"><svg class="sic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input class="search" type="search" placeholder="Defterlerde ara" aria-label="Defterlerde ara"></div>
+      <div class="lb-chips"><button type="button" data-filter="all" class="on">Tümü</button><button type="button" data-filter="fav"><svg viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg>Favoriler</button><button type="button" data-filter="folders"><svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>Klasörler</button><button type="button" class="addb" data-act="new" title="Yeni" aria-label="Yeni defter, klasör veya PDF">${ICON.plus}</button></div></div>
       <div class="lb-row"><div class="lb-col"><div class="crumbs"></div><div class="sync"></div><div class="body"></div></div></div>
       <div class="selbar" style="display:none"><span class="cnt">0 seçili</span><button data-act="selMove" disabled>Taşı</button><button data-act="selDel" class="bad" disabled>Sil</button><button data-act="selEnd">Bitti</button></div>
       <nav class="lb-tabs"><button type="button" class="on" data-tab="lib"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Kütüphane</span></button><button type="button" data-tab="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Ayarlar</span></button></nav>
@@ -933,6 +946,7 @@
       const t = e.target, q = s => t.closest(s);
       const mb = q('[data-menu]'); if (mb) { e.stopPropagation(); const id = mb.dataset.id; mb.dataset.menu === 'f' ? folderMenu(mb, id) : docMenu(mb, id); return; }
       const v = q('[data-view]'); if (v) { P().view = v.dataset.view; saveLib(); return renderAll(); }
+      const fl = q('.lb-chips [data-filter]'); if (fl) { ui.filter = fl.dataset.filter; ui.cwd = null; ui.sel = null; r.querySelectorAll('.lb-chips [data-filter]').forEach(b => b.classList.toggle('on', b === fl)); return renderAll(); }
       const a = q('[data-act]');
       if (a) {
         const k = a.dataset.act;

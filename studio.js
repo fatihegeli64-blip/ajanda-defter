@@ -397,7 +397,7 @@
   document.querySelectorAll('[data-sticker]').forEach(b=>b.addEventListener('click',()=>addEmoji(b.dataset.sticker)));
   $('textAddBtn')?.addEventListener('click',async()=>{
     let r;
-    if(dlg()) r=await dlg().text({title:'Metin ekle',value:'',color:$('studioColor').value,size:22,okText:'Ekle'});
+    if(dlg()) r=await dlg().text({title:'Metin ekle',value:'',color:$('studioColor').value,size:22,okText:'Ekle',anchor:$('textAddBtn')});
     else { const t=prompt('Sayfaya eklenecek metin:'); r=t?{text:t,color:$('studioColor').value,size:22}:null; }
     if(!r||!r.text)return;
     const i=targetPage(); if(i<0)return;

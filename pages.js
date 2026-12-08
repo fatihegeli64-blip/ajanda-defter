@@ -622,6 +622,19 @@
   #ajAP .lst button:active{background:#ebebf0}
   #ajAP .lst svg{width:22px;height:22px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #ajAP .lst .chev{margin-left:auto;width:16px;height:16px;color:#a0a3b1}
+  html body #ajAP .card{border-radius:20px!important;padding:10px 0 10px!important;overflow:auto;background:#f5f5f8!important}
+  html body #ajAP .caret{background:#f5f5f8!important}
+  html body #ajAP h3{margin:2px 0 8px!important;font-size:15px!important}
+  html body #ajAP .seg{margin:0 10px 10px!important;border-radius:10px!important;background:#e8e8ee!important}
+  html body #ajAP .seg button{padding:6px 0!important;font-size:13px!important}
+  html body #ajAP .hs{gap:8px!important;padding:2px 10px 8px!important;scroll-padding-left:10px!important;align-items:flex-start}
+  html body #ajAP .tp{width:78px!important;font-size:11px!important;white-space:nowrap;letter-spacing:-.1px}
+  html body #ajAP .tp canvas,html body #ajAP .tp .pdfc{width:78px!important;height:auto!important;aspect-ratio:104/147;border-radius:8px!important;margin-bottom:5px!important}
+  html body #ajAP .lst{margin:4px 10px 0!important;border-radius:14px!important;background:#fff!important}
+  html body #ajAP .lst button{min-height:40px!important;font-size:14px!important;gap:10px!important;padding:0 12px!important}
+  html body #ajAP .lst button+button::before{left:42px!important}
+  html body #ajAP .lst svg{width:18px!important;height:18px!important}
+  html body #ajAP .lst .chev{width:14px!important;height:14px!important}
   `;
   const apst = document.createElement('style'); apst.textContent = apcss; document.head.appendChild(apst);
   const AI = {
@@ -685,11 +698,14 @@
     };
     // konum: düğmenin altında, ok düğmeyi gösterir
     apHost.classList.add('open');
-    const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null, W = card.offsetWidth, vw = innerWidth;
-    const top = r ? r.bottom + 12 : 90, cx = r ? r.left + r.width / 2 : vw / 2, left = Math.max(8, Math.min(vw - W - 8, cx - W / 2));
-    card.style.top = top + 'px'; card.style.left = left + 'px';
-    card.querySelector('.caret').style.left = Math.max(20, Math.min(W - 34, cx - left - 7)) + 'px';
-    if (!r) card.querySelector('.caret').style.display = 'none';
+    // Sayfa işlemleri gibi: düğmenin altında 320 px'lik kompakt kutu
+    if (window.ajandaAnchorPop) { window.ajandaAnchorPop(card, anchor, 320); card.querySelector('.caret').style.left = 'var(--c)'; }
+    else {
+      const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null, W = card.offsetWidth, vw = innerWidth;
+      const top = r ? r.bottom + 12 : 90, cx = r ? r.left + r.width / 2 : vw / 2, left = Math.max(8, Math.min(vw - W - 8, cx - W / 2));
+      card.style.top = top + 'px'; card.style.left = left + 'px';
+      card.querySelector('.caret').style.left = Math.max(20, Math.min(W - 34, cx - left - 7)) + 'px';
+    }
   };
 
   /* ---------------------------------------------------------------- yeni defter sihirbazı */

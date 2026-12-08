@@ -29,7 +29,7 @@ html body .aj-shp.pop .aj-shapes2 button.on{background:#f6e9ef!important}
 .aj-shp.pop input[type=range]{height:22px}
 .aj-shp.pop input[type=range]::-webkit-slider-thumb{width:18px;height:18px;border-radius:50%;margin-top:-6px}
 .aj-shp.pop .sec .aj-row{gap:5px!important}
-html body .aj-shp.pop .aj-btns button.ok{height:36px;font-size:14px!important;border-radius:12px!important;background:#b0577f!important;color:#fff!important}
+html body .aj-tp textarea{width:100%;box-sizing:border-box;min-height:58px;height:62px;resize:none;border:1px solid #e6e4ea;border-radius:12px;padding:8px 10px;font:16px/1.3 system-ui;background:#fbfafc;outline:none}.aj-tp textarea:focus{border-color:#b0577f}.aj-tp .aj-fts{flex-wrap:nowrap!important;gap:6px!important;overflow-x:auto;scrollbar-width:none;padding:2px}.aj-tp .aj-fts::-webkit-scrollbar{display:none}.aj-tp .aj-ft{flex:0 0 auto;width:40px;height:34px;border-radius:10px!important;border:0!important;background:#f3f2f5!important;color:#1d2033;font-size:17px;padding:0!important}.aj-tp .aj-ft.on{background:#f6e9ef!important;box-shadow:inset 0 0 0 2px #b0577f}.aj-tp .aj-btns button.ok{flex:1;width:100%}.aj-shp.pop .aj-btns button.ok{height:36px;font-size:14px!important;border-radius:12px!important;background:#b0577f!important;color:#fff!important}
 .aj-back.aj-bsheet{align-items:flex-end;padding:0}
 @media(min-width:700px){.aj-back.aj-bsheet{align-items:center;padding:16px}}
 .aj-card.aj-shp{width:min(520px,100%);background:color-mix(in srgb,var(--ink) 4%,var(--card));border:0;border-radius:28px 28px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));animation:ajShpIn .22s ease-out}
@@ -122,7 +122,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
 .aj-fontrow{flex-direction:column!important;align-items:stretch!important;gap:6px!important}
 .aj-swc{background:conic-gradient(#f44,#fd4,#4d6,#4cf,#46f,#c4f,#f44)!important;position:relative}
 .aj-swc::after{content:'';position:absolute;inset:5px;border-radius:50%;background:var(--cc,#483641);box-shadow:0 0 0 2px #fff}
-#ajCP{z-index:100200!important}
+#ajCP{z-index:2147483600!important}#ajModal,#ajMenu{z-index:2147483550!important}html body .aj-back{z-index:2147483500}
 .aj-fontbtn{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-width:0}
 .aj-fontbtn b{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aj-fontbtn i{font-style:normal;font-size:22px;color:var(--muted,#8a8195)}
 .aj-fontpick{position:absolute;inset:0;z-index:5;background:var(--card);border-radius:inherit;display:flex;flex-direction:column;padding:16px;box-sizing:border-box}
@@ -279,8 +279,40 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
   })();
   window.ajandaFonts = { list: FONTS, get: k => FONTS.find(x => x.k === k) || FONTS[0] };
 
+  /* Metin ekle: şekil ekle gibi düğmenin altından açılan kompakt kutu. Önizleme yazı alanının kendisidir. */
+  function textPop(o) {
+    return modal((card, close) => {
+      let S0 = {}; try { S0 = JSON.parse(localStorage.getItem('ajanda-text-last') || '{}'); } catch (_) {}
+      let color = S0.color || o.color || '#483641', size = S0.size || o.size || 22, font = S0.font || o.font || 'default';
+      card.parentNode.classList.add('aj-anch'); card.classList.add('aj-shp', 'pop', 'aj-tp');
+      const ta = el('textarea'); ta.value = o.value || ''; ta.placeholder = 'Yazını buraya yaz…'; ta.rows = 2; card.appendChild(ta);
+      const upd = () => { const F = window.ajandaFonts.get(font); ta.style.color = color === '#ffffff' ? '#483641' : color; ta.style.fontFamily = F.f || ''; ta.style.fontWeight = F.w; ta.style.fontSize = Math.max(15, Math.min(size, 26)) + 'px'; };
+      // yazı tipi: yatay kaydırılan küçük kartlar (her biri kendi yazı tipiyle)
+      const fs = el('div', 'sec'); fs.appendChild(el('div', 'h', 'Yazı tipi'));
+      const fr = el('div', 'aj-row aj-fts'); const fbs = [];
+      FONTS.forEach(F => { const b = el('button', 'aj-ft', 'Aa'); b.type = 'button'; b.dataset.k = F.k; b.title = F.n; b.setAttribute('aria-label', F.n); b.style.fontFamily = F.f || ''; b.style.fontWeight = F.w; b.onclick = () => { font = F.k; fbs.forEach(x => x.classList.toggle('on', x.dataset.k === font)); upd(); }; fbs.push(b); fr.appendChild(b); });
+      fbs.forEach(x => x.classList.toggle('on', x.dataset.k === font));
+      fs.appendChild(fr); card.appendChild(fs);
+      const cs = el('div', 'sec'); cs.appendChild(el('div', 'h', 'Renk')); cs.appendChild(swatches(color, c => { color = c; upd(); })); card.appendChild(cs);
+      const kh = el('div', 'h kh'); kh.innerHTML = '<span>Boyut</span><b></b>'; cs.appendChild(kh);
+      const rg = el('input'); rg.type = 'range'; rg.min = 12; rg.max = 72; rg.value = size;
+      const syncR = () => { kh.querySelector('b').textContent = size; rg.style.setProperty('--f', ((size - 12) / 60 * 100) + '%'); };
+      rg.addEventListener('input', () => { size = Number(rg.value); syncR(); upd(); }); cs.appendChild(rg); syncR();
+      const b = el('div', 'aj-btns'); const c2 = el('button', 'ok', o.okText || 'Ekle'); c2.type = 'button';
+      c2.onclick = () => { try { localStorage.setItem('ajanda-text-last', JSON.stringify({ color, size, font })); } catch (_) {} close({ text: ta.value.trim() ? ta.value : '', color, size, font }); };
+      b.appendChild(c2); card.appendChild(b); upd();
+      ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) c2.click(); });
+      const anch = o.anchor, r = anch.getBoundingClientRect(), W = Math.min(286, innerWidth - 16);
+      const left = Math.max(8, Math.min(innerWidth - W - 8, r.left + r.width / 2 - W / 2));
+      card.style.width = W + 'px'; card.style.left = left + 'px'; card.style.top = (r.bottom + 12) + 'px';
+      card.style.setProperty('--c', Math.max(18, Math.min(W - 30, r.left + r.width / 2 - left - 7)) + 'px');
+      card.style.maxHeight = (innerHeight - r.bottom - 24) + 'px';
+      setTimeout(() => { try { ta.focus(); } catch (_) {} }, 30);
+    });
+  }
   const dialogs = {
     text(o = {}) {
+      if (o.anchor && o.anchor.getBoundingClientRect && o.anchor.getBoundingClientRect().width) return textPop(o);
       return modal((card, close) => {
         let color = o.color || '#483641', size = o.size || 22, font = o.font || 'default';
         // Klavye açılınca düğmeler görünür kalsın: İptal/Ekle başlık satırında, pencere ekranın üstünde ve kompakt.
