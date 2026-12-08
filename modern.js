@@ -149,6 +149,7 @@
   /* sayfalar 1px üst üste biner: ortada boşluk/çizgi kalmaz */
   body.pg-details .book:not(.cover) #rightPage{margin-left:-1px}
   body.pg-details .book:not(.cover) #leftPage .pdfPage{left:-1px!important;width:calc(100% + 1px)!important}
+  body.pg-details .book:not(.cover) #rightPage .pdfPage{width:calc(100% + 1px)!important}
 
   /* ===== v3: oval araç çubuğu, sol çubuk üstte ===== */
   .rail,#ajRailTab{z-index:2147483300!important}
