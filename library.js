@@ -115,7 +115,7 @@
   const AUTOKEY = 'ajanda-autobk-v1', auto = { timer: 0, busy: false, err: '' };
   function nativeFS() { const C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null; return (C.Plugins || {}).Filesystem || null; }
   function autoState() { try { return JSON.parse(raw.get(AUTOKEY) || '{}'); } catch (_) { return {}; } }
-  function autoOn() { return !!nativeFS() && lib.prefs.autoBk !== false; }
+  function autoOn() { return !!nativeFS(); } // otomatik yedek her zaman açık (ayarda seçenek yok)
   function scheduleAuto(delay) { if (!autoOn()) return; clearTimeout(auto.timer); auto.timer = setTimeout(runAuto, delay == null ? 15000 : delay); }
   async function runAuto(force) {
     if (!autoOn()) return 0;
@@ -801,7 +801,6 @@
       <h4>Yedekleme</h4>
       <button type="button" class="act" id="ajLsBackup">Tüm defterleri tek dosyada yedekle</button>
       <button type="button" class="act" id="ajLsRestore">Yedekten geri yükle (.ajanda)</button>
-      <div id="ajLsAuto"></div>
       <h4>Depolama</h4>
       <p class="tip" id="ajLsStore">Hesaplanıyor…</p>
       <button type="button" class="act" id="ajLsPersist" hidden>Verileri kalıcı olarak koru</button>`;
@@ -817,17 +816,6 @@
         if (r !== 'cancel') toast(docs.length + ' defter yedeklendi');
       } catch (e) { toast('Yedek alınamadı: ' + (e && e.message || e)); }
     };
-    (function paintAuto() {
-      const a = box.querySelector('#ajLsAuto'); if (!a) return;
-      if (!nativeFS()) { a.remove(); return; }
-      const st = autoState(), on = autoOn();
-      const when = st.last ? new Date(st.last).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'henüz yok';
-      a.innerHTML = `<div class="row"><span>Otomatik yedek</span><button type="button" class="sw${on ? ' on' : ''}" data-auto aria-label="Otomatik yedek"></button></div>
-        ${auto.err ? '<p class="tip">Yedek yazılamadı: ' + auto.err + '</p>' : ''}
-        ${on ? '<button type="button" class="act" data-autonow>Şimdi otomatik yedeği güncelle</button>' : ''}`;
-      a.querySelector('[data-auto]').onclick = () => { lib.prefs.autoBk = !on; saveLib(); if (!on) scheduleAuto(0); paintAuto(); };
-      const nb = a.querySelector('[data-autonow]'); if (nb) nb.onclick = async () => { nb.disabled = true; nb.textContent = 'Kaydediliyor…'; const n = await runAuto(true); toast(auto.err ? 'Yedek yazılamadı: ' + auto.err : n + ' defter Belgeler/Efnotes klasörüne kaydedildi'); paintAuto(); };
-    })();
     box.querySelector('#ajLsRestore').onclick = () => { const i = ui.root.querySelector('#ajImp'); const a = i.accept; i.accept = '.ajanda,application/json,application/pdf,.pdf'; i.click(); setTimeout(() => { i.accept = a; }, 1500); };
     (async () => {
       const el = box.querySelector('#ajLsStore'), pb = box.querySelector('#ajLsPersist');
