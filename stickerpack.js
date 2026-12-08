@@ -164,6 +164,7 @@
   const css = `
   #ajStk{position:fixed;inset:0;z-index:99700;display:none;background:rgba(10,12,30,.35)}
   #ajStk.open{display:block}
+  html body:has(#ajStk.open) #ajNav{display:none!important}
   #ajStk .sheet{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(560px,100%);height:min(78vh,640px);background:var(--panel);color:var(--ink);border-radius:20px 20px 0 0;box-shadow:var(--shadow);display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;animation:ajUp .2s ease}
   @keyframes ajUp{from{transform:translate(-50%,30px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
   @media(min-width:900px){#ajStk .sheet{left:auto;right:16px;bottom:16px;transform:none;border-radius:20px;height:min(70vh,640px);animation:none}}
