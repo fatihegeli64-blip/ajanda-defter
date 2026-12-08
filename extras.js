@@ -12,21 +12,24 @@
   const css = document.createElement('style');
   css.textContent = `
 .aj-back.aj-anch{background:transparent;padding:0;display:block}
-.aj-card.aj-shp.pop{position:absolute;border-radius:20px;padding:12px;background:rgba(255,255,255,.98);color:#1d2033;box-shadow:0 14px 40px rgba(30,20,20,.28);animation:ajPopIn .16s ease-out;overflow:visible}
+.aj-card.aj-shp.pop{position:absolute;border-radius:17px;padding:10px;background:rgba(255,255,255,.98);color:#1d2033;box-shadow:0 14px 40px rgba(30,20,20,.28);animation:ajPopIn .16s ease-out;overflow:visible}
 .aj-card.aj-shp.pop::before{content:"";position:absolute;top:-6px;left:var(--c,50%);width:14px;height:14px;background:#fff;transform:rotate(45deg);border-radius:3px}
 @keyframes ajPopIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
 .aj-shp.pop .aj-shapes2{gap:6px;margin-bottom:4px}
-html body .aj-shp.pop .aj-shapes2 button{height:46px;background:#f3f2f5!important}
+html body .aj-shp.pop .aj-shapes2 button{height:40px;border-radius:11px!important;background:#f3f2f5!important}
 html body .aj-shp.pop .aj-shapes2 button.on{background:#f6e9ef!important}
-.aj-shp.pop .aj-shapes2 svg{width:28px;height:28px}
+.aj-shp.pop .aj-shapes2 svg{width:24px;height:24px}
 .aj-shp.pop .sec{background:transparent;padding:0;margin:0}
-.aj-shp.pop .sec .h{font-size:12.5px;margin:10px 2px 6px}
+.aj-shp.pop .sec .h{font-size:11.5px;margin:8px 2px 4px}
 .aj-shp.pop .sec .aj-row{flex-wrap:nowrap!important;gap:7px!important;overflow-x:auto;scrollbar-width:none;padding:3px 2px}
 .aj-shp.pop .sec .aj-row::-webkit-scrollbar{display:none}
-.aj-shp.pop .aj-sw{width:26px!important;height:26px!important;flex:0 0 auto}
+.aj-shp.pop .aj-sw{width:23px!important;height:23px!important;flex:0 0 auto}
 .aj-shp.pop .sec .h.kh{margin:10px 2px 0}
-.aj-shp.pop .aj-btns{margin-top:10px}
-html body .aj-shp.pop .aj-btns button.ok{height:42px;border-radius:12px!important;background:#b0577f!important;color:#fff!important}
+.aj-shp.pop .aj-btns{margin-top:8px}
+.aj-shp.pop input[type=range]{height:22px}
+.aj-shp.pop input[type=range]::-webkit-slider-thumb{width:18px;height:18px;border-radius:50%;margin-top:-6px}
+.aj-shp.pop .sec .aj-row{gap:5px!important}
+html body .aj-shp.pop .aj-btns button.ok{height:36px;font-size:14px!important;border-radius:12px!important;background:#b0577f!important;color:#fff!important}
 .aj-back.aj-bsheet{align-items:flex-end;padding:0}
 @media(min-width:700px){.aj-back.aj-bsheet{align-items:center;padding:16px}}
 .aj-card.aj-shp{width:min(520px,100%);background:color-mix(in srgb,var(--ink) 4%,var(--card));border:0;border-radius:28px 28px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));animation:ajShpIn .22s ease-out}
@@ -356,7 +359,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         if (shape === 'line') { fillSec.style.opacity = '.4'; fillSec.style.pointerEvents = 'none'; }
         if (anch) {
           c1.remove();
-          const r = anch.getBoundingClientRect(), W = Math.min(330, innerWidth - 16);
+          const r = anch.getBoundingClientRect(), W = Math.min(286, innerWidth - 16);
           const left = Math.max(8, Math.min(innerWidth - W - 8, r.left + r.width / 2 - W / 2));
           card.style.width = W + 'px'; card.style.left = left + 'px'; card.style.top = (r.bottom + 12) + 'px';
           card.style.setProperty('--c', Math.max(18, Math.min(W - 30, r.left + r.width / 2 - left - 7)) + 'px');

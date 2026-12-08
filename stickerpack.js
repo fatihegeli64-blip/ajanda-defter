@@ -173,8 +173,8 @@
   html body #ajStk .body{padding:12px!important;border-radius:20px;position:relative}
   #ajStk .rec .lb{font:500 12.5px system-ui;color:#8b8fa0;margin:0 2px 8px}
   #ajStk .rec .rg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid rgba(0,0,0,.06)}
-  html body #ajStk .rec .rg button{aspect-ratio:1;border-radius:12px;border:0!important;background:#f6f4f7!important;display:grid;place-items:center;padding:5px!important}
-  #ajStk .rec img{max-width:100%;max-height:100%;display:block}
+  html body #ajStk .rec .rg button{height:52px;min-width:0;width:100%;overflow:hidden;border-radius:12px;border:0!important;background:#f6f4f7!important;display:block;padding:5px!important;box-sizing:border-box}
+  #ajStk .rec img{width:100%;height:100%;object-fit:contain;display:block}
   #ajStk .mm{display:flex;flex-direction:column}
   html body #ajStk .mm button{display:flex;align-items:center;gap:12px;height:46px;border:0!important;background:transparent!important;color:#1d2033!important;font:500 15px system-ui;padding:0 4px!important;text-align:left;position:relative;border-radius:10px!important}
   #ajStk .mm button+button::before{content:"";position:absolute;left:40px;right:0;top:0;height:1px;background:rgba(0,0,0,.06)}
@@ -184,9 +184,23 @@
   #ajStk .bk{display:flex;align-items:center;gap:6px;margin:-2px 0 10px}#ajStk .bk b{font:700 15.5px system-ui}
   html body #ajStk .bk button{width:32px;height:32px;border-radius:50%!important;border:0!important;background:#f3f2f5!important;display:grid;place-items:center;padding:0!important;color:#1d2033!important}
   #ajStk .bk svg{width:18px;height:18px}
-  html body #ajStk .sheet.sub .sg{--m:64px!important;grid-template-columns:repeat(4,1fr)!important;gap:10px!important}
-  html body #ajStk .sheet.sub .sg button{min-height:0;aspect-ratio:1;padding:6px;border-radius:12px;background:#f6f4f7;border:0}
-  #ajStk .sheet.sub .sg img{max-height:100%}
+  html body #ajStk .sheet.sub .sg{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important}
+  html body #ajStk .sheet.sub .st{min-width:0}
+  html body #ajStk .sheet.sub .sg button{min-height:0!important;height:62px;width:100%;padding:6px!important;border-radius:12px;background:#f6f4f7;border:0!important;display:block!important;overflow:hidden;box-sizing:border-box}
+  html body #ajStk .sheet.sub .sg img{width:100%;height:100%;max-height:none!important;object-fit:contain}
+  html body #ajStk .sheet.sub .st .fv,html body #ajStk .sheet.sub .st .dx{width:20px;height:20px;top:-4px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15);border:0}
+  html body #ajStk .sheet.sub .st .fv{left:-4px}html body #ajStk .sheet.sub .st .dx{right:-4px;font-size:10px}
+  html body #ajStk .sheet.sub .st .fv svg{width:12px;height:12px}
+  #ajStk .pk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:6px}
+  html body #ajStk .pkf{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px!important;border-radius:14px!important;border:0!important;background:#f6f4f7!important;color:#1d2033!important;text-align:left;min-width:0}
+  #ajStk .pkc{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:100%;height:76px;margin-bottom:4px;border-radius:10px;background:#fff;padding:4px;box-sizing:border-box;position:relative}
+  #ajStk .pkc::before{content:"";position:absolute;left:8px;top:-5px;width:34%;height:8px;border-radius:5px 5px 0 0;background:#fff}
+  #ajStk .pkc img{width:100%;height:100%;min-height:0;object-fit:contain;display:block}
+  #ajStk .pkf b{font:600 13px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  #ajStk .pkf small{font-size:11.5px;color:#8b8fa0}
+  html body #ajStk .mp-h{display:flex;align-items:center;gap:6px;margin:6px 0 8px;font-size:12.5px;color:#8b8fa0}
+  html body #ajStk .mp-h b{color:#1d2033;font-size:13px}
+  html body #ajStk .mp-del{margin-left:auto;border:0!important;background:transparent!important;color:#d0364f!important;font:600 12.5px system-ui;padding:0!important}
   html body #ajStk .body{max-height:inherit;overflow:auto;box-sizing:border-box}
   #ajStk .mp-h{display:flex;align-items:center;gap:6px;margin:8px 0 6px;font-size:13px}
   html body:has(#ajStk.open) #ajNav{display:none!important}
@@ -253,29 +267,46 @@
       wrap.append(b, f, x); grid.appendChild(wrap);
     }
     function emptyMsg(t) { const p = document.createElement('p'); p.className = 'emp'; p.textContent = t; body.appendChild(p); }
+    let openPack = null;
     function renderMine(favOnly) {
       MY.all().then(list => {
+        const grid0 = () => { const g = document.createElement('div'); g.className = 'sg'; body.appendChild(g); return g; };
         if (favOnly) {
           const favs = list.filter(x => x.fav);
           if (!favs.length) { emptyMsg('Henüz favori sticker yok.'); return; }
-          const grid = document.createElement('div'); grid.className = 'sg'; grid.style.setProperty('--m', '96px'); body.appendChild(grid);
-          favs.forEach(it => stickerTile(it, grid)); return;
+          const g = grid0(); favs.forEach(it => stickerTile(it, g)); return;
         }
         if (!list.length) { emptyMsg('Henüz sticker yok.'); return; }
         const groups = new Map(); list.forEach(it => { const k = it.pack || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); });
-        const keys = [...groups.keys()].sort((a, b) => (a === '') - (b === '') || Math.max(...groups.get(b).map(x => x.t)) - Math.max(...groups.get(a).map(x => x.t)));
-        keys.forEach(k => {
-          const items = groups.get(k).sort((a, b) => b.t - a.t);
-          if (k || groups.size > 1) {
-            const h = document.createElement('div'); h.className = 'mp-h';
-            h.innerHTML = '<b></b><small></small>' + (k ? '<button type="button" class="mp-del">Paketi sil</button>' : '');
-            h.querySelector('b').textContent = k || 'Tek stickerlar'; h.querySelector('small').textContent = items.length + ' sticker';
-            const db = h.querySelector('.mp-del'); if (db) db.onclick = async () => { if (!confirm('"' + k + '" paketi silinsin mi?')) return; await MY.delPack(k); render(); };
-            body.appendChild(h);
-          }
-          const grid = document.createElement('div'); grid.className = 'sg'; grid.style.setProperty('--m', '96px'); body.appendChild(grid);
-          items.forEach(it => stickerTile(it, grid));
-        });
+        if (openPack !== null && groups.has(openPack)) {
+          // paket klasörünün içi
+          const items = groups.get(openPack).sort((a, b) => b.t - a.t);
+          const h = document.createElement('div'); h.className = 'mp-h';
+          h.innerHTML = '<small></small><button type="button" class="mp-del">Paketi sil</button>';
+          h.querySelector('small').textContent = items.length + ' sticker';
+          h.querySelector('.mp-del').onclick = async () => { if (!confirm('"' + openPack + '" paketi silinsin mi?')) return; await MY.delPack(openPack); openPack = null; render(); };
+          body.appendChild(h);
+          const g = grid0(); items.forEach(it => stickerTile(it, g)); return;
+        }
+        openPack = null;
+        const packs = [...groups.keys()].filter(k => k).sort((a, b) => Math.max(...groups.get(b).map(x => x.t)) - Math.max(...groups.get(a).map(x => x.t)));
+        if (packs.length) {
+          const fg = document.createElement('div'); fg.className = 'pk'; body.appendChild(fg);
+          packs.forEach(k => {
+            const items = groups.get(k), b = document.createElement('button'); b.type = 'button'; b.className = 'pkf';
+            b.innerHTML = '<span class="pkc"></span><b></b><small></small>';
+            b.querySelector('b').textContent = k; b.querySelector('small').textContent = items.length + ' sticker';
+            const pc = b.querySelector('.pkc');
+            items.slice(0, 4).forEach(it => { const im = document.createElement('img'); im.alt = ''; thumb(it).then(u => { if (u) im.src = u; }); pc.appendChild(im); });
+            b.onclick = () => { openPack = k; render(); body.scrollTop = 0; };
+            fg.appendChild(b);
+          });
+        }
+        const singles = groups.get('') || [];
+        if (singles.length) {
+          if (packs.length) { const h = document.createElement('div'); h.className = 'mp-h'; h.innerHTML = '<b>Tek stickerlar</b>'; body.appendChild(h); }
+          const g = grid0(); singles.sort((a, b) => b.t - a.t).forEach(it => stickerTile(it, g));
+        }
       });
     }
     const SV = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
@@ -327,8 +358,9 @@
         return;
       }
       const hb = document.createElement('div'); hb.className = 'bk';
-      hb.innerHTML = `<button type="button" aria-label="Geri">${SV('<path d="M15 5l-7 7 7 7"/>')}</button><b>${cur === 'fav' ? 'Favoriler' : 'Benimkiler'}</b>`;
-      hb.querySelector('button').onclick = () => { cur = 'home'; render(); };
+      hb.innerHTML = `<button type="button" aria-label="Geri">${SV('<path d="M15 5l-7 7 7 7"/>')}</button><b></b>`;
+      hb.querySelector('b').textContent = cur === 'fav' ? 'Favoriler' : (openPack ? openPack : 'Benimkiler');
+      hb.querySelector('button').onclick = () => { if (cur === 'mine' && openPack) { openPack = null; } else cur = 'home'; render(); };
       body.appendChild(hb);
       renderMine(cur === 'fav');
     }
@@ -341,7 +373,7 @@
       sh.style.maxHeight = (innerHeight - r.bottom - 28) + 'px';
       sh.style.setProperty('--c', Math.max(18, Math.min(W - 30, r.left + r.width / 2 - left - 7)) + 'px');
     }
-    const openPop = () => { cur = 'home'; render(); place(); w.classList.add('open'); };
+    const openPop = () => { cur = 'home'; openPack = null; render(); place(); w.classList.add('open'); };
     $('ajStkX').onclick = close; w.addEventListener('pointerdown', e => { if (e.target === w) close(); });
     // araç çubuğu düğmesi: şekil düğmesinin yanında
     const shapeBtn = $('shapeAddBtn');
