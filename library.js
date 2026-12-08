@@ -139,31 +139,12 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden && autoOn()) { clearTimeout(auto.timer); runAuto(); } });
   setTimeout(() => scheduleAuto(0), 20000);
-  /* ---------- Günlük hatırlatma (Android uygulaması) ---------- */
-  function notif() { const C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null; return (C.Plugins || {}).LocalNotifications || null; }
-  const REM_BASE = 4100, REM_DAYS = 30;
-  function remPref() { const r = lib.prefs.remind || {}; return { on: r.on !== false, h: 23, m: 0 }; }
-  function wroteToday() { const t = new Date(); t.setHours(0, 0, 0, 0); return lib.docs.some(d => (d.modified || 0) >= t.getTime()); }
-  let remTimer = 0;
-  async function scheduleReminders() {
-    const LN = notif(); if (!LN) return;
-    const r = remPref(), ids = []; for (let i = 0; i < REM_DAYS; i++) ids.push({ id: REM_BASE + i });
-    try { await LN.cancel({ notifications: ids }); } catch (_) {}
-    if (!r.on) return;
-    const list = [], now = Date.now(), skipToday = wroteToday();
-    for (let i = 0; i < REM_DAYS; i++) {
-      const at = new Date(); at.setDate(at.getDate() + i); at.setHours(r.h, r.m, 0, 0);
-      if (at.getTime() <= now + 30000) continue;
-      if (i === 0 && skipToday) continue;
-      list.push({ id: REM_BASE + i, title: 'Efnotes', body: 'Bugünü ajandana yazdın mı? ✍️', schedule: { at, allowWhileIdle: true } });
-    }
-    if (list.length) await LN.schedule({ notifications: list });
-  }
-  function rescheduleSoon() { if (!notif() || !remPref().on) return; clearTimeout(remTimer); remTimer = setTimeout(() => scheduleReminders().catch(e => console.warn('hatırlatma', e)), 4000); }
+  /* ---------- Günlük hatırlatma kaldırıldı: daha önce kurulmuş bildirimler bir kez iptal edilir ---------- */
+  function rescheduleSoon() {}
   setTimeout(async () => {
-    const LN = notif(); if (!LN || !remPref().on) return;
-    try { const c = LN.checkPermissions ? await LN.checkPermissions() : null; if (c && c.display && c.display !== 'granted') { const p = await LN.requestPermissions(); if (p && p.display !== 'granted') return; } } catch (_) {}
-    scheduleReminders().catch(e => console.warn('hatırlatma', e));
+    const C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
+    const LN = (C.Plugins || {}).LocalNotifications; if (!LN) return;
+    try { const ids = []; for (let i = 0; i < 30; i++) ids.push({ id: 4100 + i }); ids.push({ id: 4099 }); await LN.cancel({ notifications: ids }); } catch (_) {}
   }, 6000);
 
   window.ajandaAutoBackup = { run: runAuto, state: autoState, on: autoOn, native: () => !!nativeFS() };
@@ -303,7 +284,7 @@
   /* ---------- Genel API ---------- */
   const api = {
     docId: DOC, getPdf, putPdf,
-    touch(id) { const d = docById(id); if (!d) return; const first = !wroteToday(); d.modified = Date.now(); saveLib(); scheduleSync(); scheduleAuto(); if (first) rescheduleSoon(); },
+    touch(id) { const d = docById(id); if (!d) return; d.modified = Date.now(); saveLib(); scheduleSync(); scheduleAuto(); },
     get lib() { return lib; },
     async putThumb(id, b) { await dbPut('thumbs', id, b); const old = thumbUrls.get(id); if (old) URL.revokeObjectURL(old); thumbUrls.delete(id); },
     refresh() { try { renderAll(); } catch (_) {} }
@@ -821,7 +802,6 @@
       <button type="button" class="act" id="ajLsBackup">Tüm defterleri tek dosyada yedekle</button>
       <button type="button" class="act" id="ajLsRestore">Yedekten geri yükle (.ajanda)</button>
       <div id="ajLsAuto"></div>
-      ${notif() ? '<h4>Hatırlatma</h4><div id="ajLsRem"></div>' : ''}
       <h4>Depolama</h4>
       <p class="tip" id="ajLsStore">Hesaplanıyor…</p>
       <button type="button" class="act" id="ajLsPersist" hidden>Verileri kalıcı olarak koru</button>`;
@@ -843,30 +823,10 @@
       const st = autoState(), on = autoOn();
       const when = st.last ? new Date(st.last).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'henüz yok';
       a.innerHTML = `<div class="row"><span>Otomatik yedek</span><button type="button" class="sw${on ? ' on' : ''}" data-auto aria-label="Otomatik yedek"></button></div>
-        <p class="tip">${on ? 'Her değişiklikten sonra defterler tabletin <b>Belgeler/Efnotes</b> klasörüne kaydedilir. Son yedek: ' + when + '.' : 'Kapalı.'}${auto.err ? ' Son hata: ' + auto.err : ''}</p>
+        ${auto.err ? '<p class="tip">Yedek yazılamadı: ' + auto.err + '</p>' : ''}
         ${on ? '<button type="button" class="act" data-autonow>Şimdi otomatik yedeği güncelle</button>' : ''}`;
       a.querySelector('[data-auto]').onclick = () => { lib.prefs.autoBk = !on; saveLib(); if (!on) scheduleAuto(0); paintAuto(); };
       const nb = a.querySelector('[data-autonow]'); if (nb) nb.onclick = async () => { nb.disabled = true; nb.textContent = 'Kaydediliyor…'; const n = await runAuto(true); toast(auto.err ? 'Yedek yazılamadı: ' + auto.err : n + ' defter Belgeler/Efnotes klasörüne kaydedildi'); paintAuto(); };
-    })();
-    (function paintRem() {
-      const a = box.querySelector('#ajLsRem'); if (!a) return;
-      const LN = notif();
-      if (!LN) { a.innerHTML = '<p class="tip">Günlük hatırlatma Android uygulamasında çalışır: her gün saat 23.00\'te "Bugünü ajandana yazdın mı?" bildirimi gelir.</p>'; return; }
-      const r = remPref(), hh = String(r.h).padStart(2, '0') + ':' + String(r.m).padStart(2, '0');
-      a.innerHTML = `<div class="row"><span>Günlük hatırlatma</span><button type="button" class="sw${r.on ? ' on' : ''}" data-rem aria-label="Günlük hatırlatma"></button></div>
-        <p class="tip">${r.on ? 'Her gün saat 23.00' + "'te" + ' "Bugünü ajandana yazdın mı?" bildirimi gelir. O gün zaten yazdıysan gelmez.' : 'Kapalı.'}</p>
-        ${r.on ? '<button type="button" class="act" data-remtest>Deneme bildirimi gönder (5 sn sonra)</button>' : ''}`;
-      const save = v => { lib.prefs.remind = Object.assign(remPref(), v); saveLib(); };
-      a.querySelector('[data-rem]').onclick = async () => {
-        if (!r.on) {
-          try { const p = await LN.requestPermissions(); if (p && p.display && p.display !== 'granted') { toast('Bildirim izni verilmedi. Telefon ayarlarından Efnotes bildirimlerini aç.'); return; } } catch (_) {}
-          save({ on: true });
-        } else save({ on: false });
-        try { await scheduleReminders(); toast(remPref().on ? 'Hatırlatma kuruldu' : 'Hatırlatma kapatıldı'); } catch (e) { toast('Hatırlatma kurulamadı: ' + (e && e.message || e)); }
-        paintRem();
-      };
-      const tb = a.querySelector('[data-remtest]');
-      if (tb) tb.onclick = async () => { try { await LN.schedule({ notifications: [{ id: 4099, title: 'Efnotes', body: 'Bugünü ajandana yazdın mı? ✍️', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] }); toast('5 saniye içinde bildirim gelecek'); } catch (e) { toast('Bildirim gönderilemedi: ' + (e && e.message || e)); } };
     })();
     box.querySelector('#ajLsRestore').onclick = () => { const i = ui.root.querySelector('#ajImp'); const a = i.accept; i.accept = '.ajanda,application/json,application/pdf,.pdf'; i.click(); setTimeout(() => { i.accept = a; }, 1500); };
     (async () => {
@@ -875,11 +835,13 @@
       try {
         const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
         const per = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null;
-        el.textContent = (est ? 'Kullanılan alan: ' + mb(est.usage || 0) + (est.quota ? ' / ' + mb(est.quota) : '') + '. ' : '') + lib.docs.length + ' defter. ' + (per ? 'Veriler kalıcı olarak korunuyor.' : per === false ? 'Tarayıcı yer açmak için verileri silebilir.' : '');
-        if (per === false && navigator.storage.persist) { pb.hidden = false; pb.onclick = async () => { const ok = await navigator.storage.persist(); toast(ok ? 'Veriler artık korunuyor' : (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'Safari bu izni yalnızca Ana Ekrana eklenen uygulamaya veriyor: Paylaş → Ana Ekrana Ekle' : 'Tarayıcı izin vermedi')); if (ok) { pb.hidden = true; el.textContent = el.textContent.replace('Tarayıcı yer açmak için verileri silebilir.', 'Veriler kalıcı olarak korunuyor.'); } }; }
+        const app = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+        el.textContent = (est ? mb(est.usage || 0) + (est.quota ? ' / ' + mb(est.quota) : '') + ' kullanılıyor · ' : '') + lib.docs.length + ' defter';
+        // APK'da veriler uygulamanın kendi alanında, silinmez: koruma düğmesine gerek yok (Android WebView bu izni hep reddeder).
+        if (!app && per === false && navigator.storage.persist) { pb.hidden = false; pb.onclick = async () => { const ok = await navigator.storage.persist(); if (ok) { pb.hidden = true; toast('Veriler artık korunuyor'); } else toast(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'Safari bu izni yalnızca Ana Ekrana eklenen uygulamaya veriyor' : 'Tarayıcı izin vermedi'); }; }
       } catch (_) { el.textContent = lib.docs.length + ' defter.'; }
     })();
-    // Sıra: Görünüm en üstte, Kütüphane ondan sonra; Yedekleme / Hatırlatma / Depolama en altta.
+    // Sıra: Görünüm en üstte, Kütüphane ondan sonra; Yedekleme / Depolama en altta.
     const h4s = [...sheet.querySelectorAll(':scope > h4')];
     const kalem = h4s.find(h => /kalem/i.test(h.textContent));
     if (kalem) sheet.insertBefore(box, kalem);

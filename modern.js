@@ -334,16 +334,13 @@
       <div class="row"><span>Basınç duyarlılığı</span><input type="range" id="ajPress" min="0" max="150" step="5"><b id="ajPressV" style="min-width:42px;text-align:right"></b></div>
       <div class="row"><span>Çizgi stabilizasyonu</span><input type="range" id="ajSmooth" min="0" max="70" step="5"><b id="ajSmoothV" style="min-width:42px;text-align:right"></b></div>
       <div class="row"><span>Basılı tutunca şekli düzelt</span><button type="button" class="sw" id="ajSnap" aria-label="Şekil düzeltme"></button></div>
-      <p class="tip">Çizgiyi bitirmeden kalemi yarım saniye sabit tut: eğri çizgi düzleşir, el çizimi daire veya elips olur. İki parmakla kısa dokunuş geri alır.</p>
       <h4>Okuma tonu</h4>
       <div class="chips" id="ajTones"></div>
       <div class="rd-only">
       <h4>Ekran</h4>
       <button type="button" class="act" id="ajFocus" hidden>Odak modu: üst çubuğu gizle</button>
       <button type="button" class="act" id="ajFull">Tam ekran yap</button>
-      <h4>Uygulama</h4>
-      <p class="tip" id="ajInstallTip"></p>
-      <p class="tip">Efnotes · Notların bu cihazda saklanır.</p>
+      <p id="ajInstallTip" hidden></p>
       </div>
     </div>`;
     document.body.appendChild(wrap);

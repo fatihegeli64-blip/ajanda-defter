@@ -81,7 +81,6 @@
     if (st.phase === 'downloading') body = `<div class="ubar"><i style="width:${Math.round(st.frac * 100)}%"></i></div><p class="tip" style="margin:2px 0 6px">${esc(st.msg)} · %${Math.round(st.frac * 100)}</p>`;
     if (st.phase === 'done') body = `<p class="tip">${esc(st.msg || 'Güncelleme yüklendi.')}</p>`;
     if (st.phase === 'error' || st.phase === 'offline') body = `<p class="tip">${esc(st.msg)}</p>`;
-    if (st.phase === 'latest') body = `<p class="tip">En son sürümü kullanıyorsun.</p>`;
     const busyNow = st.phase === 'checking' || st.phase === 'downloading';
     const btns = st.phase === 'available'
       ? `<button type="button" class="act" data-u="check">Tekrar denetle</button><button type="button" class="act pri" data-u="go">${NATIVE ? 'İndir ve yükle' : 'Yenile'}</button>`
@@ -90,8 +89,7 @@
       : `<button type="button" class="act" data-u="check"${busyNow ? ' disabled' : ''}>Güncellemeleri denetle</button>`;
     sec.innerHTML = `<h4>Güncelleme</h4>
       <div class="uv"><div><b>Efnotes ${esc(cur)}</b><br><small>Son denetim: ${fmtAt(st.at)}</small></div><span class="pill ${P_[0]}">${P_[1]}</span></div>
-      ${body}<div class="ubtns">${btns}</div>
-      <p class="tip" style="margin-top:8px">${NATIVE ? 'İnternete bağlanınca yeni sürüm otomatik denetlenir. Notların ve defterlerin güncellemeden etkilenmez.' : 'Web sürümü açılışta en yeni dosyaları kendiliğinden alır.'}</p>`;
+      ${body}<div class="ubtns">${btns}</div>`;
     sec.querySelectorAll('[data-u=check]').forEach(b => b.onclick = () => { if (!busy) check(true, true); });
     sec.querySelectorAll('[data-u=go]').forEach(b => b.onclick = () => { if (NATIVE) update(); else location.reload(); });
   }
