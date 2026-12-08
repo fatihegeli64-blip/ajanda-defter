@@ -375,8 +375,10 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const { Lr, Rr, bk, W, H, cx, ty } = geo;
     ctx.save();
     if (document.body.classList.contains("pg-details")) { ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; } else { ctx.shadowColor = "rgba(81,67,51,0.12)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12; }
+    // Kitabın ekrandaki ölçeği (küçültme modunda <1): çerçeve kalınlığı ve köşeler gerçek kitapla aynı ölçekte çizilir
+    const sc = (function () { try { const w = book.offsetWidth; return w ? bk.width / w : 1; } catch (_) { return 1; } })();
     ctx.fillStyle = (function () { try { return getComputedStyle(document.querySelector('.book') || document.body).backgroundColor || BOOK_BG; } catch (_) { return BOOK_BG; } })();
-    roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 8);
+    roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 10 * sc);
     ctx.fill();
     ctx.restore();
     try {
@@ -384,7 +386,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         ctx.save();
         ctx.strokeStyle = '#3a2f55';
         try { const c = window.ajandaCover && window.ajandaCover(); if (c) ctx.strokeStyle = c; } catch (_) {}
-        ctx.fillStyle = ctx.strokeStyle; roundRectPath(ctx, bk.left - 7, bk.top - 7, bk.width + 14, bk.height + 14, 15); ctx.fill(); roundRectPath(ctx, bk.left - 1, bk.top - 1, bk.width + 2, bk.height + 2, 9); ctx.fill();
+        ctx.fillStyle = ctx.strokeStyle; roundRectPath(ctx, bk.left - 7 * sc, bk.top - 7 * sc, bk.width + 14 * sc, bk.height + 14 * sc, 17 * sc); ctx.fill(); roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 10 * sc); ctx.fill();
         ctx.restore();
         const layer = (r, dir) => { for (let i = 3; i >= 1; i--) { ctx.fillStyle = i === 2 ? '#cfc6b3' : '#f7f3ea'; ctx.fillRect(r.left + dir * i, r.top + i, r.width, r.height); } };
       }
@@ -392,6 +394,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     if (S.underLImg) ctx.drawImage(S.underLImg, Lr.left, Lr.top, Lr.width, Lr.height);
     if (S.underRImg) ctx.drawImage(S.underRImg, Rr.left, Rr.top, Rr.width, Rr.height);
     const g = Math.max(14, W * 0.05);
+    if (document.body.classList.contains('pg-details')) return;   // gerçek kitapta cilt gölgesi yok; bitişte fark titreme gibi görünüyordu
     if (S.underLImg) {
       const gl = ctx.createLinearGradient(cx - g, 0, cx, 0);
       gl.addColorStop(0, "rgba(70,45,30,0)"); gl.addColorStop(1, "rgba(70,45,30,0.13)");
@@ -640,9 +643,10 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       book.style.opacity = "";
       turning = false;
       if (scene) {
+        // Gerçek sayfa ekrana çizildikten sonra tuval bir anda kaldırılır (yarı saydam geçiş çift görüntü/titreme yapıyordu)
         const w = scene.wrap;
-        w.style.opacity = "0";
-        setTimeout(() => { w.remove(); disposeScene(scene); }, 240);
+        await nextFrame(); await nextFrame();
+        w.remove(); disposeScene(scene);
       }
     }
   };
@@ -692,8 +696,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       if (commit) await settlePage(d.dest);
       book.style.opacity = "";
       turning = false;
-      const w = d.scene.wrap; w.style.opacity = "0";
-      setTimeout(() => { w.remove(); disposeScene(d.scene); }, 240);
+      const w = d.scene.wrap;
+      await nextFrame(); await nextFrame();
+      w.remove(); disposeScene(d.scene);
     }
   };
 })();
