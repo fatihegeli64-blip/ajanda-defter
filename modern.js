@@ -83,6 +83,8 @@
   /* sayfa detayları: kapak, sayfa yığını kenarları, orta kıvrım gölgesi */
   body.pg-details{--cover:color-mix(in srgb,var(--accent) 42%,#12121c)}
   body.pg-details .book{background-color:var(--cover)!important;background-image:none!important;border-radius:10px;box-shadow:0 0 0 7px var(--cover)!important}
+  /* yatay/geniş ekranda da dikeydeki gibi ince çerçeve */
+  html body .book{padding:5px;--bp:5px;--bt:5px;--bb:5px}
   body.pg-details .book::before,body.pg-details .book::after{content:"";position:absolute;top:var(--bt,11px);bottom:var(--bb,11px);height:auto;pointer-events:none;z-index:1;background:repeating-linear-gradient(90deg,#fdfaf3 0 1px,#cbc3b3 1px 2px)}
   body.pg-details .book::before{left:calc(var(--bp,12px) - var(--tl,3px));right:auto;width:var(--tl,3px);border-radius:2px 0 0 2px;box-shadow:-1px 0 2px rgba(0,0,0,.35)}
   body.pg-details .book::after{left:auto;right:calc(var(--bp,12px) - var(--tr,3px));width:var(--tr,3px);border-radius:0 2px 2px 0;box-shadow:1px 0 2px rgba(0,0,0,.35)}
@@ -236,11 +238,11 @@
   #ajSet .sw{position:relative;width:50px;height:30px;border-radius:99px;background:color-mix(in srgb,var(--ink) 16%,transparent)!important;border:0!important;padding:0!important;flex:0 0 auto}
   #ajSet .sw::after{content:"";position:absolute;left:2px;top:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .15s}
   #ajSet .sw.on{background:var(--accent)!important}#ajSet .sw.on::after{transform:translateX(20px)}
-  #ajSet .cols{display:flex;flex-wrap:wrap;gap:11px;padding:10px 14px 6px}
-  html body #ajSet .cols button{width:34px;height:34px;border-radius:50%;border:0!important;padding:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)!important;outline:0!important}
+  #ajSet .cols{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:6px;padding:10px 14px 6px}
+  html body #ajSet .cols button{flex:0 1 34px;min-width:0;width:34px;height:auto;aspect-ratio:1;border-radius:50%;border:0!important;padding:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)!important;outline:0!important}
   html body #ajSet .cols button.on{box-shadow:0 0 0 2.5px var(--card),0 0 0 4.5px var(--accent)!important}
   html body #ajSet .cols .cu{background:conic-gradient(#ff5a5a,#ffd84a,#5ad47a,#4aa8ff,#b16cff,#ff5a5a)!important;position:relative}
-  #ajSet .cols .cu::after{content:"+";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:700 20px/1 system-ui;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+  #ajSet .cols .cu::after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(#fff,#fff) center/42% 2.5px no-repeat,linear-gradient(#fff,#fff) center/2.5px 42% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
   #ajSet .seg{display:flex;background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:11px;padding:3px;margin:6px 14px 10px}
   #ajSet .seg[hidden]{display:none}
   html body #ajSet .seg button{flex:1;border:0!important;background:transparent!important;color:var(--muted)!important;border-radius:9px;padding:8px 0;font:600 13.5px system-ui;box-shadow:none!important}
