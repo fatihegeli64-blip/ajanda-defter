@@ -308,7 +308,7 @@
     check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.5 2.5 4.5-5"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'
   };
-  const MIP = {"lock":"<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/>","unlock":"<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 7.5-1.9\"/>","sort":"<path d=\"M4 7h16M7 12h10M10 17h4\"/>","check":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8.5 12.2l2.5 2.5 4.5-5\"/>","play": "<path d=\"M8 5.5l11 6.5-11 6.5z\"/>", "edit": "<path d=\"M4 20h4L19 9l-4-4L4 16z\"/><path d=\"M13.5 6.5l4 4\"/>", "folder": "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "star": "<path d=\"m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z\"/>", "sparkle": "<path d=\"M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z\"/><path d=\"M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z\"/>", "palette": "<path d=\"M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.2-1-1.5-1-2.7 0-.9.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z\"/><circle cx=\"7.5\" cy=\"11\" r=\"1\"/><circle cx=\"10\" cy=\"7.5\" r=\"1\"/><circle cx=\"14.5\" cy=\"7.5\" r=\"1\"/>", "image": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M4 17l5-4.5 4 3.5 3-2.5 4 3.5\"/>", "copy": "<rect x=\"8.5\" y=\"8.5\" width=\"11\" height=\"11\" rx=\"2.2\"/><path d=\"M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8\"/>", "upload": "<path d=\"M12 16V4M7 9l5-5 5 5\"/><path d=\"M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3\"/>", "download": "<path d=\"M12 4v12M7 11l5 5 5-5\"/><path d=\"M5 20h14\"/>", "trash": "<path d=\"M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13\"/><path d=\"M10 11v6M14 11v6\"/>", "down": "<path d=\"M12 5v14M6 13l6 6 6-6\"/>", "up": "<path d=\"M12 19V5M6 11l6-6 6 6\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "book": "<rect x=\"5\" y=\"3.5\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 3.5v17M12 8h4\"/>"};
+  const MIP = {"logout":"<path d=\"M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V11\"/><path d=\"M11 19H5.5a2 2 0 0 1-2-2V7\"/><path d=\"M15 15.5h6M18.5 13l2.5 2.5-2.5 2.5\"/>","lock":"<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/>","unlock":"<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 7.5-1.9\"/>","sort":"<path d=\"M4 7h16M7 12h10M10 17h4\"/>","check":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8.5 12.2l2.5 2.5 4.5-5\"/>","play": "<path d=\"M8 5.5l11 6.5-11 6.5z\"/>", "edit": "<path d=\"M4 20h4L19 9l-4-4L4 16z\"/><path d=\"M13.5 6.5l4 4\"/>", "folder": "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "star": "<path d=\"m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z\"/>", "sparkle": "<path d=\"M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z\"/><path d=\"M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z\"/>", "palette": "<path d=\"M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.2-1-1.5-1-2.7 0-.9.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z\"/><circle cx=\"7.5\" cy=\"11\" r=\"1\"/><circle cx=\"10\" cy=\"7.5\" r=\"1\"/><circle cx=\"14.5\" cy=\"7.5\" r=\"1\"/>", "image": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M4 17l5-4.5 4 3.5 3-2.5 4 3.5\"/>", "copy": "<rect x=\"8.5\" y=\"8.5\" width=\"11\" height=\"11\" rx=\"2.2\"/><path d=\"M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8\"/>", "upload": "<path d=\"M12 16V4M7 9l5-5 5 5\"/><path d=\"M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3\"/>", "download": "<path d=\"M12 4v12M7 11l5 5 5-5\"/><path d=\"M5 20h14\"/>", "trash": "<path d=\"M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13\"/><path d=\"M10 11v6M14 11v6\"/>", "down": "<path d=\"M12 5v14M6 13l6 6 6-6\"/>", "up": "<path d=\"M12 19V5M6 11l6-6 6 6\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "book": "<rect x=\"5\" y=\"3.5\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 3.5v17M12 8h4\"/>"};
   const MI = n => '<svg class="mi" viewBox="0 0 24 24">' + MIP[n] + '</svg>';
   const SORTS = [['modified', 'Son değiştirme'], ['created', 'Oluşturma tarihi'], ['name', 'Ad'], ['pages', 'Sayfa sayısı'], ['type', 'Tür']];
   const VIEWS = [['grid', 'Izgara'], ['gallery', 'Galeri'], ['list', 'Liste'], ['column', 'Sütun'], ['time', 'Zaman çizelgesi']];
@@ -481,12 +481,21 @@
     box.innerHTML = `<h3>${esc(title)}</h3><p style="margin:0 0 14px;color:var(--ink2)">${esc(text)}</p><div class="btns"><button data-x>Vazgeç</button><button class="${danger ? 'danger' : 'pri'}" data-o>${ok}</button></div>`;
     box.querySelector('[data-x]').onclick = () => done(false); box.querySelector('[data-o]').onclick = () => done(true);
   });
-  const askFolder = (title, cur) => modal((box, done) => {
-    const rows = [{ id: null, name: 'Ana klasör', depth: 0 }];
-    const walk = (parent, depth) => lib.folders.filter(f => (f.parent || null) === parent).sort((a, b) => a.name.localeCompare(b.name, 'tr')).forEach(f => { rows.push({ id: f.id, name: f.name, depth }); walk(f.id, depth + 1); });
-    walk(null, 1);
-    box.innerHTML = `<h3>${esc(title)}</h3><div class="chips" style="flex-direction:column;align-items:stretch">${rows.map((r, i) => `<button data-i="${i}" class="${r.id === cur ? 'on' : ''}" style="text-align:left;padding-left:${12 + r.depth * 16}px">📁 ${esc(r.name)}</button>`).join('')}</div><div class="btns"><button data-x>Vazgeç</button><button data-n>＋ Yeni klasör</button></div>`;
-    box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => done({ id: rows[+b.dataset.i].id }));
+  const askFolder = (title, cur, what) => modal((box, done) => {
+    // Klasöre taşı: renkli mini klasörler, içerik sayısı, şu anki yer işaretli; yeni klasör oluşturup doğrudan taşır.
+    cur = cur || null;
+    const rows = [];
+    const walk = (parent, depth) => lib.folders.filter(f => (f.parent || null) === parent).sort((a, b) => a.name.localeCompare(b.name, 'tr')).forEach(f => { rows.push({ id: f.id, name: f.name, depth, color: f.color || COLORS[0] }); walk(f.id, depth + 1); });
+    walk(null, 0);
+    const mini = c => `<span class="fmini" style="--cv:${c}"><i class="t"></i><i class="b"></i><i class="p"></i><i class="f"></i></span>`;
+    const check = '<svg class="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const row = (r, i) => `<button type="button" class="frow${r.id === cur ? ' cur' : ''}" data-i="${i}" ${r.id === cur ? 'disabled' : ''} style="padding-left:${12 + r.depth * 18}px">${r.home ? '<span class="fhome"><svg viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-5h-5v5h-4A1.5 1.5 0 0 1 4 19z"/></svg></span>' : mini(r.color)}<span class="fn"><b>${esc(r.name)}</b><small>${r.home ? 'Klasör dışında' : subCount(r.id) + ' öğe'}</small></span>${r.id === cur ? '<em>Şu an burada</em>' + check : ''}</button>`;
+    const all = [{ id: null, name: 'Kütüphane', home: true, depth: 0 }, ...rows];
+    box.classList.add('fpick');
+    box.innerHTML = `<div class="fh"><h3>${esc(title)}</h3>${what ? `<p>${esc(what)}</p>` : ''}</div><div class="flist">${all.map(row).join('')}</div>
+      <button type="button" class="fnew" data-n><span class="pl">+</span>Yeni klasör oluştur ve taşı</button>
+      <div class="btns"><button data-x>Vazgeç</button></div>`;
+    box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => done({ id: all[+b.dataset.i].id }));
     box.querySelector('[data-x]').onclick = () => done(null);
     box.querySelector('[data-n]').onclick = async () => { const n = await askText('Yeni klasör adı'); if (!n) return done(null); const f = { id: uid(), name: n, parent: null, color: COLORS[lib.folders.length % COLORS.length] }; lib.folders.push(f); saveLib(); done({ id: f.id }); };
   });
@@ -594,7 +603,7 @@
     raw.set(ACTIVE, id); raw.set('ajanda-skip-lib', '1'); location.reload();
   }
   async function renameDoc(id) { const d = docById(id), n = await askText('Defter adı', d.title); if (n) { d.title = n; d.modified = Date.now(); saveLib(); scheduleSync(); renderAll(); } }
-  async function moveDoc(id) { const d = docById(id), r = await askFolder('Klasöre taşı', d.folder); if (r) { d.folder = r.id; saveLib(); scheduleSync(); renderAll(); } }
+  async function moveDoc(id) { const d = docById(id), r = await askFolder('Klasöre taşı', d.folder, d.title); if (r) { d.folder = r.id; saveLib(); scheduleSync(); renderAll(); const f = r.id && folderById(r.id); toast(f ? '“' + f.name + '” klasörüne taşındı' : 'Kütüphaneye taşındı'); } }
   async function dupDoc(id) {
     if (!(await unlockDoc(id))) return;
     const d = docById(id), nid = uid(), c = { ...d, id: nid, title: d.title + ' kopyası', created: Date.now(), modified: Date.now(), fav: false }; delete c.syncedAt; delete c.syncRel; delete c.syncPdf;
@@ -653,7 +662,8 @@
   const outside = e => { const m = document.getElementById('ajMenu'); if (m && !m.contains(e.target)) closeMenu(); };
   function closeMenu() { document.getElementById('ajMenu')?.remove(); document.removeEventListener('pointerdown', outside, true); }
   const docMenu = (btn, id) => { const d = docById(id); showMenu(btn, [
-    { label: MI('play') + 'Aç', fn: () => openDoc(id) }, { label: MI('edit') + 'Yeniden adlandır', fn: () => renameDoc(id) }, { label: MI('folder') + 'Klasöre taşı', fn: () => moveDoc(id) },
+    { label: MI('play') + 'Aç', fn: () => openDoc(id) }, { label: MI('edit') + 'Yeniden adlandır', fn: () => renameDoc(id) }, { label: MI('folder') + (d.folder ? 'Başka klasöre taşı' : 'Klasöre taşı'), fn: () => moveDoc(id) },
+    ...(d.folder ? [{ label: MI('logout') + 'Klasörden çıkar', fn: () => { const f = folderById(d.folder); d.folder = (f && f.parent) || null; saveLib(); scheduleSync(); renderAll(); toast((f ? '“' + f.name + '” klasöründen ' : '') + 'çıkarıldı'); } }] : []),
     { label: MI('star') + (d.fav ? 'Favoriden çıkar' : 'Favori yap'), fn: () => { d.fav = !d.fav; saveLib(); renderAll(); } },
     ...(raw.get(docKey(id, 'ajanda-pagemap-v1')) && String(raw.get(docKey(id, 'ajanda-pagemap-v1'))).includes('"cover":{') ? [{ label: MI('sparkle') + 'Kapağı düzenle', fn: () => window.ajandaEditCover && window.ajandaEditCover(id) }] : []),
     ...(d.lock ? [{ label: MI('lock') + 'Şifreyi değiştir', fn: () => setPin(id) }, { label: MI('unlock') + 'Şifreyi kaldır', fn: () => removePin(id) }] : [{ label: MI('lock') + 'Şifre koy', fn: () => setPin(id) }]),
@@ -927,6 +937,26 @@
   #ajLib .lb-chips .addb svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round}
   #ajLib .body{padding-top:8px!important}
   html body #ajLib .lb-tabs{display:none!important}
+  #ajModal .box.fpick{padding:16px 14px 14px!important;max-width:380px}
+  #ajModal .fpick .fh h3{margin:0 4px 2px!important}#ajModal .fpick .fh p{margin:0 4px 12px;color:var(--muted);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ajModal .fpick .flist{display:flex;flex-direction:column;gap:2px;max-height:min(52vh,420px);overflow:auto;margin:0 -4px;padding:0 4px}
+  #ajModal .fpick .frow{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;border:0!important;background:transparent!important;border-radius:14px!important;padding:6px 12px;text-align:left;color:var(--ink);cursor:pointer}
+  #ajModal .fpick .frow:active{background:color-mix(in srgb,var(--ink) 6%,transparent)!important}
+  #ajModal .fpick .frow.cur{background:color-mix(in srgb,var(--accent) 10%,transparent)!important;cursor:default;opacity:1}
+  #ajModal .fpick .fn{display:flex;flex-direction:column;min-width:0;flex:1}#ajModal .fpick .fn b{font:600 15.5px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ajModal .fpick .fn small{color:var(--muted);font-size:12.5px}
+  #ajModal .fpick em{font-style:normal;font-size:12px;color:var(--accent);font-weight:600;white-space:nowrap}
+  #ajModal .fpick .ck{width:20px;height:20px;fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+  #ajModal .fpick .fhome{width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--ink) 7%,transparent);display:grid;place-items:center;flex:0 0 auto}
+  #ajModal .fpick .fhome svg{width:20px;height:20px;fill:none;stroke:var(--ink2);stroke-width:1.8;stroke-linejoin:round}
+  #ajModal .fpick .fmini{position:relative;width:34px;height:30px;flex:0 0 auto}
+  #ajModal .fpick .fmini i{position:absolute;display:block}
+  #ajModal .fpick .fmini .t{left:2px;top:1px;width:14px;height:6px;border-radius:3px 3px 0 0;background:var(--cv);filter:brightness(.8)}
+  #ajModal .fpick .fmini .b{left:2px;right:2px;top:4px;bottom:0;border-radius:5px;background:var(--cv);filter:brightness(.8)}
+  #ajModal .fpick .fmini .p{left:6px;right:6px;top:7px;height:12px;border-radius:2px;background:#fff}
+  #ajModal .fpick .fmini .f{left:2px;right:2px;top:12px;bottom:0;border-radius:5px;background:linear-gradient(170deg,color-mix(in srgb,var(--cv) 78%,#fff),var(--cv))}
+  html body #ajModal .fpick .fnew{display:flex;align-items:center;gap:12px;width:100%;margin-top:8px;min-height:50px;border:1.5px dashed color-mix(in srgb,var(--ink) 18%,transparent)!important;background:transparent!important;border-radius:14px!important;padding:0 12px;font:600 15px system-ui;color:var(--accent);cursor:pointer}
+  #ajModal .fpick .fnew .pl{width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,transparent);display:grid;place-items:center;font:500 22px system-ui}
+  #ajModal .fpick .btns{margin-top:10px}
   html body #ajLib .folder .cover.fa{aspect-ratio:.72!important;background:transparent!important;box-shadow:none!important;position:relative;display:block;overflow:visible;border-radius:0!important}
   #ajLib .folder .fa i{position:absolute;display:block}
   #ajLib .folder .fa .tab{left:4%;top:9%;width:42%;height:12%;background:var(--cv);filter:brightness(.8);border-radius:9px 9px 0 0}

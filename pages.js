@@ -751,7 +751,7 @@
   const WI = { x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>', dn: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>', rt: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>' };
 
   window.ajandaWizard = function (defaults) {
-    const S = Object.assign({ title: '', sub: '', cstyle: 'gradient', ci: 0, c1: CCOLORS[0][0], c2: CCOLORS[0][1], spiral: false, img: null, t: 'lined', bg: '#fbf6ea', size: 'std', land: false, cw: 148, ch: 210, pages: 40, showTitle: true, cover: true, tab: 'cover' }, defaults || {});
+    const S = Object.assign({ title: '', sub: '', cstyle: 'gradient', ci: 0, c1: CCOLORS[0][0], c2: CCOLORS[0][1], spiral: false, img: null, t: 'lined', bg: '#fbf6ea', size: 'std', land: false, cw: 148, ch: 210, pages: 40, showTitle: false, cover: true, tab: 'cover' }, defaults || {});
     const COV = !!S.coverOnly, PK = 'ajanda-wiz-presets', U = { ci: false, bg: false };
     S.cover = true; if (COV) S.tab = 'cover';
     const presets = () => { try { return JSON.parse(localStorage.getItem(PK) || '[]'); } catch (_) { return []; } };
@@ -1016,6 +1016,28 @@
   }
   window.ajandaAudio = () => audioSheet();
 
+  // Kapaklarda defter adı yazmasın: mevcut defterlerin kapağından ad bir kez kaldırılır, kütüphane önizlemesi yenilenir.
+  (function noTitleMigrate(tries) {
+    const lib = window.ajandaLib;
+    if (!lib || !lib.lib || !lib.putThumb) { if ((tries || 0) < 40) setTimeout(() => noTitleMigrate((tries || 0) + 1), 500); return; }
+    try { if (localStorage.getItem('ajanda-cover-notitle-v1')) return; } catch (_) { return; }
+    (async () => {
+      for (const d of lib.lib.docs) {
+        const key = d.id === 'default' ? MAPKEY : `d:${d.id}:${MAPKEY}`;
+        let map = null; try { map = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {}
+        if (!map || !map.cover || !map.cover.title) continue;
+        map.cover.title = ''; map.cover.sub = '';
+        try { localStorage.setItem(key, JSON.stringify(map)); } catch (_) { continue; }
+        try {
+          const cv = document.createElement('canvas'); cv.width = 320; cv.height = Math.round(320 * 595 / 420); const x = cv.getContext('2d'); x.scale(320 / 420, 320 / 420);
+          await drawCover(x, 420, 595, map.cover);
+          const b = await new Promise(res => cv.toBlob(res, 'image/jpeg', .85)); if (b) await lib.putThumb(d.id, b);
+        } catch (_) {}
+      }
+      try { localStorage.setItem('ajanda-cover-notitle-v1', '1'); } catch (_) {}
+      try { window.ajandaLib.refresh(); } catch (_) {}
+    })();
+  })();
   window.ajandaEditCover = async function (id) {
     const lib = window.ajandaLib; if (!lib) return;
     const key = id === 'default' ? MAPKEY : `d:${id}:${MAPKEY}`;
