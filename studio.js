@@ -112,8 +112,7 @@
   function deselect(){
     const was=selected;
     selected=null;
-    if(was&&window.ajandaHDBakeObj&&window.ajandaHDBakeObj(was)){ if(window.ajandaHDRefresh)window.ajandaHDRefresh(400); }
-    else if(was&&window.ajandaHDChange)window.ajandaHDChange(was);
+    if(was&&!(window.ajandaHDCompose&&window.ajandaHDCompose(null))&&window.ajandaHDChange)window.ajandaHDChange(was);
     document.querySelectorAll('.studio-object.selected').forEach(x=>x.classList.remove('selected'));
     updateDeleteButton();
   }
@@ -187,7 +186,7 @@
   function selectById(id){
     deselect();
     selected=id;
-    if(window.ajandaHDChange)window.ajandaHDChange(id);
+    if(!(window.ajandaHDCompose&&window.ajandaHDCompose(id))&&window.ajandaHDChange)window.ajandaHDChange(id);
     if(window.ajandaHDSelSync)window.ajandaHDSelSync();
     const el=document.querySelector(`.studio-object[data-id="${CSS.escape(id)}"]`);
     if(el) el.classList.add('selected');
@@ -253,7 +252,7 @@
       const hk=e.target.closest&&e.target.closest('.resize-handle,.rotate-handle,.side-handle');
       const base={kind:!hk?'move':hk.classList.contains('rotate-handle')?'rotate':hk.classList.contains('side-handle')?'side':'resize',side:hk&&hk.dataset.side,pid:e.pointerId,lx:e.clientX,ly:e.clientY,moved:false,el,item,i,n:pageNumber(i),x:e.clientX,y:e.clientY,rot0:item.rotation||0,x0:item.x,y0:item.y,w0:item.w,h0:item.h,fs0:item.fontSize||36,before:snap()};
       // Keskin (yakınlaşma) katmanı atılmaz: nesne o katmanda çiziliyse katman nesnesiz hâliyle hemen yeniden çizilir; sayfa bulanıklaşıp kaymaz.
-      if(window.ajandaHDHasObj&&window.ajandaHDHasObj(item.id)){ if(window.ajandaHDChange)window.ajandaHDChange(item.id); if(window.ajandaHDRefresh)window.ajandaHDRefresh(1); }
+      if(window.ajandaHDHasObj&&window.ajandaHDHasObj(item.id)){ if(!(window.ajandaHDCompose&&window.ajandaHDCompose(item.id))){ if(window.ajandaHDChange)window.ajandaHDChange(item.id); if(window.ajandaHDRefresh)window.ajandaHDRefresh(1); } }
       activeGesture=base; selectById(item.id); el.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
     });
     el.addEventListener('pointermove',e=>{
