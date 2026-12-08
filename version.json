@@ -1,8 +1,8 @@
 {
  "app": "efnotes",
- "v": 2026120812,
- "name": "1.3.7",
- "note": "Otomatik yedek her zaman açık.",
+ "v": 2026120813,
+ "name": "1.4.0",
+ "note": "Yeni kalem paneli, Sayfa ekle ve Dışa aktar ekranları.",
  "files": [
   "index.html",
   "manifest.json",

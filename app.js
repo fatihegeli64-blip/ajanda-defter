@@ -335,8 +335,9 @@ function paintRoundStroke(ctx,st,w,h){
   const s=newSegState(),segs=[];nextSegs(st,w,h,s,segs);tailSeg(st,w,h,s,segs);
   const variable=(st.ps||0)>0&&pts.some(p=>p.pr!=null)&&(()=>{let lo=2,hi=-1;for(const p of pts)if(p.pr!=null){lo=Math.min(lo,p.pr);hi=Math.max(hi,p.pr);}return hi-lo>.03;})();
   ctx.save();
-  if(!variable){
+  if(!variable||st.dash){
     ctx.globalAlpha=op;ctx.strokeStyle=color;ctx.lineWidth=base;ctx.lineCap="round";ctx.lineJoin="round";
+    if(st.dash==="dot")ctx.setLineDash([.01,base*2.2]);else if(st.dash==="dash")ctx.setLineDash([base*3,base*2.6]);
     ctx.beginPath();ctx.moveTo(segs[0][0],segs[0][1]);
     for(const g of segs)ctx.quadraticCurveTo(g[2],g[3],g[4],g[5]);
     ctx.stroke();ctx.restore();return;
@@ -372,8 +373,13 @@ function liveBegin(index,st){
     liveCtx.arc(st.points[0].x*sz.width,st.points[0].y*sz.height,Math.max(.5,st.width)*f/2,0,Math.PI*2);liveCtx.fill();
   }
 }
+function liveFull(index,st){
+  const l=liveC[index],sz=pageSize(index);liveCtx.save();liveCtx.setTransform(1,0,0,1,0,0);liveCtx.clearRect(0,0,l.width,l.height);liveCtx.restore();
+  paintRoundStroke(liveCtx,{...st,opacity:1},sz.width,sz.height);
+}
 function liveStep(index,st){
   if(!liveCtx||liveIndex!==index)return;
+  if(st.dash||st.straight){liveFull(index,st);return;}
   const sz=pageSize(index),segs=[];nextSegs(st,sz.width,sz.height,st._s,segs);
   if(segs.length)drawSegs(liveCtx,segs,st.color||"#29202a");
 }
@@ -381,7 +387,8 @@ function liveCommit(index,st){
   const c=inkC[index],l=liveC[index];
   if(liveCtx&&liveIndex===index){
     const sz=pageSize(index),segs=[];
-    if(st.points.length>1){tailSeg(st,sz.width,sz.height,st._s,segs);drawSegs(liveCtx,segs,st.color||"#29202a");}
+    if(st.dash||st.straight)liveFull(index,st);
+    else if(st.points.length>1){tailSeg(st,sz.width,sz.height,st._s,segs);drawSegs(liveCtx,segs,st.color||"#29202a");}
     const x=c.getContext("2d");x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=st.opacity??1;
     x.globalCompositeOperation="source-over";x.drawImage(l,0,0,c.width,c.height);x.restore();
     liveCtx.setTransform(1,0,0,1,0,0);liveCtx.clearRect(0,0,l.width,l.height);
@@ -872,6 +879,9 @@ inkC.forEach((canvas,index)=>{
       ps:tool==="eraser"?0:Math.min(1,(PRESS_BASE[penProfile.kind]??.4)*window.ajandaInk.pressure),
       points:[]
     };
+    // Kaleme özgü ayarlar (kalem panelinden): basınç, stabilizasyon, çizgi stili, düz çizgi
+    const po=tool!=="eraser"&&window.ajandaPenOpt?window.ajandaPenOpt(penProfile.kind):null;
+    if(po){active.ps=po.ps;active._sm=po.smooth;if(po.dash&&po.dash!=="solid"){active.dash=po.dash;active.ps=0;}if(po.straight){active.straight=true;active.ps=0;}}
     activePage={index,number};
     const p=inkPoint(e,index,active.tip==="brush"||active.ps>0);active.points.push(p);
     if(!strokes[number])strokes[number]=[];
@@ -883,12 +893,13 @@ inkC.forEach((canvas,index)=>{
     if(e.pointerType!=="pen"||!active||activePage?.index!==index)return;
     e.stopPropagation();
     if(active._snapped)return;
-    clearTimeout(holdTimer);if(isRoundPen(active))holdTimer=setTimeout(()=>trySnap(index),560);
+    clearTimeout(holdTimer);if(isRoundPen(active)&&!active.straight&&!active.dash)holdTimer=setTimeout(()=>trySnap(index),560);
     let samples=e.getCoalescedEvents?e.getCoalescedEvents():[e];if(!samples||!samples.length)samples=[e];
     for(const sample of samples){
       const p=inkPoint(sample,index,active.tip==="brush"||active.ps>0),previous=active.points[active.points.length-1];
-      const sm=window.ajandaInk.smooth;
-      if(sm>0&&previous){p.x=r5(previous.x+(p.x-previous.x)*(1-sm));p.y=r5(previous.y+(p.y-previous.y)*(1-sm));}
+      const sm=active._sm!=null?active._sm:window.ajandaInk.smooth;
+      if(sm>0&&previous&&!active.straight){p.x=r5(previous.x+(p.x-previous.x)*(1-sm));p.y=r5(previous.y+(p.y-previous.y)*(1-sm));}
+      if(active.straight){active.points.length=1;}
       active.points.push(p);
       if(!isRoundPen(active))drawLiveSegment(index,previous,p,active);
     }
@@ -901,7 +912,7 @@ inkC.forEach((canvas,index)=>{
     if(e.pointerType!=="pen"||!active||activePage?.index!==index)return;
     e.stopPropagation();
     clearTimeout(holdTimer);
-    const done=active,doneNumber=activePage.number;
+    const done=active,doneNumber=activePage.number;delete done._sm;delete done.straight;
     if(isRoundPen(done))liveCommit(activePage.index,done);
     if(done.erase){realErase(doneNumber,done,activePage.index);save();active=null;activePage=null;ensureInkLive();redrawHistoryPage(doneNumber);if(zoom>TILE_FROM_ZOOM)scheduleTileRender(650);return;}
     save();active=null;activePage=null;ensureInkLive();

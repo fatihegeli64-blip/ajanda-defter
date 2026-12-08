@@ -256,8 +256,9 @@
   }
   function applyInk() {
     window.ajandaInk = window.ajandaInk || {};
-    window.ajandaInk.pressure = S.pressure;
-    window.ajandaInk.smooth = S.smooth;
+    // Basınç ve stabilizasyon artık her kalemin kendi panelinde (Kalem ayarları).
+    window.ajandaInk.pressure = 1;
+    window.ajandaInk.smooth = 0;
     window.ajandaInk.snap = S.snap;
   }
 
@@ -331,8 +332,6 @@
       <div class="row"><span>Sayfa detayları (kapak, sayfa yığını)</span><button type="button" class="sw" id="ajDetails" aria-label="Sayfa detayları"></button></div>
       <div class="row" hidden><span>Sol çubuğu sabit açık tut</span><button type="button" class="sw" id="ajPin" aria-label="Sol çubuk sabit"></button></div>
       <h4>Kalem</h4>
-      <div class="row"><span>Basınç duyarlılığı</span><input type="range" id="ajPress" min="0" max="150" step="5"><b id="ajPressV" style="min-width:42px;text-align:right"></b></div>
-      <div class="row"><span>Çizgi stabilizasyonu</span><input type="range" id="ajSmooth" min="0" max="70" step="5"><b id="ajSmoothV" style="min-width:42px;text-align:right"></b></div>
       <div class="row"><span>Basılı tutunca şekli düzelt</span><button type="button" class="sw" id="ajSnap" aria-label="Şekil düzeltme"></button></div>
       <h4>Okuma tonu</h4>
       <div class="chips" id="ajTones"></div>
@@ -354,12 +353,8 @@
     const sync = () => {
       chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.id === S.theme));
       $('ajDark').classList.toggle('on', S.dark); $('ajPin').classList.toggle('on', !!S.railPin); $('ajSnap').classList.toggle('on', S.snap); $('ajDetails').classList.toggle('on', S.details); $('ajTones').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tone));
-      $('ajPress').value = Math.round(S.pressure * 100); $('ajPressV').textContent = Math.round(S.pressure * 100) + '%';
-      $('ajSmooth').value = Math.round(S.smooth * 100); $('ajSmoothV').textContent = Math.round(S.smooth * 100) + '%';
     };
     $('ajDark').onclick = () => { S.dark = !S.dark; store(); applyTheme(); sync(); };
-    $('ajPress').oninput = e => { S.pressure = e.target.value / 100; store(); applyInk(); sync(); };
-    $('ajSmooth').oninput = e => { S.smooth = e.target.value / 100; store(); applyInk(); sync(); };
     const tones = $('ajTones'); [['none', 'Normal'], ['warm', 'Sıcak'], ['night', 'Gece']].forEach(([k, n]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.t = k; b.textContent = n; b.style.cssText = 'padding:8px 14px;border-radius:11px'; b.onclick = () => { S.tone = k; store(); applyTheme(); sync(); }; tones.appendChild(b); });
     $('ajPin').onclick = () => { S.railPin = !S.railPin; store(); sync(); window.ajandaRail && window.ajandaRail(!!S.railPin); };
     $('ajDetails').onclick = () => { S.details = !S.details; store(); applyTheme(); sync(); };
@@ -424,7 +419,7 @@
     extra.append(
       rb('ajReadBtn', 'Okuma modu', '<path d="M3 5.5C5.5 4 9 4 12 6c3-2 6.5-2 9-.5V19c-2.5-1.500-6-1.500-9 .5-3-2-6.5-2-9-.5z"/><path d="M12 6v13"/>', () => setReading(true)),
       rb('ajMicBtn', 'Ses kaydı', '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>', () => window.ajandaAudio && window.ajandaAudio()),
-      rb('ajPdfBtn', 'Notlarıyla PDF olarak paylaş', '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>', () => window.ajandaExportPdf && window.ajandaExportPdf((document.title || 'Efnotes').replace(/ — .*/, ''))));
+      rb('ajPdfBtn', 'Dışa aktar', '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>', () => { const t = (document.title || 'Efnotes').replace(/ — .*/, ''); if (window.ajandaExportDialog) window.ajandaExportDialog(t); else if (window.ajandaExportPdf) window.ajandaExportPdf(t); }));
     rail.replaceChildren(top, Object.assign(document.createElement('hr'), {}), ...(nav ? [nav] : []), Object.assign(document.createElement('hr'), {}), extra, Object.assign(document.createElement('div'), { className: 'ajSpacer' }), ...(gear ? [gear] : []));
     // Geri al: renk paletinin soluna
     const navbar = $('toolNav'), pens = navbar && navbar.querySelector('.pens'), undo = null, pal = navbar && navbar.querySelector('.palette'), cc = navbar && navbar.querySelector('.color-custom');

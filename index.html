@@ -132,6 +132,45 @@ button:focus-visible,.fileButton:focus-visible{outline:2px solid #a78a6c;outline
 function show(np){try{var b=JSON.parse(sessionStorage.getItem('ajanda-boot')||'null');if(!b||document.getElementById('ajBoot'))return;var d=document.createElement('div');d.id='ajBoot';d.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:'+(b.bg?'radial-gradient(120% 80% at 50% 38%,color-mix(in srgb,'+b.ac+' 10%,'+b.bg+'),'+b.bg+')':'linear-gradient(160deg,'+b.c+',#1d2033)')+';color:'+(b.ink||'#fff')+';font:600 20px system-ui,sans-serif;transition:opacity .25s';d.innerHTML='<img src="logo.svg" width="96" height="96" style="border-radius:22px;box-shadow:0 8px 26px rgba(30,32,70,.18)" alt=""><div style="text-align:center;padding:0 24px"></div><div style="width:30px;height:30px;border:3px solid '+(b.ac?'color-mix(in srgb,'+b.ac+' 25%,transparent)':'rgba(255,255,255,.35)')+';border-top-color:'+(b.ac||'#fff')+';border-radius:50%;animation:ajbs .8s linear infinite"></div><style>@keyframes ajbs{to{transform:rotate(360deg)}}</style>';d.children[1].textContent=b.t;(document.body||document.documentElement).appendChild(d);if(np)return;var n=0,iv=setInterval(function(){n++;var r=document.getElementById('reader'),l=document.getElementById('spreadLabel');if((r&&!r.hidden&&l&&l.textContent)||n>160){clearInterval(iv);setTimeout(hide,250)}},100)}catch(e){}}
 function hide(){var d=document.getElementById('ajBoot');try{sessionStorage.removeItem('ajanda-boot')}catch(e){}var c=document.getElementById('ajBootCss');if(c)c.remove();if(!d)return;d.style.opacity='0';setTimeout(function(){d.remove()},300)}
 window.ajandaBootShow=function(){show(true)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){show(false)});else show(false);})();</script>
+<style id="penPopCss">
+/* Kalem paneli: temadan bağımsız beyaz kart */
+html body #penPopover{--pa:#b0577f;background:rgba(255,255,255,.97)!important;color:#1d2033!important;border:0!important;border-radius:22px!important;box-shadow:0 14px 40px rgba(30,32,70,.22)!important;padding:12px 16px 16px!important;gap:12px!important;max-height:calc(100vh - 120px);max-height:calc(100dvh - 120px);overflow:auto;box-sizing:border-box;font:14px system-ui,-apple-system,sans-serif;-webkit-overflow-scrolling:touch}
+html body #penPopover::before{background:rgba(255,255,255,.97)!important;border:0!important}
+#penPopover .pp-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+#penPopover .pop-title{font:700 17px system-ui,-apple-system,sans-serif!important;color:#1d2033!important;text-align:center}
+html body #penPopover .pp-pill{justify-self:start;border:1px solid rgba(29,32,51,.12)!important;background:#fff!important;color:var(--pa)!important;border-radius:99px!important;padding:7px 14px!important;font:600 14px system-ui!important;box-shadow:0 1px 4px rgba(0,0,0,.06)!important;cursor:pointer}
+html body #penPopover .pp-pill:active{background:#f4eef1!important}
+#penPopover .pop-preview{height:74px!important;border-radius:16px!important;background:#f1f1f4!important;padding:0!important;display:block!important}
+#penPopover .pop-preview canvas{width:100%;height:100%;display:block}
+#penPopover .pp-lb{display:flex;align-items:center;justify-content:space-between;font:500 15px system-ui;color:#1d2033;margin-bottom:6px}
+#penPopover .pp-lb b{font:600 15px system-ui;font-variant-numeric:tabular-nums}
+#penPopover .pp-step{display:flex;align-items:center;gap:10px}
+html body #penPopover .pp-step button{width:28px!important;height:28px!important;border-radius:50%!important;border:1.6px solid var(--pa)!important;background:transparent!important;color:var(--pa)!important;font:600 18px/1 system-ui!important;padding:0!important;display:grid;place-items:center;cursor:pointer}
+html body #penPopover .pp-step button:active{background:#f4eef1!important}
+#penPopover .pp-step b{min-width:34px;text-align:center}
+html body #penPopover input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent!important;border:0!important;box-shadow:none!important;outline:0;margin:0;padding:0!important;accent-color:var(--pa)}
+#penPopover input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--pa) var(--f,50%),#dcdce2 var(--f,50%))}
+#penPopover input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--pa) var(--f,50%),#dcdce2 var(--f,50%))}
+#penPopover input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:22px;border-radius:11px;background:#fff;margin-top:-8px;box-shadow:0 1px 5px rgba(0,0,0,.25),0 0 0 .5px rgba(0,0,0,.06)}
+#penPopover input[type=range]::-moz-range-thumb{width:30px;height:22px;border-radius:11px;background:#fff;border:0;box-shadow:0 1px 5px rgba(0,0,0,.25)}
+#penPopover .pp-ticks{display:flex;justify-content:space-between;padding:0 13px;margin-top:-2px}
+#penPopover .pp-ticks i{width:4px;height:4px;border-radius:50%;background:#c4c4cc}
+#penPopover .pp-row{display:flex;align-items:center;justify-content:space-between;font:500 15px system-ui;color:#1d2033}
+html body #penPopover .pp-sw{width:50px!important;height:30px!important;border-radius:15px!important;background:#d6d6dc!important;border:0!important;position:relative;padding:0!important;cursor:pointer;transition:background .15s}
+#penPopover .pp-sw::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+html body #penPopover .pp-sw.on{background:var(--pa)!important}#penPopover .pp-sw.on::after{left:22px}
+#penPopover .pp-dash{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+html body #penPopover .pp-dash button{height:40px!important;border-radius:14px!important;background:#f1f1f4!important;border:1.5px solid transparent!important;padding:0 8px!important;cursor:pointer;color:#1d2033!important}
+html body #penPopover .pp-dash button.on{background:#f6e9ef!important;border-color:var(--pa)!important;color:var(--pa)!important}
+#penPopover .pp-dash svg{width:100%;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+#penPopover .pp-sep{height:1px;background:rgba(29,32,51,.08);margin:2px 0}
+#penPopover .pp-ch{margin:0}
+html body #penPopover .pop-colors{grid-template-columns:repeat(6,1fr)!important;gap:12px 8px!important}
+html body #penPopover .pop-colors button{width:34px!important;height:34px!important;border-radius:50%!important;border:0!important;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)!important;outline:0!important}
+html body #penPopover .pop-colors button.active{box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px var(--pa)!important}
+html body #penPopover .pop-colors .custom{background:conic-gradient(#ff5a5a,#ffd84a,#5ad47a,#4aa8ff,#b16cff,#ff5a5a)!important;position:relative}
+#penPopover .pop-colors .custom::after{content:"+";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:700 20px/1 system-ui;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+</style>
 </head>
 <body>
 <div id="ajSplash"><svg viewBox="40 40 780 760" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="88.5" y1="81.0" x2="644.4" y2="725.1"><stop offset="0.056" stop-color="#6ae4d9"/><stop offset="0.167" stop-color="#6ae4db"/><stop offset="0.278" stop-color="#5ac4f1"/><stop offset="0.389" stop-color="#469af5"/><stop offset="0.500" stop-color="#6567e3"/><stop offset="0.611" stop-color="#c85993"/><stop offset="0.722" stop-color="#eb7259"/><stop offset="0.833" stop-color="#ef9f46"/><stop offset="0.944" stop-color="#f1b747"/></linearGradient><linearGradient id="spm" gradientUnits="userSpaceOnUse" x1="88.5" y1="81" x2="644.4" y2="725.1"><stop offset="0" stop-color="#fff"><animate attributeName="offset" values="-.2;1" dur=".85s" begin=".12s" fill="freeze" calcMode="spline" keySplines=".4 0 .2 1"/></stop><stop offset="0" stop-color="#000"><animate attributeName="offset" values="0;1.2" dur=".85s" begin=".12s" fill="freeze" calcMode="spline" keySplines=".4 0 .2 1"/></stop></linearGradient><mask id="spk" maskUnits="userSpaceOnUse" x="0" y="0" width="837" height="837"><rect width="837" height="837" fill="url(#spm)"/></mask></defs><path class="spL" d="M484.00 590.50 483.25 591.75 480.00 616.75 473.50 649.75 463.00 697.00 463.25 698.75 465.00 699.75 587.00 699.50 587.50 698.25 578.75 685.00 573.00 678.25 570.25 673.50 564.00 667.25 560.75 661.50 548.75 649.00 544.75 642.75 540.75 638.25 536.00 635.00 532.25 631.25 530.00 627.00 526.50 624.50 522.00 619.50 518.50 618.00 511.25 610.00 504.25 604.75 500.50 603.00 497.50 599.75 491.00 595.25 487.75 592.00 485.25 590.50ZM807.75 182.00 612.75 181.75 558.25 182.00 549.25 182.75 534.50 186.25 522.75 191.75 518.25 194.50 512.50 199.00 503.75 207.50 496.50 217.25 492.25 225.00 488.25 234.75 485.00 246.00 483.75 253.50 482.75 266.25 482.25 402.00 483.50 405.00 490.50 415.25 508.50 445.50 522.00 469.25 542.00 508.25 554.50 536.25 569.25 572.50 582.00 607.00 584.75 616.00 591.00 632.00 598.50 654.75 599.75 656.25 600.75 655.25 600.50 632.25 596.25 510.00 596.00 484.00 598.00 482.50 754.00 482.50 760.75 480.75 765.25 477.50 767.25 475.00 768.75 471.50 772.75 451.75 776.75 437.50 781.75 414.00 786.75 394.00 788.00 386.25 786.25 384.50 594.75 384.50 593.50 384.00 592.25 382.00 590.75 298.75 591.00 280.00 593.25 278.25 777.50 278.00 781.75 276.75 784.50 275.25 787.25 272.75 789.50 268.25 808.50 188.25 809.00 183.00ZM293.50 182.75 294.50 184.75 310.75 198.75 341.50 228.00 367.00 254.25 384.00 273.00 385.75 273.75 441.50 273.50 445.75 272.50 449.75 270.25 453.50 265.25 461.75 235.25 467.50 219.25 476.50 200.00 486.00 184.25 486.00 182.50 484.75 181.75 294.50 181.75ZM101.25 183.50 95.25 188.50 90.00 194.00 85.75 200.00 81.25 208.25 78.00 217.50 76.25 224.50 74.75 239.25 74.75 643.00 75.75 653.00 77.50 660.75 82.50 673.25 87.00 679.50 93.00 685.75 101.25 691.75 106.75 694.50 113.75 697.00 119.75 698.50 127.75 699.50 399.00 699.75 419.75 699.50 425.75 698.00 429.00 696.25 433.25 692.25 435.50 687.75 439.25 669.75 444.25 651.25 446.50 639.75 454.25 607.75 456.00 598.50 455.75 596.50 454.75 595.50 448.50 595.00 195.25 595.25 186.50 595.00 184.50 593.50 184.00 590.00 184.00 504.00 185.50 502.00 330.75 501.50 331.25 501.00 331.00 500.25 329.00 498.75 327.50 496.25 324.50 494.25 322.75 490.50 319.75 489.00 318.50 486.00 316.50 484.75 319.75 480.75 323.25 481.00 327.50 482.75 330.00 485.75 333.00 484.75 335.25 485.00 340.25 487.25 347.00 487.50 354.50 490.00 360.00 491.00 363.25 492.75 369.25 493.50 373.75 495.00 381.50 495.50 383.00 493.75 383.25 492.50 382.50 491.50 376.00 487.75 372.00 487.00 367.00 484.50 356.25 481.00 352.75 478.75 346.50 476.50 343.75 474.25 340.00 473.50 317.50 463.00 312.00 461.50 306.25 457.00 300.75 454.75 297.75 452.50 292.00 450.00 282.75 443.75 276.75 441.00 269.50 435.25 261.50 430.00 258.50 427.00 254.75 424.75 239.75 410.75 238.00 410.00 235.50 407.25 186.75 407.25 184.50 406.00 184.00 404.75 183.75 353.50 184.00 334.00 184.75 332.75 188.00 331.50 192.75 332.25 195.00 334.50 199.25 336.25 202.00 338.50 204.00 339.00 207.75 341.25 213.75 343.25 217.75 345.50 221.50 346.00 225.00 348.50 231.25 350.00 236.50 352.50 239.25 353.00 243.25 351.00 250.25 356.00 252.00 356.00 252.50 355.50 252.50 353.50 248.00 349.75 244.50 348.50 232.00 341.00 228.25 339.50 215.50 330.25 212.00 328.75 203.25 321.50 198.00 318.50 183.50 304.75 181.25 303.75 174.75 297.25 173.50 294.75 171.00 292.50 168.50 288.75 165.75 286.50 162.50 281.75 161.50 279.25 159.00 276.50 157.00 272.75 152.50 267.00 151.25 263.50 149.25 261.50 144.75 252.25 141.50 248.75 140.25 246.75 139.50 243.75 136.75 240.25 135.50 236.50 133.25 232.75 130.75 226.25 127.50 220.00 126.50 215.00 120.75 203.50 119.75 199.00 114.25 186.00 114.00 182.75 112.75 179.25 111.75 178.25 110.50 178.25Z" fill-rule="evenodd"/><path d="M88.25 80.50 87.25 81.50 87.00 84.25 89.00 92.50 90.75 97.25 96.50 119.50 104.25 144.75 109.50 164.25 112.50 173.00 113.25 177.00 124.25 207.50 133.25 228.25 142.75 246.75 153.25 264.50 164.75 281.50 176.25 295.75 187.75 307.25 199.25 317.00 209.75 325.00 230.50 338.50 250.75 350.00 269.50 359.50 275.75 363.50 275.50 364.00 272.50 364.00 260.25 361.50 241.50 356.25 214.00 345.50 202.25 340.25 191.00 334.25 188.25 333.25 186.50 333.50 186.00 334.25 186.25 336.75 197.75 356.50 212.50 377.50 223.75 392.00 238.25 408.00 240.25 409.25 256.25 423.75 274.25 437.25 288.25 446.00 310.00 458.00 328.00 466.50 385.50 490.25 409.25 501.25 410.00 502.00 409.50 502.75 406.75 502.75 396.00 501.00 355.50 492.50 330.50 486.00 323.00 483.50 320.25 483.50 319.25 484.50 319.25 486.50 320.00 487.75 335.00 501.50 338.00 502.75 344.25 508.50 362.25 521.75 384.50 535.25 408.75 547.50 425.50 554.25 441.75 562.00 459.75 571.50 499.25 598.75 520.00 615.75 544.50 640.00 563.50 662.25 584.25 689.50 589.50 697.25 590.75 700.00 599.50 711.25 602.25 716.00 608.00 723.50 617.25 737.50 621.00 742.25 622.25 743.00 624.25 743.00 625.25 742.00 625.50 740.00 620.25 721.50 613.75 703.25 612.75 699.00 601.50 669.50 599.25 662.00 592.50 647.50 589.75 639.50 575.75 608.00 571.25 596.50 555.50 561.50 536.75 523.75 507.75 471.00 490.75 442.00 481.25 427.25 478.25 423.50 468.00 407.50 465.75 405.00 457.25 391.00 441.75 368.50 434.25 359.00 410.50 326.25 389.25 299.25 372.50 279.00 352.25 256.25 311.75 214.50 280.50 186.00 264.50 172.75 236.00 151.00 202.50 128.50 184.50 118.00 162.75 106.75 143.00 97.75 121.00 89.25 92.00 80.50Z" fill="url(#g)" fill-rule="evenodd" mask="url(#spk)"/></svg></div><script>(function(){var t0=Date.now();function done(){var e=document.getElementById('ajSplash');if(!e||e.classList.contains('out'))return;var w=Math.max(0,1500-(Date.now()-t0));setTimeout(function(){if(!document.documentElement.classList.contains('aj-ready')){setTimeout(done,80);return;}e.classList.add('out');setTimeout(function(){e.remove();document.documentElement.classList.remove('aj-splash');},450);},w);}if(document.documentElement.classList.contains('aj-splash'))done();else{var e=document.getElementById('ajSplash');if(e)e.remove();}})();</script>
@@ -184,15 +223,17 @@ window.ajandaBootShow=function(){show(true)};if(document.readyState==='loading')
 <label class="studio-color color-custom" title="Özel renk"><input id="studioColor" type="color" value="#29202a"></label>
 </nav>
 <div class="pen-pop" id="penPopover" role="dialog" aria-label="Kalem ayarları" hidden>
-<div class="pop-title" id="popTitle">Dolma kalem</div>
-<div class="pop-preview"><span id="penPreview"></span></div>
+<div class="pp-head"><button type="button" class="pp-pill" id="popReset">Sıfırla</button><div class="pop-title" id="popTitle">Dolma kalem</div><span class="pp-sp"></span></div>
+<div class="pop-preview"><canvas id="penPreview"></canvas></div>
+<div class="pp-sl" id="ppStab"><div class="pp-lb"><span>Stabilizasyon</span><b id="ppStabV">0</b></div><input id="ppStabR" type="range" min="0" max="7" step="1" value="0"><div class="pp-ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<div class="pp-sl" id="ppPress"><div class="pp-lb"><span>Basınç hassasiyeti</span><b id="ppPressV">0%</b></div><input id="ppPressR" type="range" min="0" max="100" step="5" value="50"></div>
+<div class="pp-sl"><div class="pp-lb"><span>Kalınlık</span><span class="pp-step"><button type="button" id="ppMinus" aria-label="İncelt">−</button><b id="studioSizeValue">3</b><button type="button" id="ppPlus" aria-label="Kalınlaştır">+</button></span></div><input id="studioSize" type="range" min="1" max="12" step="0.5" value="3"></div>
+<div class="pp-sl" id="popOpacityRow"><div class="pp-lb"><span>Yoğunluk</span><b id="penOpacityValue">100%</b></div><input id="penOpacity" type="range" min="10" max="100" value="100"></div>
+<div class="pp-row" id="ppStraight"><span>Düz çizgi</span><button type="button" class="pp-sw" id="ppStraightB" role="switch" aria-label="Düz çizgi"></button></div>
+<div class="pp-dash" id="ppDash"><button type="button" data-dash="solid" aria-label="Düz"><svg viewBox="0 0 80 20"><path d="M6 13c12-12 22 4 34-2s20-9 34 0"/></svg></button><button type="button" data-dash="dot" aria-label="Noktalı"><svg viewBox="0 0 80 20"><path d="M6 13c12-12 22 4 34-2s20-9 34 0" stroke-dasharray="0 7"/></svg></button><button type="button" data-dash="dash" aria-label="Kesikli"><svg viewBox="0 0 80 20"><path d="M6 13c12-12 22 4 34-2s20-9 34 0" stroke-dasharray="9 7"/></svg></button></div>
+<div class="pp-sep" id="ppColSep"></div>
+<div class="pp-lb pp-ch" id="ppColHead"><span>Renk</span></div>
 <div class="pop-colors" id="popColorRow" aria-label="Renkler"><button type="button" data-color="#29202a" style="background:#29202a" aria-label="Siyah"></button><button type="button" data-color="#2b3a8c" style="background:#2b3a8c" aria-label="Lacivert"></button><button type="button" data-color="#d34d58" style="background:#d34d58" aria-label="Kırmızı"></button><button type="button" data-color="#7a5240" style="background:#7a5240" aria-label="Kahverengi"></button><button type="button" data-color="#7a4bb0" style="background:#7a4bb0" aria-label="Mor"></button><button type="button" data-color="#4e8bc1" style="background:#4e8bc1" aria-label="Mavi"></button><button type="button" data-color="#4fa57a" style="background:#4fa57a" aria-label="Yeşil"></button><button type="button" data-color="#e8c230" style="background:#e8c230" aria-label="Sarı"></button><button type="button" data-color="#ef8a2d" style="background:#ef8a2d" aria-label="Turuncu"></button><button type="button" data-color="#ffffff" style="background:#ffffff" aria-label="Beyaz"></button><button type="button" class="custom" id="popCustomColor" aria-label="Özel renk" title="Özel renk"></button></div>
-<div class="pop-row"><span>Kalınlık</span><div class="pop-dots">
-<button class="dotbtn" type="button" data-size="2" title="İnce" aria-label="İnce"><i style="width:3px;height:3px"></i></button>
-<button class="dotbtn" type="button" data-size="4" title="Orta" aria-label="Orta"><i style="width:6px;height:6px"></i></button>
-<button class="dotbtn" type="button" data-size="8" title="Kalın" aria-label="Kalın"><i style="width:10px;height:10px"></i></button></div></div>
-<label class="pop-row"><input id="studioSize" type="range" min="1" max="12" value="3"><output id="studioSizeValue">3</output></label>
-<label class="pop-row" id="popOpacityRow"><span>Saydamlık</span><input id="penOpacity" type="range" min="10" max="100" value="100"><output id="penOpacityValue">100</output></label>
 </div>
 <div class="bookViewport"><div class="book cover" id="book"><article class="page" id="leftPage"><canvas class="pdfPage" aria-label="PDF sayfası"></canvas><canvas class="ink" aria-label="El yazısı alanı"></canvas></article><article class="page" id="rightPage" hidden><canvas class="pdfPage" aria-label="PDF sayfası"></canvas><canvas class="ink" aria-label="El yazısı alanı"></canvas></article></div></div>
 <nav class="bottombar"><button id="prevBtn" type="button" disabled>← Önceki</button><span class="pagecount" id="spreadLabel">1</span><button id="nextBtn" type="button" disabled>Sonraki →</button></nav>
@@ -205,8 +246,8 @@ window.ajandaBootShow=function(){show(true)};if(document.readyState==='loading')
 </div></aside></div>
 <div class="legacy-controls"><label>Renk<input id="penColor" type="color" value="#29202a"></label><label>Kalınlık<input id="penSize" type="range" min="1" max="12" value="3"></label><input id="stickerFileInput" type="file" accept="image/*" multiple hidden><input id="projectFileInput" type="file" accept="application/json,.json" hidden></div></section>
 <script>if(/[?&]debug(?:=|&|$)/.test(location.search)){const u=new URL(location.href);u.searchParams.delete('debug');history.replaceState(null,'',u.pathname+u.search+u.hash);}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="library.js?v=29"></script><script src="app.js?v=20261208-ink36"></script><script src="sticker.js?v=6"></script><script src="imgedit.js?v=3"></script><script src="aicut.js?v=3"></script><script src="sheet.js?v=1"></script><script src="studio.js?v=17"></script><script src="pageturn.js?v=16"></script><script src="extras.js?v=19"></script><script src="export.js?v=1"></script><script src="stickerpack.js?v=8"></script>
-<script src="pages.js?v=20"></script><script src="modern.js?v=29"></script><script src="topbar.js?v=37"></script><script src="today.js?v=4"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="library.js?v=29"></script><script src="app.js?v=20261208-ink37"></script><script src="sticker.js?v=6"></script><script src="imgedit.js?v=3"></script><script src="aicut.js?v=3"></script><script src="sheet.js?v=1"></script><script src="studio.js?v=17"></script><script src="pageturn.js?v=16"></script><script src="extras.js?v=20"></script><script src="export.js?v=2"></script><script src="stickerpack.js?v=8"></script>
+<script src="pages.js?v=21"></script><script src="modern.js?v=30"></script><script src="topbar.js?v=38"></script><script src="today.js?v=4"></script>
 <script src="ota.js?v=3"></script>
 <script>
 (()=>{const $=id=>document.getElementById(id);
@@ -227,10 +268,14 @@ $('menuToggle').addEventListener('click',()=>showPanel('pages'));
 const NAMES={fountain:'Dolma kalem',ballpoint:'Tükenmez kalem',fine:'İnce uçlu kalem',pencil:'Kurşun kalem',marker:'Keçeli kalem',highlighter:'Fosforlu kalem',eraser:'Silgi'};
 const DEFAULTS={fountain:{size:3,opacity:100,color:'#29202a'},ballpoint:{size:3,opacity:100,color:'#2b3a8c'},fine:{size:2,opacity:100,color:'#1d1d1d'},pencil:{size:4,opacity:72,color:'#29202a'},marker:{size:5,opacity:82,color:'#d34d58'},highlighter:{size:3,opacity:27,color:'#e8c230'},eraser:{size:6,opacity:100,color:'#29202a'}};
 const PKEY='ajanda-pen-profiles-v1';
+/* Kaleme özgü ayarlar: stab (0-7), press (% basınç), dash (solid|dot|dash), straight (düz çizgi) */
+const FEAT={fountain:{press:1,dash:0,straight:0},ballpoint:{press:0,dash:1,straight:0},fine:{press:0,dash:1,straight:0},pencil:{press:1,dash:0,straight:0},marker:{press:1,dash:1,straight:0},highlighter:{press:0,dash:1,straight:1},eraser:{press:0,dash:0,straight:0}};
+const XDEF={fountain:{stab:0,press:85,dash:'solid',straight:false},ballpoint:{stab:0,press:30,dash:'solid',straight:false},fine:{stab:0,press:8,dash:'solid',straight:false},pencil:{stab:0,press:55,dash:'solid',straight:false},marker:{stab:0,press:20,dash:'solid',straight:false},highlighter:{stab:0,press:0,dash:'solid',straight:false},eraser:{stab:0,press:0,dash:'solid',straight:false}};
 let profiles={};
 try{profiles=JSON.parse(localStorage.getItem(PKEY)||'{}')||{};}catch(_){profiles={};}
 for(const k in DEFAULTS){
- const p={...DEFAULTS[k],...(profiles[k]||{})};
+ const p={...DEFAULTS[k],...XDEF[k],...(profiles[k]||{})};
+ p.stab=Math.max(0,Math.min(7,Math.round(Number(p.stab)||0)));p.press=Math.max(0,Math.min(100,Number(p.press)));if(!isFinite(p.press))p.press=XDEF[k].press;if(!['solid','dot','dash'].includes(p.dash))p.dash='solid';p.straight=!!p.straight;
  if(!/^#[0-9a-f]{6}$/i.test(p.color))p.color=DEFAULTS[k].color;
  p.size=Math.max(1,Math.min(12,Number(p.size)||DEFAULTS[k].size));
  p.opacity=Math.max(10,Math.min(100,Number(p.opacity)||DEFAULTS[k].opacity));
@@ -244,25 +289,47 @@ const pop=$('penPopover'),nav=$('toolNav');
 const markColor=c=>document.querySelectorAll('.palette [data-color],.pop-colors [data-color]').forEach(x=>x.classList.toggle('active',x.dataset.color.toLowerCase()===String(c).toLowerCase()));
 const markSize=v=>document.querySelectorAll('.dotbtn').forEach(x=>x.classList.toggle('active',x.dataset.size===String(v)));
 
+const STAB=[0,.15,.3,.42,.52,.6,.67,.72];
+window.ajandaPenOpt=k=>{const p=profiles[k];if(!p)return null;return{smooth:STAB[p.stab]||0,ps:FEAT[k]&&FEAT[k].press?p.press/100:(k==='highlighter'?0:p.press/100),dash:FEAT[k]&&FEAT[k].dash?p.dash:'solid',straight:!!(FEAT[k]&&FEAT[k].straight&&p.straight)};};
+function drawPreview(){
+ const c=$('penPreview');if(!c||!popKey)return;const p=profiles[popKey],eraser=popKey==='eraser';
+ const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1,W=Math.max(10,r.width),H=Math.max(10,r.height);
+ c.width=Math.round(W*d);c.height=Math.round(H*d);const x=c.getContext('2d');x.scale(d,d);x.clearRect(0,0,W,H);
+ let fx=1;try{fx={fountain:1,ballpoint:.9,fine:.6,pencil:1.15,marker:2.1,highlighter:4}[popKey]||1;}catch(_){}
+ const base=Math.max(1,Math.min(H*.7,p.size*(eraser?4:fx)*1.15)),ps=eraser?0:(FEAT[popKey].press?p.press/100:0);
+ const pt=t=>[W*.1+W*.8*t,H*.55-Math.sin(t*Math.PI*2)*H*.22];
+ x.lineCap='round';x.lineJoin='round';x.strokeStyle=eraser?'#e9a3ad':p.color;x.globalAlpha=eraser?1:p.opacity/100;
+ if(eraser||p.dash!=='solid'||(FEAT[popKey].straight&&p.straight)||ps<.05){
+  x.lineWidth=base;const dash=eraser?'solid':p.dash;x.setLineDash(dash==='dot'?[.01,base*2.2]:dash==='dash'?[base*3,base*2.6]:[]);
+  x.beginPath();if(FEAT[popKey].straight&&p.straight&&!eraser){const a=pt(0),b2=pt(1);x.moveTo(a[0],H*.6);x.lineTo(b2[0],H*.4);}else{const N=60;for(let i=0;i<=N;i++){const q=pt(i/N);i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]);}}x.stroke();return;
+ }
+ // basınç: ortada kalın, uçlarda ince (değişken kalınlığı göstermek için tek seferde opak çizip saydamlık uygulanır)
+ const t2=document.createElement('canvas');t2.width=c.width;t2.height=c.height;const y=t2.getContext('2d');y.scale(d,d);y.lineCap='round';y.strokeStyle=p.color;
+ const N=80;for(let i=0;i<N;i++){const t=i/N,a=pt(t),b2=pt((i+1)/N),pr=Math.sin(Math.PI*Math.min(1,Math.max(0,t)))*.9+.1;y.lineWidth=base*((1-ps)+ps*Math.max(.25,Math.min(1.9,.3+1.4*pr)));y.beginPath();y.moveTo(a[0],a[1]);y.lineTo(b2[0],b2[1]);y.stroke();}
+ x.drawImage(t2,0,0,W,H);
+}
 function renderPop(){
  if(pop.hidden||!popKey)return;
- const p=profiles[popKey],eraser=popKey==='eraser';
- let fx=eraser?4:1;try{if(!eraser)fx=penProfile.widthFactor||1;}catch(_){}
- const s=$('penPreview');
- s.style.height=Math.max(1,Math.min(34,p.size*fx))+'px';
- s.style.opacity=eraser?1:p.opacity/100;
- s.style.background=eraser?'#e9a3ad':p.color;
+ const p=profiles[popKey],eraser=popKey==='eraser',F=FEAT[popKey]||{};
  $('popTitle').textContent=NAMES[popKey];
- $('popOpacityRow').style.display=eraser?'none':'flex';
- $('popColorRow').style.display=eraser?'none':'grid';
- $('penOpacityValue').textContent=p.opacity;
+ const show=(id,on)=>{const e=$(id);if(e)e.style.display=on?'':'none';};
+ show('popOpacityRow',!eraser);show('popColorRow',!eraser);show('ppColSep',!eraser);show('ppColHead',!eraser);show('ppStab',!eraser);
+ show('ppPress',!!F.press);show('ppDash',!!F.dash);show('ppStraight',!!F.straight);
+ $('penOpacityValue').textContent=p.opacity+'%';$('penOpacity').value=p.opacity;
+ $('ppStabR').value=p.stab;$('ppStabV').textContent=p.stab;
+ $('ppPressR').value=p.press;$('ppPressV').textContent=Math.round(p.press)+'%';
+ $('studioSizeValue').textContent=(+p.size).toFixed(1);
+ $('ppStraightB').classList.toggle('on',!!p.straight);$('ppStraightB').setAttribute('aria-checked',p.straight?'true':'false');
+ document.querySelectorAll('#ppDash [data-dash]').forEach(b=>b.classList.toggle('on',b.dataset.dash===p.dash));
+ document.querySelectorAll('#penPopover input[type=range]').forEach(r=>{const mn=+r.min,mx=+r.max;r.style.setProperty('--f',((+r.value-mn)/(mx-mn)*100)+'%');});
+ drawPreview();
 }
 function openPop(key,btn){
  popKey=key;pop.hidden=false;
  const c=nav.parentElement.getBoundingClientRect(),r=btn.getBoundingClientRect();
- const w=262,left=Math.max(6,Math.min(c.width-w-6,r.left-c.left+r.width/2-w/2));
- pop.style.left=left+'px';pop.style.top=(nav.offsetHeight+6)+'px';
- pop.style.setProperty('--caret',Math.max(12,Math.min(w-24,r.left-c.left+r.width/2-left-6))+'px');
+ const w=Math.min(330,c.width-12),left=Math.max(6,Math.min(c.width-w-6,r.left-c.left+r.width/2-w/2));
+ pop.style.width=w+'px';pop.style.left=left+'px';pop.style.top=(nav.offsetHeight+6)+'px';
+ pop.style.setProperty('--caret',Math.max(18,Math.min(w-30,r.left-c.left+r.width/2-left-6))+'px');
  renderPop();
 }
 function closePop(){pop.hidden=true;popKey=null;}
@@ -314,6 +381,16 @@ $('penOpacity').addEventListener('input',e=>{
  if(curKey&&curKey!=='eraser'){profiles[curKey].opacity=v;saveProfiles();}
  renderPop();
 });
+
+/* Kaleme özgü ayarlar */
+const setP=(k,v)=>{if(!popKey)return;profiles[popKey][k]=v;saveProfiles();renderPop();};
+$('ppStabR').addEventListener('input',e=>setP('stab',Number(e.target.value)));
+$('ppPressR').addEventListener('input',e=>setP('press',Number(e.target.value)));
+$('ppStraightB').addEventListener('click',()=>setP('straight',!profiles[popKey].straight));
+document.querySelectorAll('#ppDash [data-dash]').forEach(b=>b.addEventListener('click',()=>setP('dash',b.dataset.dash)));
+const stepSize=d=>{const r=$('studioSize');r.value=Math.max(1,Math.min(12,Math.round((+r.value+d)*2)/2));fire(r);};
+$('ppMinus').addEventListener('click',()=>stepSize(-.5));$('ppPlus').addEventListener('click',()=>stepSize(.5));
+$('popReset').addEventListener('click',()=>{if(!popKey)return;const k=popKey;profiles[k]={...DEFAULTS[k],...XDEF[k]};saveProfiles();applyProfile(k);if(k!=='eraser'){$('studioColor').value=profiles[k].color;fire($('studioColor'));}renderPop();});
 
 /* El aracı (seçim aracı henüz hazır değil, düğmesi pasif) */
 $('handBtn').addEventListener('click',()=>{try{setToolMode('hand');}catch(_){}});

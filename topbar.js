@@ -7,6 +7,7 @@
     back: '<path d="M15 5l-7 7 7 7"/>',
     side: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    pageadd: '<path d="M7 3.5h6.5l4.5 4.5V19a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M13.5 3.5V8H18M11.75 11v6M8.75 14h6"/>',
     expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
     share: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
     more: '<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
@@ -114,7 +115,8 @@
   #ajSide .empty{padding:26px 16px;text-align:center;color:var(--muted);line-height:1.5}
   #ajAtt .big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card,var(--panel));color:var(--ink);font-size:15px;cursor:pointer;margin-top:8px}
   #ajAtt .big svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  @media(max-width:600px){#ajFullBtn{display:none!important}}
+  @media(max-width:600px){#ajFullBtn,#ajAddBtn{display:none!important}}
+  html body:has(#ajExp.open) #ajNav,html body:has(#ajAP.open) #ajNav,html body:has(#ajPg.open) #ajNav{display:none!important}
   #toolNav{transform-origin:50% 0}
   body.bar-shrink #toolNav{transition:transform .22s cubic-bezier(.4,0,.6,1),opacity .22s ease;transform:scale(.06,.3);opacity:0}
   html body.bar-min #toolNav{display:none!important}
@@ -159,12 +161,12 @@
     const undo = $('undoBtn'), redo = $('redoBtn');
     [undo, redo].forEach(b => { if (b) { b.classList.remove('tbtn'); b.classList.add('hbtn'); L.appendChild(b); } });
 
-    const addBtn = btn('ajAddBtn', 'Sayfa ekle / sayfa işlemleri', IC.plus, () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current)); });
+    const addBtn = btn('ajAddBtn', 'Sayfa ekle', IC.pageadd, () => { if (window.ajandaAddPage) window.ajandaAddPage(addBtn); });
     const fullBtn = btn('ajFullBtn', 'Tam ekran', IC.expand, () => clickLegacy('ajFull'));
-    const shareBtn = btn('ajShareBtn', 'Notlarıyla PDF olarak paylaş', IC.share, () => clickLegacy('ajPdfBtn'));
+    const shareBtn = btn('ajShareBtn', 'Dışa aktar', IC.share, () => clickLegacy('ajPdfBtn'));
     const moreBtn = btn('ajMoreBtn', 'Diğer', IC.more, () => toggleMore());
     const fsOk = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
-    if (fsOk) R.append(fullBtn); R.append(moreBtn);
+    if (fsOk) R.append(fullBtn); R.append(addBtn, moreBtn);
     const minBtn = btn('ajMinBtn', 'Çubuğu küçült', IC.mini, () => setMin(true)); R.append(minBtn);
     const dot = mk('button', null, SV('<path d="M6 9.5l6 6 6-6"/>'), { id: 'ajDot', type: 'button', title: 'Çubuğu göster', 'aria-label': 'Çubuğu göster' });
     dot.addEventListener('click', e => { e.stopPropagation(); setMin(false); }); document.body.appendChild(dot);
@@ -226,7 +228,7 @@
   let more = null;
   const LBL = {
     ajStickerBtn: ['Sticker', '<path d="M20 13V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h6"/><path d="M20 13l-7 7"/><path d="M20 13h-4a3 3 0 0 0-3 3v4"/>'],
-    stickerUploadBtn: ['Fotoğraf', '<path d="M3 8.5A2 2 0 0 1 5 6.5h2.2L9 4h6l1.8 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/>'],
+    stickerUploadBtn: ['Fotoğraf', '<rect x="3.5" y="4" width="17" height="16" rx="4"/><circle cx="15.3" cy="9.2" r="1.7"/><path d="M3.8 17.2l5.4-5.4 4.2 4.2 2.2-2.2 4.9 4.9"/>'],
     textAddBtn: ['Metin', '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],
     shapeAddBtn: ['Şekil', '<circle cx="9.5" cy="9.5" r="6.5"/><circle cx="14.5" cy="14.5" r="6.5"/>']
   };
@@ -298,11 +300,12 @@
     const rows = [];
     const sec = (title, list) => rows.push({ title, list });
     const A = [], B = [];
-    A.push({ ic: IC.plus, t: 'Sayfa ekle / sayfa işlemleri', fn: () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current)); } });
+    A.push({ ic: IC.pageadd, t: 'Sayfa ekle', fn: () => { if (window.ajandaAddPage) window.ajandaAddPage($('ajMoreBtn')); } });
+    A.push({ ic: IC.plus, t: 'Sayfa işlemleri', fn: () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current)); } });
     if (star) A.push({ ic: IC.mark, t: starOn ? 'Yer imini kaldır' : 'Yer imi ekle', fn: () => star.click() });
     B.push({ ic: IC.mic, t: 'Ses kaydı', fn: () => window.ajandaAudio && window.ajandaAudio() });
     if (lock) B.push({ ic: IC.lock, t: 'Kilitli stickerları düzenle', sw: 1, on: lockOn, sub: on => on ? 'Açık · kilitliler de taşınabilir' : 'Kapalı · kilitliler yerinde sabit', fn: () => lock.click() });
-    B.push({ ic: IC.share, t: 'Notlarıyla PDF olarak paylaş', fn: () => clickLegacy('ajPdfBtn') });
+    B.push({ ic: IC.share, t: 'Dışa aktar', fn: () => clickLegacy('ajPdfBtn') });
     B.push({ ic: IC.lib, t: 'Kütüphane', fn: () => clickLegacy('ajLibBtn') });
     B.push({ ic: IC.gear, t: 'Ayarlar', fn: () => clickLegacy('ajSetBtn') });
     const all = items.filter(x => x.tile).concat(A, B);

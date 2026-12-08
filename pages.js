@@ -442,7 +442,7 @@
     const ni = {}, no = {}, nm = [], clone = v => JSON.parse(JSON.stringify(v));
     const used = new Set();
     list.forEach((it, i) => {
-      const n = i + 1; if (!it.from) return;
+      const n = i + 1; if (it.objs) no[n] = it.objs; if (!it.from) return;
       if (ink[it.from]) ni[n] = clone(ink[it.from]);
       if (objs[it.from]) no[n] = clone(objs[it.from]);
       if (aud[it.from]) na[n] = clone(aud[it.from]);
@@ -502,6 +502,98 @@
       const ok = await sheet((box, done) => { box.innerHTML = `<h3>Sayfa ${n} silinsin mi?</h3><p style="opacity:.75;margin:0 0 6px">Bu sayfadaki notlar da silinir.</p><div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o style="background:#d1344f">Sil</button></div>`; box.querySelector('[data-x]').onclick = () => done(false); box.querySelector('[data-o]').onclick = () => done(true); });
       if (!ok) return; L.splice(n - 1, 1); return commit(L, Math.max(1, n - 1));
     }
+  };
+
+  /* ---------------------------------------------------------------- Sayfa ekle paneli */
+  const apcss = `
+  #ajAP{position:fixed;inset:0;z-index:100050;display:none}#ajAP.open{display:block}
+  #ajAP .card{position:absolute;width:min(440px,calc(100vw - 16px));box-sizing:border-box;background:rgba(255,255,255,.98);color:#1d2033;border-radius:24px;box-shadow:0 16px 44px rgba(30,32,70,.25);padding:14px 0 14px;font:15px system-ui,-apple-system,sans-serif;max-height:calc(100dvh - 110px);overflow:auto;-webkit-overflow-scrolling:touch;animation:ajapin .18s ease-out}
+  @keyframes ajapin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  #ajAP .caret{position:absolute;top:-7px;width:14px;height:14px;background:#fff;transform:rotate(45deg);border-radius:3px}
+  #ajAP h3{margin:2px 0 10px;text-align:center;font:700 18px system-ui}
+  #ajAP .seg{display:flex;margin:0 16px 12px;background:#f0f0f4;border-radius:12px;padding:3px}
+  #ajAP .seg button{flex:1;border:0;background:transparent;border-radius:10px;padding:8px 0;font:600 14px system-ui;color:#5c6075;cursor:pointer}
+  #ajAP .seg button.on{background:#fff;color:#1d2033;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+  #ajAP .hs{display:flex;gap:14px;overflow-x:auto;padding:4px 16px 10px;scroll-snap-type:x proximity;scroll-padding-left:16px;-webkit-overflow-scrolling:touch}
+  #ajAP .tp{flex:0 0 auto;width:104px;text-align:center;cursor:pointer;scroll-snap-align:start;border:0;background:none;padding:0;color:#1d2033;font:500 13px system-ui}
+  #ajAP .tp canvas{display:block;width:104px;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.06);margin-bottom:7px;transition:transform .12s}
+  #ajAP .tp:active canvas{transform:scale(.96)}
+  #ajAP .tp .pdfc{width:104px;height:147px;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.14);margin-bottom:7px;background:#fff;display:grid;place-items:center;overflow:hidden}
+  #ajAP .tp .pdfc img{width:100%;height:100%;object-fit:cover}
+  #ajAP .lst{margin:6px 14px 0;background:#f5f5f8;border-radius:18px;overflow:hidden}
+  #ajAP .lst button{display:flex;align-items:center;gap:14px;width:100%;border:0;background:transparent;padding:0 16px;min-height:52px;font:500 16px system-ui;color:#1d2033;text-align:left;cursor:pointer;position:relative}
+  #ajAP .lst button+button::before{content:"";position:absolute;left:52px;right:0;top:0;height:1px;background:rgba(29,32,51,.08)}
+  #ajAP .lst button:active{background:#ebebf0}
+  #ajAP .lst svg{width:22px;height:22px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #ajAP .lst .chev{margin-left:auto;width:16px;height:16px;color:#a0a3b1}
+  `;
+  const apst = document.createElement('style'); apst.textContent = apcss; document.head.appendChild(apst);
+  const AI = {
+    tpl: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9.5h16M10 9.5V20"/>',
+    img: '<rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><circle cx="15.5" cy="9.5" r="1.6"/><path d="M3.8 17l5.2-5.2 4 4 2.3-2.3 5 5"/>',
+    copy: PI_P.copy, more: '<path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M14 3.5V8h4M9 13h6M9 16.5h4"/>',
+    chev: '<path d="M9 6l6 6-6 6"/>'
+  };
+  let apHost = null;
+  window.ajandaAddPage = async function (anchor) {
+    if (typeof current === 'undefined') return;
+    const list = await currentList(); if (!list.length) return;
+    // görünen sayfa (çift sayfada sağdaki varsa o): sonrasına eklenir
+    let n = Math.max(1, current); try { if (typeof pages !== 'undefined' && pages[1] && !pages[1].hidden && current + 1 <= list.length) n = current + 1; } catch (_) {}
+    const e = list[n - 1]?.e || { k: 'b', t: 'lined', bg: '#ffffff' };
+    if (!apHost) { apHost = document.createElement('div'); apHost.id = 'ajAP'; document.body.appendChild(apHost); apHost.addEventListener('pointerdown', ev => { if (ev.target === apHost) close(); }); }
+    let where = 'after';
+    const close = () => apHost.classList.remove('open');
+    const bg = e.k === 'b' ? (e.bg || '#ffffff') : '#ffffff';
+    const quick = ['blank', 'lined', 'grid', 'dots', 'c2lined', 'cornell', 'todo', 'weekly'];
+    const sameLbl = e.k === 'c' ? null : 'Mevcut şablon';
+    apHost.innerHTML = `<div class="card"><i class="caret"></i><h3>Sayfa ekle</h3>
+      <div class="seg"><button type="button" data-w="before">Öncesine</button><button type="button" data-w="after" class="on">Sonrasına</button></div>
+      <div class="hs">${sameLbl ? `<button type="button" class="tp" data-same><span class="th"></span>${sameLbl}</button>` : ''}${quick.map(k => `<button type="button" class="tp" data-k="${k}"><span class="th"></span>${esc((PAPERS.find(p => p[0] === k) || [0, k])[1])}</button>`).join('')}</div>
+      <div class="lst">
+        <button type="button" data-a="more"><svg viewBox="0 0 24 24">${AI.tpl}</svg>Daha fazla şablon<svg class="chev" viewBox="0 0 24 24">${AI.chev}</svg></button>
+        <button type="button" data-a="img"><svg viewBox="0 0 24 24">${AI.img}</svg>Görüntüden sayfa</button>
+        ${e.k !== 'c' ? `<button type="button" data-a="dup"><svg viewBox="0 0 24 24">${AI.copy}</svg>Bu sayfayı çoğalt</button>` : ''}
+        <button type="button" data-a="ops"><svg viewBox="0 0 24 24">${AI.more}</svg>Sayfa işlemleri<svg class="chev" viewBox="0 0 24 24">${AI.chev}</svg></button>
+      </div></div>`;
+    const card = apHost.querySelector('.card');
+    apHost.querySelectorAll('.tp[data-k]').forEach(b => b.querySelector('.th').replaceWith(miniPaper({ t: b.dataset.k, bg }, 104)));
+    const sb = apHost.querySelector('[data-same]');
+    if (sb) {
+      if (e.k === 'b') sb.querySelector('.th').replaceWith(miniPaper(e, 104));
+      else { // PDF sayfası: o sayfanın küçük görüntüsü
+        const d = document.createElement('div'); d.className = 'pdfc'; sb.querySelector('.th').replaceWith(d);
+        try { const pg = await pdf.getPage(e.n), v = pg.getViewport({ scale: 1 }), k = 208 / v.width, c = document.createElement('canvas'); c.width = 208; c.height = Math.round(v.height * k); await pg.render({ canvasContext: c.getContext('2d'), viewport: pg.getViewport({ scale: k }) }).promise; c.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; d.appendChild(c); } catch (_) {}
+      }
+    }
+    apHost.querySelectorAll('.seg button').forEach(b => b.onclick = () => { where = b.dataset.w; apHost.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); });
+    const at = () => where === 'after' ? n : n - (e.k === 'c' ? 0 : 1);
+    const insert = entry => { close(); const L = list.slice(), i = at(); L.splice(i, 0, entry); commit(L, i + 1); };
+    apHost.querySelectorAll('.tp[data-k]').forEach(b => b.onclick = () => insert({ from: null, e: { k: 'b', t: b.dataset.k, bg } }));
+    if (sb) sb.onclick = () => insert({ from: null, e: { ...e } });
+    apHost.querySelector('[data-a=more]').onclick = async () => { close(); const p = await pickPaper('Yeni sayfa kağıdı', e.k === 'b' ? e : null); if (!p) return; insert({ from: null, e: { k: 'b', t: p.t, bg: p.bg } }); };
+    const dup = apHost.querySelector('[data-a=dup]'); if (dup) dup.onclick = () => { close(); const L = list.slice(); L.splice(n, 0, { from: L[n - 1].from, e: { ...e } }); commit(L, n + 1); };
+    apHost.querySelector('[data-a=ops]').onclick = () => { close(); window.ajandaPageMenu(n); };
+    apHost.querySelector('[data-a=img]').onclick = () => {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = async () => {
+        const f = inp.files && inp.files[0]; if (!f || !window.studioImages) return; close();
+        try {
+          const SI = window.studioImages, blob = await SI.fileToBlob(f, 2400), id = await SI.put(blob), asp = await SI.aspect(blob);
+          const ps = pageSize(0), pa = ps.width / ps.height; let w = .92, h = w * pa / asp; if (h > .92) { h = .92; w = h * asp / pa; }
+          const item = { type: 'image', imgId: id, x: (1 - w) / 2, y: (1 - h) / 2, w, h, rotation: 0, id: 'obj-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) };
+          const L = list.slice(), i = at(); L.splice(i, 0, { from: null, e: { k: 'b', t: 'blank', bg: '#ffffff' }, objs: [item] }); commit(L, i + 1);
+        } catch (err) { console.warn(err); }
+      };
+      inp.click();
+    };
+    // konum: düğmenin altında, ok düğmeyi gösterir
+    apHost.classList.add('open');
+    const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null, W = card.offsetWidth, vw = innerWidth;
+    const top = r ? r.bottom + 12 : 90, cx = r ? r.left + r.width / 2 : vw / 2, left = Math.max(8, Math.min(vw - W - 8, cx - W / 2));
+    card.style.top = top + 'px'; card.style.left = left + 'px';
+    card.querySelector('.caret').style.left = Math.max(20, Math.min(W - 34, cx - left - 7)) + 'px';
+    if (!r) card.querySelector('.caret').style.display = 'none';
   };
 
   /* ---------------------------------------------------------------- yeni defter sihirbazı */

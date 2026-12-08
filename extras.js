@@ -342,41 +342,9 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
     if (window.studioPushHist) window.studioPushHist({ t: 'fn', undo: () => apply(false), redo: () => apply(true) });
   });
 
-  /* ---------------------------------------------------------- kalem uçları */
-  const TIPS = JSONget('ajanda-pen-tips', {});
-  window.penTipFor = kind => TIPS[kind] || 'round';
-  const TIP_GLYPH = {
-    round: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5"/></svg>',
-    square: '<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11"/></svg>',
-    chisel: '<svg viewBox="0 0 24 24"><path d="M5 16 15 6l3 3L8 19z"/></svg>',
-    brush: '<svg viewBox="0 0 24 24"><path d="M4 18c4 0 5-2 7-6s4-6 9-7c-1 5-3 8-7 10s-4 4-9 3z"/></svg>'
-  };
-  const TIP_NAME = { round: 'Yuvarlak uç', square: 'Kare uç', chisel: 'Kesik uç (kaligrafi)', brush: 'Fırça (basınca duyarlı)' };
-  const pop = $('penPopover');
-  let tipRow = null;
-  function syncTips() {
-    if (!tipRow) return;
-    const kind = (typeof penProfile !== 'undefined' && penProfile && penProfile.kind) || 'fountain';
-    const cur = TIPS[kind] || 'round';
-    tipRow.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tip === cur));
-    window.ajandaPressure = cur === 'brush';
-  }
-  if (pop) {
-    tipRow = el('div', 'pop-row'); tipRow.id = 'popTipRow';
-    tipRow.appendChild(el('span', null, 'Uç'));
-    const box = el('div', 'pop-tips');
-    Object.keys(TIP_GLYPH).forEach(t => {
-      const b = el('button', null, TIP_GLYPH[t]); b.type = 'button'; b.dataset.tip = t; b.title = TIP_NAME[t]; b.setAttribute('aria-label', TIP_NAME[t]);
-      b.addEventListener('click', () => { const kind = penProfile.kind; TIPS[kind] = t; JSONset('ajanda-pen-tips', TIPS); syncTips(); });
-      box.appendChild(b);
-    });
-    tipRow.appendChild(box);
-    const anchor = $('popOpacityRow');
-    if (anchor) pop.insertBefore(tipRow, anchor); else pop.appendChild(tipRow);
-    new MutationObserver(syncTips).observe(pop, { attributes: true, attributeFilter: ['hidden'] });
-    document.querySelectorAll('.pens .pen').forEach(b => b.addEventListener('click', () => setTimeout(syncTips, 0)));
-    syncTips();
-  }
+  /* Kalem uç seçimi kaldırıldı: tüm kalemler yuvarlak uçla yazar (eski çizgiler olduğu gibi kalır). */
+  window.penTipFor = () => 'round';
+  window.ajandaPressure = false;
 
   /* --------------------------------------------------------------- bağlantılar */
   let linkVersion = 0;
@@ -723,7 +691,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
 
   /* ------------------------------------------------------------ sayfa değişince */
   let relayTimer = 0;
-  function onSpread() { clearSel(); buildLinks(); syncStar(); syncTips(); if (gridEl && !gridEl.hidden) refreshGrid(); }
+  function onSpread() { clearSel(); buildLinks(); syncStar(); if (gridEl && !gridEl.hidden) refreshGrid(); }
   if (label) new MutationObserver(() => { clearTimeout(relayTimer); relayTimer = setTimeout(onSpread, 30); }).observe(label, { childList: true, characterData: true, subtree: true });
   window.addEventListener('resize', () => { clearTimeout(relayTimer); relayTimer = setTimeout(buildLinks, 400); });
   if (pdf) onSpread();
