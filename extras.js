@@ -11,6 +11,22 @@
   /* ---------------------------------------------------------------- stil */
   const css = document.createElement('style');
   css.textContent = `
+.aj-back.aj-anch{background:transparent;padding:0;display:block}
+.aj-card.aj-shp.pop{position:absolute;border-radius:20px;padding:12px;background:rgba(255,255,255,.98);color:#1d2033;box-shadow:0 14px 40px rgba(30,20,20,.28);animation:ajPopIn .16s ease-out;overflow:visible}
+.aj-card.aj-shp.pop::before{content:"";position:absolute;top:-6px;left:var(--c,50%);width:14px;height:14px;background:#fff;transform:rotate(45deg);border-radius:3px}
+@keyframes ajPopIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+.aj-shp.pop .aj-shapes2{gap:6px;margin-bottom:4px}
+html body .aj-shp.pop .aj-shapes2 button{height:46px;background:#f3f2f5!important}
+html body .aj-shp.pop .aj-shapes2 button.on{background:#f6e9ef!important}
+.aj-shp.pop .aj-shapes2 svg{width:28px;height:28px}
+.aj-shp.pop .sec{background:transparent;padding:0;margin:0}
+.aj-shp.pop .sec .h{font-size:12.5px;margin:10px 2px 6px}
+.aj-shp.pop .sec .aj-row{flex-wrap:nowrap!important;gap:7px!important;overflow-x:auto;scrollbar-width:none;padding:3px 2px}
+.aj-shp.pop .sec .aj-row::-webkit-scrollbar{display:none}
+.aj-shp.pop .aj-sw{width:26px!important;height:26px!important;flex:0 0 auto}
+.aj-shp.pop .sec .h.kh{margin:10px 2px 0}
+.aj-shp.pop .aj-btns{margin-top:10px}
+html body .aj-shp.pop .aj-btns button.ok{height:42px;border-radius:12px!important;background:#b0577f!important;color:#fff!important}
 .aj-back.aj-bsheet{align-items:flex-end;padding:0}
 @media(min-width:700px){.aj-back.aj-bsheet{align-items:center;padding:16px}}
 .aj-card.aj-shp{width:min(520px,100%);background:color-mix(in srgb,var(--ink) 4%,var(--card));border:0;border-radius:28px 28px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));animation:ajShpIn .22s ease-out}
@@ -308,10 +324,9 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
       return modal((card, close) => {
         let S0 = {}; try { S0 = JSON.parse(localStorage.getItem('ajanda-shape-last') || '{}'); } catch (_) {}
         let shape = S0.shape || 'circle', fill = S0.fill || '#f3d8df', stroke = S0.stroke || o.stroke || '#a66e87', sw = S0.sw || 4;
-        card.parentNode.classList.add('aj-bsheet'); card.classList.add('aj-shp');
-        const hd = el('div', 'hd'); hd.appendChild(el('h3', null, 'Şekil ekle'));
-        const xb = el('button', 'x', '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'); xb.type = 'button'; xb.setAttribute('aria-label', 'Kapat'); xb.onclick = () => close(null); hd.appendChild(xb);
-        card.append(el('div', 'grab'), hd);
+        const anch = o.anchor && o.anchor.getBoundingClientRect ? o.anchor : null;
+        card.parentNode.classList.add(anch ? 'aj-anch' : 'aj-bsheet'); card.classList.add('aj-shp'); if (anch) card.classList.add('pop');
+        if (!anch) { const hd = el('div', 'hd'); hd.appendChild(el('h3', null, 'Şekil ekle')); const xb = el('button', 'x', '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'); xb.type = 'button'; xb.setAttribute('aria-label', 'Kapat'); xb.onclick = () => close(null); hd.appendChild(xb); card.append(el('div', 'grab'), hd); }
         const grid = el('div', 'aj-shapes2'), cells = [];
         const paint = () => cells.forEach(c => { c.classList.toggle('on', c.dataset.s === shape); const p = c.querySelector('path'); p.setAttribute('fill', c.dataset.s === 'line' ? 'none' : fill); p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', Math.max(3, sw * 1.4)); });
         Object.entries(defs).forEach(([k, d]) => {
@@ -339,6 +354,14 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         c2.onclick = () => { const r = { shape, fill: shape === 'line' ? 'none' : fill, stroke, sw }; try { localStorage.setItem('ajanda-shape-last', JSON.stringify({ shape, fill, stroke, sw })); } catch (_) {} close(r); };
         b.append(c1, c2); card.appendChild(b); paint();
         if (shape === 'line') { fillSec.style.opacity = '.4'; fillSec.style.pointerEvents = 'none'; }
+        if (anch) {
+          c1.remove();
+          const r = anch.getBoundingClientRect(), W = Math.min(330, innerWidth - 16);
+          const left = Math.max(8, Math.min(innerWidth - W - 8, r.left + r.width / 2 - W / 2));
+          card.style.width = W + 'px'; card.style.left = left + 'px'; card.style.top = (r.bottom + 12) + 'px';
+          card.style.setProperty('--c', Math.max(18, Math.min(W - 30, r.left + r.width / 2 - left - 7)) + 'px');
+          card.style.maxHeight = (innerHeight - r.bottom - 24) + 'px';
+        }
       });
     },
     confirm(o = {}) {

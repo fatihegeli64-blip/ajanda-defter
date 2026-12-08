@@ -104,6 +104,7 @@
       add: (blob, pack, t) => tx('readwrite', st => st.put({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), blob, t: t || Date.now(), pack: pack || null })),
       all: async () => ((await tx('readonly', st => st.getAll())) || []).sort((a, b) => b.t - a.t),
       del: id => tx('readwrite', st => st.delete(id)),
+      touch: id => tx('readwrite', st => { const rq = st.get(id); rq.onsuccess = () => { const r = rq.result; if (r) { r.used = Date.now(); st.put(r); } }; return rq; }),
       toggleFav: id => tx('readwrite', st => { const rq = st.get(id); rq.onsuccess = () => { const r = rq.result; if (r) { r.fav = !r.fav; st.put(r); } }; return rq; }),
       delPack: async name => { const all = (await tx('readonly', st => st.getAll())) || []; for (const r of all) if (r.pack === name) await tx('readwrite', st => st.delete(r.id)); }
     };
@@ -164,6 +165,30 @@
   const css = `
   #ajStk{position:fixed;inset:0;z-index:99700;display:none;background:rgba(10,12,30,.35)}
   #ajStk.open{display:block}
+  html body #ajStk{background:transparent}
+  html body #ajStk .sheet{left:0;right:auto;bottom:auto;transform:none;width:330px;height:auto;max-height:70vh;border-radius:20px;background:rgba(255,255,255,.98);color:#1d2033;box-shadow:0 14px 40px rgba(30,20,20,.28);animation:ajStkIn .16s ease-out;overflow:visible}
+  @keyframes ajStkIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  #ajStk .sheet::before{content:"";position:absolute;top:-6px;left:var(--c,50%);width:14px;height:14px;background:#fff;transform:rotate(45deg);border-radius:3px}
+  html body #ajStk .hd,html body #ajStk .tabs{display:none!important}
+  html body #ajStk .body{padding:12px!important;border-radius:20px;position:relative}
+  #ajStk .rec .lb{font:500 12.5px system-ui;color:#8b8fa0;margin:0 2px 8px}
+  #ajStk .rec .rg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid rgba(0,0,0,.06)}
+  html body #ajStk .rec .rg button{aspect-ratio:1;border-radius:12px;border:0!important;background:#f6f4f7!important;display:grid;place-items:center;padding:5px!important}
+  #ajStk .rec img{max-width:100%;max-height:100%;display:block}
+  #ajStk .mm{display:flex;flex-direction:column}
+  html body #ajStk .mm button{display:flex;align-items:center;gap:12px;height:46px;border:0!important;background:transparent!important;color:#1d2033!important;font:500 15px system-ui;padding:0 4px!important;text-align:left;position:relative;border-radius:10px!important}
+  #ajStk .mm button+button::before{content:"";position:absolute;left:40px;right:0;top:0;height:1px;background:rgba(0,0,0,.06)}
+  #ajStk .mm button:active{background:#f6f4f7!important}
+  #ajStk .mm .ic{width:24px;height:24px;display:grid;place-items:center;flex:0 0 auto}#ajStk .mm .ic svg{width:22px;height:22px}
+  #ajStk .mm button>svg{margin-left:auto;width:15px;height:15px;color:#a0a3b1}
+  #ajStk .bk{display:flex;align-items:center;gap:6px;margin:-2px 0 10px}#ajStk .bk b{font:700 15.5px system-ui}
+  html body #ajStk .bk button{width:32px;height:32px;border-radius:50%!important;border:0!important;background:#f3f2f5!important;display:grid;place-items:center;padding:0!important;color:#1d2033!important}
+  #ajStk .bk svg{width:18px;height:18px}
+  html body #ajStk .sheet.sub .sg{--m:64px!important;grid-template-columns:repeat(4,1fr)!important;gap:10px!important}
+  html body #ajStk .sheet.sub .sg button{min-height:0;aspect-ratio:1;padding:6px;border-radius:12px;background:#f6f4f7;border:0}
+  #ajStk .sheet.sub .sg img{max-height:100%}
+  html body #ajStk .body{max-height:inherit;overflow:auto;box-sizing:border-box}
+  #ajStk .mp-h{display:flex;align-items:center;gap:6px;margin:8px 0 6px;font-size:13px}
   html body:has(#ajStk.open) #ajNav{display:none!important}
   #ajStk .sheet{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(560px,100%);height:min(78vh,640px);background:var(--panel);color:var(--ink);border-radius:20px 20px 0 0;box-shadow:var(--shadow);display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;animation:ajUp .2s ease}
   @keyframes ajUp{from{transform:translate(-50%,30px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
@@ -211,7 +236,7 @@
     const STAR_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z" fill="#e5a823" stroke="#c98a12" stroke-width="1.2" stroke-linejoin="round"/></svg>';
     const STAR_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
     const TABS = [['create', 'Sticker oluştur'], ['fav', 'Favoriler'], ['mine', 'Benimkiler']];
-    let cur = 'mine'; const body = $('ajStkBody'), tabs = $('ajStkTabs');
+    let cur = 'home'; const body = $('ajStkBody'), tabs = $('ajStkTabs');
     const close = () => w.classList.remove('open');
     const urlOf = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     async function addSvg(item) { close(); try { await window.studioImages.addImageBlob(new Blob([item.svg], { type: 'image/svg+xml' }), { w: item.w }); } catch (e) { console.warn(e); } }
@@ -220,7 +245,7 @@
       const wrap = document.createElement('div'); wrap.className = 'st';
       const b = document.createElement('button'); b.type = 'button';
       const im = document.createElement('img'); im.decoding = 'async'; im.alt = ''; thumb(it).then(u => { if (u) im.src = u; }); b.appendChild(im);
-      b.onclick = async () => { close(); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } };
+      b.onclick = async () => { close(); MY.touch(it.id).catch(() => {}); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } };
       const f = document.createElement('span'); f.className = 'fv' + (it.fav ? ' on' : ''); f.setAttribute('role', 'button'); f.setAttribute('aria-label', it.fav ? 'Favorilerden çıkar' : 'Favorilere ekle'); f.innerHTML = it.fav ? STAR_ON : STAR_OFF;
       f.onclick = async e => { e.stopPropagation(); await MY.toggleFav(it.id); render(); };
       const x = document.createElement('span'); x.className = 'dx'; x.textContent = '✕'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Sil');
@@ -253,47 +278,80 @@
         });
       });
     }
+    const SV = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+    const CH = SV('<path d="M9 6l6 6-6 6"/>');
+    const files = document.createElement('div'); files.hidden = true;
+    files.innerHTML = '<input type="file" id="ajMineFile" accept="image/*" hidden><input type="file" id="ajSheetFile" accept="image/*" hidden>'; w.appendChild(files);
+    $('ajMineFile').onchange = async e => {
+      const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+      close();
+      try {
+        const I = window.studioImages, blob = I && I.fileToBlob ? await I.fileToBlob(f, 2400) : f;
+        if (!window.ajandaStickerMaker) { await I.addImageBlob(blob); return; }
+        const res = await window.ajandaStickerMaker.open(blob, { ai: true }); if (!res) return;
+        await I.addImageBlob(res.blob);
+      } catch (err) { console.warn(err); }
+    };
+    $('ajSheetFile').onchange = async e => {
+      const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f || !window.ajandaStickerSheet) return;
+      close();
+      const r = await window.ajandaStickerSheet.open(f, f.name); if (!r || !r.blobs.length) return;
+      await MY.addMany(r.blobs, r.pack, Date.now());
+      cur = 'mine'; render(); place(); w.classList.add('open');
+    };
     function render() {
-      tabs.innerHTML = ''; TABS.forEach(([k, n]) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = ICO[k]; b.title = n; b.setAttribute('aria-label', n); b.className = k === cur ? 'on' : ''; b.onclick = () => { cur = k; render(); body.scrollTop = 0; }; tabs.appendChild(b); });
-      body.innerHTML = '';
-      if (cur === 'emoji') {
-        for (const [g, s] of Object.entries(EMOJI)) { const h = document.createElement('h4'); h.textContent = g; const grid = document.createElement('div'); grid.className = 'eg'; splitEmoji(s).forEach(e => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.onclick = () => { close(); window.studioAddEmoji(e); }; grid.appendChild(b); }); body.append(h, grid); }
-      } else if (cur === 'create') {
-        const d = document.createElement('div'); d.className = 'mine';
-        d.innerHTML = '<button type="button" id="ajMine1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>Fotoğraftan sticker yap</button><button type="button" id="ajMine2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="3.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="3.5"/><path d="M17 13.5l1.2 2.3 2.3 1.2-2.3 1.2L17 20.5l-1.2-2.3-2.3-1.2 2.3-1.2z"/></svg><span>Sticker sayfasından paket oluştur<small>Çok stickerlı bir görseli tek tek ayırır</small></span></button><input type="file" id="ajSheetFile" accept="image/*" hidden><input type="file" id="ajMineFile" accept="image/*" hidden>';
-        body.appendChild(d); $('ajMine1').onclick = () => $('ajMineFile').click();
-        // Panel kapanmadan fotoğraf seçilir; otomatik (yapay zekâ) sticker düzenleyicisi açılır. Sticker "Benimkiler"e kaydedilir ve sayfaya eklenir.
-        $('ajMineFile').onchange = async e => {
-          const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
-          try {
-            const I = window.studioImages, blob = I && I.fileToBlob ? await I.fileToBlob(f, 2400) : f;
-            if (!window.ajandaStickerMaker) { close(); await I.addImageBlob(blob); return; }
-            const res = await window.ajandaStickerMaker.open(blob, { ai: true }); if (!res) return;
-            close(); await I.addImageBlob(res.blob);
-          } catch (err) { console.warn(err); }
-          if (w.classList.contains('open')) { cur = 'mine'; render(); }
-        };
-        $('ajMine2').onclick = () => $('ajSheetFile').click();
-        $('ajSheetFile').onchange = async e => {
-          const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f || !window.ajandaStickerSheet) return;
-          const r = await window.ajandaStickerSheet.open(f, f.name); if (!r || !r.blobs.length) return;
-          await MY.addMany(r.blobs, r.pack, Date.now());
-          cur = 'mine'; render();
-        };
-      } else {
-        renderMine(cur === 'fav');
+      tabs.innerHTML = ''; body.innerHTML = '';
+      const sh = w.querySelector('.sheet'); sh.classList.toggle('sub', cur !== 'home');
+      if (cur === 'home') {
+        const rec = document.createElement('div'); rec.className = 'rec';
+        body.appendChild(rec);
+        MY.all().then(list => {
+          const r = [...list].sort((a, b) => (b.used || b.t) - (a.used || a.t)).slice(0, 5);
+          if (!r.length) { rec.remove(); return; }
+          rec.innerHTML = '<div class="lb">Son kullanılanlar</div><div class="rg"></div>';
+          const g = rec.querySelector('.rg');
+          r.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Sticker ekle'); const im = document.createElement('img'); im.alt = ''; thumb(it).then(u => { if (u) im.src = u; }); b.appendChild(im); b.onclick = async () => { close(); MY.touch(it.id).catch(() => {}); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } }; g.appendChild(b); });
+        });
+        const m = document.createElement('div'); m.className = 'mm';
+        m.innerHTML = `<button type="button" data-go="fav"><span class="ic" style="color:#e0457b">${ICO.fav}</span>Favoriler${CH}</button>
+          <button type="button" data-go="mine"><span class="ic">${ICO.mine}</span>Benimkiler${CH}</button>
+          <button type="button" data-go="ai"><span class="ic" style="color:#0b7fd6">${SV('<path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>')}</span>Fotoğraftan sticker yap</button>
+          <button type="button" data-go="pack"><span class="ic" style="color:#0b7fd6">${SV('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 14v6M13.75 17h6"/>')}</span>Sticker sayfasından paket</button>`;
+        body.appendChild(m);
+        m.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+          const k = b.dataset.go;
+          if (k === 'ai') return $('ajMineFile').click();
+          if (k === 'pack') return $('ajSheetFile').click();
+          cur = k; render(); body.scrollTop = 0;
+        });
+        return;
       }
+      const hb = document.createElement('div'); hb.className = 'bk';
+      hb.innerHTML = `<button type="button" aria-label="Geri">${SV('<path d="M15 5l-7 7 7 7"/>')}</button><b>${cur === 'fav' ? 'Favoriler' : 'Benimkiler'}</b>`;
+      hb.querySelector('button').onclick = () => { cur = 'home'; render(); };
+      body.appendChild(hb);
+      renderMine(cur === 'fav');
     }
+    function place() {
+      const sh = w.querySelector('.sheet'), a = $('ajStickerBtn'), r = a && a.getBoundingClientRect();
+      const W = Math.min(330, innerWidth - 16);
+      if (!r || !r.width) { sh.style.left = Math.max(8, (innerWidth - W) / 2) + 'px'; sh.style.top = '90px'; sh.style.width = W + 'px'; return; }
+      const left = Math.max(8, Math.min(innerWidth - W - 8, r.left + r.width / 2 - W / 2));
+      sh.style.width = W + 'px'; sh.style.left = left + 'px'; sh.style.top = (r.bottom + 12) + 'px';
+      sh.style.maxHeight = (innerHeight - r.bottom - 28) + 'px';
+      sh.style.setProperty('--c', Math.max(18, Math.min(W - 30, r.left + r.width / 2 - left - 7)) + 'px');
+    }
+    const openPop = () => { cur = 'home'; render(); place(); w.classList.add('open'); };
     $('ajStkX').onclick = close; w.addEventListener('pointerdown', e => { if (e.target === w) close(); });
     // araç çubuğu düğmesi: şekil düğmesinin yanında
     const shapeBtn = $('shapeAddBtn');
     if (shapeBtn && !$('ajStickerBtn')) {
       const b = document.createElement('button'); b.className = 'tbtn'; b.id = 'ajStickerBtn'; b.type = 'button'; b.title = 'Sticker ekle'; b.setAttribute('aria-label', 'Sticker ekle');
       b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8l-6 6H6a2 2 0 0 1-2-2z"/><path d="M14 20v-4a2 2 0 0 1 2-2h4"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="14.5" cy="10" r="1" fill="currentColor"/><path d="M8.5 14c1 1.2 2.2 1.7 3.5 1.5"/></svg>';
-      b.onclick = () => { render(); w.classList.add('open'); };
+      b.onclick = () => { if (w.classList.contains('open')) return close(); openPop(); };
       shapeBtn.insertAdjacentElement('afterend', b);
     }
-    window.ajandaStickers = { open: () => { render(); w.classList.add('open'); } };
+    window.ajandaStickers = { open: openPop };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

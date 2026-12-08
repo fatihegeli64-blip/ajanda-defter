@@ -385,7 +385,7 @@
   });
   $('shapeAddBtn')?.addEventListener('click',async()=>{
     let r;
-    if(dlg()) r=await dlg().shape({stroke:$('studioColor').value});
+    if(dlg()) r=await dlg().shape({stroke:$('studioColor').value,anchor:$('shapeAddBtn')});
     else { const c=prompt('Şekil: daire veya kare','daire'); r=c?{shape:c.toLowerCase().includes('kare')?'square':'circle',fill:'#f3d8df',stroke:$('studioColor').value}:null; }
     if(!r)return;
     const i=targetPage(); if(i<0)return;

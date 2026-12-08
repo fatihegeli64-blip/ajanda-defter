@@ -136,8 +136,8 @@ window.ajandaBootShow=function(){show(true)};if(document.readyState==='loading')
 /* Kalem paneli: temadan bağımsız beyaz kart */
 html body #penPopover{--pa:#b0577f;background:rgba(255,255,255,.97)!important;color:#1d2033!important;border:0!important;border-radius:22px!important;box-shadow:0 14px 40px rgba(30,32,70,.22)!important;padding:12px 16px 16px!important;gap:12px!important;max-height:calc(100vh - 120px);max-height:calc(100dvh - 120px);overflow:auto;box-sizing:border-box;font:14px system-ui,-apple-system,sans-serif;-webkit-overflow-scrolling:touch}
 html body #penPopover::before{background:rgba(255,255,255,.97)!important;border:0!important}
-#penPopover .pp-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
-#penPopover .pop-title{font:700 17px system-ui,-apple-system,sans-serif!important;color:#1d2033!important;text-align:center}
+#penPopover .pp-head{display:flex;align-items:center;gap:8px}
+#penPopover .pop-title{font:700 16px system-ui,-apple-system,sans-serif!important;color:#1d2033!important;margin-right:auto}
 html body #penPopover .pp-pill{justify-self:start;border:1px solid rgba(29,32,51,.12)!important;background:#fff!important;color:var(--pa)!important;border-radius:99px!important;padding:7px 14px!important;font:600 14px system-ui!important;box-shadow:0 1px 4px rgba(0,0,0,.06)!important;cursor:pointer}
 html body #penPopover .pp-pill:active{background:#f4eef1!important}
 #penPopover .pop-preview{height:74px!important;border-radius:16px!important;background:#f1f1f4!important;padding:0!important;display:block!important}
@@ -170,6 +170,48 @@ html body #penPopover .pop-colors button{width:34px!important;height:34px!import
 html body #penPopover .pop-colors button.active{box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px var(--pa)!important}
 html body #penPopover .pop-colors .custom{background:conic-gradient(#ff5a5a,#ffd84a,#5ad47a,#4aa8ff,#b16cff,#ff5a5a)!important;position:relative}
 #penPopover .pop-colors .custom::after{content:"+";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:700 20px/1 system-ui;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+html body #penPopover .pp-more{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px!important;border-radius:99px!important;border:0!important;background:#f3eef1!important;color:var(--pa)!important;font:600 13px system-ui!important;cursor:pointer}
+html body #penPopover .pp-more.on{background:var(--pa)!important;color:#fff!important}
+#penPopover .pp-more svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#ppMore{display:flex;flex-direction:column;gap:12px;animation:ppDown .2s ease-out}#ppMore[hidden]{display:none}
+@keyframes ppDown{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+#penPopover .pp-mh{display:flex;align-items:center;justify-content:space-between;font:600 14px system-ui;color:#6b6f82}
+html body #penPopover .pp-mh .pp-pill{padding:5px 12px!important;font-size:13px!important}
+html body #penPopover .pop-colors{grid-template-columns:repeat(6,1fr)!important;gap:10px 8px!important}
+html body #penPopover .pop-colors button{width:32px!important;height:32px!important;justify-self:center}
+#penPopover .pop-preview{height:56px!important}
+#penPopover .pp-sl .pp-lb{margin-bottom:0}#penPopover input[type=range]{height:26px}
+/* küçük panel (226px) */
+html body #penPopover{padding:10px!important;gap:8px!important;border-radius:17px!important}
+#penPopover .pop-title{font-size:13.5px!important}
+html body #penPopover .pp-more{height:24px;padding:0 8px!important;font-size:11.5px!important;gap:4px}
+#penPopover .pp-more svg{width:13px;height:13px}
+html body #penPopover .pop-colors{grid-template-columns:repeat(6,1fr)!important;gap:7px 4px!important}
+html body #penPopover .pop-colors button{width:26px!important;height:26px!important}
+html body #penPopover .pop-colors button.active{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--pa)!important}
+#penPopover .pop-colors .custom::after{font-size:16px}
+#ppMore{gap:2px!important}
+#penPopover .pp-sep{margin:4px 0 4px}
+#penPopover .pp-top{display:flex;gap:6px;align-items:center;margin-bottom:4px}
+#penPopover .pp-top .pop-preview{flex:1;height:28px!important;border-radius:9px!important}
+html body #penPopover .pp-rs{width:28px!important;height:28px!important;border-radius:9px!important;border:0!important;background:#f3f2f5!important;color:var(--pa)!important;display:grid;place-items:center;padding:0!important;flex:0 0 auto}
+#penPopover .pp-rs svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#penPopover .pp-sl{display:grid;grid-template-columns:80px 1fr 26px;align-items:center;column-gap:6px;height:28px}
+#penPopover .pp-sl .pp-lb{display:contents}
+#penPopover .pp-sl .pp-lb>span:first-child{font:500 12px system-ui;color:#4a5068;white-space:nowrap;order:0}
+#penPopover .pp-sl input[type=range]{order:1;height:22px!important}
+#penPopover .pp-sl .pp-lb>b,#penPopover .pp-sl .pp-step{order:2;font:600 12px system-ui!important;color:#6b6f82;text-align:right}
+#penPopover .pp-step{display:block!important}#penPopover .pp-step button{display:none!important}html body #penPopover .pp-step b{min-width:0!important;font:600 12px system-ui!important;color:#6b6f82}
+#penPopover .pp-ticks{display:none!important}
+#penPopover input[type=range]::-webkit-slider-runnable-track{height:5px!important}
+#penPopover input[type=range]::-webkit-slider-thumb{width:17px!important;height:17px!important;border-radius:50%!important;margin-top:-6px!important}
+#penPopover input[type=range]::-moz-range-thumb{width:17px!important;height:17px!important;border-radius:50%!important}
+#penPopover .pp-row{height:28px;font:500 12px system-ui!important;color:#4a5068}
+html body #penPopover .pp-sw{width:34px!important;height:20px!important;border-radius:10px!important}
+#penPopover .pp-sw::after{width:16px!important;height:16px!important}html body #penPopover .pp-sw.on::after{left:16px!important}
+#penPopover .pp-dash{gap:5px!important;margin-top:4px}
+html body #penPopover .pp-dash button{height:24px!important;border-radius:8px!important;padding:0 4px!important}
+#penPopover .pp-dash svg{height:12px!important}
 </style>
 </head>
 <body>
@@ -218,22 +260,24 @@ html body #penPopover .pop-colors .custom{background:conic-gradient(#ff5a5a,#ffd
 <button type="button" data-color="#4fa57a" style="background:#4fa57a" aria-label="Yeşil"></button>
 <button type="button" data-color="#e8c230" style="background:#e8c230" aria-label="Sarı"></button>
 <button type="button" data-color="#ef8a2d" style="background:#ef8a2d" aria-label="Turuncu"></button>
-<button type="button" data-color="#ffffff" style="background:#ffffff" aria-label="Beyaz"></button>
+<button type="button" data-color="#e0457b" style="background:#e0457b" aria-label="Pembe"></button><button type="button" data-color="#7d8494" style="background:#7d8494" aria-label="Gri"></button>
 </div>
 <label class="studio-color color-custom" title="Özel renk"><input id="studioColor" type="color" value="#29202a"></label>
 </nav>
 <div class="pen-pop" id="penPopover" role="dialog" aria-label="Kalem ayarları" hidden>
-<div class="pp-head"><button type="button" class="pp-pill" id="popReset">Sıfırla</button><div class="pop-title" id="popTitle">Dolma kalem</div><span class="pp-sp"></span></div>
-<div class="pop-preview"><canvas id="penPreview"></canvas></div>
-<div class="pp-sl" id="ppStab"><div class="pp-lb"><span>Stabilizasyon</span><b id="ppStabV">0</b></div><input id="ppStabR" type="range" min="0" max="7" step="1" value="0"><div class="pp-ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-<div class="pp-sl" id="ppPress"><div class="pp-lb"><span>Basınç hassasiyeti</span><b id="ppPressV">0%</b></div><input id="ppPressR" type="range" min="0" max="100" step="5" value="50"></div>
+<div class="pp-head"><div class="pop-title" id="popTitle">Dolma kalem</div><button type="button" class="pp-more" id="ppMoreBtn" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Ayarlar</span></button></div>
+<div class="pop-colors" id="popColorRow" aria-label="Renkler"><button type="button" data-color="#29202a" style="background:#29202a" aria-label="Siyah"></button><button type="button" data-color="#2b3a8c" style="background:#2b3a8c" aria-label="Lacivert"></button><button type="button" data-color="#d34d58" style="background:#d34d58" aria-label="Kırmızı"></button><button type="button" data-color="#7a5240" style="background:#7a5240" aria-label="Kahverengi"></button><button type="button" data-color="#7a4bb0" style="background:#7a4bb0" aria-label="Mor"></button><button type="button" data-color="#4e8bc1" style="background:#4e8bc1" aria-label="Mavi"></button><button type="button" data-color="#4fa57a" style="background:#4fa57a" aria-label="Yeşil"></button><button type="button" data-color="#e8c230" style="background:#e8c230" aria-label="Sarı"></button><button type="button" data-color="#ef8a2d" style="background:#ef8a2d" aria-label="Turuncu"></button><button type="button" data-color="#e0457b" style="background:#e0457b" aria-label="Pembe"></button><button type="button" data-color="#7d8494" style="background:#7d8494" aria-label="Gri"></button><button type="button" class="custom" id="popCustomColor" aria-label="Özel renk" title="Özel renk"></button></div>
+<span id="ppColSep" hidden></span>
+<div id="ppMore" hidden>
+<div class="pp-sep"></div>
+<span id="ppColHead" hidden></span><div class="pp-top"><div class="pop-preview"><canvas id="penPreview"></canvas></div><button type="button" class="pp-rs" id="popReset" aria-label="Sıfırla" title="Sıfırla"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4.5h4.5"/></svg></button></div>
 <div class="pp-sl"><div class="pp-lb"><span>Kalınlık</span><span class="pp-step"><button type="button" id="ppMinus" aria-label="İncelt">−</button><b id="studioSizeValue">3</b><button type="button" id="ppPlus" aria-label="Kalınlaştır">+</button></span></div><input id="studioSize" type="range" min="1" max="12" step="0.5" value="3"></div>
 <div class="pp-sl" id="popOpacityRow"><div class="pp-lb"><span>Yoğunluk</span><b id="penOpacityValue">100%</b></div><input id="penOpacity" type="range" min="10" max="100" value="100"></div>
+<div class="pp-sl" id="ppPress"><div class="pp-lb"><span>Basınç</span><b id="ppPressV">0%</b></div><input id="ppPressR" type="range" min="0" max="100" step="5" value="50"></div>
+<div class="pp-sl" id="ppStab"><div class="pp-lb"><span>Stabilizasyon</span><b id="ppStabV">0</b></div><input id="ppStabR" type="range" min="0" max="7" step="1" value="0"><div class="pp-ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div class="pp-row" id="ppStraight"><span>Düz çizgi</span><button type="button" class="pp-sw" id="ppStraightB" role="switch" aria-label="Düz çizgi"></button></div>
 <div class="pp-dash" id="ppDash"><button type="button" data-dash="solid" aria-label="Düz"><svg viewBox="0 0 80 20"><path d="M6 13c12-12 22 4 34-2s20-9 34 0"/></svg></button><button type="button" data-dash="dot" aria-label="Noktalı"><svg viewBox="0 0 80 20"><path d="M6 13c12-12 22 4 34-2s20-9 34 0" stroke-dasharray="0 7"/></svg></button><button type="button" data-dash="dash" aria-label="Kesikli"><svg viewBox="0 0 80 20"><path d="M6 13c12-12 22 4 34-2s20-9 34 0" stroke-dasharray="9 7"/></svg></button></div>
-<div class="pp-sep" id="ppColSep"></div>
-<div class="pp-lb pp-ch" id="ppColHead"><span>Renk</span></div>
-<div class="pop-colors" id="popColorRow" aria-label="Renkler"><button type="button" data-color="#29202a" style="background:#29202a" aria-label="Siyah"></button><button type="button" data-color="#2b3a8c" style="background:#2b3a8c" aria-label="Lacivert"></button><button type="button" data-color="#d34d58" style="background:#d34d58" aria-label="Kırmızı"></button><button type="button" data-color="#7a5240" style="background:#7a5240" aria-label="Kahverengi"></button><button type="button" data-color="#7a4bb0" style="background:#7a4bb0" aria-label="Mor"></button><button type="button" data-color="#4e8bc1" style="background:#4e8bc1" aria-label="Mavi"></button><button type="button" data-color="#4fa57a" style="background:#4fa57a" aria-label="Yeşil"></button><button type="button" data-color="#e8c230" style="background:#e8c230" aria-label="Sarı"></button><button type="button" data-color="#ef8a2d" style="background:#ef8a2d" aria-label="Turuncu"></button><button type="button" data-color="#ffffff" style="background:#ffffff" aria-label="Beyaz"></button><button type="button" class="custom" id="popCustomColor" aria-label="Özel renk" title="Özel renk"></button></div>
+</div>
 </div>
 <div class="bookViewport"><div class="book cover" id="book"><article class="page" id="leftPage"><canvas class="pdfPage" aria-label="PDF sayfası"></canvas><canvas class="ink" aria-label="El yazısı alanı"></canvas></article><article class="page" id="rightPage" hidden><canvas class="pdfPage" aria-label="PDF sayfası"></canvas><canvas class="ink" aria-label="El yazısı alanı"></canvas></article></div></div>
 <nav class="bottombar"><button id="prevBtn" type="button" disabled>← Önceki</button><span class="pagecount" id="spreadLabel">1</span><button id="nextBtn" type="button" disabled>Sonraki →</button></nav>
@@ -246,7 +290,7 @@ html body #penPopover .pop-colors .custom{background:conic-gradient(#ff5a5a,#ffd
 </div></aside></div>
 <div class="legacy-controls"><label>Renk<input id="penColor" type="color" value="#29202a"></label><label>Kalınlık<input id="penSize" type="range" min="1" max="12" value="3"></label><input id="stickerFileInput" type="file" accept="image/*" multiple hidden><input id="projectFileInput" type="file" accept="application/json,.json" hidden></div></section>
 <script>if(/[?&]debug(?:=|&|$)/.test(location.search)){const u=new URL(location.href);u.searchParams.delete('debug');history.replaceState(null,'',u.pathname+u.search+u.hash);}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="library.js?v=32"></script><script src="app.js?v=20261208-ink37"></script><script src="sticker.js?v=6"></script><script src="imgedit.js?v=3"></script><script src="aicut.js?v=3"></script><script src="sheet.js?v=1"></script><script src="studio.js?v=18"></script><script src="pageturn.js?v=16"></script><script src="extras.js?v=21"></script><script src="export.js?v=3"></script><script src="stickerpack.js?v=8"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="library.js?v=32"></script><script src="app.js?v=20261208-ink37"></script><script src="sticker.js?v=6"></script><script src="imgedit.js?v=3"></script><script src="aicut.js?v=3"></script><script src="sheet.js?v=1"></script><script src="studio.js?v=19"></script><script src="pageturn.js?v=16"></script><script src="extras.js?v=22"></script><script src="export.js?v=3"></script><script src="stickerpack.js?v=9"></script>
 <script src="pages.js?v=22"></script><script src="modern.js?v=31"></script><script src="topbar.js?v=41"></script><script src="today.js?v=4"></script>
 <script src="ota.js?v=4"></script>
 <script>
@@ -293,7 +337,7 @@ const STAB=[0,.15,.3,.42,.52,.6,.67,.72];
 window.ajandaPenOpt=k=>{const p=profiles[k];if(!p)return null;return{smooth:STAB[p.stab]||0,ps:FEAT[k]&&FEAT[k].press?p.press/100:(k==='highlighter'?0:p.press/100),dash:FEAT[k]&&FEAT[k].dash?p.dash:'solid',straight:!!(FEAT[k]&&FEAT[k].straight&&p.straight)};};
 function drawPreview(){
  const c=$('penPreview');if(!c||!popKey)return;const p=profiles[popKey],eraser=popKey==='eraser';
- const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1,W=Math.max(10,r.width),H=Math.max(10,r.height);
+ const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;if(r.width<40||r.height<20)return;const W=r.width,H=r.height;
  c.width=Math.round(W*d);c.height=Math.round(H*d);const x=c.getContext('2d');x.scale(d,d);x.clearRect(0,0,W,H);
  let fx=1;try{fx={fountain:1,ballpoint:.9,fine:.6,pencil:1.15,marker:2.1,highlighter:4}[popKey]||1;}catch(_){}
  const base=Math.max(1,Math.min(H*.7,p.size*(eraser?4:fx)*1.15)),ps=eraser?0:(FEAT[popKey].press?p.press/100:0);
@@ -308,12 +352,17 @@ function drawPreview(){
  const N=80;for(let i=0;i<N;i++){const t=i/N,a=pt(t),b2=pt((i+1)/N),pr=Math.sin(Math.PI*Math.min(1,Math.max(0,t)))*.9+.1;y.lineWidth=base*((1-ps)+ps*Math.max(.25,Math.min(1.9,.3+1.4*pr)));y.beginPath();y.moveTo(a[0],a[1]);y.lineTo(b2[0],b2[1]);y.stroke();}
  x.drawImage(t2,0,0,W,H);
 }
+const PAL_PEN=[['#29202a','Siyah'],['#2b3a8c','Lacivert'],['#d34d58','Kırmızı'],['#7a5240','Kahverengi'],['#7a4bb0','Mor'],['#4e8bc1','Mavi'],['#4fa57a','Yeşil'],['#e8c230','Sarı'],['#ef8a2d','Turuncu'],['#e0457b','Pembe'],['#7d8494','Gri']];
+const PAL_HL=[['#f5d33d','Sarı'],['#7ed37a','Yeşil'],['#5aa8f0','Mavi'],['#f59ab6','Pembe'],['#f6a04d','Turuncu'],['#b996f0','Mor'],['#7fd8d0','Turkuaz'],['#ff7a7a','Mercan'],['#c8e06a','Fıstık'],['#f0b8e6','Lila'],['#9fc3ff','Açık mavi']];
+function setPalette(k){const P=k==='highlighter'?PAL_HL:PAL_PEN;const bs=[...document.querySelectorAll('#popColorRow [data-color]')];bs.forEach((b,i)=>{const x=P[i];if(!x){b.style.display='none';return;}b.style.display='';b.dataset.color=x[0];b.style.background=x[0];b.setAttribute('aria-label',x[1]);});}
 function renderPop(){
  if(pop.hidden||!popKey)return;
+ setPalette(popKey);
  const p=profiles[popKey],eraser=popKey==='eraser',F=FEAT[popKey]||{};
- $('popTitle').textContent=NAMES[popKey];
+ $('popTitle').textContent=NAMES[popKey];if(popKey!=='eraser')markColor(profiles[popKey].color);
  const show=(id,on)=>{const e=$(id);if(e)e.style.display=on?'':'none';};
  show('popOpacityRow',!eraser);show('popColorRow',!eraser);show('ppColSep',!eraser);show('ppColHead',!eraser);show('ppStab',!eraser);
+ const mb=$('ppMoreBtn'),mo=$('ppMore'),exp=eraser||window.__ppExp;mo.hidden=!exp;mb.classList.toggle('on',!!exp);mb.setAttribute('aria-expanded',exp?'true':'false');mb.style.display=eraser?'none':'';
  show('ppPress',!!F.press);show('ppDash',!!F.dash);show('ppStraight',!!F.straight);
  $('penOpacityValue').textContent=p.opacity+'%';$('penOpacity').value=p.opacity;
  $('ppStabR').value=p.stab;$('ppStabV').textContent=p.stab;
@@ -322,12 +371,12 @@ function renderPop(){
  $('ppStraightB').classList.toggle('on',!!p.straight);$('ppStraightB').setAttribute('aria-checked',p.straight?'true':'false');
  document.querySelectorAll('#ppDash [data-dash]').forEach(b=>b.classList.toggle('on',b.dataset.dash===p.dash));
  document.querySelectorAll('#penPopover input[type=range]').forEach(r=>{const mn=+r.min,mx=+r.max;r.style.setProperty('--f',((+r.value-mn)/(mx-mn)*100)+'%');});
- drawPreview();
+ requestAnimationFrame(()=>requestAnimationFrame(drawPreview));
 }
 function openPop(key,btn){
- popKey=key;pop.hidden=false;
+ window.__ppExp=false;popKey=key;pop.hidden=false;
  const c=nav.parentElement.getBoundingClientRect(),r=btn.getBoundingClientRect();
- const w=Math.min(330,c.width-12),left=Math.max(6,Math.min(c.width-w-6,r.left-c.left+r.width/2-w/2));
+ const w=Math.min(226,c.width-12),left=Math.max(6,Math.min(c.width-w-6,r.left-c.left+r.width/2-w/2));
  pop.style.width=w+'px';pop.style.left=left+'px';pop.style.top=(nav.getBoundingClientRect().bottom-c.top+6)+'px';
  pop.style.setProperty('--caret',Math.max(18,Math.min(w-30,r.left-c.left+r.width/2-left-6))+'px');
  renderPop();
@@ -383,6 +432,7 @@ $('penOpacity').addEventListener('input',e=>{
 });
 
 /* Kaleme özgü ayarlar */
+$('ppMoreBtn').addEventListener('click',()=>{window.__ppExp=!window.__ppExp;renderPop();});
 const setP=(k,v)=>{if(!popKey)return;profiles[popKey][k]=v;saveProfiles();renderPop();};
 $('ppStabR').addEventListener('input',e=>setP('stab',Number(e.target.value)));
 $('ppPressR').addEventListener('input',e=>setP('press',Number(e.target.value)));
