@@ -25,7 +25,10 @@ let renderVersion = 0, renderTimer = null, tileTasks = [];
 let sharpTasks = [null, null];
 let sharpKey = [null, null];
 let hdCanvas=null,hdState=null,hdBaked={},hdSkipNow=null;
-window.ajandaHDHasObj=id=>!!hdState&&hdState.skip!==id;
+// Sticker/şekil/metinler keskin katmana işlenmez, her zaman sayfadaki gerçek öğe olarak görünür.
+// (Keskin katmanla gerçek öğe arasında geçiş, zoom başlarken stickerın bir anlık kayması gibi görünüyordu.)
+const HD_OBJ=false;
+window.ajandaHDHasObj=id=>HD_OBJ&&!!hdState&&hdState.skip!==id;
 window.ajandaCover=()=>{try{if(!document.body.classList.contains('pg-details'))return null;const t=document.createElement('div');t.style.cssText='position:absolute;width:0;height:0;background-color:var(--cover)';document.body.appendChild(t);const c=getComputedStyle(t).backgroundColor;t.remove();return c&&c!=='rgba(0, 0, 0, 0)'?c:null;}catch(e){return null;}};
 window.ajandaHDDrop=()=>dropHD();
 window.ajandaHDRefresh=(d)=>{if(hdState||zoom>1.01)scheduleTileRender(d||300);};
@@ -70,7 +73,7 @@ function hdSameView(){return !!(hdState&&hdCanvas&&!hdCanvas.style.transform&&hd
 function hdCompose(skipId){
   if(!hdSameView()||!hdBaseC)return false;
   const k=hdCanvas.getContext("2d");k.save();k.setTransform(1,0,0,1,0,0);k.clearRect(0,0,hdCanvas.width,hdCanvas.height);k.drawImage(hdBaseC,0,0);k.restore();
-  for(let i=0;i<2;i++){if(pages[i].hidden)continue;const sz=pageSize(i);k.save();hdPageXf(k,i);if(window.studioPaintObjects)window.studioPaintObjects(k,current+i,sz.width,sz.height,skipId||null);k.restore();}
+  for(let i=0;i<2;i++){if(pages[i].hidden)continue;const sz=pageSize(i);k.save();hdPageXf(k,i);if(HD_OBJ&&window.studioPaintObjects)window.studioPaintObjects(k,current+i,sz.width,sz.height,skipId||null);k.restore();}
   hdState.skip=skipId||null;
   return true;
 }
@@ -118,6 +121,7 @@ function hdLiveCommit(index,st){
 let hdSelC=null,hdSelKey="",hdSelRaf=0;
 function hdSelStop(){cancelAnimationFrame(hdSelRaf);hdSelRaf=0;hdSelKey="";book.classList.remove("hd-selov");if(hdSelC){hdSelC.style.display="none";}}
 function hdSelTick(){
+  if(!HD_OBJ){hdSelStop();return;}
   hdSelRaf=0;
   const id=window.studioSelectedId?window.studioSelectedId():null;
   if(!id||!hdState||!hdCanvas||hdCanvas.style.transform||Math.abs(hdState.z-zoom)>1e-6||hdState.x!==panX||hdState.y!==panY){hdSelStop();if(id&&hdState)hdSelRaf=requestAnimationFrame(hdSelTick);return;}
@@ -138,6 +142,7 @@ function hdSelTick(){
 window.ajandaHDSelSync=()=>{cancelAnimationFrame(hdSelRaf);hdSelRaf=0;hdSelTick();};
 // Seçim kaldırılınca nesne hemen keskin katmana işlenir (DOM kopyası bir an bile görünmez)
 window.ajandaHDBakeObj=id=>{
+  if(!HD_OBJ)return true;
   if(!id||!hdState||!hdCanvas||hdCanvas.style.transform||Math.abs(hdState.z-zoom)>1e-6||hdState.x!==panX||hdState.y!==panY)return false;
   const el=document.querySelector('.studio-object[data-id="'+CSS.escape(id)+'"]'),pg=el&&el.closest(".page"),idx=pages.indexOf(pg);
   if(idx<0||pages[idx].hidden)return false;
@@ -702,7 +707,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
     for(let i=0;i<2;i++){
       if(pages[i].hidden)continue;
       const n=current+i;ctx.save();const size=xf(ctx,i);
-      if(window.studioPaintObjects)window.studioPaintObjects(ctx,n,size.width,size.height,skip);
+      if(HD_OBJ&&window.studioPaintObjects)window.studioPaintObjects(ctx,n,size.width,size.height,skip);
       ctx.restore();
     }
   }catch(e){console.warn("Keskin katmana not çizilemedi",e);window.__tileErr="notlar: "+String(e&&e.message||e).slice(0,50);return;}
