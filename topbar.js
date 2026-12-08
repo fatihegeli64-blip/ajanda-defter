@@ -26,7 +26,11 @@
   };
   const mk = (tag, cls, html, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
   const btn = (id, title, icon, fn) => { const b = mk('button', 'ajb', SV(icon), { type: 'button', title, 'aria-label': title }); if (id) b.id = id; b.addEventListener('click', e => { e.stopPropagation(); fn(e, b); }); return b; };
-  const clickLegacy = id => { const b = $(id); if (b) b.click(); };
+  const clickLegacy = id => {
+    // Kütüphaneye dönerken açık kenar paneli ve menüler kapanır
+    if (id === 'ajLibBtn') { try { closeSide(); } catch (_) {} try { if (more) more.classList.remove('open'); } catch (_) {} }
+    const b = $(id); if (b) b.click();
+  };
 
   const CSS = `
   .rail,#ajRailTab{display:none!important}
@@ -61,7 +65,7 @@
   #ajNav{display:none!important}
   body.ajr-on #ajNav{display:flex!important}
   body:not(.ajr-on) #ajSide,body:not(.ajr-on) #ajMore{display:none!important}
-  #ajNav{position:fixed!important;left:50%!important;right:auto!important;top:auto!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;z-index:2147483000;flex-direction:row!important;align-items:center;gap:0;width:auto!important;height:38px!important;min-height:0!important;padding:0 6px!important;border-radius:19px;background:var(--panel)!important;border:1px solid var(--line)!important;box-shadow:0 4px 16px rgba(30,32,70,.16);opacity:.94}
+  #ajNav{position:fixed!important;left:50%!important;right:auto!important;top:auto!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;z-index:2147483050!important;flex-direction:row!important;align-items:center;gap:0;width:auto!important;height:38px!important;min-height:0!important;padding:0 6px!important;border-radius:19px;background:var(--panel)!important;border:1px solid var(--line)!important;box-shadow:0 4px 16px rgba(30,32,70,.16);opacity:.94}
   #ajNav .aj-mini{display:none!important}
   #ajNav #prevBtn,#ajNav #nextBtn{width:34px!important;height:34px!important;padding:0!important;border:0!important;background:transparent!important;font-size:22px!important;line-height:1;color:var(--ink2)!important;display:grid;place-items:center}
   #ajNav #prevBtn{order:-1}#ajNav #nextBtn{order:3}
@@ -123,6 +127,7 @@
   body.ajr-on.bar-min:not(.reading) #ajDot{display:grid}
   html body.reading #toolNav,html body.reading #ajSide,html body.reading #ajMore,html body.reading .pen-pop{display:none!important}
   html body.reading #ajReadExit{opacity:.35}
+  html body.aj-lib-open #ajSide,html body.aj-lib-open #ajMore,html body.aj-lib-open #ajInsMenu{display:none!important}
   /* Üst çubuk temadan bağımsız: her temada beyaz, yarı saydam buzlu cam; ikonlar sabit koyu */
   html body #toolNav{--ink:#1d2033;--ink2:#4a5068;--line:rgba(30,32,70,.1);--soft:rgba(255,255,255,.6);background:rgba(255,255,255,.8)!important;background-image:none!important;-webkit-backdrop-filter:blur(22px) saturate(1.7)!important;backdrop-filter:blur(22px) saturate(1.7)!important;border:0!important;box-shadow:0 10px 30px rgba(30,32,70,.16)!important;color:#1d2033!important}
   /* Ekleme düğmeleri: ikon + altında yazı (sticker ve fotoğraf karışmasın) */
@@ -347,6 +352,7 @@
     document.body.classList.add('side-open'); $('ajSideBtn').classList.add('on');
     setTab(t || sideTab || 'grid');
   }
+  new MutationObserver(() => { if (document.body.classList.contains('aj-lib-open') && document.body.classList.contains('side-open')) { try { closeSide(); } catch (_) {} } }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   function closeSide() { document.body.classList.remove('side-open'); $('ajSideBtn').classList.remove('on'); }
   function toggleSide() { document.body.classList.contains('side-open') ? closeSide() : openSide(); }
   window.ajandaSide = { open: openSide, close: closeSide, toggle: toggleSide };
