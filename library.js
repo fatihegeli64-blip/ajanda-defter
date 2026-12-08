@@ -782,7 +782,7 @@
     const p = P();
     ui.root.style.setProperty('--cs', p.size + 'px');
 
-    const hr = new Date().getHours(); ui.root.querySelector('.lb-greet').textContent = hr < 5 ? 'İyi geceler' : hr < 12 ? 'Günaydın' : hr < 18 ? 'İyi günler' : 'İyi akşamlar';
+
     const crumbs = [{ id: null, name: 'Kütüphane' }, ...folderPath(ui.cwd).map(f => ({ id: f.id, name: f.name }))];
     ui.root.querySelector('.crumbs').style.display = ui.cwd ? '' : 'none';
     ui.root.querySelector('.crumbs').innerHTML = crumbs.map((c, i) => `<button data-go="${c.id ?? ''}">${esc(c.name)}</button>${i < crumbs.length - 1 ? '<span>›</span>' : ''}`).join('');
@@ -920,7 +920,7 @@
     const r = document.createElement('div'); r.id = 'ajLib';
     const CI = { star: '<svg viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg>', folder: '<svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>' };
     r.innerHTML = `<div class="lb-top">
-      <div class="lb-head"><div class="lb-ht"><small class="lb-greet"></small><h1 class="lb-title">Kütüphane</h1></div><button class="cb" data-act="srch" title="Ara" aria-label="Ara"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button><button type="button" class="addb" data-act="new" title="Yeni" aria-label="Yeni defter, klasör veya PDF">${ICON.plus}</button></div>
+      <div class="lb-head"><div class="lb-ht"><h1 class="lb-title">Kütüphane</h1></div><button class="cb" data-act="srch" title="Ara" aria-label="Ara"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button><button type="button" class="addb" data-act="new" title="Yeni" aria-label="Yeni defter, klasör veya PDF">${ICON.plus}</button></div>
       <div class="lb-bar" hidden><svg class="sic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input class="search" type="search" placeholder="Defterlerde ara" aria-label="Defterlerde ara"></div></div>
       <div class="lb-row"><div class="lb-col"><div class="crumbs"></div><div class="sync"></div><div class="body"></div></div></div>
       <div class="selbar" style="display:none"><span class="cnt">0 seçili</span><button data-act="selMove" disabled>Taşı</button><button data-act="selDel" class="bad" disabled>Sil</button><button data-act="selEnd">Bitti</button></div>
