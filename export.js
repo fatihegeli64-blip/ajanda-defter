@@ -116,10 +116,10 @@
   const FMT = { pdf: ['PDF', 'Notlar, stickerlar ve sayfalar tek PDF dosyasında.'], png: ['Görüntü (PNG)', 'Her sayfa ayrı bir resim dosyası olur.'] };
   const RNG = { all: 'Tüm sayfalar', cur: 'Açık sayfa', custom: 'Özel aralık' };
   let host = null;
-  function openExport(title) {
+  function openExport(title, preset) {
     if (typeof pdf === 'undefined' || !pdf) { toast('Önce bir defter aç'); setTimeout(() => toast(''), 2000); return; }
     const O = { fmt: 'pdf', name: safeName(title), rng: 'all', custom: '', bg: true, ink: true, objs: true, openF: false, openR: false };
-    try { Object.assign(O, JSON.parse(localStorage.getItem('ajanda-export-opts') || '{}'), { name: safeName(title), openF: false, openR: false }); } catch (_) {}
+    try { Object.assign(O, JSON.parse(localStorage.getItem('ajanda-export-opts') || '{}'), { name: safeName(title), openF: false, openR: false }, preset || {}); } catch (_) {}
     if (!host) { host = document.createElement('div'); host.id = 'ajExp'; document.body.appendChild(host); host.addEventListener('pointerdown', e => { if (e.target === host) host.classList.remove('open'); }); }
     const total = pdf.numPages, curPages = () => { const a = [Math.max(1, current)]; try { if (pages[1] && !pages[1].hidden && current + 1 <= total) a.push(current + 1); } catch (_) {} return a; };
     const paint = () => {

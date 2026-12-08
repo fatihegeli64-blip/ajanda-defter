@@ -116,7 +116,7 @@
   #ajAtt .big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card,var(--panel));color:var(--ink);font-size:15px;cursor:pointer;margin-top:8px}
   #ajAtt .big svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   @media(max-width:600px){#ajFullBtn,#ajAddBtn{display:none!important}}
-  html body:has(#ajExp.open) #ajNav,html body:has(#ajAP.open) #ajNav,html body:has(#ajPg.open) #ajNav{display:none!important}
+  html body:has(#ajExp.open) #ajNav,html body:has(#ajAP.open) #ajNav,html body:has(#ajPg.open) #ajNav,html body:has(#ajPO.open) #ajNav{display:none!important}
   #toolNav{transform-origin:50% 0}
   body.bar-shrink #toolNav{transition:transform .22s cubic-bezier(.4,0,.6,1),opacity .22s ease;transform:scale(.06,.3);opacity:0}
   html body.bar-min #toolNav{display:none!important}

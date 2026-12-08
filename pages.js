@@ -470,38 +470,115 @@
     });
   }
 
-  window.ajandaPageMenu = async function (n, anchor) {
+  /* ---------------------------------------------------------------- Sayfa işlemleri paneli */
+  const pocss = `
+  #ajPO{position:fixed;inset:0;z-index:100050;background:rgba(20,22,40,.32);display:none;align-items:flex-end;justify-content:center}
+  #ajPO.open{display:flex}
+  #ajPO .sh{width:min(520px,100vw);max-height:calc(100dvh - 30px);overflow:auto;background:#f2f2f6;color:#1d2033;border-radius:28px 28px 0 0;padding:10px 16px calc(22px + env(safe-area-inset-bottom));box-sizing:border-box;font:15.5px system-ui,-apple-system,sans-serif;animation:ajpoin .22s ease-out;-webkit-overflow-scrolling:touch}
+  @media(min-width:700px){#ajPO{align-items:center}#ajPO .sh{border-radius:28px}}
+  @keyframes ajpoin{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+  #ajPO .grab{width:40px;height:5px;border-radius:3px;background:#c9c9d1;margin:0 auto 12px}
+  #ajPO .hd{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+  #ajPO .th{width:54px;flex:0 0 auto;border-radius:8px;overflow:hidden;box-shadow:0 1px 5px rgba(0,0,0,.2);background:#fff}
+  #ajPO .th canvas{display:block;width:100%!important;height:auto!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
+  #ajPO .th.cov{height:74px;display:grid;place-items:center;background:#b0577f;color:#fff}
+  #ajPO .hd b{font:700 19px system-ui;display:block}#ajPO .hd small{color:#6b6f82;font-size:13.5px}
+  #ajPO .x{margin-left:auto;width:34px;height:34px;border-radius:50%;background:#e3e3ea;border:0;display:grid;place-items:center;cursor:pointer;color:#1d2033;flex:0 0 auto}
+  #ajPO svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #ajPO .x svg{width:16px;height:16px;stroke-width:2.2}
+  #ajPO .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:6px}
+  #ajPO .t{background:#fff;border:0;border-radius:16px;height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:500 12.5px system-ui;color:#1d2033;cursor:pointer;padding:0 4px}
+  #ajPO .t:active,#ajPO .rw:active,#ajPO .mv button:active{filter:brightness(.95)}
+  #ajPO .t.r{color:#d0364f}
+  #ajPO button:disabled{opacity:.35;pointer-events:none}
+  #ajPO h6{margin:14px 6px 6px;font:500 13px system-ui;color:#6b6f82}
+  #ajPO .card{background:#fff;border-radius:16px;overflow:hidden}
+  #ajPO .rw{display:flex;align-items:center;gap:13px;width:100%;min-height:50px;padding:0 14px;position:relative;font:15.5px system-ui;color:#1d2033;background:#fff;border:0;text-align:left;cursor:pointer;box-sizing:border-box}
+  #ajPO .rw+.rw::before,#ajPO .mv+.rw::before,#ajPO .rw+.cols::before{content:"";position:absolute;left:50px;right:0;top:0;height:1px;background:rgba(29,32,51,.08)}
+  #ajPO .rw .v{margin-left:auto;color:#8b8fa0;font-size:14px;display:flex;align-items:center;gap:6px}
+  #ajPO .rw .v svg{width:15px;height:15px;stroke-width:2.2}
+  #ajPO .rw .dot{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+  #ajPO .mv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px}
+  #ajPO .mv button{background:#f2f2f6;border:0;border-radius:12px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:500 12px system-ui;color:#1d2033;cursor:pointer}
+  #ajPO .mv svg{width:20px;height:20px}
+  #ajPO .cols{display:flex;flex-wrap:wrap;gap:10px;padding:6px 14px 14px 50px;position:relative}
+  #ajPO .cols button{width:32px;height:32px;border-radius:50%;border:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);cursor:pointer;padding:0}
+  #ajPO .cols button.on{box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px #b0577f}
+  #ajPO .num{display:flex;gap:10px;align-items:center;padding:0 14px 12px 50px}
+  #ajPO .num input{width:80px;border:0;background:#f2f2f6;border-radius:10px;padding:9px 10px;font:16px system-ui;color:#1d2033;outline:0}
+  #ajPO .num button{border:0;background:#b0577f;color:#fff;border-radius:10px;padding:9px 16px;font:600 14px system-ui;cursor:pointer}
+  `;
+  const post = document.createElement('style'); post.textContent = pocss; document.head.appendChild(post);
+  const PO = {
+    add: '<path d="M7 3.5h6.5l4.5 4.5V19a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M11.75 11v6M8.75 14h6"/>',
+    share: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+    tpl: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9.5h16M10 9.5V20"/>',
+    clean: '<path d="M5 20h14"/><path d="M7.5 16l9.5-9.5 3 3L10.5 19H7.5z"/>',
+    chev: '<path d="M9 6l6 6-6 6"/>', palette: PI_P.palette
+  };
+  const svg = p => `<svg viewBox="0 0 24 24">${p}</svg>`;
+  let poHost = null;
+  const confirmSheet = (title, msg, okTxt) => sheet((box, done) => { box.innerHTML = `<h3>${title}</h3><p style="opacity:.75;margin:0 0 6px">${msg}</p><div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o style="background:#d1344f">${okTxt}</button></div>`; box.querySelector('[data-x]').onclick = () => done(false); box.querySelector('[data-o]').onclick = () => done(true); });
+  window.ajandaPageMenu = async function (n) {
     const list = await currentList(); if (!list.length) return;
     const e = list[n - 1]?.e; if (!e) return;
-    const isCover = e.k === 'c', last = list.length;
-    const act = await sheet((box, done) => {
-      box.innerHTML = `<h3>Sayfa ${n}</h3>
-      ${isCover ? '<button class="it" data-a="cover">🎨 Kapağı düzenle</button>' : ''}
-      <button class="it" data-a="add">➕ Sonrasına boş sayfa ekle</button>
-      <button class="it" data-a="addb">⬅️ Öncesine boş sayfa ekle</button>
-      <button class="it" data-a="dup" ${isCover ? 'disabled' : ''}>⎘ Çoğalt</button>
-      <button class="it" data-a="left" ${n <= (list[0].e.k === 'c' ? 2 : 1) || isCover ? 'disabled' : ''}>◀ Öne taşı</button>
-      <button class="it" data-a="right" ${n >= last || isCover ? 'disabled' : ''}>▶ Arkaya taşı</button>
-      <button class="it" data-a="paper" ${e.k === 'b' ? '' : 'disabled'}>📄 Kağıt türünü değiştir</button>
-      <button class="it bad" data-a="del" ${isCover || last <= 1 ? 'disabled' : ''}>🗑 Sayfayı sil</button>`;
-      box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => done(b.dataset.a));
-    });
-    if (!act) return;
-    if (act === 'cover') { host && host.classList.remove('open'); return window.ajandaEditCover(window.ajandaLib ? window.ajandaLib.docId : 'default'); }
-    const L = list.slice();
-    const toBlank = p => ({ k: 'b', t: p.t, bg: p.bg });
-    if (act === 'add' || act === 'addb') {
-      const p = await pickPaper('Yeni sayfa kağıdı', e.k === 'b' ? e : null); if (!p) return;
-      const at = act === 'add' ? n : n - 1; L.splice(at, 0, { from: null, e: toBlank(p) }); return commit(L, at + 1);
-    }
-    if (act === 'dup') { L.splice(n, 0, { from: L[n - 1].from, e: { ...e } }); return commit(L, n + 1); }
-    if (act === 'left') { [L[n - 2], L[n - 1]] = [L[n - 1], L[n - 2]]; return commit(L, n - 1); }
-    if (act === 'right') { [L[n], L[n - 1]] = [L[n - 1], L[n]]; return commit(L, n + 1); }
-    if (act === 'paper') { const p = await pickPaper('Kağıt türü', e); if (!p) return; L[n - 1] = { from: L[n - 1].from, e: toBlank(p) }; return commit(L, n); }
-    if (act === 'del') {
-      const ok = await sheet((box, done) => { box.innerHTML = `<h3>Sayfa ${n} silinsin mi?</h3><p style="opacity:.75;margin:0 0 6px">Bu sayfadaki notlar da silinir.</p><div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o style="background:#d1344f">Sil</button></div>`; box.querySelector('[data-x]').onclick = () => done(false); box.querySelector('[data-o]').onclick = () => done(true); });
-      if (!ok) return; L.splice(n - 1, 1); return commit(L, Math.max(1, n - 1));
-    }
+    const isCover = e.k === 'c', isPaper = e.k === 'b', last = list.length, first = list[0].e.k === 'c' ? 2 : 1;
+    if (!poHost) { poHost = document.createElement('div'); poHost.id = 'ajPO'; document.body.appendChild(poHost); poHost.addEventListener('pointerdown', ev => { if (ev.target === poHost) poHost.classList.remove('open'); }); }
+    const close = () => poHost.classList.remove('open');
+    const pname = isCover ? 'Kapak' : isPaper ? esc((PAPERS.find(p => p[0] === (e.t || 'blank')) || [0, 'Boş'])[1]) : 'PDF sayfası';
+    let openCol = false, openNum = false;
+    const L0 = () => list.slice();
+    const paint = () => {
+      poHost.innerHTML = `<div class="sh" role="dialog" aria-label="Sayfa işlemleri"><div class="grab"></div>
+        <div class="hd"><div class="th${isCover ? ' cov' : ''}">${isCover ? svg(PI_P.palette) : ''}</div><div><b>${isCover ? 'Kapak' : 'Sayfa ' + n}</b><small>${last} sayfa${isCover ? '' : ' · ' + pname}</small></div><button type="button" class="x" data-a="x" aria-label="Kapat">${svg(PI_P.close)}</button></div>
+        <div class="tiles">
+          <button type="button" class="t" data-a="add">${svg(PO.add)}Sayfa ekle</button>
+          ${isCover ? `<button type="button" class="t" data-a="cover">${svg(PI_P.palette)}Kapağı düzenle</button>` : `<button type="button" class="t" data-a="dup">${svg(PI_P.copy)}Çoğalt</button>`}
+          <button type="button" class="t" data-a="exp">${svg(PO.share)}Dışa aktar</button>
+          <button type="button" class="t r" data-a="del" ${isCover || last <= 1 ? 'disabled' : ''}>${svg(PI_P.trash)}Sil</button>
+        </div>
+        ${isCover ? '' : `<h6>Taşı</h6><div class="card"><div class="mv">
+          <button type="button" data-a="start" ${n <= first ? 'disabled' : ''}>${svg(PI_P.tostart)}Başa</button>
+          <button type="button" data-a="left" ${n <= first ? 'disabled' : ''}>${svg(PI_P.left)}Öne</button>
+          <button type="button" data-a="right" ${n >= last ? 'disabled' : ''}>${svg(PI_P.right)}Arkaya</button>
+          <button type="button" data-a="end" ${n >= last ? 'disabled' : ''}>${svg(PI_P.toend)}Sona</button></div>
+          <button type="button" class="rw" data-a="num">${svg(PI_P.moveto)}Sayfa numarasına taşı<span class="v">${n}${svg(PO.chev)}</span></button>
+          ${openNum ? `<div class="num"><input id="poNum" type="number" inputmode="numeric" min="${first}" max="${last}" value="${n}"><button type="button" data-a="numgo">Taşı</button></div>` : ''}
+        </div>
+        <h6>Düzenle</h6><div class="card">
+          <button type="button" class="rw" data-a="paper" ${isPaper ? '' : 'disabled'}>${svg(PO.tpl)}Kağıt türü<span class="v">${isPaper ? pname : ''}${svg(PO.chev)}</span></button>
+          <button type="button" class="rw" data-a="col" ${isPaper ? '' : 'disabled'}>${svg(PI_P.palette)}Kağıt rengi<span class="v"><i class="dot" style="background:${isPaper ? (e.bg || '#ffffff') : '#fff'}"></i>${svg(PO.chev)}</span></button>
+          ${openCol ? `<div class="cols">${PCOLORS.map(c => `<button type="button" data-c="${c}" style="background:${c}" class="${(e.bg || '#ffffff') === c ? 'on' : ''}" aria-label="${c}"></button>`).join('')}</div>` : ''}
+          <button type="button" class="rw" data-a="clean">${svg(PO.clean)}Notları temizle</button>
+        </div>`}
+      </div>`;
+      // küçük resim
+      const th = poHost.querySelector('.th');
+      if (isPaper) th.appendChild(miniPaper(e, 54));
+      else if (e.k === 'p') (async () => { try { const pg = await pdf.getPage(e.n), v = pg.getViewport({ scale: 1 }), k = 108 / v.width, c = document.createElement('canvas'); c.width = 108; c.height = Math.round(v.height * k); await pg.render({ canvasContext: c.getContext('2d'), viewport: pg.getViewport({ scale: k }) }).promise; th.appendChild(c); } catch (_) {} })();
+      poHost.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a));
+      poHost.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { close(); const L = L0(); L[n - 1] = { from: L[n - 1].from, e: { ...e, bg: b.dataset.c } }; commit(L, n); });
+      const ni = poHost.querySelector('#poNum'); if (ni) { ni.focus(); ni.select(); ni.onkeydown = ev => { if (ev.key === 'Enter') act('numgo'); }; }
+    };
+    const move = to => { to = Math.max(first, Math.min(last, to)); if (to === n) return close(); close(); const L = L0(), [it] = L.splice(n - 1, 1); L.splice(to - 1, 0, it); commit(L, to); };
+    const act = async a => {
+      if (a === 'x') return close();
+      if (a === 'add') { close(); return window.ajandaAddPage && window.ajandaAddPage(null, n); }
+      if (a === 'cover') { close(); return window.ajandaEditCover(window.ajandaLib ? window.ajandaLib.docId : 'default'); }
+      if (a === 'dup') { close(); const L = L0(); L.splice(n, 0, { from: L[n - 1].from, e: { ...e } }); return commit(L, n + 1); }
+      if (a === 'exp') { close(); return window.ajandaExportDialog && window.ajandaExportDialog((document.title || 'Efnotes').replace(/ — .*/, ''), { rng: 'custom', custom: String(n) }); }
+      if (a === 'start') return move(first);
+      if (a === 'left') return move(n - 1);
+      if (a === 'right') return move(n + 1);
+      if (a === 'end') return move(last);
+      if (a === 'num') { openNum = !openNum; openCol = false; return paint(); }
+      if (a === 'numgo') { const v = parseInt(poHost.querySelector('#poNum').value, 10); if (isFinite(v)) move(v); return; }
+      if (a === 'col') { openCol = !openCol; openNum = false; return paint(); }
+      if (a === 'paper') { close(); const p = await pickPaper('Kağıt türü', e); if (!p) return; const L = L0(); L[n - 1] = { from: L[n - 1].from, e: { k: 'b', t: p.t, bg: p.bg } }; return commit(L, n); }
+      if (a === 'clean') { close(); if (!(await confirmSheet(`Sayfa ${n} temizlensin mi?`, 'Bu sayfadaki kalem notları, stickerlar, fotoğraflar ve metinler silinir. Sayfa kalır.', 'Temizle'))) return; const L = L0(); L[n - 1] = { from: null, e: { ...e } }; return commit(L, n); }
+      if (a === 'del') { close(); if (!(await confirmSheet(`Sayfa ${n} silinsin mi?`, 'Bu sayfadaki notlar da silinir.', 'Sil'))) return; const L = L0(); L.splice(n - 1, 1); return commit(L, Math.max(1, n - 1)); }
+    };
+    paint(); poHost.classList.add('open');
   };
 
   /* ---------------------------------------------------------------- Sayfa ekle paneli */
@@ -535,11 +612,11 @@
     chev: '<path d="M9 6l6 6-6 6"/>'
   };
   let apHost = null;
-  window.ajandaAddPage = async function (anchor) {
+  window.ajandaAddPage = async function (anchor, nPage) {
     if (typeof current === 'undefined') return;
     const list = await currentList(); if (!list.length) return;
     // görünen sayfa (çift sayfada sağdaki varsa o): sonrasına eklenir
-    let n = Math.max(1, current); try { if (typeof pages !== 'undefined' && pages[1] && !pages[1].hidden && current + 1 <= list.length) n = current + 1; } catch (_) {}
+    let n = Math.max(1, current); if (nPage) n = nPage; else try { if (typeof pages !== 'undefined' && pages[1] && !pages[1].hidden && current + 1 <= list.length) n = current + 1; } catch (_) {}
     const e = list[n - 1]?.e || { k: 'b', t: 'lined', bg: '#ffffff' };
     if (!apHost) { apHost = document.createElement('div'); apHost.id = 'ajAP'; document.body.appendChild(apHost); apHost.addEventListener('pointerdown', ev => { if (ev.target === apHost) close(); }); }
     let where = 'after';
