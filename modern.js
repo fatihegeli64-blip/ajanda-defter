@@ -407,7 +407,7 @@
         <div class="sub">Tema rengi</div><div class="cols" id="ajThemes"></div>
         <div class="sub">Mod</div><div class="seg" id="ajMode"></div>
         <div class="sub">Masa arka planı</div><div class="desks" id="ajDesks"></div>
-        <button type="button" class="srw" data-x="ui">${window.ajandaSetIcon('#8b8fa0', SI.size)}Arayüz boyutu<span class="v" id="ajUiV"></span></button>
+        <button type="button" class="srw" data-x="ui" style="display:none">${window.ajandaSetIcon('#8b8fa0', SI.size)}Arayüz boyutu<span class="v" id="ajUiV"></span></button>
         <div class="seg in" id="ajUi" hidden></div>
         <button type="button" class="srw" data-x="bar">${window.ajandaSetIcon('#2f8f9d', SI.bar)}Araç çubuğu<span class="v" id="ajBarV"></span></button>
         <div class="seg in" id="ajBar" hidden></div>

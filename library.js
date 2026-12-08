@@ -686,7 +686,7 @@
     return `<div class="cover" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
   };
   const dotsBtn = (kind, id) => `<button class="dots" data-menu="${kind}" data-id="${id}" aria-label="Seçenekler"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`;
-  const folderCard = f => `<div class="card folder" data-folder="${f.id}"><div class="cover"><span class="fi" style="--cv:${f.color || COLORS[0]}">${ICON.folder}</span><span class="count">${subCount(f.id)}</span></div><div class="meta"><b><span>${esc(f.name)}</span></b><small>${subCount(f.id)} öğe</small>${mdots('f', f.id)}</div></div>`;
+  const folderCard = f => `<div class="card folder" data-folder="${f.id}"><div class="cover fa" style="--cv:${f.color || COLORS[0]}"><i class="tab"></i><i class="bk"></i><i class="p1"></i><i class="p2"></i><i class="fr"><em>${subCount(f.id)}</em></i></div><div class="meta"><b><span>${esc(f.name)}</span></b><small>${subCount(f.id)} öğe</small>${mdots('f', f.id)}</div></div>`;
   const mdots = (kind, id) => `<button class="mdots" data-menu="${kind}" data-id="${id}" aria-label="Seçenekler"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`;
   async function docCard(d) { const th = await thumbUrl(d.id); return `<div class="card" data-doc="${d.id}">${coverHtml(d, th)}<div class="meta"><b>${d.lock ? '<svg class="lk" viewBox="0 0 24 24" aria-label="Şifreli"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2"/><path d="M8.5 10.5V8.2a3.5 3.5 0 0 1 7 0v2.3"/></svg>' : ''}<span>${esc(d.title)}</span></b><small>${esc(detail(d))}</small>${mdots('d', d.id)}</div></div>`; }
   async function miniOf(d) { const th = await thumbUrl(d.id); return `<span class="mini" style="--cv:${d.color}">${th && d.coverMode !== 'color' ? `<img src="${th}" alt="">` : ''}</span>`; }
@@ -926,13 +926,26 @@
   html body #ajLib .lb-chips .addb{margin-left:auto;width:42px!important;height:42px!important;border-radius:50%!important;border:0!important;background:linear-gradient(135deg,var(--accent),var(--accent2))!important;color:#fff!important;display:grid!important;place-items:center;padding:0!important;flex:0 0 auto;box-shadow:none!important;outline:none}
   #ajLib .lb-chips .addb svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round}
   #ajLib .body{padding-top:8px!important}
+  html body #ajLib .lb-tabs{display:none!important}
+  html body #ajLib .folder .cover.fa{aspect-ratio:.72!important;background:transparent!important;box-shadow:none!important;position:relative;display:block;overflow:visible;border-radius:0!important}
+  #ajLib .folder .fa i{position:absolute;display:block}
+  #ajLib .folder .fa .tab{left:4%;top:9%;width:42%;height:12%;background:var(--cv);filter:brightness(.8);border-radius:9px 9px 0 0}
+  #ajLib .folder .fa .bk{left:4%;right:4%;top:14%;bottom:0;background:var(--cv);filter:brightness(.8);border-radius:10px}
+  #ajLib .folder .fa .p1{left:12%;right:16%;top:20%;height:50%;background:#fff;border-radius:5px;transform:rotate(-4deg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  #ajLib .folder .fa .p2{left:18%;right:10%;top:24%;height:50%;background:#fbf6ef;border-radius:5px;transform:rotate(3deg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  #ajLib .folder .fa .fr{left:4%;right:4%;top:36%;bottom:0;border-radius:10px;background:linear-gradient(170deg,color-mix(in srgb,var(--cv) 78%,#fff),var(--cv));box-shadow:0 8px 16px color-mix(in srgb,var(--cv) 35%,transparent)}
+  #ajLib .folder .fa .fr em{position:absolute;right:9%;bottom:7%;color:#fff;font:700 13px system-ui;font-style:normal;background:rgba(255,255,255,.24);padding:2px 9px;border-radius:9px}
+  #ajLib .folder .fi,#ajLib .folder .count{display:none}
+  #ajLib .body{padding-bottom:40px!important}
+  html body #ajLib .lb-head .cb{width:42px!important;height:42px!important}
+  #ajLib .lb-head{gap:8px!important}
   `;
   function build() {
     const st = document.createElement('style'); st.textContent = css + LIBCSS2; document.head.appendChild(st);
     const r = document.createElement('div'); r.id = 'ajLib';
     const CI = { star: '<svg viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg>', folder: '<svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>' };
     r.innerHTML = `<div class="lb-top">
-      <div class="lb-head"><div class="lb-ht"><h1 class="lb-title">Kütüphane</h1></div><button class="cb" data-act="sort" title="Sırala" aria-label="Sırala">${MI('sort')}</button><button class="cb" data-act="view" title="Görünüm" aria-label="Görünüm"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button></div>
+      <div class="lb-head"><div class="lb-ht"><h1 class="lb-title">Kütüphane</h1></div><button class="cb" data-act="sort" title="Sırala" aria-label="Sırala">${MI('sort')}</button><button class="cb" data-act="view" title="Görünüm" aria-label="Görünüm"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button><button class="cb" data-act="settings" title="Ayarlar" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
       <div class="lb-bar"><svg class="sic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input class="search" type="search" placeholder="Defterlerde ara" aria-label="Defterlerde ara"></div>
       <div class="lb-chips"><button type="button" data-filter="all" class="on">Tümü</button><button type="button" data-filter="fav"><svg viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg>Favoriler</button><button type="button" data-filter="folders"><svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>Klasörler</button><button type="button" class="addb" data-act="new" title="Yeni" aria-label="Yeni defter, klasör veya PDF">${ICON.plus}</button></div></div>
       <div class="lb-row"><div class="lb-col"><div class="crumbs"></div><div class="sync"></div><div class="body"></div></div></div>
@@ -950,6 +963,7 @@
       const a = q('[data-act]');
       if (a) {
         const k = a.dataset.act;
+        if (k === 'settings') { const g = document.getElementById('ajSetBtn'); if (g) g.click(); libSettings(); return; }
         if (k === 'srch') { const bar = r.querySelector('.lb-bar'), i = bar.querySelector('input'); bar.hidden = !bar.hidden; if (!bar.hidden) setTimeout(() => i.focus(), 30); else if (ui.q) { i.value = ''; ui.q = ''; renderBody(); } return; }
         if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: MI('book') + 'Yeni defter', fn: newNotebook }, { label: MI('folder') + 'Yeni klasör', fn: newFolder }, { label: MI('download') + 'PDF içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
         else if (k === 'opts') optionsMenu(a); else if (k === 'sort' || k === 'view') mainMenu(a); else if (k === 'selDel') delPicked(); else if (k === 'selMove') movePicked(); else if (k === 'selEnd') { ui.selMode = false; ui.picked = new Set(); renderAll(); } else if (k === 'pickdir') pickFolder();
