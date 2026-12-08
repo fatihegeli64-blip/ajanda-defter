@@ -508,7 +508,25 @@
   #ajPO .num input{width:80px;border:0;background:#f2f2f6;border-radius:10px;padding:9px 10px;font:16px system-ui;color:#1d2033;outline:0}
   #ajPO .num button{border:0;background:#b0577f;color:#fff;border-radius:10px;padding:9px 16px;font:600 14px system-ui;cursor:pointer}
   `;
-  const post = document.createElement('style'); post.textContent = pocss; document.head.appendChild(post);
+  const pocss2 = `
+  html body #ajPO{background:transparent!important;display:none}
+  html body #ajPO.open{display:block!important}
+  html body #ajPO .sh{position:absolute!important;border-radius:20px!important;background:#f5f5f8!important;box-shadow:0 16px 44px rgba(30,32,70,.25)!important;padding:10px!important;animation:ajapin .18s ease-out!important;overflow:auto}
+  html body #ajPO .grab{display:none}
+  html body #ajPO .hd{margin-bottom:10px!important}html body #ajPO .th{width:34px!important}html body #ajPO .th.cov{height:54px!important}
+  html body #ajPO .hd b{font-size:15px!important}html body #ajPO .hd small{font-size:12px!important}
+  html body #ajPO .x{width:30px!important;height:30px!important}
+  html body #ajPO .tiles{gap:6px!important}html body #ajPO .t{height:56px!important;font-size:10.5px!important;gap:4px!important;border-radius:13px!important}
+  html body #ajPO .t svg{width:18px!important;height:18px!important}
+  html body #ajPO h6{margin:9px 4px 5px!important;font-size:12px!important}
+  html body #ajPO .rw{min-height:38px!important;font-size:13.5px!important;gap:9px!important;padding:0 12px!important}
+  html body #ajPO .rw svg{width:17px!important;height:17px!important}
+  html body #ajPO .card{border-radius:14px!important}
+  html body #ajPO .rw+.rw::before,html body #ajPO .mv+.rw::before{left:40px!important}
+  html body #ajPO .mv{padding:5px!important;gap:4px!important}html body #ajPO .mv button{height:42px!important;font-size:10.5px!important}
+  html body #ajPO .mv svg{width:17px!important;height:17px!important}
+  `;
+  const post = document.createElement('style'); post.textContent = pocss + pocss2; document.head.appendChild(post);
   const PO = {
     add: '<path d="M7 3.5h6.5l4.5 4.5V19a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M11.75 11v6M8.75 14h6"/>',
     share: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
@@ -519,7 +537,7 @@
   const svg = p => `<svg viewBox="0 0 24 24">${p}</svg>`;
   let poHost = null;
   const confirmSheet = (title, msg, okTxt) => sheet((box, done) => { box.innerHTML = `<h3>${title}</h3><p style="opacity:.75;margin:0 0 6px">${msg}</p><div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o style="background:#d1344f">${okTxt}</button></div>`; box.querySelector('[data-x]').onclick = () => done(false); box.querySelector('[data-o]').onclick = () => done(true); });
-  window.ajandaPageMenu = async function (n) {
+  window.ajandaPageMenu = async function (n, anchor) {
     const list = await currentList(); if (!list.length) return;
     const e = list[n - 1]?.e; if (!e) return;
     const isCover = e.k === 'c', isPaper = e.k === 'b', last = list.length, first = list[0].e.k === 'c' ? 2 : 1;
@@ -558,15 +576,16 @@
       else if (e.k === 'p') (async () => { try { const pg = await pdf.getPage(e.n), v = pg.getViewport({ scale: 1 }), k = 108 / v.width, c = document.createElement('canvas'); c.width = 108; c.height = Math.round(v.height * k); await pg.render({ canvasContext: c.getContext('2d'), viewport: pg.getViewport({ scale: k }) }).promise; th.appendChild(c); } catch (_) {} })();
       poHost.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a));
       poHost.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { close(); const L = L0(); L[n - 1] = { from: L[n - 1].from, e: { ...e, bg: b.dataset.c } }; commit(L, n); });
+      if (poHost.classList.contains('open') && window.ajandaAnchorPop) window.ajandaAnchorPop(poHost.querySelector('.sh'), anchor, 320);
       const ni = poHost.querySelector('#poNum'); if (ni) { ni.focus(); ni.select(); ni.onkeydown = ev => { if (ev.key === 'Enter') act('numgo'); }; }
     };
     const move = to => { to = Math.max(first, Math.min(last, to)); if (to === n) return close(); close(); const L = L0(), [it] = L.splice(n - 1, 1); L.splice(to - 1, 0, it); commit(L, to); };
     const act = async a => {
       if (a === 'x') return close();
-      if (a === 'add') { close(); return window.ajandaAddPage && window.ajandaAddPage(null, n); }
+      if (a === 'add') { close(); return window.ajandaAddPage && window.ajandaAddPage(anchor && anchor.getBoundingClientRect && anchor.getBoundingClientRect().width ? anchor : document.getElementById('ajMoreBtn'), n); }
       if (a === 'cover') { close(); return window.ajandaEditCover(window.ajandaLib ? window.ajandaLib.docId : 'default'); }
       if (a === 'dup') { close(); const L = L0(); L.splice(n, 0, { from: L[n - 1].from, e: { ...e } }); return commit(L, n + 1); }
-      if (a === 'exp') { close(); return window.ajandaExportDialog && window.ajandaExportDialog((document.title || 'Efnotes').replace(/ — .*/, ''), { rng: 'custom', custom: String(n) }); }
+      if (a === 'exp') { close(); return window.ajandaExportDialog && window.ajandaExportDialog((document.title || 'Efnotes').replace(/ — .*/, ''), { rng: 'custom', custom: String(n), anchor }); }
       if (a === 'start') return move(first);
       if (a === 'left') return move(n - 1);
       if (a === 'right') return move(n + 1);
@@ -578,7 +597,7 @@
       if (a === 'clean') { close(); if (!(await confirmSheet(`Sayfa ${n} temizlensin mi?`, 'Bu sayfadaki kalem notları, stickerlar, fotoğraflar ve metinler silinir. Sayfa kalır.', 'Temizle'))) return; const L = L0(); L[n - 1] = { from: null, e: { ...e } }; return commit(L, n); }
       if (a === 'del') { close(); if (!(await confirmSheet(`Sayfa ${n} silinsin mi?`, 'Bu sayfadaki notlar da silinir.', 'Sil'))) return; const L = L0(); L.splice(n - 1, 1); return commit(L, Math.max(1, n - 1)); }
     };
-    paint(); poHost.classList.add('open');
+    paint(); poHost.classList.add('open'); if (window.ajandaAnchorPop) window.ajandaAnchorPop(poHost.querySelector('.sh'), anchor, 320);
   };
 
   /* ---------------------------------------------------------------- Sayfa ekle paneli */

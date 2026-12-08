@@ -88,7 +88,7 @@
   async function exportPdf(title) { return runExport({ fmt: 'pdf', name: (title || 'Efnotes') + ' (notlu)', bg: true, ink: true, objs: true }); }
 
   /* ---------- Dışa aktar ekranı ---------- */
-  const css = `#ajExp{position:fixed;inset:0;z-index:100060;background:rgba(20,22,40,.35);display:none;align-items:flex-end;justify-content:center}
+  const css = `#ajExp{--x:0;position:fixed;inset:0;z-index:100060;background:rgba(20,22,40,.35);display:none;align-items:flex-end;justify-content:center}
   #ajExp.open{display:flex}
   #ajExp .sh{width:min(560px,100vw);max-height:calc(100dvh - 24px);overflow:auto;background:#f2f2f6;color:#1d2033;border-radius:26px 26px 0 0;padding:14px 16px calc(22px + env(safe-area-inset-bottom));box-sizing:border-box;font:16px system-ui,-apple-system,sans-serif;animation:ajexin .22s ease-out;-webkit-overflow-scrolling:touch}
   @media(min-width:700px){#ajExp{align-items:center}#ajExp .sh{border-radius:26px}}
@@ -119,7 +119,7 @@
   function openExport(title, preset) {
     if (typeof pdf === 'undefined' || !pdf) { toast('Önce bir defter aç'); setTimeout(() => toast(''), 2000); return; }
     const O = { fmt: 'pdf', name: safeName(title), rng: 'all', custom: '', bg: true, ink: true, objs: true, openF: false, openR: false };
-    try { Object.assign(O, JSON.parse(localStorage.getItem('ajanda-export-opts') || '{}'), { name: safeName(title), openF: false, openR: false }, preset || {}); } catch (_) {}
+    try { Object.assign(O, JSON.parse(localStorage.getItem('ajanda-export-opts') || '{}'), { name: safeName(title), openF: false, openR: false }, preset || {}); delete O.anchor; } catch (_) {}
     if (!host) { host = document.createElement('div'); host.id = 'ajExp'; document.body.appendChild(host); host.addEventListener('pointerdown', e => { if (e.target === host) host.classList.remove('open'); }); }
     const total = pdf.numPages, curPages = () => { const a = [Math.max(1, current)]; try { if (pages[1] && !pages[1].hidden && current + 1 <= total) a.push(current + 1); } catch (_) {} return a; };
     const paint = () => {
@@ -136,7 +136,7 @@
           ${O.openR ? Object.keys(RNG).map(k => `<div class="rw sub" data-rk="${k}"><span>${RNG[k]}</span>${O.rng === k ? CK : ''}</div>`).join('') : ''}
           ${O.rng === 'custom' ? `<div class="rw sub"><span>Sayfalar</span><input class="rng" id="exR" type="text" inputmode="numeric" placeholder="ör. 1-3, 5" value="${O.custom}"></div>` : ''}
         </div>
-        <div class="card" style="margin-top:12px">${sw('bg', 'Sayfa arka planını dahil et')}${sw('ink', 'Kalem notlarını dahil et')}${sw('objs', 'Sticker, fotoğraf ve metinleri dahil et')}</div>
+        <div class="card" style="margin-top:12px">${sw('bg', 'Sayfa arka planı')}${sw('ink', 'Kalem notları')}${sw('objs', 'Sticker, fotoğraf ve metin')}</div>
       </div>`;
       host.querySelector('[data-x]').onclick = () => host.classList.remove('open');
       host.querySelector('[data-f]').onclick = () => { O.openF = !O.openF; paint(); };
@@ -154,9 +154,40 @@
         host.classList.remove('open');
         runExport({ fmt: O.fmt, name: O.name, pages: list, bg: O.bg, ink: O.ink, objs: O.objs });
       };
+      if (host.classList.contains('open')) window.ajandaAnchorPop(host.querySelector('.sh'), preset && preset.anchor, 320);
     };
-    paint(); host.classList.add('open');
+    paint(); host.classList.add('open'); window.ajandaAnchorPop(host.querySelector('.sh'), preset && preset.anchor, 320);
   }
   window.ajandaExportDialog = openExport;
+  // Açılır kutuyu (Sayfa ekle gibi) bir düğmenin altına yerleştirir.
+  window.ajandaAnchorPop = function (card, anchor, maxW) {
+    const vis = b => b && b.getBoundingClientRect && b.getBoundingClientRect().width > 0;
+    const a = vis(anchor) ? anchor : [document.getElementById('ajMoreBtn'), document.getElementById('toolNav')].find(vis);
+    const r = a ? a.getBoundingClientRect() : { left: innerWidth / 2, width: 0, bottom: 70 };
+    const W = Math.min(maxW || 380, innerWidth - 16), cx = r.left + r.width / 2, left = Math.max(8, Math.min(innerWidth - W - 8, cx - W / 2)), top = r.bottom + 12;
+    card.style.width = W + 'px'; card.style.left = left + 'px'; card.style.top = top + 'px';
+    card.style.maxHeight = (innerHeight - top - 16) + 'px';
+    card.style.setProperty('--c', Math.max(20, Math.min(W - 34, cx - left - 7)) + 'px');
+  };
   window.ajandaExportPdf = exportPdf;
+})();
+
+(() => {
+  const st = document.createElement('style');
+  st.textContent = `
+  html body #ajExp{background:transparent!important;display:none;align-items:initial!important}
+  html body #ajExp.open{display:block!important}
+  html body #ajExp .sh{position:absolute!important;border-radius:22px!important;background:#f5f5f8!important;box-shadow:0 16px 44px rgba(30,32,70,.25)!important;padding:10px 10px 12px!important;animation:ajapin .18s ease-out!important;overflow:auto;font-size:15px!important}
+  html body #ajExp .sh::before{content:"";position:fixed;display:none}
+  html body #ajExp .hd{margin-bottom:2px!important}
+  html body #ajExp .hd b{font:700 15px system-ui!important}
+  html body #ajExp .hd button{padding:6px 12px!important;font:600 13px system-ui!important}
+  html body #ajExp h6{margin:10px 4px 5px!important;font-size:12px!important}
+  html body #ajExp .rw{min-height:40px!important;padding:0 12px!important;font-size:13.5px!important}
+  html body #ajExp .rw.sub{min-height:36px!important}
+  html body #ajExp .card{border-radius:14px!important}
+  html body #ajExp input[type=text]{padding:9px 0!important;font-size:14px!important}
+  html body #ajExp .sw{width:40px!important;height:24px!important}html body #ajExp .sw::after{width:20px!important;height:20px!important}html body #ajExp .sw.on::after{left:18px!important}
+  `;
+  document.head.appendChild(st);
 })();
