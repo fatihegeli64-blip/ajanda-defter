@@ -112,7 +112,8 @@
   function deselect(){
     const was=selected;
     selected=null;
-    if(was&&window.ajandaHDChange)window.ajandaHDChange(was);
+    if(was&&window.ajandaHDBakeObj&&window.ajandaHDBakeObj(was)){ if(window.ajandaHDRefresh)window.ajandaHDRefresh(400); }
+    else if(was&&window.ajandaHDChange)window.ajandaHDChange(was);
     document.querySelectorAll('.studio-object.selected').forEach(x=>x.classList.remove('selected'));
     updateDeleteButton();
   }
@@ -187,6 +188,7 @@
     deselect();
     selected=id;
     if(window.ajandaHDChange)window.ajandaHDChange(id);
+    if(window.ajandaHDSelSync)window.ajandaHDSelSync();
     const el=document.querySelector(`.studio-object[data-id="${CSS.escape(id)}"]`);
     if(el) el.classList.add('selected');
     updateDeleteButton();
@@ -483,10 +485,15 @@
     await Promise.all(jobs);
   };
   window.studioSelectedId=()=>selected;
-  window.studioPaintObjects=(ctx,n,W,H,skipId)=>{
+  window.studioPageHasObjects=n=>getItems(n).length>0;
+  // Yalnızca tek nesneyi çizer (yakınlaşmada seçili nesne keskin katmanla aynı yöntemle gösterilsin). Resim hazır değilse false.
+  window.studioPaintOne=(ctx,n,W,H,id)=>{ const it=(objects[n]||[]).find(o=>o.id===id); if(!it)return false; if(it.type==='image'){ const im=getImg(itemSrc(it)||''); if(!(im.complete&&im.naturalWidth))return false; } window.studioPaintObjects(ctx,n,W,H,null,id); return true; };
+  window.studioGeomKey=(n,id)=>{ const it=(objects[n]||[]).find(o=>o.id===id); return it?[it.x,it.y,it.w,it.h,it.rotation,it.fontSize,it.text,it.color,it.fill,it.stroke,it.sw,it.shape,it.imgId,it.font].join('|'):''; };
+  window.studioPaintObjects=(ctx,n,W,H,skipId,onlyId)=>{
     const family=getComputedStyle(document.body).fontFamily||'sans-serif';
     for(const it of (objects[n]||[])){
       if(skipId&&it.id===skipId)continue;
+      if(onlyId&&it.id!==onlyId)continue;
       fixBox(it,W,H); const w=it.w*W, h=it.h*H, x=it.x*W, y=it.y*H;
       ctx.save();
       ctx.translate(x+w/2,y+h/2); ctx.rotate((it.rotation||0)*Math.PI/180); ctx.translate(-w/2,-h/2);
