@@ -259,7 +259,7 @@
       const wrap = document.createElement('div'); wrap.className = 'st';
       const b = document.createElement('button'); b.type = 'button';
       const im = document.createElement('img'); im.decoding = 'async'; im.alt = ''; thumb(it).then(u => { if (u) im.src = u; }); b.appendChild(im);
-      b.onclick = async () => { close(); MY.touch(it.id).catch(() => {}); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } };
+      b.onclick = async () => { close(); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } MY.touch(it.id).catch(() => {}); };
       const f = document.createElement('span'); f.className = 'fv' + (it.fav ? ' on' : ''); f.setAttribute('role', 'button'); f.setAttribute('aria-label', it.fav ? 'Favorilerden çıkar' : 'Favorilere ekle'); f.innerHTML = it.fav ? STAR_ON : STAR_OFF;
       f.onclick = async e => { e.stopPropagation(); await MY.toggleFav(it.id); render(); };
       const x = document.createElement('span'); x.className = 'dx'; x.textContent = '✕'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Sil');
@@ -341,7 +341,7 @@
           if (!r.length) { rec.remove(); return; }
           rec.innerHTML = '<div class="lb">Son kullanılanlar</div><div class="rg"></div>';
           const g = rec.querySelector('.rg');
-          r.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Sticker ekle'); const im = document.createElement('img'); im.alt = ''; thumb(it).then(u => { if (u) im.src = u; }); b.appendChild(im); b.onclick = async () => { close(); MY.touch(it.id).catch(() => {}); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } }; g.appendChild(b); });
+          r.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Sticker ekle'); const im = document.createElement('img'); im.alt = ''; thumb(it).then(u => { if (u) im.src = u; }); b.appendChild(im); b.onclick = async () => { close(); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } MY.touch(it.id).catch(() => {}); }; g.appendChild(b); });
         });
         const m = document.createElement('div'); m.className = 'mm';
         m.innerHTML = `<button type="button" data-go="fav"><span class="ic" style="color:#e0457b">${ICO.fav}</span>Favoriler${CH}</button>

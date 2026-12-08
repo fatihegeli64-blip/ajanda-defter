@@ -29,9 +29,13 @@
   const imgDb=()=>imgDbP||(imgDbP=new Promise((res,rej)=>{ const r=indexedDB.open(IMG_DB,1); r.onupgradeneeded=()=>r.result.createObjectStore(IMG_STORE); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }));
   const idbReq=async(mode,fn)=>{ const db=await imgDb(); return new Promise((res,rej)=>{ const tx=db.transaction(IMG_STORE,mode), rq=fn(tx.objectStore(IMG_STORE)); tx.oncomplete=()=>res(rq&&rq.result); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }); };
   const newId=()=>'img-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
-  async function imgPut(blob){ const id=newId(); await idbReq('readwrite',st=>st.put(blob,id)); imgUrls.set(id,URL.createObjectURL(blob)); return id; }
+  // iOS Safari: IndexedDB'den gelen Blob'un adresi bir süre sonra bozulabiliyor (resim '?' görünür); bu yüzden her zaman bellekte bir kopya kullanılır.
+  const memBlob=async b=>{ try{ return new Blob([await b.arrayBuffer()],{type:b.type||'image/png'}); }catch(_){ return b; } };
+  async function imgPut(blob){ const id=newId(); blob=await memBlob(blob); await idbReq('readwrite',st=>st.put(blob,id)); imgUrls.set(id,URL.createObjectURL(blob)); return id; }
   async function imgBlob(id){ return idbReq('readonly',st=>st.get(id)); }
-  async function ensureUrl(id){ if(imgUrls.has(id))return imgUrls.get(id); const b=await imgBlob(id); if(!b)return null; const u=URL.createObjectURL(b); imgUrls.set(id,u); return u; }
+  async function ensureUrl(id,fresh){ if(!fresh&&imgUrls.has(id))return imgUrls.get(id); const b=await imgBlob(id); if(!b)return null; const u=URL.createObjectURL(await memBlob(b)); const o=imgUrls.get(id); imgUrls.set(id,u); if(fresh&&o&&o!==u)setTimeout(()=>{try{URL.revokeObjectURL(o)}catch(_){}} ,4000); return u; }
+  // Resim yüklenemezse bir kez taze kopyayla, o da olmazsa data adresiyle yeniden dener.
+  function imgRetry(img,item){ let tries=0; img.addEventListener('error',async()=>{ if(!item.imgId||tries>1)return; tries++; try{ if(tries===1){ const u=await ensureUrl(item.imgId,true); if(u){ img.src=u; return; } } const b=await imgBlob(item.imgId); if(b) img.src=await blobToDataURL(b); }catch(_){} }); }
   const itemSrc=it=>it.imgId?imgUrls.get(it.imgId):it.src;
   const blobToDataURL=b=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(b); });
   async function fileToBlob(file, max){
@@ -91,7 +95,10 @@
     return base + i;
   }
   let lastI = 0;
-  const targetPage = () => (pages[lastI] && !pages[lastI].hidden) ? lastI : pages.findIndex(p => !p.hidden);
+  const targetPage = () => {
+    if(typeof zoom==='number'&&zoom>1.01){ const vp=document.querySelector('.bookViewport'); if(vp){ const v=vp.getBoundingClientRect(); let best=-1,ba=0; pages.forEach((p,k)=>{ if(p.hidden)return; const r=p.getBoundingClientRect(); const a=Math.max(0,Math.min(r.right,v.right)-Math.max(r.left,v.left))*Math.max(0,Math.min(r.bottom,v.bottom)-Math.max(r.top,v.top)); if(a>ba){ba=a;best=k;} }); if(best>=0)return best; } }
+    return (pages[lastI] && !pages[lastI].hidden) ? lastI : pages.findIndex(p => !p.hidden);
+  };
   document.addEventListener('pointerdown', e => { pages.forEach((p, k) => { if (p.hidden) return; const r = p.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) lastI = k; }); }, true);
   const EMO_RE = /^\p{Extended_Pictographic}/u;
   function fixBox(it, W, H){ if (it.type !== 'text' || !W || !H || !EMO_RE.test(String(it.text || '')) || String(it.text).length > 6) return; const fs = it.fontSize || 36; const mw = Math.min(.95, fs * 1.5 / W), mh = Math.min(.95, fs * 1.55 / H); if (it.w < mw) it.w = mw; if (it.h < mh) it.h = mh; }
@@ -122,7 +129,7 @@
     status('Seçili sticker/nesne silindi.');
   }
   function renderPage(i){ const layer=ensureLayer(i); layer.replaceChildren(); const n=pageNumber(i); getItems(n).forEach(item=>{ fixBox(item,pages[i].offsetWidth,pages[i].offsetHeight); const el=document.createElement('div'); el.className='studio-object'+(item.locked?' locked':''); el.dataset.id=item.id; el.dataset.type=item.type; el.style.left=(item.x*100)+'%'; el.style.top=(item.y*100)+'%'; el.style.width=(item.w*100)+'%'; el.style.height=(item.h*100)+'%'; el.style.transform=`rotate(${item.rotation||0}deg)`; el.style.fontSize=(item.fontSize||36)+'px';
-      if(item.type==='image'){ const img=document.createElement('img'); img.alt='Sticker'; img.decoding='async'; const u=itemSrc(item); if(u) img.src=u; else if(item.imgId) ensureUrl(item.imgId).then(url=>{ if(url) img.src=url; }); el.appendChild(img); }
+      if(item.type==='image'){ const img=document.createElement('img'); img.alt=''; img.decoding='async'; imgRetry(img,item); const u=itemSrc(item); if(u) img.src=u; else if(item.imgId) ensureUrl(item.imgId).then(url=>{ if(url) img.src=url; }); el.appendChild(img); }
       else if(item.type==='shape'){ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 100 100'); svg.setAttribute('width','100%'); svg.setAttribute('height','100%'); const isPath=!!SHAPE_PATHS[item.shape]; const shape=document.createElementNS('http://www.w3.org/2000/svg',isPath?'path':(item.shape==='circle'?'circle':'rect')); if(isPath){shape.setAttribute('d',SHAPE_PATHS[item.shape]);shape.setAttribute('stroke-linejoin','round');} else if(item.shape==='circle'){shape.setAttribute('cx','50');shape.setAttribute('cy','50');shape.setAttribute('r','43');} else {shape.setAttribute('x','7');shape.setAttribute('y','7');shape.setAttribute('width','86');shape.setAttribute('height','86');shape.setAttribute('rx','7');} shape.setAttribute('fill',item.shape==='line'?'none':(item.fill||'#f3d8df')); shape.setAttribute('stroke',item.stroke||'#a66e87'); shape.setAttribute('stroke-width',String(item.sw||4)); if(item.shape==='line')shape.setAttribute('stroke-linecap','round'); svg.appendChild(shape); el.appendChild(svg); }
       else { const t=document.createElement('div'); t.className='sticker-text'; t.textContent=item.text||''; t.style.color=item.color||'#483641'; t.style.fontSize='100%'; if(item.font&&window.ajandaFonts){ const F=window.ajandaFonts.get(item.font); t.style.fontFamily=F.f; t.style.fontWeight=F.w; } el.appendChild(t); }
       const handle=document.createElement('span'); handle.className='resize-handle'; el.appendChild(handle);
@@ -160,7 +167,21 @@
       layer.appendChild(el); bindObject(el,i,item);
     }); }
   function refresh(){ pages.forEach((p,i)=>{ if(!p.hidden) renderPage(i); }); }
-  function addItem(i,item){ const n=pageNumber(i); item.id='obj-'+Date.now()+'-'+Math.random().toString(36).slice(2,7); getItems(n).push(item); pushHist({t:'add',n,item:clone(item),index:getItems(n).length-1}); persist(); renderPage(i); selectById(item.id); }
+  // Yakınlaşmışken yeni nesne ekranda görünen bölgenin ortasına, ekrana uygun boyutta yerleştirilir.
+  function fitToView(i,item){
+    const z=typeof zoom==='number'?zoom:1; if(!(z>1.01))return;
+    const pr=pages[i].getBoundingClientRect(), vp=(document.querySelector('.bookViewport')||document.body).getBoundingClientRect();
+    if(!pr.width||!pr.height)return;
+    const l=Math.max(pr.left,vp.left), r=Math.min(pr.right,vp.right), t=Math.max(pr.top,vp.top+60), b=Math.min(pr.bottom,vp.bottom-60);
+    if(r<=l||b<=t)return;
+    const s=1/z, cx=((l+r)/2-pr.left)/pr.width, cy=((t+b)/2-pr.top)/pr.height;
+    item.w*=s; item.h*=s;
+    if(item.fontSize) item.fontSize=Math.max(4,item.fontSize*s);
+    if(item.sw) item.sw=Math.max(.5,item.sw*s);
+    item.x=Math.min(Math.max(0,cx-item.w/2),Math.max(0,1-item.w));
+    item.y=Math.min(Math.max(0,cy-item.h/2),Math.max(0,1-item.h));
+  }
+  function addItem(i,item){ fitToView(i,item); const n=pageNumber(i); item.id='obj-'+Date.now()+'-'+Math.random().toString(36).slice(2,7); getItems(n).push(item); pushHist({t:'add',n,item:clone(item),index:getItems(n).length-1}); persist(); renderPage(i); selectById(item.id); }
   function selectById(id){
     deselect();
     selected=id;
