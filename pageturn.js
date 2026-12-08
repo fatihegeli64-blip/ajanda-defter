@@ -293,9 +293,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   /* Yaprağın bükülmüş ağını hesaplar. tau: 0..1 doğrusal zaman. */
   function fillMesh(S, tau, geo) {
     const g = GLS, V = g.verts;
-    const { W, H, cx, cy, ty } = geo;
+    const { W, H, cx, cy, ty } = geo, off = geo.off || 0;
     const dir = S.next ? 1 : -1;
-    const D = W * 6.0;                       // kamera uzaklığı (perspektif)
+    // Perspektif büyütmesi yok: yaprak dönerken defterin sayfa sınırlarının (yatay ve dikey) dışına hiç taşmaz
     const ds = W / COLS;
     let o = 0;
     for (let r = 0; r <= ROWS; r++) {
@@ -313,9 +313,8 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
           Z += ds * Math.sin(thm);
         }
         const th = thHinge + (thOuter - thHinge) * Math.pow(s, 1.5);
-        const k = D / (D - Z);
-        V[o++] = cx + dir * X * k;
-        V[o++] = cy + (ty + t * H - cy) * (1 + (k - 1) * 0.7);
+        V[o++] = cx + dir * (X + off * Math.cos(thHinge));
+        V[o++] = ty + t * H;
         V[o++] = s; V[o++] = t;
         V[o++] = -dir * Math.sin(th);
         V[o++] = Math.cos(th);
@@ -397,7 +396,10 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const Lr = lerpRect(S.O.L, S.N.L, e), Rr = lerpRect(S.O.R, S.N.R, e);
     const bk = lerpRect(S.O.book, S.N.book, e);
     const W = Rr.width, H = Rr.height;
-    return { Lr, Rr, bk, W, H, e, cx: (Lr.left + Lr.width + Rr.left) / 2, cy: Rr.top + H / 2, ty: Rr.top };
+    const cx = (Lr.left + Lr.width + Rr.left) / 2;
+    // Yaprak menteşesi orta birleşim çizgisi (cx); yaprağın iç kenarı gerçek sayfanın iç kenarından başlar (sayfalar 1px üst üste)
+    const off = S.next ? Rr.left - cx : cx - (Lr.left + Lr.width);
+    return { Lr, Rr, bk, W, H, e, cx, off, cy: Rr.top + H / 2, ty: Rr.top };
   }
 
   /* Kitap zemini + altta kalan sayfalar + cilt gölgesi (2B tuvale) */
@@ -496,7 +498,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const s = next ? 1 : -1;
     const N = STRIPS, du = W / N, D = W * 5;
     const lam = 0.5 * (1 - theta / Math.PI);
-    const persp = z => D / (D - z);
+    const persp = z => 1;   // perspektif büyütmesi yok: sayfa sınırları dışına taşmaz
     const P = [{ X: 0, Z: 0 }], phis = [];
     let X = 0, Z = 0;
     for (let i = 0; i < N; i++) {
@@ -525,7 +527,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     for (let i = 0; i < N; i++) {
       const p = P[i], q = P[i + 1];
       const kp = persp(p.Z), kq = persp(q.Z);
-      const xa = cx + s * p.X * kp, xb = cx + s * q.X * kq;
+      const oh = (geo.off || 0) * Math.cos(theta), xa = cx + s * (p.X * kp + oh), xb = cx + s * (q.X * kq + oh);
       const hAvg = H * (kp + kq) / 2;
       const top = cy - hAvg / 2;
       const facingFront = Math.cos(phis[i]) >= 0;
