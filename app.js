@@ -29,7 +29,9 @@ window.ajandaHDHasObj=id=>!!hdState&&hdState.skip!==id;
 window.ajandaCover=()=>{try{if(!document.body.classList.contains('pg-details'))return null;const t=document.createElement('div');t.style.cssText='position:absolute;width:0;height:0;background-color:var(--cover)';document.body.appendChild(t);const c=getComputedStyle(t).backgroundColor;t.remove();return c&&c!=='rgba(0, 0, 0, 0)'?c:null;}catch(e){return null;}};
 window.ajandaHDDrop=()=>dropHD();
 window.ajandaHDRefresh=(d)=>{if(hdState||zoom>1.01)scheduleTileRender(d||300);};
-window.ajandaHDChange=()=>{if(hdState){book.classList.add("hd-stale");scheduleTileRender(450);}};
+// Keskin katman eskidiğinde: id verilirse yalnız o nesnenin DOM kopyası görünür (diğerleri keskin katmandan, titremeden gösterilir); id yoksa hepsi.
+let hdGen=0;
+window.ajandaHDChange=id=>{if(!hdState)return;hdGen++;if(id){const el=document.querySelector('.studio-object[data-id="'+CSS.escape(id)+'"]');if(el)el.classList.add("hd-dirty");else book.classList.add("hd-stale");}else book.classList.add("hd-stale");scheduleTileRender(450);};
 function dropHD(){
   const wasLive=book.classList.contains("hd-live");
   if(wasLive){
@@ -48,7 +50,7 @@ function dropHD(){
     }
   }
   if(!hdState)return;
-  hdState=null;book.classList.remove("hd-on","hd-stale");
+  hdState=null;book.classList.remove("hd-on","hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));
   if(hdCanvas){hdCanvas.style.visibility="hidden";hdCanvas.style.transform="";}
 }
 let saveTimer = null;
@@ -520,7 +522,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
     ctx.restore();
   }
   // El yazısı ve çıkartmalar/metinler/şekiller de aynı keskin katmana çizilir (DOM'daki kopyaları gizlenir).
-  const bakedNow={};
+  const bakedNow={},gen0=hdGen;
   try{
     const nums=[0,1].filter(i=>!pages[i].hidden).map(i=>current+i);
     if(window.studioPrepare)await window.studioPrepare(nums);
@@ -544,7 +546,8 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if(active||[0,1].some(i=>!pages[i].hidden&&(strokes[current+i]||[]).length!==(bakedNow[current+i]||0))){scheduleTileRender(450);return;}
   hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.style.transform="";hdCanvas.getContext("2d").drawImage(st,0,0);
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
-  hdState={z,x:px0,y:py0,skip:hdSkipNow};hdBaked=bakedNow;book.classList.remove("hd-stale");
+  hdState={z,x:px0,y:py0,skip:hdSkipNow};hdBaked=bakedNow;
+  if(gen0===hdGen){book.classList.remove("hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));}else scheduleTileRender(300);
   if(book.classList.contains("hd-live")){book.classList.remove("hd-live");redrawInk();}
   window.__tileErr="";window.__tileInfo=st.width+"x"+st.height+" r"+ratio;
 }
