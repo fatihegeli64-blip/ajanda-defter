@@ -1,8 +1,8 @@
 {
  "app": "efnotes",
- "v": 2026120808,
- "name": "1.3.3",
- "note": "Metin renginde özel renk seçici.",
+ "v": 2026120809,
+ "name": "1.3.4",
+ "note": "Ayarlara Güncelleme bölümü eklendi.",
  "files": [
   "index.html",
   "manifest.json",

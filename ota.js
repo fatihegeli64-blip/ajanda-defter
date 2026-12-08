@@ -6,12 +6,12 @@
 (() => {
   'use strict';
   const C = window.Capacitor;
-  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
-  const P = C.Plugins || {};
+  const P = (C && C.Plugins) || {};
   const FS = P.Filesystem;
   let WV = P.WebView;
-  try { if (!WV && C.registerPlugin) WV = C.registerPlugin('WebView'); } catch (_) {}
-  if (!FS || !WV) return;
+  try { if (C && C.isNativePlatform && C.isNativePlatform() && !WV && C.registerPlugin) WV = C.registerPlugin('WebView'); } catch (_) {}
+  // APK: dosyalar indirilip telefona yazılır. Web/Safari: sayfa her açılışta zaten en yeni dosyaları alır, yenilemek yeterli.
+  const NATIVE = !!(C && C.isNativePlatform && C.isNativePlatform() && FS && WV);
 
   const REMOTES = ['https://fatihegeli64-blip.github.io/ajanda-defter/', 'https://fatihegeli64-blip.github.io/'];
   const DIR = 'DATA', ROOT = 'live';
@@ -41,6 +41,69 @@
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>';
   const show = html => { box.innerHTML = html; box.classList.add('on'); };
   const hide = () => box.classList.remove('on');
+  const esc = v => String(v == null ? '' : v).replace(/[<>&"]/g, '');
+
+  /* ---------- Ayarlar > Güncelleme bölümü ---------- */
+  // st.phase: idle | checking | latest | available | downloading | done | error | offline
+  const st = { phase: 'idle', msg: '', frac: 0, at: 0 };
+  try { st.at = Number(localStorage.getItem('ajanda-ota-at') || 0); } catch (_) {}
+  const css2 = document.createElement('style');
+  css2.textContent = `#ajUpd .uv{display:flex;align-items:center;gap:10px;padding:10px 0 4px}
+#ajUpd .uv b{font-size:15px}#ajUpd .uv small{opacity:.65;font-size:12.5px}
+#ajUpd .pill{margin-left:auto;font:600 12px system-ui,sans-serif;padding:4px 10px;border-radius:99px;background:rgba(120,125,150,.14);color:inherit;white-space:nowrap}
+#ajUpd .pill.ok{background:rgba(46,160,90,.15);color:#23854a}#ajUpd .pill.new{background:rgba(176,87,127,.15);color:#b0577f}#ajUpd .pill.err{background:rgba(210,60,60,.13);color:#c03a3a}
+#ajUpd .pill.run{background:rgba(70,110,220,.13);color:#3d63c9}
+#ajUpd .ubar{height:6px;border-radius:3px;background:rgba(120,125,150,.18);overflow:hidden;margin:6px 0 2px}#ajUpd .ubar i{display:block;height:100%;width:0;background:#b0577f;transition:width .2s}
+#ajUpd .unote{margin:4px 0 8px;padding:9px 11px;border-radius:12px;background:rgba(176,87,127,.08);font-size:13px}
+#ajUpd .ubtns{display:flex;gap:8px;margin-top:6px}#ajUpd .ubtns .act{flex:1;margin:0}
+#ajUpd .act.pri{background:#b0577f!important;color:#fff!important;border-color:transparent!important}
+#ajUpd .act[disabled]{opacity:.55}
+#ajUpd .spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;vertical-align:-2px;margin-right:6px;animation:ajspin .8s linear infinite}@keyframes ajspin{to{transform:rotate(360deg)}}`;
+  document.head.appendChild(css2);
+  const fmtAt = t => t ? new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'henüz yok';
+  function section() {
+    const sheet = document.querySelector('#ajSet .sheet'); if (!sheet) return null;
+    let sec = document.getElementById('ajUpd');
+    if (!sec) { sec = document.createElement('div'); sec.id = 'ajUpd'; }
+    if (sec.parentNode !== sheet || sheet.lastElementChild !== sec) sheet.appendChild(sec);
+    return sec;
+  }
+  function paint() {
+    const sec = section(); if (!sec) return;
+    const cur = local && local.name ? local.name : '—';
+    const P_ = {
+      idle: ['', 'Denetlenmedi'], checking: ['run', '<span class="spin"></span>Denetleniyor'], latest: ['ok', 'Güncel'],
+      available: ['new', 'Güncelleme var'], downloading: ['run', '<span class="spin"></span>İndiriliyor'], done: ['ok', 'Yüklendi'],
+      error: ['err', 'Hata'], offline: ['err', 'İnternet yok']
+    }[st.phase] || ['', ''];
+    let body = '';
+    if (st.phase === 'available' && remote) body = `<div class="unote"><b>Yeni sürüm ${esc(remote.name || remote.v)}</b><br>${esc(remote.note || 'Yeni özellikler ve düzeltmeler var.')}</div>`;
+    if (st.phase === 'downloading') body = `<div class="ubar"><i style="width:${Math.round(st.frac * 100)}%"></i></div><p class="tip" style="margin:2px 0 6px">${esc(st.msg)} · %${Math.round(st.frac * 100)}</p>`;
+    if (st.phase === 'done') body = `<p class="tip">${esc(st.msg || 'Güncelleme yüklendi.')}</p>`;
+    if (st.phase === 'error' || st.phase === 'offline') body = `<p class="tip">${esc(st.msg)}</p>`;
+    if (st.phase === 'latest') body = `<p class="tip">En son sürümü kullanıyorsun.</p>`;
+    const busyNow = st.phase === 'checking' || st.phase === 'downloading';
+    const btns = st.phase === 'available'
+      ? `<button type="button" class="act" data-u="check">Tekrar denetle</button><button type="button" class="act pri" data-u="go">${NATIVE ? 'İndir ve yükle' : 'Yenile'}</button>`
+      : st.phase === 'error' && remote && Number(remote.v) > Number((local || {}).v || 0)
+      ? `<button type="button" class="act" data-u="check">Denetle</button><button type="button" class="act pri" data-u="go">Tekrar dene</button>`
+      : `<button type="button" class="act" data-u="check"${busyNow ? ' disabled' : ''}>Güncellemeleri denetle</button>`;
+    sec.innerHTML = `<h4>Güncelleme</h4>
+      <div class="uv"><div><b>Efnotes ${esc(cur)}</b><br><small>Son denetim: ${fmtAt(st.at)}</small></div><span class="pill ${P_[0]}">${P_[1]}</span></div>
+      ${body}<div class="ubtns">${btns}</div>
+      <p class="tip" style="margin-top:8px">${NATIVE ? 'İnternete bağlanınca yeni sürüm otomatik denetlenir. Notların ve defterlerin güncellemeden etkilenmez.' : 'Web sürümü açılışta en yeni dosyaları kendiliğinden alır.'}</p>`;
+    sec.querySelectorAll('[data-u=check]').forEach(b => b.onclick = () => { if (!busy) check(true, true); });
+    sec.querySelectorAll('[data-u=go]').forEach(b => b.onclick = () => { if (NATIVE) update(); else location.reload(); });
+  }
+  const setSt = (phase, msg, frac) => { st.phase = phase; st.msg = msg || ''; if (frac != null) st.frac = frac; paint(); };
+  // Ayarlar açıldıkça bölüm en altta yeniden çizilir (kütüphane ayarları da araya bölüm ekliyor).
+  const hook = () => {
+    const w = document.getElementById('ajSet'); if (!w) return setTimeout(hook, 500);
+    new MutationObserver(() => { if (w.classList.contains('open')) setTimeout(paint, 0); }).observe(w, { attributes: true, attributeFilter: ['class'] });
+    paint();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();
+
   function offer() {
     const note = remote.note ? String(remote.note).replace(/[<>&]/g, '') : 'Yeni özellikler ve düzeltmeler var.';
     show(`<div class="t">${ICON}<span>Güncelleme hazır${remote.name ? ' · ' + String(remote.name).replace(/[<>&]/g, '') : ''}</span></div><div class="s">${note}</div><div class="b"><button class="no" type="button">Sonra</button><button class="ok" type="button">Güncelle</button></div>`);
@@ -48,11 +111,13 @@
     box.querySelector('.ok').onclick = () => update();
   }
   function progress(txt, f) {
+    setSt('downloading', txt, f);
     if (!box.querySelector('.bar')) show(`<div class="t">${ICON}<span>Güncelleniyor…</span></div><div class="bar"><i></i></div><div class="s" style="margin-bottom:0"></div>`);
     box.querySelector('.bar i').style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + '%';
     box.querySelector('.s').textContent = txt;
   }
   function fail(msg) {
+    setSt('error', msg);
     show(`<div class="t">${ICON}<span>Güncellenemedi</span></div><div class="s">${msg}</div><div class="b"><button class="no" type="button">Kapat</button><button class="ok" type="button">Tekrar dene</button></div>`);
     box.querySelector('.no').onclick = hide; box.querySelector('.ok').onclick = () => update();
   }
@@ -71,24 +136,33 @@
       return new Blob([a]);
     }
   }
-  async function check(force) {
-    if (busy || !navigator.onLine) return;
+  async function check(force, manual) {
+    if (busy || st.phase === 'checking') return;
+    if (!navigator.onLine) { if (manual) setSt('offline', 'Güncellemeyi denetlemek için internete bağlan.'); return; }
     const now = Date.now(); if (!force && now - lastCheck < 20 * 60 * 1000) return; lastCheck = now;
     try {
       if (!local) local = await getJSON('version.json?t=' + now);
     } catch (_) { local = { v: 0 }; }
-    for (const r of REMOTES) {
+    const prev = st.phase, prevMsg = st.msg; setSt('checking');
+    let found = null;
+    const list = NATIVE ? REMOTES : [new URL('./', location.href).href];
+    for (const r of list) {
       try {
-        const j = await remoteGet(r + 'version.json?t=' + now, false);
-        if (j && j.app === 'efnotes' && Number(j.v) > 0) { remote = j; base = r; break; }
+        const j = NATIVE ? await remoteGet(r + 'version.json?t=' + now, false) : await getJSON(r + 'version.json?t=' + now);
+        if (j && j.app === 'efnotes' && Number(j.v) > 0) { found = j; base = r; break; }
       } catch (_) {}
     }
-    if (!remote || Number(remote.v) <= Number(local.v || 0)) return;
+    st.at = Date.now(); try { localStorage.setItem('ajanda-ota-at', String(st.at)); } catch (_) {}
+    if (!found) { setSt('error', 'Sunucuya ulaşılamadı. Biraz sonra tekrar dene.'); return; }
+    remote = found;
+    if (Number(remote.v) <= Number(local.v || 0)) { if (prev === 'done' && !manual) setSt('done', prevMsg); else setSt('latest'); return; }
+    setSt('available');
+    if (!NATIVE) return; // web: bildirim yok, ayarlarda "Yenile" görünür
     let later = 0; try { later = Number(localStorage.getItem('ajanda-ota-later') || 0); } catch (_) {}
     if (!force && later === Number(remote.v)) return; // "Sonra" denen sürüm bir sonraki açılışa kadar tekrar sorulmaz
-    offer();
+    if (!manual) offer();
   }
-  window.ajandaCheckUpdate = () => { lastCheck = 0; try { localStorage.removeItem('ajanda-ota-later'); } catch (_) {} return check(true); };
+  window.ajandaCheckUpdate = () => { lastCheck = 0; try { localStorage.removeItem('ajanda-ota-later'); } catch (_) {} return check(true, true); };
 
   /* ---------- indirme ve yazma ---------- */
   const b64 = blob => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => rej(fr.error); fr.readAsDataURL(blob); });
@@ -131,7 +205,7 @@
       progress('Tamamlandı, uygulama yeniden açılıyor…', 1);
       const u = await FS.getUri({ path: ROOT, directory: DIR });
       const path = decodeURIComponent(String(u.uri).replace(/^file:\/\//, ''));
-      try { localStorage.removeItem('ajanda-ota-later'); } catch (_) {}
+      try { localStorage.removeItem('ajanda-ota-later'); localStorage.setItem('ajanda-ota-done', JSON.stringify({ v: remote.v, name: remote.name || '', t: Date.now() })); } catch (_) {}
       await new Promise(r => setTimeout(r, 400));
       await WV.setServerBasePath({ path });
       try { await WV.persistServerBasePath(); } catch (_) {}
@@ -141,6 +215,17 @@
     } finally { busy = false; }
   }
 
+  // Yeni sürüm açıldıktan sonra bir kez "yüklendi" gösterilir.
+  (async () => {
+    let d = null; try { d = JSON.parse(localStorage.getItem('ajanda-ota-done') || 'null'); } catch (_) {}
+    try { local = await getJSON('version.json?t=' + Date.now()); } catch (_) { local = local || { v: 0 }; }
+    if (d && Number(d.v) === Number(local.v)) {
+      try { localStorage.removeItem('ajanda-ota-done'); } catch (_) {}
+      setSt('done', 'Sürüm ' + (d.name || d.v) + ' yüklendi ve kullanılıyor.');
+      if (NATIVE) { show(`<div class="t">${ICON}<span>Güncelleme yüklendi · ${esc(d.name || d.v)}</span></div><div class="s" style="margin-bottom:0">Yeni sürüm kullanımda.</div>`); setTimeout(hide, 3500); }
+    } else paint();
+  })();
+  if (!NATIVE) return;
   // Güncellenmiş dosyalardan açıldıysa bu konum kalıcı kaydedilir (uygulama kapanıp açılınca da yeni sürüm açılır).
   try { Promise.resolve(WV.getServerBasePath()).then(r => { if (r && /\/live\/?$/.test(String(r.path || ''))) WV.persistServerBasePath(); }).catch(() => {}); } catch (_) {}
   setTimeout(() => check(true), 4000);
