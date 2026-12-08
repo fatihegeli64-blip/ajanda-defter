@@ -460,24 +460,76 @@ function drawLiveSegment(index,from,to,stroke) {
   ctx.beginPath();ctx.moveTo(from.x*s.width,from.y*s.height);ctx.lineTo(to.x*s.width,to.y*s.height);ctx.stroke();ctx.restore();
 }
 
+// ===== Sayfa görüntü önbelleği =====
+// Sayfalar baştan keskin kalitede (sharp ile aynı) çizilip saklanır: çevirme sonrası bulanık→keskin "titremesi" olmaz,
+// komşu sayfalar boşta önceden hazırlanır, böylece çevirme hemen başlar.
+const PC_Q=1.5,PC_MAX=18e6;let PC=new Map(),pcPix=0,pcDoc=null;
+const pcSharpKey=(n,size)=>n+'|'+size.width+'x'+size.height+'|'+PC_Q.toFixed(2)+'|'+dpr();
+function pcTrim(keep){
+  for(const [k,v] of PC){if(pcPix<=PC_MAX)break;if(v.p||(keep&&keep.has(k)))continue;PC.delete(k);pcPix-=v.pix;}
+}
+async function pageBitmap(n,size){
+  if(!pdf||n<1||n>pdf.numPages)return null;
+  if(pcDoc!==pdf){PC=new Map();pcPix=0;pcDoc=pdf;}
+  const key=pcSharpKey(n,size),hit=PC.get(key);
+  if(hit){PC.delete(key);PC.set(key,hit);return hit.p?hit.p:hit;}
+  const docRef=pdf;
+  const p=(async()=>{
+    const page=await docRef.getPage(n),unit=page.getViewport({scale:1});
+    const fit=Math.min(size.width/unit.width,size.height/unit.height);
+    const f=snapFit(size,(size.width-unit.width*fit)/2,(size.height-unit.height*fit)/2,unit.width*fit,unit.height*fit);
+    let scale=fit*dpr()*PC_Q;const v1=page.getViewport({scale});if(v1.width*v1.height>20e6)scale*=Math.sqrt(20e6/(v1.width*v1.height));
+    const vp=page.getViewport({scale}),c=document.createElement("canvas");
+    c.width=Math.max(1,Math.ceil(vp.width));c.height=Math.max(1,Math.ceil(vp.height));
+    await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+    return {canvas:c,fx:f.fx,fy:f.fy,fw:f.fw,fh:f.fh,pix:c.width*c.height,key};
+  })();
+  PC.set(key,{p});
+  try{const r=await p;if(PC.get(key)&&PC.get(key).p===p&&pcDoc===docRef){PC.set(key,r);pcPix+=r.pix;pcTrim(new Set([key]));}return r;}
+  catch(e){if(PC.get(key)&&PC.get(key).p===p)PC.delete(key);throw e;}
+}
+window.ajandaPageBitmap=pageBitmap;
+window.ajandaPageCacheClear=()=>{PC=new Map();pcPix=0;};
+// Boşta komşu yaprakları hazırla (bir sonraki/önceki çevirme bekletmesin)
+let pfTimer=0;
+function prefetchNeighbors(){
+  clearTimeout(pfTimer);
+  pfTimer=setTimeout(async()=>{
+    if(!pdf||turning||zoom>1.01)return;
+    // Kapak ile açık kitapta sayfa boyutu farklıdır: son bilinen boyutlar kullanılır (window.__ajSizes)
+    const S=window.__ajSizes||{};let want,slot;
+    if(current===1&&!S.l){const wc=book.classList.contains('cover'),wh=pages[1].hidden;book.classList.remove('cover');pages[1].hidden=false;S.l=pageSize(0);S.r=pageSize(1);book.classList.toggle('cover',wc);pages[1].hidden=wh;window.__ajSizes=S;}
+    if(current===1){if(!S.l||!S.l.width)return;const d=nextNumber();want=[d,d+1];slot=n=>n===d?S.l:S.r;}
+    else{want=[current+2,current+3];if(current-2>=2)want.push(current-2,current-1);slot=n=>pageSize(((n-current)%2+2)%2===0?0:1);
+      if(current===2&&S.c)want.push(1);}
+    const slot0=slot;slot=n=>n===1&&current!==1?S.c:slot0(n);
+    const keep=new Set([pcSharpKey(current,pageSize(0)),pcSharpKey(current+1,pageSize(1))]);
+    for(const n of want)if(slot(n))keep.add(pcSharpKey(n,slot(n)));
+    for(const n of want){
+      if(!pdf||turning||zoom>1.01)return;
+      if(n<1||n>pdf.numPages)continue;
+      const sz=slot(n);if(!sz)continue;try{await pageBitmap(n,sz);}catch(_){}
+      keep.add(pcSharpKey(n,sz));
+      await new Promise(r=>setTimeout(r,30));
+    }
+    pcTrim(keep);
+  },350);
+}
+
 async function renderBase(number,index) {
   dropHD();
   const canvas=pdfC[index];sharpKey[index]=null;
   if(number<1||number>pdf.numPages){
     canvas.width=canvas.height=1;canvas.getContext("2d").clearRect(0,0,1,1);return;
   }
-  const documentRef=pdf,size=pageSize(index),page=await documentRef.getPage(number),v0=page.getViewport({scale:1});
-  const fit=Math.min(size.width/v0.width,size.height/v0.height),viewport=page.getViewport({scale:fit*dpr()});
-  let fw=v0.width*fit,fh=v0.height*fit,fx=(size.width-fw)/2,fy=(size.height-fh)/2;
-  ({fx,fy,fw,fh}=snapFit(size,fx,fy,fw,fh));
-  const staging=document.createElement("canvas");
-  staging.width=Math.max(1,Math.ceil(viewport.width));staging.height=Math.max(1,Math.ceil(viewport.height));
-  await page.render({canvasContext:staging.getContext("2d"),viewport}).promise;
-  if(pdf!==documentRef)return;
-  canvas.width=staging.width;canvas.height=staging.height;
+  const documentRef=pdf,size=pageSize(index);
+  const r=await pageBitmap(number,size);
+  if(pdf!==documentRef||!r)return;
+  const {fx,fy,fw,fh}=r;
+  canvas.width=r.canvas.width;canvas.height=r.canvas.height;
   canvas.style.cssText=`position:absolute;left:${fx/size.width*100}%;top:${fy/size.height*100}%;width:${fw/size.width*100}%;height:${fh/size.height*100}%;visibility:visible`;
-  canvas.getContext("2d").drawImage(staging,0,0);
-  pageFit[index]={x:fx,y:fy,w:fw,h:fh};
+  canvas.getContext("2d").drawImage(r.canvas,0,0);
+  pageFit[index]={x:fx,y:fy,w:fw,h:fh};sharpKey[index]=pcSharpKey(number,size);
 }
 
 let hintEl=null,hintTimer=0,tileFailed=false;
@@ -641,7 +693,8 @@ async function spread() {
   $("spreadLabel").textContent=cover?"1":current+" – "+Math.min(current+1,pdf.numPages);
   $("prevBtn").disabled=current<=1;$("nextBtn").disabled=cover?pdf.numPages<2:current+1>=pdf.numPages;
   if(current>1){resumeTo=0;try{localStorage.setItem('ajanda-lastpage-v1',String(current));}catch(_){}}
-  captureBaseRect();scheduleTileRender(100);
+  {const S=window.__ajSizes||(window.__ajSizes={});if(cover)S.c=pageSize(0);else{S.l=pageSize(0);S.r=pageSize(1);}}
+  captureBaseRect();scheduleTileRender(100);prefetchNeighbors();
 }
 
 async function openPDF(file) {
@@ -651,7 +704,7 @@ async function openPDF(file) {
     if(pdf){try{await pdf.destroy();}catch(_){}}
     pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     if(window.ajandaWrapPdf)pdf=await window.ajandaWrapPdf(pdf);
-    current=1;loadNotes();undo=[];redoStack=[];resumeTo=readLast();
+    current=1;window.__ajSizes={};loadNotes();undo=[];redoStack=[];resumeTo=readLast();
     $("welcome").hidden=true;$("reader").hidden=false;
     resetZoom();await spread();
   }catch(e){console.error(e);alert("PDF açılamadı: "+e.message);}
@@ -665,7 +718,7 @@ function nextNumber(){return current===1?(resumeTo>=2&&resumeTo<pdf.numPages?res
 function previousNumber(){return current===2?1:current-2;}
 
 function compositePage(index) {
-  const s=pageSize(index),ratio=dpr(),c=document.createElement("canvas");
+  const s=pageSize(index),ratio=Math.min(window.devicePixelRatio||1,3),c=document.createElement("canvas");
   c.width=Math.max(1,Math.round(s.width*ratio));c.height=Math.max(1,Math.round(s.height*ratio));
   const x=c.getContext("2d"),fr=pageFit[index];
   if(fr&&fr.w)x.drawImage(pdfC[index],fr.x*ratio,fr.y*ratio,fr.w*ratio,fr.h*ratio);

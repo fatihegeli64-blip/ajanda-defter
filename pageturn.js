@@ -11,7 +11,7 @@
   const PAPER = "#fffdf8";
   const BOOK_BG = "#e2d9cc";
   const DURATION = Number(window.AJANDA_TURN_MS) || 950;
-  const MAX_RATIO = 2;
+  const MAX_RATIO = Number(window.AJ_MAXR) || 3;   // ekran yoğunluğu kadar keskin: bitişte netleşme sıçraması olmasın   // iPhone (3x) ekranda yaprak da sayfa kadar keskin olsun
   const COLS = 44, ROWS = 14;      // yaprak ağı
   const ROW_LEAD = 0.10;           // alt köşe önde kalkar (el gibi)
   const HINGE_LAG = 0.20;          // cilt tarafı biraz gecikir, kâğıt kavislenir
@@ -35,6 +35,7 @@
   }
 
   /* ================= Yerleşim ölçümü ================= */
+  const coverShadow = () => { try { return book.classList.contains("cover") ? getComputedStyle(pages[0]).boxShadow : "none"; } catch (_) { return "none"; } };
   function layoutFrom(cover, r0, r1, bookRect) {
     return cover
       ? { cover, book: bookRect, R: r0, L: { ...r0, left: r0.left - r0.width } }   // kapakta sol sayfa sanal
@@ -42,17 +43,28 @@
   }
   function layoutNow() {
     const cover = book.classList.contains("cover") || pages[1].hidden;
-    return layoutFrom(cover, rectOf(pages[0]), cover ? null : rectOf(pages[1]), rectOf(book));
+    const L = layoutFrom(cover, rectOf(pages[0]), cover ? null : rectOf(pages[1]), rectOf(book)); L.psh = coverShadow(); return L;
   }
   /* Hedef yerleşimi, sınıfı bir an değiştirip ölçerek bulur (boyama olmadan, eşzamanlı). */
   function layoutIf(toCover) {
     const wasCover = book.classList.contains("cover"), wasHidden = pages[1].hidden;
+    // Küçültme modunda kitap dönüşümsüz ölçülür, sonra çevirme sonunda uygulanacak ortalanmış küçültme hesaplanır
+    // (afterSpread ile aynı formül). Böylece animasyonun son karesi gerçek kitapla aynı yerde biter.
+    const z = (typeof zoom === "number" && zoom < 0.99) ? zoom : 0, tf = book.style.transform;
+    if (z) book.style.transform = "none";
     book.classList.toggle("cover", toCover);
     pages[1].hidden = toCover;
-    const r0 = rectOf(pages[0]), r1 = toCover ? null : rectOf(pages[1]), b = rectOf(book);
+    let r0 = rectOf(pages[0]), r1 = toCover ? null : rectOf(pages[1]), b = rectOf(book);
+    const psh = coverShadow();
     book.classList.toggle("cover", wasCover);
     pages[1].hidden = wasHidden;
-    return layoutFrom(toCover, r0, r1, b);
+    if (z) {
+      book.style.transform = tf;
+      const px = (1 - z) * b.width / 2, py = (1 - z) * b.height / 2;
+      const map = r => r && ({ left: b.left + px + (r.left - b.left) * z, top: b.top + py + (r.top - b.top) * z, width: r.width * z, height: r.height * z });
+      r0 = map(r0); r1 = map(r1); b = map(b);
+    }
+    const L = layoutFrom(toCover, r0, r1, b); L.psh = psh; return L;
   }
 
   /* ================= Sayfa görüntüleri ================= */
@@ -106,12 +118,29 @@
   }
 
   /* Ekranda olmayan sayfa: PDF + el yazısı + nesneler */
-  async function renderPageImage(number, w, h, ratio) {
+  async function renderPageImage(number, w, h, ratio, css) {
     const c = newCanvas(w * ratio, h * ratio);
     const x = c.getContext("2d");
     x.fillStyle = PAPER;
     x.fillRect(0, 0, c.width, c.height);
     if (!pdf || number < 1 || number > pdf.numPages) return c;
+    // Önbellekteki keskin sayfa (app.js) kullanılır: hem hızlı hem de çevirme bitince gerçek sayfayla birebir aynı
+    if (css && css.width && typeof window.ajandaPageBitmap === "function") {
+      try {
+        const b = await window.ajandaPageBitmap(number, css);
+        if (b) {
+          const sx = w / css.width, sy = h / css.height;
+          x.imageSmoothingQuality = "high";
+          // Kapak: gerçek kitaptaki %0,7 büyütme burada tek seferde uygulanır (iki kez örnekleme bulanıklaştırıyordu)
+          const k = number === 1 ? 1.007 : 1, dx = (w * ratio) * (k - 1) / 2, dy = (h * ratio) * (k - 1) / 2;
+          x.drawImage(b.canvas, b.fx * sx * ratio * k - dx, b.fy * sy * ratio * k - dy, b.fw * sx * ratio * k, b.fh * sy * ratio * k);
+          c.__k = k;
+          x.drawImage(strokesLayer(number, w, h, ratio), 0, 0, c.width, c.height);
+          paintObjects(c, number, w, h);
+          return c;
+        }
+      } catch (_) {}
+    }
     const page = await pdf.getPage(number);
     const v0 = page.getViewport({ scale: 1 });
     const fit = Math.min(w / v0.width, h / v0.height);
@@ -145,7 +174,7 @@ precision mediump float;
 #endif
 varying vec2 vST; varying vec2 vN;
 uniform sampler2D uFront; uniform sampler2D uBack;
-uniform float uMirror; uniform float uAO;
+uniform float uMirror; uniform float uAO; uniform float uEdge;
 void main(){
   bool front=gl_FrontFacing;
   float s=vST.x, t=vST.y;
@@ -162,7 +191,7 @@ void main(){
   float ao=1.0-uAO*exp(-s*9.0);
   col=col*shade*ao+vec3(sp,sp*0.97,sp*0.9);
   float e=max(smoothstep(0.988,1.0,s),max(1.0-smoothstep(0.0,0.006,t),smoothstep(0.994,1.0,t)));
-  col=mix(col,vec3(0.97,0.95,0.90),e*0.5);
+  col=mix(col,vec3(0.97,0.95,0.90),e*0.5*uEdge);
   gl_FragColor=vec4(col,1.0);
 }`;
   const VS_SH = `
@@ -226,7 +255,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         loc: {
           leaf: { aPos: gl.getAttribLocation(leaf, "aPos"), aST: gl.getAttribLocation(leaf, "aST"), aN: gl.getAttribLocation(leaf, "aN"),
                   uArea: gl.getUniformLocation(leaf, "uArea"), uFront: gl.getUniformLocation(leaf, "uFront"), uBack: gl.getUniformLocation(leaf, "uBack"),
-                  uMirror: gl.getUniformLocation(leaf, "uMirror"), uAO: gl.getUniformLocation(leaf, "uAO") },
+                  uMirror: gl.getUniformLocation(leaf, "uMirror"), uAO: gl.getUniformLocation(leaf, "uAO"), uEdge: gl.getUniformLocation(leaf, "uEdge") },
           sh: { aPos: gl.getAttribLocation(sh, "aPos"), aH: gl.getAttribLocation(sh, "aH"),
                 uArea: gl.getUniformLocation(sh, "uArea"), uShift: gl.getUniformLocation(sh, "uShift"),
                 uW: gl.getUniformLocation(sh, "uW"), uAlpha: gl.getUniformLocation(sh, "uAlpha") }
@@ -346,6 +375,8 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     gl.uniform4f(ll.uArea, area[0], area[1], area[2], area[3]);
     gl.uniform1f(ll.uMirror, S.next ? 0 : 1);
     gl.uniform1f(ll.uAO, 0.22 * Math.sin(Math.PI * clamp(tau, 0, 1)));
+    // Kâğıt kenarındaki açık çizgi yalnızca yaprak kalkınca görünür (başta/sonda sayfa düz ve gerçek sayfayla aynı kalsın)
+    { const k = clamp(tau, 0, 1); gl.uniform1f(ll.uEdge, Math.min(1, k / 0.08) * Math.min(1, (1 - k) / 0.08)); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.front); gl.uniform1i(ll.uFront, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.back);  gl.uniform1i(ll.uBack, 1);
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
@@ -362,7 +393,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const Lr = lerpRect(S.O.L, S.N.L, e), Rr = lerpRect(S.O.R, S.N.R, e);
     const bk = lerpRect(S.O.book, S.N.book, e);
     const W = Rr.width, H = Rr.height;
-    return { Lr, Rr, bk, W, H, cx: (Lr.left + Lr.width + Rr.left) / 2, cy: Rr.top + H / 2, ty: Rr.top };
+    return { Lr, Rr, bk, W, H, e, cx: (Lr.left + Lr.width + Rr.left) / 2, cy: Rr.top + H / 2, ty: Rr.top };
   }
 
   /* Kitap zemini + altta kalan sayfalar + cilt gölgesi (2B tuvale) */
@@ -373,12 +404,37 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     ctx.clearRect(0, 0, base.width, base.height);
     ctx.setTransform(ratio, 0, 0, ratio, -area.left * ratio, -area.top * ratio);
     const { Lr, Rr, bk, W, H, cx, ty } = geo;
+    if (S.keep) {
+      // Gerçek kitapta zaten aynısı görünen sayfa çizilmez (o taraf animasyon boyunca da tam keskin kalır)
+      if (S.underLImg && !S.sameL) ctx.drawImage(S.underLImg, Lr.left, Lr.top, Lr.width, Lr.height);
+      if (S.underRImg && !S.sameR) ctx.drawImage(S.underRImg, Rr.left, Rr.top, Rr.width, Rr.height);
+      return;
+    }
     ctx.save();
-    if (document.body.classList.contains("pg-details")) { ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; } else { ctx.shadowColor = "rgba(81,67,51,0.12)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12; }
+    // Gölge, gerçek kitabın CSS gölgesinden okunur (tuval gölgesi ekran pikseliyle çalışır: oran ve ölçekle çarpılır)
+    const shadows = [];
+    if (!document.body.classList.contains("pg-details")) {
+      try {
+        const bs = getComputedStyle(book).boxShadow || "";
+        const re = /((?:rgba?|color|hsla?)\([^)]*\)|#[0-9a-fA-F]+)\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px(?:\s+(-?[\d.]+)px)?(\s+inset)?/g;
+        let m; while ((m = re.exec(bs))) if (!m[6]) shadows.push({ c: m[1], x: +m[2], y: +m[3], b: +m[4], s: +(m[5] || 0) });
+      } catch (_) {}
+    }
+    const sc = S.sc || 1;
+    const rad = (function () { try { return parseFloat(getComputedStyle(book).borderTopLeftRadius) || 8; } catch (_) { return 8; } })() * sc;
     // Kitabın ekrandaki ölçeği (küçültme modunda <1): çerçeve kalınlığı ve köşeler gerçek kitapla aynı ölçekte çizilir
-    const sc = (function () { try { const w = book.offsetWidth; return w ? bk.width / w : 1; } catch (_) { return 1; } })();
+
     ctx.fillStyle = (function () { try { return getComputedStyle(document.querySelector('.book') || document.body).backgroundColor || BOOK_BG; } catch (_) { return BOOK_BG; } })();
-    roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 10 * sc);
+    if (shadows.length) {
+      for (const sh of shadows) {
+        ctx.save();
+        ctx.shadowColor = sh.c; ctx.shadowBlur = sh.b * sc * ratio; ctx.shadowOffsetX = sh.x * sc * ratio; ctx.shadowOffsetY = sh.y * sc * ratio;
+        const sp = sh.s * sc;
+        roundRectPath(ctx, bk.left - sp, bk.top - sp, bk.width + 2 * sp, bk.height + 2 * sp, rad + sp); ctx.fill();
+        ctx.restore();
+      }
+    }
+    roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, rad);
     ctx.fill();
     ctx.restore();
     try {
@@ -391,10 +447,25 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         const layer = (r, dir) => { for (let i = 3; i >= 1; i--) { ctx.fillStyle = i === 2 ? '#cfc6b3' : '#f7f3ea'; ctx.fillRect(r.left + dir * i, r.top + i, r.width, r.height); } };
       }
     } catch (_) {}
+    // Kapak sayfasının kendi gölgesi (gerçek kitapta kapakta var): kapak yerleşimine yaklaştıkça belirir
+    try {
+      const e = geo.e == null ? 0 : geo.e;
+      for (const [str, w] of [[S.O.psh, 1 - e], [S.N.psh, e]]) {
+        if (!str || str === "none" || w <= 0.01) continue;
+        const re = /((?:rgba?|color|hsla?)\([^)]*\)|#[0-9a-fA-F]+)\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px(?:\s+(-?[\d.]+)px)?(\s+inset)?/g;
+        let m; const sc = S.sc || 1;
+        while ((m = re.exec(str))) {
+          if (m[6]) continue;
+          ctx.save(); roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 8 * sc); ctx.clip(); ctx.globalAlpha = w; ctx.fillStyle = PAPER;
+          ctx.shadowColor = m[1]; ctx.shadowBlur = +m[4] * sc * ratio; ctx.shadowOffsetX = +m[2] * sc * ratio; ctx.shadowOffsetY = +m[3] * sc * ratio;
+          ctx.fillRect(Rr.left, Rr.top, Rr.width, Rr.height); ctx.restore();
+        }
+      }
+    } catch (_) {}
     if (S.underLImg) ctx.drawImage(S.underLImg, Lr.left, Lr.top, Lr.width, Lr.height);
     if (S.underRImg) ctx.drawImage(S.underRImg, Rr.left, Rr.top, Rr.width, Rr.height);
     const g = Math.max(14, W * 0.05);
-    if (document.body.classList.contains('pg-details')) return;   // gerçek kitapta cilt gölgesi yok; bitişte fark titreme gibi görünüyordu
+    return;   // gerçek kitapta cilt gölgesi yok; bitişte fark titreme gibi görünüyordu
     if (S.underLImg) {
       const gl = ctx.createLinearGradient(cx - g, 0, cx, 0);
       gl.addColorStop(0, "rgba(70,45,30,0)"); gl.addColorStop(1, "rgba(70,45,30,0.13)");
@@ -482,7 +553,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const toCover = destination === 1;
     const O = layoutNow();
     const N = (cover === toCover) ? O : layoutIf(toCover);
-    const ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
+    // 3x keskinlik yalnızca tuval makul boyuttaysa (telefon); büyük ekranda 2x yeterli ve akıcı
+    let ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
+    if (ratio > 2 && window.innerWidth * window.innerHeight * ratio * ratio > 4.2e6) ratio = 2;
 
     const lOld = current >= 2 ? current : 0;
     const rOld = current === 1 ? 1 : current + 1;
@@ -504,6 +577,16 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       if (n === current + 1) return 1;
       return -1;
     };
+    // Hedef sayfanın CSS boyutu (önbellek anahtarı gerçek sayfayla aynı olsun)
+    const scrScale = (typeof zoom === "number" && zoom < 0.99) ? zoom : 1;
+    const cssFor = n => {
+      if (cover === toCover) { const slot = toCover ? 0 : (((n - destination) % 2 + 2) % 2 === 0 ? 0 : 1); if (n === lNew || n === rNew) return { width: pages[slot].clientWidth, height: pages[slot].clientHeight }; const slot2 = (((n - current) % 2 + 2) % 2 === 0 ? 0 : 1); return { width: pages[slot2].clientWidth, height: pages[slot2].clientHeight }; }
+      const S = window.__ajSizes || {};
+      if (toCover && n === 1 && S.c) return S.c;
+      if (!toCover && n === lNew && S.l) return S.l;
+      if (!toCover && n === rNew && S.r) return S.r;
+      return { width: Math.round(N.R.width / scrScale), height: Math.round(N.R.height / scrScale) };
+    };
     const getImage = async n => {
       if (!n) return null;
       const i = existingIndex(n);
@@ -513,11 +596,18 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         paintObjects(c, n, s.width, s.height);
         return c;
       }
-      return renderPageImage(n, N.R.width, N.R.height, ratio);
+      return renderPageImage(n, N.R.width, N.R.height, ratio, cssFor(n));
     };
-    const [frontImg, backImg, underLImg, underRImg] = await Promise.all([
+    // Kapak sayfası gerçek kitapta %0,7 büyütülerek gösteriliyor (kenardaki açık çizgi görünmesin); yaprakta da aynısı.
+    const coverFix = (c, n) => {
+      if (n !== 1 || !c || c.__k) return c;
+      const k = 1.007, o = newCanvas(c.width, c.height), x = o.getContext("2d");
+      x.drawImage(c, -c.width * (k - 1) / 2, -c.height * (k - 1) / 2, c.width * k, c.height * k);
+      return o;
+    };
+    const [frontImg, backImg, underLImg, underRImg] = (await Promise.all([
       getImage(front), getImage(back), getImage(underL), getImage(underR)
-    ]);
+    ])).map((c, k) => coverFix(c, [front, back, underL, underR][k]));
 
     // Tuval alanı: eski ve yeni kitap kutusu + perspektif payı, kitabın bulunduğu alanla sınırlı
     const vw = window.innerWidth, vh = window.innerHeight;
@@ -554,6 +644,20 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     wrap.appendChild(baseCanvas);
 
     const S = { wrap, base: baseCanvas, ratio, next, area, O, N, frontImg, backImg, underLImg, underRImg, gl: null, useGL: false };
+    // Yerleşim değişmiyorsa (kapak dışı çevirme) gerçek kitap görünür kalır: çerçeve, gölge, cilt gerçek DOM'dan gelir;
+    // tuvale yalnızca sayfalar ve yaprak çizilir. Başta ve sonda taklit edilen hiçbir şey olmadığından sıçrama olmaz.
+    S.keep = O.cover === N.cover && !O.cover;
+    if (S.keep) { wrap.dataset.keep = '1'; S.sameL = next; S.sameR = !next; }   // ileri: sol sayfa değişmeden kalır; geri: sağ
+    S.sc = (typeof zoom === "number" && zoom < 0.99) ? zoom : 1;   // kitabın ekran ölçeği (küçültme modu)
+    // Gerçek kitaptaki CSS filtresi (okuma modu tonları, gölge) tuvale de uygulanır; yoksa yaprak farklı renkte görünür.
+    try {
+      let f = getComputedStyle(book).filter || "none";
+      if (f !== "none") {
+        const parts = f.match(/[a-z-]+\((?:[^()]|\([^()]*\))*\)/g) || [];
+        const out = parts.filter(p => !(S.keep && p.startsWith("drop-shadow"))).map(p => p.startsWith("drop-shadow") ? p.replace(/(-?[\d.]+)px/g, (m, v) => (v * S.sc) + "px") : p);
+        if (out.length) { if (S.keep) wrap.style.filter = out.join(" "); else baseCanvas.style.filter = out.filter(p => p.startsWith("drop-shadow")).join(" ") || "none", wrap.style.filter = out.filter(p => !p.startsWith("drop-shadow")).join(" ") || "none"; }
+      }
+    } catch (_) {}
 
     // WebGL hazırlığı (olmazsa yedek yol kullanılır)
     const g = initGL();
@@ -593,15 +697,48 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     else drawLeafStrips(S, Math.PI * smooth5(tau), geo);
   }
 
+  /* Son kare: yaprak (WebGL ağı) yerine sayfalar tam yerlerine düz çizilir; gerçek kitaba geçişte 1 piksel bile kayma olmaz. */
+  function renderSettled(S, done) {
+    try {
+      const geo = geometryAt(S, done ? 1 : 0);
+      const L0 = S.underLImg, R0 = S.underRImg;
+      const sL = S.sameL, sR = S.sameR;
+      if (done) { if (S.next) { S.underLImg = S.backImg; S.sameL = false; } else { S.underRImg = S.backImg; S.sameR = false; } }
+      else { if (S.next) { S.underRImg = S.frontImg; S.sameR = true; } else { S.underLImg = S.frontImg; S.sameL = true; } }
+      drawBase(S, geo);
+      S.sameL = sL; S.sameR = sR;
+      S.underLImg = L0; S.underRImg = R0;
+      if (S.useGL && GLS && GLS.canvas) GLS.canvas.style.visibility = "hidden";
+    } catch (_) {}
+  }
+
   function play(S) {
     return new Promise(resolve => {
-      const t0 = performance.now();
+      // Sanal saat: bir kare gecikirse (doku yükleme vb.) yaprak ileri sıçramaz, kaldığı yerden devam eder.
+      let t = 0, last = 0;
       const step = now => {
-        const k = clamp((now - t0) / DURATION, 0, 1);
-        renderFrame(S, k);
-        if (k < 1) requestAnimationFrame(step); else resolve();
+        if (!last) last = now;
+        t += Math.min(now - last, 100); last = now;
+        const k = clamp(t / DURATION, 0, 1);
+        if (k < 1) { renderFrame(S, k); requestAnimationFrame(step); } else { renderSettled(S, true); resolve(); }
       };
       renderFrame(S, 0);
+      requestAnimationFrame(() => requestAnimationFrame(step));
+    });
+  }
+
+  /* Yakınlaşmışken çevirmeden önce kitap yumuşakça tam görünüme döner (ani sıçrama yerine ~0,22 sn) */
+  function zoomOutSmooth() {
+    return new Promise(res => {
+      try { if (typeof dropHD === "function") dropHD(); } catch (_) {}
+      const z0 = zoom, x0 = panX, y0 = panY, T = 220; let t0 = 0;
+      const step = now => {
+        if (!t0) t0 = now;
+        const k = clamp((now - t0) / T, 0, 1), e = 1 - Math.pow(1 - k, 3);
+        zoom = lerp(z0, 1, e); panX = lerp(x0, 0, e); panY = lerp(y0, 0, e);
+        try { writeTransform(); } catch (_) {}
+        if (k < 1) requestAnimationFrame(step); else res();
+      };
       requestAnimationFrame(step);
     });
   }
@@ -621,12 +758,12 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     cancelTiles();
     let scene = null;
     try {
-      if (zoom > 1.01) { resetZoom(); await nextFrame(); await nextFrame(); }
+      if (zoom > 1.01) { await zoomOutSmooth(); resetZoom(); await nextFrame(); await nextFrame(); }
       if (!reduceMotion()) {
         scene = await buildScene(direction, destination);
         document.body.appendChild(scene.wrap);
         renderFrame(scene, 0);
-        book.style.opacity = "0";              // gerçek kitap, animasyon boyunca tuvalle değiştirilir
+        if (!scene.keep) book.style.opacity = "0";              // kapak geçişinde gerçek kitap tuvalle değiştirilir
         await play(scene);
       }
     } catch (e) {
@@ -644,9 +781,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       turning = false;
       if (scene) {
         // Gerçek sayfa ekrana çizildikten sonra tuval bir anda kaldırılır (yarı saydam geçiş çift görüntü/titreme yapıyordu)
-        const w = scene.wrap;
-        await nextFrame(); await nextFrame();
-        w.remove(); disposeScene(scene);
+        // Sayfalar önbellekten zaten çizili: tuval aynı karede kaldırılır (kapak geçişinde gerçek kitap ile tuval
+        // bir an üst üste gelip gölge koyulaşmasın).
+        scene.wrap.remove(); disposeScene(scene);
       }
     }
   };
@@ -679,26 +816,38 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
           } catch (_) {}
         }
         scene.wrap.style.visibility = "";
-        book.style.opacity = "0";
+        if (!scene.keep) book.style.opacity = "0";
         DR = { scene, dest, p: 0 };
         return true;
       } catch (e) { console.error(e); turning = false; book.style.opacity = ""; return false; }
     },
-    set(p) { if (DR) { DR.p = clamp(p, 0, 0.985); renderFrame(DR.scene, DR.p); } },
+    // Parmak hareketi yumuşak takip edilir (ilk karede ve hızlı kaydırmada yaprak sıçramaz)
+    set(p) {
+      if (!DR) return;
+      DR.target = clamp(p, 0, 0.985);
+      if (DR.raf) return;
+      const d = DR;
+      const tick = () => {
+        if (DR !== d) { d.raf = 0; return; }
+        const diff = d.target - d.p;
+        d.p = Math.abs(diff) < 0.002 ? d.target : d.p + diff * 0.38;
+        renderFrame(d.scene, d.p);
+        d.raf = d.p === d.target ? 0 : requestAnimationFrame(tick);
+      };
+      d.raf = requestAnimationFrame(tick);
+    },
     async end(commit) {
-      const d = DR; if (!d) return; DR = null;
-      const from = d.p, to = commit ? 1 : 0, dur = Math.max(120, DURATION * Math.abs(to - from) * (commit ? 0.8 : 0.6));
+      const d = DR; if (!d) return; DR = null; if (d.raf) { cancelAnimationFrame(d.raf); d.raf = 0; }
+      const from = d.p, to = commit ? 1 : 0, dur = Math.max(260, DURATION * Math.abs(to - from) * (commit ? 0.85 : 0.6));
       await new Promise(res => {
         const t0 = performance.now();
-        const step = now => { const k = clamp((now - t0) / dur, 0, 1), e = k * (2 - k); renderFrame(d.scene, lerp(from, to, e)); if (k < 1) requestAnimationFrame(step); else res(); };
+        const step = now => { const k = clamp((now - t0) / dur, 0, 1), e = k * (2 - k); if (k < 1) { renderFrame(d.scene, lerp(from, to, e)); requestAnimationFrame(step); } else { renderSettled(d.scene, !!commit); res(); } };
         requestAnimationFrame(step);
       });
       if (commit) await settlePage(d.dest);
       book.style.opacity = "";
       turning = false;
-      const w = d.scene.wrap;
-      await nextFrame(); await nextFrame();
-      w.remove(); disposeScene(d.scene);
+      d.scene.wrap.remove(); disposeScene(d.scene);
     }
   };
 })();
