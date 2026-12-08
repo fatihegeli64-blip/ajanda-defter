@@ -159,7 +159,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
 .aj-sm .sl input[type=range]{flex:1;accent-color:var(--accent)}
 .aj-sm .hint{font-size:12px;color:var(--muted);min-height:16px}
 .studio-object.locked{pointer-events:none!important}
-.book.edit-locked .studio-object.locked{pointer-events:auto!important;outline:1.5px dotted #a66e87;outline-offset:2px}
+.book.edit-locked .studio-object.locked{pointer-events:auto!important}
 .studio-object .lock-handle{position:absolute;left:0;bottom:0;width:30px;height:30px;padding:0;border-radius:50%;background:var(--card);border:2px solid #a66e87;font-size:14px;line-height:1;display:none;transform:translate(-50%,50%) scale(var(--aj-inv,1))}
 .studio-object.selected .lock-handle{display:block}
 /* Seçim tutamaçları (A): beyaz yuvarlak düğme, tek renk ikon; kilitliyken dolu renk */
@@ -171,7 +171,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
 .studio-object .rotate-handle{transform:translate(-50%,125%) scale(var(--aj-inv,1))!important;transform-origin:50% 0!important;cursor:grab}
 .studio-object.selected .rotate-handle::before{display:none!important}
 .studio-object .resize-handle{width:24px!important;height:24px!important;background:var(--card)!important;border:3px solid #b0577f!important;box-shadow:0 2px 8px rgba(0,0,0,.18)!important}
-.studio-object.selected{outline-color:#b0577f}
+.studio-object.selected{outline:none!important}.studio-object.selected::after,.book.edit-locked .studio-object.locked::after{content:'';position:absolute;inset:calc(-4px*var(--aj-inv,1));border:calc(1.5px*var(--aj-inv,1)) dashed #b0577f;border-radius:calc(3px*var(--aj-inv,1));pointer-events:none;box-sizing:border-box}.book.edit-locked .studio-object.locked:not(.selected)::after{border-color:rgba(176,87,127,.45)}
 .studio-object .side-handle{position:absolute;display:none;box-sizing:border-box;background:var(--card);border:2.5px solid #b0577f;border-radius:8px;box-shadow:0 1px 5px rgba(0,0,0,.2);touch-action:none;z-index:2}
 .studio-object.selected .side-handle{display:block}
 .studio-object .side-handle::before{content:'';position:absolute;inset:-8px}
@@ -269,8 +269,12 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
   ];
   (function loadFonts() {
     if (document.getElementById('ajFonts')) return;
+    const G = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Dancing+Script:wght@600&family=Patrick+Hand&family=Amatic+SC:wght@700&family=Pacifico&family=Playfair+Display:wght@600&family=Comfortaa:wght@600&family=Courier+Prime:wght@700&display=swap';
     const l = document.createElement('link'); l.id = 'ajFonts'; l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Dancing+Script:wght@600&family=Patrick+Hand&family=Amatic+SC:wght@700&family=Pacifico&family=Playfair+Display:wght@600&family=Comfortaa:wght@600&family=Courier+Prime:wght@700&display=swap';
+    // APK: yazı tipleri uygulamanın içinde (fonts/), internet gerekmez. Bulunamazsa Google'dan yüklenir.
+    const C = window.Capacitor, app = !!(C && C.isNativePlatform && C.isNativePlatform());
+    l.href = app ? 'fonts/fonts.css' : G;
+    if (app) l.onerror = () => { l.onerror = null; l.href = G; };
     document.head.appendChild(l);
   })();
   window.ajandaFonts = { list: FONTS, get: k => FONTS.find(x => x.k === k) || FONTS[0] };
