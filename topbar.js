@@ -75,7 +75,37 @@
   /* ⋯ menüsü */
   #ajMore{position:fixed;z-index:2147483100;width:min(300px,calc(100vw - 20px));max-height:calc(100dvh - 110px);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 40px rgba(30,32,70,.24);padding:10px 8px 8px;display:none;font:14px system-ui,sans-serif}
   #ajMore.open{display:block}
-  html body #ajMore{width:min(360px,calc(100vw - 20px))!important;background:color-mix(in srgb,var(--ink) 4%,var(--card))!important;border:0!important;border-radius:24px!important;padding:12px!important;box-shadow:0 16px 44px rgba(20,22,40,.25)!important;box-sizing:border-box}
+  /* küçük ⋯ menüsü ve sol panel */
+  html body #ajMore{width:min(252px,calc(100vw - 20px))!important;padding:8px!important;border-radius:18px!important}
+  html body #ajMore .qs{gap:6px!important}
+  html body #ajMore .q{height:54px!important;border-radius:11px!important;font-size:10px!important;gap:3px!important}
+  html body #ajMore .q .ci{width:26px!important;height:26px!important;border-radius:8px!important}
+  html body #ajMore .ci{width:22px!important;height:22px!important;border-radius:7px!important}
+  html body #ajMore .ci svg{width:15px!important;height:15px!important}
+  html body #ajMore h5{margin:10px 4px 5px!important;font-size:11.5px!important}
+  html body #ajMore .cd{border-radius:12px!important}
+  html body #ajMore .rw{min-height:35px!important;padding:0 9px!important;gap:8px!important;font-size:13px!important}
+  html body #ajMore .rw+.rw::before{left:43px!important}
+  html body #ajMore .rw>svg{width:13px!important;height:13px!important}
+  html body #ajMore .rw .sw{width:36px!important;height:22px!important;border-radius:11px!important}
+  html body #ajMore .rw .sw::after{width:18px!important;height:18px!important}
+  html body #ajMore .rw.on .sw::after{transform:translateX(14px)!important}
+  html body #ajMore .fs{gap:6px!important;margin-top:8px!important}
+  html body #ajMore .fb{height:35px!important;border-radius:10px!important;font-size:12.5px!important;gap:6px!important}
+  html body #ajMore .fb svg{width:17px!important;height:17px!important}
+  html body #ajSide{width:min(216px,calc(100vw - 20px))!important;border-radius:18px!important}
+  html body #ajSide .stabs{padding:6px!important;gap:2px!important}
+  html body #ajSide .stabs button{height:30px!important;border-radius:9px!important}
+  html body #ajSide .stabs button svg{width:18px!important;height:18px!important}
+  html body #ajSideBody .aj-pages header{padding:6px 8px!important;gap:5px!important}
+  html body #ajSideBody .aj-chip{height:28px!important;padding:0 9px!important;border-radius:14px!important;font-size:12.5px!important;gap:4px!important}
+  html body #ajSideBody .aj-chip svg,html body #ajSideBody .aj-chip .mi{width:14px!important;height:14px!important}
+  html body #ajSideBody .aj-grid{padding:7px!important;gap:7px 7px!important}
+  html body #ajSideBody .aj-cell .star{width:20px!important;height:20px!important;font-size:12px!important;line-height:20px!important}
+  html body #ajSideBody .aj-cell .pgm{width:22px!important;height:22px!important;font-size:11px!important;line-height:14px!important;bottom:18px!important;padding:0!important;display:grid;place-items:center}
+  html body #ajSideBody .aj-cell{font-size:11px!important}
+  html body #ajSideBody .aj-cell.cur .th,html body #ajSideBody .aj-cell.on .th{border-width:2px!important}
+  html body #ajMore{width:min(236px,calc(100vw - 20px))!important;background:color-mix(in srgb,var(--ink) 4%,var(--card))!important;border:0!important;border-radius:24px!important;padding:8px!important;box-shadow:0 16px 44px rgba(20,22,40,.25)!important;box-sizing:border-box}
   #ajMore .qs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   html body #ajMore .q{background:var(--card)!important;border:0!important;border-radius:16px;height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:500 12px system-ui;color:var(--ink)!important;padding:0 2px;cursor:pointer}
   html body #ajMore .q.on{box-shadow:inset 0 0 0 2px #0b7fd6!important}
@@ -326,7 +356,7 @@
       { c: '#2f8f9d', ic: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 9h8M8 13h8M8 17h5"/>', t: 'Sayfa işlemleri', fn: () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current)); } }
     ];
     const B = [{ c: '#b0577f', ic: IC.share, t: 'Dışa aktar', fn: () => clickLegacy('ajPdfBtn') }];
-    if (lock) B.push({ c: '#8b8fa0', ic: IC.lock, t: 'Kilitli stickerları düzenle', sw: 1, on: lockOn, fn: () => lock.click() });
+    if (lock) B.push({ c: '#8b8fa0', ic: IC.lock, t: 'Kilitli stickerlar', sw: 1, on: lockOn, fn: () => lock.click() });
     const F = [{ ic: IC.lib, t: 'Kütüphane', fn: () => clickLegacy('ajLibBtn') }, { ic: IC.gear, t: 'Ayarlar', fn: () => clickLegacy('ajSetBtn') }];
     const all = Q.concat(A, B, F); let k = 0;
     const qh = Q.map(x => `<button type="button" class="q${x.on ? ' on' : ''}" data-i="${k++}">${CI(x.c, x.ic)}<span>${x.t}</span></button>`).join('');
