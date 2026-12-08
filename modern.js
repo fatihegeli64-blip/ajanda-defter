@@ -4,10 +4,11 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const KEY = 'ajanda-settings-v1';
-  const defaults = { theme: 'indigo', dark: false, pressure: 1, smooth: 0, focus: false, snap: true, details: true, tone: 'none' };
+  const defaults = { theme: 'indigo', accent: '', mode: '', dark: false, desk: 'plain', ui: 'normal', bar: 'glass', pressure: 1, smooth: 0, focus: false, snap: true, details: true, tone: 'none' };
   let S = { ...defaults };
   try { S = { ...defaults, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; } catch (_) {}
   S.focus = false;
+  if (!S.mode) S.mode = S.dark ? 'dark' : 'light';
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {} };
 
   /* ---------- Stil ---------- */
@@ -212,21 +213,71 @@
   /* ayarlar */
   #ajSet{position:fixed;inset:0;z-index:2147483400;display:none;background:rgba(10,12,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
   #ajSet.open{display:block}
-  #ajSet .sheet{position:absolute;right:0;top:0;bottom:0;width:min(380px,100%);background:var(--panel);color:var(--ink);padding:18px 18px 28px;overflow:auto;box-shadow:var(--shadow);animation:ajIn .18s ease}
+  #ajSet .sheet{position:absolute;right:0;top:0;bottom:0;width:min(400px,100%);background:var(--bg);color:var(--ink);padding:18px 16px calc(28px + env(safe-area-inset-bottom));overflow:auto;box-shadow:var(--shadow);animation:ajIn .18s ease;box-sizing:border-box;-webkit-overflow-scrolling:touch;font-family:system-ui,-apple-system,sans-serif}
   @keyframes ajIn{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
-  #ajSet h3{margin:0 0 14px;font:600 18px system-ui;display:flex;align-items:center;justify-content:space-between}
-  #ajSet h4{margin:20px 0 8px;font:600 12px system-ui;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
-  #ajSet .row{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:10px 0;font-size:14px}
-  #ajSet .row input[type=range]{flex:1;max-width:190px}
-  #ajSet .chips{display:flex;flex-wrap:wrap;gap:8px}
-  #ajSet .chip{width:44px;height:44px;border-radius:14px;border:2px solid transparent!important;padding:0;display:grid;place-items:center;color:#fff;font-size:11px;background:var(--c)!important}
-  #ajSet .chip.on{border-color:var(--ink)!important;box-shadow:0 0 0 2px var(--panel) inset}
-  #ajSet .sw{position:relative;width:46px;height:28px;border-radius:99px;background:var(--line);border:0;padding:0;flex:0 0 auto}
-  #ajSet .sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .15s}
-  #ajSet .sw.on{background:var(--accent)!important}#ajSet .sw.on::after{transform:translateX(18px)}
-  body.aj-lib-open #ajSet .rd-only{display:none}
-  #ajSet .tip{font-size:12.5px;color:var(--muted);line-height:1.5;margin:6px 0}
+  #ajSet h3{margin:4px 2px 6px;font:800 27px system-ui;display:flex;align-items:center;justify-content:space-between}
+  html body #ajSet .sx{width:36px;height:36px;padding:0;border-radius:50%;border:0!important;background:color-mix(in srgb,var(--ink) 9%,transparent)!important;color:var(--ink)!important;display:grid;place-items:center}
+  #ajSet svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #ajSet .sx svg{width:16px;height:16px;stroke-width:2.2}
+  #ajSet .sh6,#ajSet h4{margin:18px 6px 7px;font:500 13px system-ui;color:var(--muted);letter-spacing:0;text-transform:none}
+  #ajSet .scard{background:var(--card);border-radius:16px;overflow:hidden}
+  #ajSet .sub{padding:12px 14px 2px;font:500 13px system-ui;color:var(--muted)}
+  html body #ajSet .srw{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:0 14px;position:relative;font:15.5px system-ui;color:var(--ink)!important;background:transparent!important;border:0!important;border-radius:0!important;text-align:left;box-sizing:border-box;margin:0}
+  #ajSet .srw::before{content:"";position:absolute;left:54px;right:0;top:0;height:1px;background:var(--line)}
+  #ajSet .scard>.srw:first-child::before,#ajSet .scard>.prev+.srw::before{display:none}
+  html body #ajSet button.srw:active{background:color-mix(in srgb,var(--ink) 5%,transparent)!important}
+  #ajSet .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff;flex:0 0 auto}
+  #ajSet .ic svg{width:17px;height:17px;stroke-width:2}
+  #ajSet .v{margin-left:auto;color:var(--muted);font-size:14px;display:flex;align-items:center;gap:4px;white-space:nowrap}
+  #ajSet .v svg{width:15px;height:15px;stroke-width:2.2;transition:transform .15s}
+  #ajSet .srw.open .v svg{transform:rotate(90deg)}
+  #ajSet .srw .sw{margin-left:auto}
+  #ajSet .sw{position:relative;width:50px;height:30px;border-radius:99px;background:color-mix(in srgb,var(--ink) 16%,transparent)!important;border:0!important;padding:0!important;flex:0 0 auto}
+  #ajSet .sw::after{content:"";position:absolute;left:2px;top:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .15s}
+  #ajSet .sw.on{background:var(--accent)!important}#ajSet .sw.on::after{transform:translateX(20px)}
+  #ajSet .cols{display:flex;flex-wrap:wrap;gap:11px;padding:10px 14px 6px}
+  html body #ajSet .cols button{width:34px;height:34px;border-radius:50%;border:0!important;padding:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)!important;outline:0!important}
+  html body #ajSet .cols button.on{box-shadow:0 0 0 2.5px var(--card),0 0 0 4.5px var(--accent)!important}
+  html body #ajSet .cols .cu{background:conic-gradient(#ff5a5a,#ffd84a,#5ad47a,#4aa8ff,#b16cff,#ff5a5a)!important;position:relative}
+  #ajSet .cols .cu::after{content:"+";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:700 20px/1 system-ui;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+  #ajSet .seg{display:flex;background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:11px;padding:3px;margin:6px 14px 10px}
+  #ajSet .seg[hidden]{display:none}
+  html body #ajSet .seg button{flex:1;border:0!important;background:transparent!important;color:var(--muted)!important;border-radius:9px;padding:8px 0;font:600 13.5px system-ui;box-shadow:none!important}
+  html body #ajSet .seg button.on{background:var(--card)!important;color:var(--ink)!important;box-shadow:0 1px 4px rgba(0,0,0,.12)!important}
+  #ajSet .seg.in{margin:0 14px 12px 54px}
+  #ajSet .desks{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:6px 14px 14px}
+  html body #ajSet .desks button{border:0!important;background:transparent!important;padding:0;font:500 11.5px system-ui;color:var(--muted)!important;display:flex;flex-direction:column;align-items:stretch;gap:5px;box-shadow:none!important}
+  #ajSet .desks b{display:block;height:46px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+  html body #ajSet .desks button.on{color:var(--ink)!important}
+  #ajSet .desks button.on b{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--accent)}
+  .dk-plain,.pv-plain{background:var(--stage)!important}
+  .dk-soft,.pv-soft{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 16%,var(--stage)),var(--stage) 70%)!important}
+  .dk-linen,.pv-linen{background:repeating-linear-gradient(45deg,rgba(120,100,70,.07) 0 2px,transparent 2px 5px),repeating-linear-gradient(-45deg,rgba(255,255,255,.18) 0 2px,transparent 2px 5px),color-mix(in srgb,#e8dfcf 70%,var(--stage))!important}
+  .dk-wood,.pv-wood{background:repeating-linear-gradient(90deg,rgba(90,55,25,.10) 0 2px,transparent 2px 13px,rgba(255,235,200,.12) 13px 15px,transparent 15px 31px),linear-gradient(90deg,#c69a6d,#cfa67a 40%,#bf9163)!important}
+  .dk-dots,.pv-dots{background:radial-gradient(color-mix(in srgb,var(--ink) 22%,transparent) 1.1px,transparent 1.4px) 0 0/12px 12px,var(--stage)!important}
+  #ajSet .prev{margin:14px 14px 2px;border-radius:14px;height:112px;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+  #ajSet .prev .ptb{position:absolute;left:16px;right:16px;top:11px;height:26px;border-radius:13px;background:rgba(255,255,255,.86);display:flex;align-items:center;gap:6px;padding:0 12px;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+  #ajSet .prev .ptb i{width:12px;height:4px;border-radius:2px;background:#9aa0b2}#ajSet .prev .ptb i.r{margin-left:auto}
+  #ajSet .prev.pvb-tint .ptb{background:color-mix(in srgb,var(--accent) 18%,rgba(255,255,255,.9))}
+  #ajSet .prev.pvb-dark .ptb{background:rgba(34,36,48,.9)}#ajSet .prev.pvb-dark .ptb i{background:#c9ccd9}
+  #ajSet .prev .pbk{position:absolute;left:50%;top:46px;transform:translateX(-50%);width:118px;height:58px;border-radius:6px;background:var(--accent);padding:4px;box-sizing:border-box;display:flex;gap:2px;box-shadow:0 6px 14px rgba(0,0,0,.18)}
+  #ajSet .prev .pbk span{flex:1;background:repeating-linear-gradient(#fbf6ea 0 6px,#e4ddcc 6px 7px);border-radius:2px}
+  #ajSet .subl .srw{padding-left:54px;min-height:44px;font-size:15px}
   #ajSet .act{width:100%;margin:6px 0;padding:11px;border-radius:12px;text-align:left}
+  #ajSet .tip{font-size:12.5px;color:var(--muted);line-height:1.5;margin:6px 0}
+  body.aj-lib-open #ajSet .rd-only{display:none!important}
+  /* masa arka planı */
+  html body.desk-soft .center,html body.desk-linen .center,html body.desk-wood .center,html body.desk-dots .center{background-attachment:fixed!important}
+  html body.desk-soft .bookViewport,html body.desk-linen .bookViewport,html body.desk-wood .bookViewport,html body.desk-dots .bookViewport,html body.desk-soft .reader,html body.desk-linen .reader,html body.desk-wood .reader,html body.desk-dots .reader{background:transparent!important}
+  html body.desk-soft .center{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 16%,var(--stage)),var(--stage) 70%)!important}
+  html body.desk-linen .center{background:repeating-linear-gradient(45deg,rgba(120,100,70,.07) 0 2px,transparent 2px 5px),repeating-linear-gradient(-45deg,rgba(255,255,255,.18) 0 2px,transparent 2px 5px),color-mix(in srgb,#e8dfcf 70%,var(--stage))!important}
+  html body.desk-wood .center{background:repeating-linear-gradient(90deg,rgba(90,55,25,.10) 0 3px,transparent 3px 26px,rgba(255,235,200,.12) 26px 29px,transparent 29px 60px),linear-gradient(90deg,#c69a6d,#cfa67a 40%,#bf9163)!important}
+  html[data-theme=dark] body.desk-wood .center{filter:none;background:repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 3px,transparent 3px 26px,rgba(255,235,200,.05) 26px 29px,transparent 29px 60px),linear-gradient(90deg,#4a3828,#56412e 40%,#46342a)!important}
+  html[data-theme=dark] body.desk-linen .center{background:repeating-linear-gradient(45deg,rgba(255,255,255,.03) 0 2px,transparent 2px 5px),var(--stage)!important}
+  html body.desk-dots .center{background:radial-gradient(color-mix(in srgb,var(--ink) 20%,transparent) 1.3px,transparent 1.6px) 0 0/22px 22px,var(--stage)!important}
+  /* arayüz boyutu */
+  html body.ui-small #toolNav,html body.ui-small #ajNav{zoom:.88}
+  html body.ui-large #toolNav,html body.ui-large #ajNav{zoom:1.14}
   body.focus .appbar{display:none!important}
   body.focus .workspace{height:100dvh!important}
   #ajFocusExit{position:fixed;top:8px;right:8px;z-index:99980;display:none;width:38px;height:38px;border-radius:50%;padding:0;opacity:.55;font-size:16px}
@@ -239,20 +290,36 @@
   /* ---------- Tema ---------- */
   const THEMES = [
     ['indigo', 'Gece mavisi', '#4f46e5'], ['ocean', 'Okyanus', '#0b7fd6'], ['emerald', 'Zümrüt', '#0f9d74'],
-    ['rose', 'Gül', '#e0457b'], ['classic', 'Klasik', '#876b55']
+    ['rose', 'Gül', '#e0457b'], ['classic', 'Klasik', '#876b55'], ['plum', 'Mürdüm', '#b0577f'],
+    ['peach', 'Şeftali', '#e07b2e'], ['lavender', 'Lavanta', '#7c4dce'], ['teal', 'Deniz', '#2f8f9d']
   ];
+  const DESKS = [['plain', 'Düz'], ['soft', 'Yumuşak'], ['linen', 'Keten'], ['wood', 'Ahşap'], ['dots', 'Noktalı']];
+  const BARS = [['glass', 'Beyaz cam'], ['tint', 'Tema renginde'], ['dark', 'Koyu']];
+  const UIS = [['small', 'Küçük'], ['normal', 'Normal'], ['large', 'Büyük']];
+  const hex2 = h => { h = String(h || '').replace('#', ''); if (h.length === 3) h = h.replace(/./g, c => c + c); const n = parseInt(h, 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const mixC = (a, b, t) => { const A = hex2(a), B = hex2(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+  const accentHex = () => S.accent || (THEMES.find(t => t[0] === S.theme) || THEMES[0])[2];
+  const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const isDark = () => S.mode === 'dark' || (S.mode === 'auto' && !!(mq && mq.matches));
+  if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (S.mode === 'auto') applyTheme(); });
   function applyTheme() {
-    const root = document.documentElement;
-    if (S.dark) root.setAttribute('data-theme', 'dark');
-    else if (S.theme === 'indigo') root.removeAttribute('data-theme');
-    else root.setAttribute('data-theme', S.theme);
-    if (S.dark && S.theme !== 'indigo') root.style.setProperty('--accent', THEMES.find(t => t[0] === S.theme)?.[2] || '');
-    else root.style.removeProperty('--accent');
+    const root = document.documentElement, A = accentHex(), dark = isDark();
+    S.dark = dark;
+    if (dark) root.setAttribute('data-theme', 'dark'); else root.removeAttribute('data-theme');
+    const V = dark
+      ? { '--accent': mixC(A, '#ffffff', .22), '--accent2': mixC(A, '#ffffff', .42), '--soft': mixC(A, '#1b1d27', .74) }
+      : { '--accent': A, '--accent2': mixC(A, '#ffffff', .32), '--soft': mixC(A, '#ffffff', .86), '--bg': mixC(A, '#f2f3f7', .93), '--stage': mixC(A, '#e2e4ec', .9) };
+    ['--accent', '--accent2', '--soft', '--bg', '--stage'].forEach(k => { if (V[k]) root.style.setProperty(k, V[k]); else root.style.removeProperty(k); });
     const meta = document.querySelector('meta[name=theme-color]');
-    if (meta) meta.content = S.dark ? '#12131a' : '#ffffff';
-    document.body.classList.toggle('focus', !!S.focus);
-    document.body.classList.toggle('pg-details', !!S.details);
-    document.body.classList.toggle('tone-warm', S.tone === 'warm'); document.body.classList.toggle('tone-night', S.tone === 'night');
+    if (meta) meta.content = dark ? '#12131a' : '#ffffff';
+    const B = document.body; if (!B) return;
+    B.classList.toggle('focus', !!S.focus);
+    B.classList.toggle('pg-details', !!S.details);
+    B.classList.toggle('tone-warm', S.tone === 'warm'); B.classList.toggle('tone-night', S.tone === 'night');
+    DESKS.forEach(([k]) => B.classList.toggle('desk-' + k, S.desk === k && k !== 'plain'));
+    BARS.forEach(([k]) => B.classList.toggle('bar-' + k, S.bar === k && k !== 'glass'));
+    UIS.forEach(([k]) => B.classList.toggle('ui-' + k, S.ui === k && k !== 'normal'));
+    try { localStorage.setItem('ajanda-theme-boot', JSON.stringify({ d: dark, v: V })); } catch (_) {}
   }
   function applyInk() {
     window.ajandaInk = window.ajandaInk || {};
@@ -321,41 +388,72 @@
   }
 
   /* ---------- Ayarlar paneli ---------- */
+  const SI = {
+    chev: '<path d="M9 6l6 6-6 6"/>', size: '<path d="M4 7h16M4 12h10M4 17h7"/>', details: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 4v16"/>',
+    bar: '<rect x="3" y="8" width="18" height="8" rx="4"/>', pen: '<path d="M5 19l4-1 10-10-3-3L6 15z"/>', tone: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+    full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>'
+  };
+  const sv = p => `<svg viewBox="0 0 24 24">${p}</svg>`;
+  window.ajandaSetIcon = (bg, p) => `<span class="ic" style="background:${bg}">${sv(p)}</span>`;
   function build() {
     const wrap = document.createElement('div'); wrap.id = 'ajSet';
     wrap.innerHTML = `<div class="sheet" role="dialog" aria-label="Ayarlar">
-      <h3>Ayarlar <button type="button" id="ajSetClose" style="width:36px;height:36px;padding:0;border-radius:50%">✕</button></h3>
+      <h3>Ayarlar <button type="button" id="ajSetClose" class="sx" aria-label="Kapat">${sv(SI.x)}</button></h3>
       <div id="ajToolsBox" hidden></div>
-      <h4>Görünüm</h4>
-      <div class="chips" id="ajThemes"></div>
-      <div class="row"><span>Koyu mod</span><button type="button" class="sw" id="ajDark" aria-label="Koyu mod"></button></div>
-      <div class="row"><span>Sayfa detayları (kapak, sayfa yığını)</span><button type="button" class="sw" id="ajDetails" aria-label="Sayfa detayları"></button></div>
-      <div class="row" hidden><span>Sol çubuğu sabit açık tut</span><button type="button" class="sw" id="ajPin" aria-label="Sol çubuk sabit"></button></div>
-      <h4>Kalem</h4>
-      <div class="row"><span>Basılı tutunca şekli düzelt</span><button type="button" class="sw" id="ajSnap" aria-label="Şekil düzeltme"></button></div>
-      <h4>Okuma tonu</h4>
-      <div class="chips" id="ajTones"></div>
-      <div class="rd-only">
-      <h4>Ekran</h4>
-      <button type="button" class="act" id="ajFocus" hidden>Odak modu: üst çubuğu gizle</button>
-      <button type="button" class="act" id="ajFull">Tam ekran yap</button>
-      <p id="ajInstallTip" hidden></p>
+      <h6 class="sh6">Görünüm</h6>
+      <div class="scard" id="ajLook">
+        <div class="prev" id="ajPrev"><div class="ptb"><i></i><i></i><i></i><i class="r"></i></div><div class="pbk"><span></span><span></span></div></div>
+        <div class="sub">Tema rengi</div><div class="cols" id="ajThemes"></div>
+        <div class="sub">Mod</div><div class="seg" id="ajMode"></div>
+        <div class="sub">Masa arka planı</div><div class="desks" id="ajDesks"></div>
+        <button type="button" class="srw" data-x="ui">${window.ajandaSetIcon('#8b8fa0', SI.size)}Arayüz boyutu<span class="v" id="ajUiV"></span></button>
+        <div class="seg in" id="ajUi" hidden></div>
+        <button type="button" class="srw" data-x="bar">${window.ajandaSetIcon('#2f8f9d', SI.bar)}Araç çubuğu<span class="v" id="ajBarV"></span></button>
+        <div class="seg in" id="ajBar" hidden></div>
+        <div class="srw">${window.ajandaSetIcon('#12996e', SI.details)}Sayfa detayları<button type="button" class="sw" id="ajDetails" aria-label="Sayfa detayları"></button></div>
       </div>
+      <div id="ajSlotLib"></div>
+      <h6 class="sh6">Kalem ve sayfa</h6>
+      <div class="scard">
+        <div class="srw">${window.ajandaSetIcon('#e0457b', SI.pen)}Basılı tutunca şekli düzelt<button type="button" class="sw" id="ajSnap" aria-label="Şekil düzeltme"></button></div>
+        <button type="button" class="srw" data-x="tone">${window.ajandaSetIcon('#c48a2c', SI.tone)}Okuma tonu<span class="v" id="ajToneV"></span></button>
+        <div class="seg in" id="ajTones" hidden></div>
+        <button type="button" class="srw rd-only" id="ajFull">${window.ajandaSetIcon('#5c6075', SI.full)}Tam ekran<span class="v">${sv(SI.chev)}</span></button>
+      </div>
+      <div id="ajSlotData"></div>
+      <div class="rd-only" hidden><button type="button" id="ajFocus" hidden></button><p id="ajInstallTip" hidden></p></div>
+      <button type="button" class="sw" id="ajDark" hidden></button><button type="button" class="sw" id="ajPin" hidden></button>
     </div>`;
     document.body.appendChild(wrap);
     const x = document.createElement('button'); x.id = 'ajFocusExit'; x.type = 'button'; x.title = 'Odak modundan çık'; x.textContent = '⤢';
     x.onclick = () => { S.focus = false; store(); applyTheme(); }; document.body.appendChild(x);
     const chips = $('ajThemes');
-    THEMES.forEach(([id, name, col]) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.title = name; b.style.setProperty('--c', col); b.dataset.id = id;
-      b.onclick = () => { S.theme = id; store(); applyTheme(); sync(); }; chips.appendChild(b);
-    });
-    const sync = () => {
-      chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.id === S.theme));
-      $('ajDark').classList.toggle('on', S.dark); $('ajPin').classList.toggle('on', !!S.railPin); $('ajSnap').classList.toggle('on', S.snap); $('ajDetails').classList.toggle('on', S.details); $('ajTones').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tone));
+    const mkSeg = (el, items, key, after) => { el.innerHTML = items.map(([k, n]) => `<button type="button" data-k="${k}">${n}</button>`).join(''); el.querySelectorAll('button').forEach(b => b.onclick = () => { S[key] = b.dataset.k; store(); applyTheme(); after && after(); sync(); }); };
+    const paintThemes = () => {
+      const cur = accentHex().toLowerCase(), known = THEMES.some(t => t[2] === cur);
+      chips.innerHTML = THEMES.map(([id, name, col]) => `<button type="button" class="${col === cur ? 'on' : ''}" data-c="${col}" style="background:${col}" title="${name}" aria-label="${name}"></button>`).join('')
+        + (known ? '' : `<button type="button" class="on" data-c="${cur}" style="background:${cur}" aria-label="Özel renk"></button>`)
+        + `<button type="button" class="cu" data-cu aria-label="Özel renk seç"></button>`;
+      chips.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const t = THEMES.find(t => t[2] === b.dataset.c); if (t) { S.theme = t[0]; S.accent = ''; } else S.accent = b.dataset.c; store(); applyTheme(); sync(); });
+      chips.querySelector('[data-cu]').onclick = async () => { const f = window.ajandaPickColor; if (!f) return; const c = await f(accentHex()); if (!c) return; const t = THEMES.find(t => t[2] === c.toLowerCase()); if (t) { S.theme = t[0]; S.accent = ''; } else S.accent = c.toLowerCase(); store(); applyTheme(); sync(); };
     };
-    $('ajDark').onclick = () => { S.dark = !S.dark; store(); applyTheme(); sync(); };
-    const tones = $('ajTones'); [['none', 'Normal'], ['warm', 'Sıcak'], ['night', 'Gece']].forEach(([k, n]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.t = k; b.textContent = n; b.style.cssText = 'padding:8px 14px;border-radius:11px'; b.onclick = () => { S.tone = k; store(); applyTheme(); sync(); }; tones.appendChild(b); });
+    mkSeg($('ajMode'), [['light', 'Açık'], ['dark', 'Koyu'], ['auto', 'Otomatik']], 'mode');
+    $('ajDesks').innerHTML = DESKS.map(([k, n]) => `<button type="button" data-k="${k}"><b class="dk-${k}"></b>${n}</button>`).join('');
+    $('ajDesks').querySelectorAll('button').forEach(b => b.onclick = () => { S.desk = b.dataset.k; store(); applyTheme(); sync(); });
+    mkSeg($('ajUi'), UIS, 'ui'); mkSeg($('ajBar'), BARS, 'bar'); mkSeg($('ajTones'), [['none', 'Normal'], ['warm', 'Sıcak'], ['night', 'Gece']], 'tone');
+    wrap.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const p = { ui: 'ajUi', bar: 'ajBar', tone: 'ajTones' }[b.dataset.x], e = $(p); e.hidden = !e.hidden; b.classList.toggle('open', !e.hidden); });
+    const nm = (L, k) => (L.find(x => x[0] === k) || L[0])[1];
+    const sync = () => {
+      paintThemes();
+      const on = (el, k) => el.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+      on($('ajMode'), S.mode); on($('ajDesks'), S.desk); on($('ajUi'), S.ui); on($('ajBar'), S.bar); on($('ajTones'), S.tone);
+      $('ajUiV').innerHTML = nm(UIS, S.ui) + sv(SI.chev); $('ajBarV').innerHTML = nm(BARS, S.bar) + sv(SI.chev);
+      $('ajToneV').innerHTML = { none: 'Normal', warm: 'Sıcak', night: 'Gece' }[S.tone] + sv(SI.chev);
+      $('ajSnap').classList.toggle('on', S.snap); $('ajDetails').classList.toggle('on', S.details);
+      $('ajDark').classList.toggle('on', isDark()); $('ajPin').classList.toggle('on', !!S.railPin);
+      const pv = $('ajPrev'); pv.className = 'prev pv-' + S.desk + (isDark() ? ' pv-dark' : '') + ' pvb-' + S.bar;
+    };
+    $('ajDark').onclick = () => { S.mode = isDark() ? 'light' : 'dark'; store(); applyTheme(); sync(); };
     $('ajPin').onclick = () => { S.railPin = !S.railPin; store(); sync(); window.ajandaRail && window.ajandaRail(!!S.railPin); };
     $('ajDetails').onclick = () => { S.details = !S.details; store(); applyTheme(); sync(); };
     $('ajSnap').onclick = () => { S.snap = !S.snap; store(); applyInk(); sync(); };
@@ -368,19 +466,15 @@
       else (el.requestFullscreen || el.webkitRequestFullscreen).call(el).catch?.(() => {});
       close();
     };
-    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    $('ajInstallTip').textContent = standalone ? 'Uygulama ana ekran modunda çalışıyor; tarayıcı çubuğu yok.' :
-      ios ? 'Safari adres çubuğunu kalıcı kaldırmak için: Paylaş ⎙ → "Ana Ekrana Ekle". Oradan açtığında çubuk hiç görünmez.' :
-      'Tarayıcı çubuğunu kalıcı kaldırmak için: Chrome menüsü ⋮ → "Uygulamayı yükle" / "Ana ekrana ekle". Oradan açtığında çubuk görünmez.';
     const close = () => wrap.classList.remove('open');
     $('ajSetClose').onclick = close; wrap.addEventListener('pointerdown', e => { if (e.target === wrap) close(); });
+    window.ajandaSetSync = sync;
     // Üst çubuğa dişli düğmesi
     const bar = document.querySelector('.appbar'), anchor = $('projectSaveBtn');
     if (bar && !$('ajSetBtn')) {
       const g = document.createElement('button'); g.className = 'hbtn'; g.id = 'ajSetBtn'; g.type = 'button'; g.title = 'Ayarlar'; g.setAttribute('aria-label', 'Ayarlar');
       g.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
-      g.onclick = () => { sync(); wrap.classList.add('open'); };
+      g.onclick = () => { sync(); try { window.ajandaLibSettings && window.ajandaLibSettings(); } catch (_) {} wrap.classList.add('open'); };
       (anchor ? anchor.parentNode : bar).insertBefore(g, anchor || null);
     }
     sync();
@@ -527,5 +621,5 @@
   function init() { build(); relocate(); readingUi(); stackTick(); hookPicker(); drawPens();  applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   // Tema, ilk boyamadan önce uygulansın (kısa titreme olmasın)
-  try { if (S.dark) document.documentElement.setAttribute('data-theme', 'dark'); else if (S.theme !== 'indigo') document.documentElement.setAttribute('data-theme', S.theme); } catch (_) {}
+  try { applyTheme(); } catch (_) {}
 })();

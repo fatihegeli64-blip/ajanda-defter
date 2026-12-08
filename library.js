@@ -792,20 +792,34 @@
   /* ---------- Ayarlar: kütüphane bölümü ---------- */
   function libSettings() {
     const sheet = document.querySelector('#ajSet .sheet'); if (!sheet) return;
-    let box = document.getElementById('ajLibSet');
-    if (!box) { box = document.createElement('div'); box.id = 'ajLibSet'; const anchor = sheet.querySelector('h4'); sheet.insertBefore(box, anchor); }
-    const p = P(), sw = (k, t) => `<div class="row"><span>${t}</span><button type="button" class="sw${p[k] ? ' on' : ''}" data-k="${k}" aria-label="${t}"></button></div>`;
-    box.innerHTML = `<h4>Kütüphane</h4>
-      ${sw('dates', 'Tarihi göster')}${sw('pages', 'Sayfa sayısını göster')}${sw('where', 'Klasör adını göster')}
-      <div class="row"><span>Kapaklarda sayfa önizlemesi</span><button type="button" class="sw${p.cover !== 'color' ? ' on' : ''}" data-cover aria-label="Kapaklarda sayfa önizlemesi"></button></div>
-      <h4>Yedekleme</h4>
-      <button type="button" class="act" id="ajLsBackup">Tüm defterleri tek dosyada yedekle</button>
-      <button type="button" class="act" id="ajLsRestore">Yedekten geri yükle (.ajanda)</button>
-      <h4>Depolama</h4>
-      <p class="tip" id="ajLsStore">Hesaplanıyor…</p>
-      <button type="button" class="act" id="ajLsPersist" hidden>Verileri kalıcı olarak koru</button>`;
-    box.querySelectorAll('.sw[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; p[k] = !p[k]; b.classList.toggle('on', p[k]); saveLib(); renderAll(); });
-    box.querySelector('[data-cover]').onclick = e => { p.cover = p.cover === 'color' ? 'auto' : 'color'; e.currentTarget.classList.toggle('on', p.cover !== 'color'); saveLib(); renderAll(); };
+    const slotL = document.getElementById('ajSlotLib'), slotD = document.getElementById('ajSlotData'); if (!slotL || !slotD) return;
+    const p = P(), IC = window.ajandaSetIcon || ((c, x) => ''), sv = x => `<svg viewBox="0 0 24 24">${x}</svg>`, CH = sv('<path d="M9 6l6 6-6 6"/>');
+    const SZ = [[130, 'Küçük'], [170, 'Orta'], [230, 'Büyük']];
+    const szk = () => SZ.reduce((b, x) => Math.abs(x[0] - p.size) < Math.abs(b[0] - p.size) ? x : b, SZ[1]);
+    const under = () => [p.dates && 'Tarih', p.pages && 'Sayfa', p.where && 'Klasör'].filter(Boolean).join(', ') || 'Hiçbiri';
+    const swb = (on, attr, lbl) => `<button type="button" class="sw${on ? ' on' : ''}" ${attr} aria-label="${lbl}"></button>`;
+    slotL.innerHTML = `<h6 class="sh6">Kütüphane</h6><div class="scard">
+      <button type="button" class="srw" data-o="size">${IC('#0b7fd6', '<rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="9" rx="1.5"/>')}Kapak boyutu<span class="v">${szk()[1]}${CH}</span></button>
+      <div class="seg in" data-p="size" hidden>${SZ.map(([v, n]) => `<button type="button" data-sz="${v}" class="${szk()[0] === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <button type="button" class="srw" data-o="under">${IC('#e07b2e', '<path d="M4 7h16M7 12h10M10 17h4"/>')}Kapakların altında<span class="v">${under()}${CH}</span></button>
+      <div data-p="under" hidden class="subl">
+        <div class="srw sm">Tarih${swb(p.dates, 'data-k="dates"', 'Tarih')}</div>
+        <div class="srw sm">Sayfa sayısı${swb(p.pages, 'data-k="pages"', 'Sayfa sayısı')}</div>
+        <div class="srw sm">Klasör adı${swb(p.where, 'data-k="where"', 'Klasör adı')}</div>
+      </div>
+      <div class="srw">${IC('#7c4dce', '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6"/>')}Kapaklarda sayfa önizlemesi${swb(p.cover !== 'color', 'data-cover', 'Kapaklarda sayfa önizlemesi')}</div>
+    </div>`;
+    slotD.innerHTML = `<h6 class="sh6">Veri</h6><div class="scard">
+      <button type="button" class="srw" id="ajLsBackup">${IC('#2f8f9d', '<path d="M12 4v11M7 10l5 5 5-5M5 19h14"/>')}Tüm defterleri yedekle<span class="v">${CH}</span></button>
+      <button type="button" class="srw" id="ajLsRestore">${IC('#12996e', '<path d="M12 20V9M7 14l5-5 5 5M5 5h14"/>')}Yedekten geri yükle<span class="v">${CH}</span></button>
+      <div class="srw">${IC('#8b8fa0', '<ellipse cx="12" cy="6.5" rx="7" ry="2.5"/><path d="M5 6.5v11c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-11M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>')}Depolama<span class="v" id="ajLsStore">…</span></div>
+      <button type="button" class="srw" id="ajLsPersist" hidden>${IC('#c48a2c', '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>')}Verileri kalıcı olarak koru<span class="v">${CH}</span></button>
+    </div>`;
+    slotL.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const e = slotL.querySelector(`[data-p="${b.dataset.o}"]`); e.hidden = !e.hidden; b.classList.toggle('open', !e.hidden); });
+    slotL.querySelectorAll('[data-sz]').forEach(b => b.onclick = () => { p.size = +b.dataset.sz; saveLib(); ui.root.style.setProperty('--cs', p.size + 'px'); renderAll(); slotL.querySelectorAll('[data-sz]').forEach(x => x.classList.toggle('on', x === b)); slotL.querySelector('[data-o=size] .v').innerHTML = szk()[1] + CH; });
+    slotL.querySelectorAll('.sw[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; p[k] = !p[k]; b.classList.toggle('on', p[k]); saveLib(); renderAll(); slotL.querySelector('[data-o=under] .v').innerHTML = under() + CH; });
+    slotL.querySelector('[data-cover]').onclick = e => { p.cover = p.cover === 'color' ? 'auto' : 'color'; e.currentTarget.classList.toggle('on', p.cover !== 'color'); saveLib(); renderAll(); };
+    const box = slotD;
     box.querySelector('#ajLsBackup').onclick = async () => {
       if (!lib.docs.length) return toast('Yedeklenecek defter yok');
       try {
@@ -824,21 +838,11 @@
         const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
         const per = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null;
         const app = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-        el.textContent = (est ? mb(est.usage || 0) + (est.quota ? ' / ' + mb(est.quota) : '') + ' kullanılıyor · ' : '') + lib.docs.length + ' defter';
+        el.textContent = (est ? mb(est.usage || 0) + ' · ' : '') + lib.docs.length + ' defter';
         // APK'da veriler uygulamanın kendi alanında, silinmez: koruma düğmesine gerek yok (Android WebView bu izni hep reddeder).
         if (!app && per === false && navigator.storage.persist) { pb.hidden = false; pb.onclick = async () => { const ok = await navigator.storage.persist(); if (ok) { pb.hidden = true; toast('Veriler artık korunuyor'); } else toast(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'Safari bu izni yalnızca Ana Ekrana eklenen uygulamaya veriyor' : 'Tarayıcı izin vermedi'); }; }
       } catch (_) { el.textContent = lib.docs.length + ' defter.'; }
     })();
-    // Sıra: Görünüm en üstte, Kütüphane ondan sonra; Yedekleme / Depolama en altta.
-    const h4s = [...sheet.querySelectorAll(':scope > h4')];
-    const kalem = h4s.find(h => /kalem/i.test(h.textContent));
-    if (kalem) sheet.insertBefore(box, kalem);
-    let box2 = document.getElementById('ajLibSet2');
-    if (!box2) { box2 = document.createElement('div'); box2.id = 'ajLibSet2'; }
-    box2.replaceChildren();
-    const yed = [...box.querySelectorAll(':scope > h4')].find(h => /yedek/i.test(h.textContent));
-    if (yed) { let n = yed; while (n) { const nx = n.nextSibling; box2.appendChild(n); n = nx; } }
-    const rd = sheet.querySelector(':scope > .rd-only'); sheet.insertBefore(box2, rd || null);
   }
   window.ajandaLibSettings = libSettings;
   function build() {

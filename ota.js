@@ -48,14 +48,14 @@
   const st = { phase: 'idle', msg: '', frac: 0, at: 0 };
   try { st.at = Number(localStorage.getItem('ajanda-ota-at') || 0); } catch (_) {}
   const css2 = document.createElement('style');
-  css2.textContent = `#ajUpd .uv{display:flex;align-items:center;gap:10px;padding:10px 0 4px}
+  css2.textContent = `#ajUpd .ucard{padding:4px 14px 14px}#ajUpd .uv{display:flex;align-items:center;gap:12px;padding:10px 0 6px}
 #ajUpd .uv b{font-size:15px}#ajUpd .uv small{opacity:.65;font-size:12.5px}
 #ajUpd .pill{margin-left:auto;font:600 12px system-ui,sans-serif;padding:4px 10px;border-radius:99px;background:rgba(120,125,150,.14);color:inherit;white-space:nowrap}
 #ajUpd .pill.ok{background:rgba(46,160,90,.15);color:#23854a}#ajUpd .pill.new{background:rgba(176,87,127,.15);color:#b0577f}#ajUpd .pill.err{background:rgba(210,60,60,.13);color:#c03a3a}
 #ajUpd .pill.run{background:rgba(70,110,220,.13);color:#3d63c9}
 #ajUpd .ubar{height:6px;border-radius:3px;background:rgba(120,125,150,.18);overflow:hidden;margin:6px 0 2px}#ajUpd .ubar i{display:block;height:100%;width:0;background:#b0577f;transition:width .2s}
 #ajUpd .unote{margin:4px 0 8px;padding:9px 11px;border-radius:12px;background:rgba(176,87,127,.08);font-size:13px}
-#ajUpd .ubtns{display:flex;gap:8px;margin-top:6px}#ajUpd .ubtns .act{flex:1;margin:0}
+#ajUpd .ubtns{display:flex;gap:8px;margin-top:6px}#ajUpd .ubtns .act{flex:1;margin:0;text-align:center;border-radius:12px;padding:11px;background:color-mix(in srgb,var(--ink) 6%,transparent)!important;border:0!important;color:var(--ink)!important;font:600 14.5px system-ui}
 #ajUpd .act.pri{background:#b0577f!important;color:#fff!important;border-color:transparent!important}
 #ajUpd .act[disabled]{opacity:.55}
 #ajUpd .spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;vertical-align:-2px;margin-right:6px;animation:ajspin .8s linear infinite}@keyframes ajspin{to{transform:rotate(360deg)}}`;
@@ -87,9 +87,9 @@
       : st.phase === 'error' && remote && Number(remote.v) > Number((local || {}).v || 0)
       ? `<button type="button" class="act" data-u="check">Denetle</button><button type="button" class="act pri" data-u="go">Tekrar dene</button>`
       : `<button type="button" class="act" data-u="check"${busyNow ? ' disabled' : ''}>Güncellemeleri denetle</button>`;
-    sec.innerHTML = `<h4>Güncelleme</h4>
-      <div class="uv"><div><b>Efnotes ${esc(cur)}</b><br><small>Son denetim: ${fmtAt(st.at)}</small></div><span class="pill ${P_[0]}">${P_[1]}</span></div>
-      ${body}<div class="ubtns">${btns}</div>`;
+    sec.innerHTML = `<h6 class="sh6">Güncelleme</h6><div class="scard ucard">
+      <div class="uv"><span class="ic" style="background:#b0577f"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"/></svg></span><div><b>Efnotes ${esc(cur)}</b><br><small>Son denetim: ${fmtAt(st.at)}</small></div><span class="pill ${P_[0]}">${P_[1]}</span></div>
+      ${body}<div class="ubtns">${btns}</div></div>`;
     sec.querySelectorAll('[data-u=check]').forEach(b => b.onclick = () => { if (!busy) check(true, true); });
     sec.querySelectorAll('[data-u=go]').forEach(b => b.onclick = () => { if (NATIVE) update(); else location.reload(); });
   }

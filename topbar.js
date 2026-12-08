@@ -140,6 +140,10 @@
   html body #toolNav #ajStickerBtn:active,html body #toolNav #stickerUploadBtn:active,html body #toolNav #textAddBtn:active,html body #toolNav #shapeAddBtn:active,html body #toolNav #ajStickerBtn.active,html body #toolNav #stickerUploadBtn.active,html body #toolNav #textAddBtn.active,html body #toolNav #shapeAddBtn.active{background:rgba(30,32,70,.07)!important;color:var(--ink2)!important}
   html body #toolNav .ajlb{display:block!important;font:600 10.5px/1.1 system-ui,-apple-system,sans-serif!important;color:var(--ink2);white-space:nowrap;letter-spacing:.1px}
   /* Çubuk genişliği içeriğe göre: geniş/yatay ekranda boş alan kalmaz, ortalanır */
+  /* araç çubuğu görünümü (Ayarlar > Araç çubuğu) */
+  html body.bar-tint #toolNav{background:color-mix(in srgb,var(--accent) 16%,rgba(255,255,255,.86))!important}
+  html body.bar-dark #toolNav{--ink:#f1f2f7;--ink2:#c9ccd9;--line:rgba(255,255,255,.12);--soft:rgba(255,255,255,.1);background:rgba(30,32,44,.86)!important;color:#f1f2f7!important;box-shadow:0 10px 30px rgba(0,0,0,.3)!important}
+  html body.bar-dark #toolNav .tbtn,html body.bar-dark #toolNav .hbtn,html body.bar-dark #toolNav button:not(.pen){color:#e6e8f0!important}
   html body #toolNav{width:fit-content!important;max-width:calc(100% - 20px)!important;margin-left:auto!important;margin-right:auto!important;align-self:center!important;box-sizing:border-box!important}
   html body #toolNav>.ajM{flex:0 1 auto!important}
   `;

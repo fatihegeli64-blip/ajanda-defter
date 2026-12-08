@@ -1,8 +1,8 @@
 {
  "app": "efnotes",
- "v": 2026120813,
- "name": "1.4.0",
- "note": "Yeni kalem paneli, Sayfa ekle ve Dışa aktar ekranları.",
+ "v": 2026120815,
+ "name": "1.5.0",
+ "note": "Yeni Ayarlar: tema rengi, mod, masa arka planı, araç çubuğu ve arayüz boyutu.",
  "files": [
   "index.html",
   "manifest.json",
