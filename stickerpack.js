@@ -104,6 +104,7 @@
       add: (blob, pack, t) => tx('readwrite', st => st.put({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), blob, t: t || Date.now(), pack: pack || null })),
       all: async () => ((await tx('readonly', st => st.getAll())) || []).sort((a, b) => b.t - a.t),
       del: id => tx('readwrite', st => st.delete(id)),
+      toggleFav: id => tx('readwrite', st => { const rq = st.get(id); rq.onsuccess = () => { const r = rq.result; if (r) { r.fav = !r.fav; st.put(r); } }; return rq; }),
       delPack: async name => { const all = (await tx('readonly', st => st.getAll())) || []; for (const r of all) if (r.pack === name) await tx('readwrite', st => st.delete(r.id)); }
     };
   })();
@@ -169,7 +170,16 @@
   #ajStk .hd{display:flex;align-items:center;gap:8px;padding:12px 14px 4px}
   #ajStk .hd h3{margin:0;flex:1;font:700 17px system-ui}
   #ajStk .hd button{width:36px;height:36px;border-radius:50%;padding:0}
-  #ajStk .tabs{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;scrollbar-width:none}
+  #ajStk .tabs{display:flex;gap:6px;margin:6px 14px 4px;padding:5px;border-radius:16px;background:var(--soft,#f3f1f5)}
+  #ajStk .tabs button{flex:1 1 0!important;height:46px;padding:0!important;border:0!important;border-radius:12px!important;background:transparent!important;color:var(--ink2,var(--ink))!important;display:grid;place-items:center}
+  #ajStk .tabs button svg{width:27px;height:27px;pointer-events:none}
+  #ajStk .tabs button.on{background:var(--card,#fff)!important;color:#b0577f!important;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+  #ajStk .st{position:relative}
+  #ajStk .st>button{width:100%}
+  #ajStk .st .fv,#ajStk .st .dx{position:absolute;top:-6px;width:26px;height:26px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+  #ajStk .st .fv{left:-6px}#ajStk .st .dx{right:-6px;font-size:12px}
+  #ajStk .st .fv svg{width:16px;height:16px}
+  #ajStk .emp{margin:28px 0;text-align:center;color:var(--muted);font-size:14px}
   #ajStk .tabs button{flex:0 0 auto;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px}
   #ajStk .tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
   #ajStk .body{flex:1;overflow:auto;padding:6px 14px 20px;-webkit-overflow-scrolling:touch}
@@ -191,19 +201,65 @@
     const w = document.createElement('div'); w.id = 'ajStk';
     w.innerHTML = '<div class="sheet"><div class="hd"><h3>Sticker\'lar</h3><button type="button" id="ajStkX" aria-label="Kapat">✕</button></div><div class="tabs" id="ajStkTabs"></div><div class="body" id="ajStkBody"></div></div>';
     document.body.appendChild(w);
-    const TABS = [['mine', 'Benimkiler'], ['emoji', 'Emoji'], ['bant', 'Bant'], ['etiket', 'Etiket'], ['simge', 'Simge'], ['plan', 'Planlayıcı'], ['karalama', 'Çizim']];
+    const SVGI = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+    const ICO = {
+      create: SVGI('<path d="M20 13V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h6"/><path d="M20 13l-7 7"/><path d="M20 13h-4a3 3 0 0 0-3 3v4"/><path d="M12 8v6M9 11h6"/>'),
+      fav: SVGI('<path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z"/>'),
+      mine: SVGI('<path d="M20 13V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h6"/><path d="M20 13l-7 7"/><path d="M20 13h-4a3 3 0 0 0-3 3v4"/>')
+    };
+    const STAR_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z" fill="#e5a823" stroke="#c98a12" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+    const STAR_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+    const TABS = [['create', 'Sticker oluştur'], ['fav', 'Favoriler'], ['mine', 'Benimkiler']];
     let cur = 'mine'; const body = $('ajStkBody'), tabs = $('ajStkTabs');
     const close = () => w.classList.remove('open');
     const urlOf = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     async function addSvg(item) { close(); try { await window.studioImages.addImageBlob(new Blob([item.svg], { type: 'image/svg+xml' }), { w: item.w }); } catch (e) { console.warn(e); } }
+    // Benimkiler / Favoriler: her stickerda favori yıldızı ve silme işareti
+    function stickerTile(it, grid) {
+      const wrap = document.createElement('div'); wrap.className = 'st';
+      const b = document.createElement('button'); b.type = 'button';
+      const im = document.createElement('img'); im.decoding = 'async'; im.alt = ''; thumb(it).then(u => { if (u) im.src = u; }); b.appendChild(im);
+      b.onclick = async () => { close(); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } };
+      const f = document.createElement('span'); f.className = 'fv' + (it.fav ? ' on' : ''); f.setAttribute('role', 'button'); f.setAttribute('aria-label', it.fav ? 'Favorilerden çıkar' : 'Favorilere ekle'); f.innerHTML = it.fav ? STAR_ON : STAR_OFF;
+      f.onclick = async e => { e.stopPropagation(); await MY.toggleFav(it.id); render(); };
+      const x = document.createElement('span'); x.className = 'dx'; x.textContent = '✕'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Sil');
+      x.onclick = async e => { e.stopPropagation(); if (!confirm('Bu sticker silinsin mi?')) return; await MY.del(it.id); render(); };
+      wrap.append(b, f, x); grid.appendChild(wrap);
+    }
+    function emptyMsg(t) { const p = document.createElement('p'); p.className = 'emp'; p.textContent = t; body.appendChild(p); }
+    function renderMine(favOnly) {
+      MY.all().then(list => {
+        if (favOnly) {
+          const favs = list.filter(x => x.fav);
+          if (!favs.length) { emptyMsg('Henüz favori sticker yok.'); return; }
+          const grid = document.createElement('div'); grid.className = 'sg'; grid.style.setProperty('--m', '96px'); body.appendChild(grid);
+          favs.forEach(it => stickerTile(it, grid)); return;
+        }
+        if (!list.length) { emptyMsg('Henüz sticker yok.'); return; }
+        const groups = new Map(); list.forEach(it => { const k = it.pack || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); });
+        const keys = [...groups.keys()].sort((a, b) => (a === '') - (b === '') || Math.max(...groups.get(b).map(x => x.t)) - Math.max(...groups.get(a).map(x => x.t)));
+        keys.forEach(k => {
+          const items = groups.get(k).sort((a, b) => b.t - a.t);
+          if (k || groups.size > 1) {
+            const h = document.createElement('div'); h.className = 'mp-h';
+            h.innerHTML = '<b></b><small></small>' + (k ? '<button type="button" class="mp-del">Paketi sil</button>' : '');
+            h.querySelector('b').textContent = k || 'Tek stickerlar'; h.querySelector('small').textContent = items.length + ' sticker';
+            const db = h.querySelector('.mp-del'); if (db) db.onclick = async () => { if (!confirm('"' + k + '" paketi silinsin mi?')) return; await MY.delPack(k); render(); };
+            body.appendChild(h);
+          }
+          const grid = document.createElement('div'); grid.className = 'sg'; grid.style.setProperty('--m', '96px'); body.appendChild(grid);
+          items.forEach(it => stickerTile(it, grid));
+        });
+      });
+    }
     function render() {
-      tabs.innerHTML = ''; TABS.forEach(([k, n]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.className = k === cur ? 'on' : ''; b.onclick = () => { cur = k; render(); body.scrollTop = 0; }; tabs.appendChild(b); });
+      tabs.innerHTML = ''; TABS.forEach(([k, n]) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = ICO[k]; b.title = n; b.setAttribute('aria-label', n); b.className = k === cur ? 'on' : ''; b.onclick = () => { cur = k; render(); body.scrollTop = 0; }; tabs.appendChild(b); });
       body.innerHTML = '';
       if (cur === 'emoji') {
         for (const [g, s] of Object.entries(EMOJI)) { const h = document.createElement('h4'); h.textContent = g; const grid = document.createElement('div'); grid.className = 'eg'; splitEmoji(s).forEach(e => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.onclick = () => { close(); window.studioAddEmoji(e); }; grid.appendChild(b); }); body.append(h, grid); }
-      } else if (cur === 'mine') {
+      } else if (cur === 'create') {
         const d = document.createElement('div'); d.className = 'mine';
-        d.innerHTML = '<button type="button" id="ajMine1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>Fotoğraftan sticker yap</button><button type="button" id="ajMine2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="3.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="3.5"/><path d="M17 13.5l1.2 2.3 2.3 1.2-2.3 1.2L17 20.5l-1.2-2.3-2.3-1.2 2.3-1.2z"/></svg><span>Sticker sayfasından paket oluştur<small>Çok stickerlı bir görseli tek tek ayırır</small></span></button><input type="file" id="ajSheetFile" accept="image/*" hidden><input type="file" id="ajMineFile" accept="image/*" hidden><div class="sg" id="ajMineGrid" style="--m:96px"></div><p id="ajMineEmpty" style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.5">Yaptığın stickerlar burada saklanır; istediğin zaman tekrar ekleyebilirsin. Silmek için üzerindeki ✕ işaretine dokun.</p>';
+        d.innerHTML = '<button type="button" id="ajMine1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>Fotoğraftan sticker yap</button><button type="button" id="ajMine2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="3.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="3.5"/><path d="M17 13.5l1.2 2.3 2.3 1.2-2.3 1.2L17 20.5l-1.2-2.3-2.3-1.2 2.3-1.2z"/></svg><span>Sticker sayfasından paket oluştur<small>Çok stickerlı bir görseli tek tek ayırır</small></span></button><input type="file" id="ajSheetFile" accept="image/*" hidden><input type="file" id="ajMineFile" accept="image/*" hidden>';
         body.appendChild(d); $('ajMine1').onclick = () => $('ajMineFile').click();
         // Panel kapanmadan fotoğraf seçilir; otomatik (yapay zekâ) sticker düzenleyicisi açılır. Sticker "Benimkiler"e kaydedilir ve sayfaya eklenir.
         $('ajMineFile').onchange = async e => {
@@ -214,7 +270,7 @@
             const res = await window.ajandaStickerMaker.open(blob, { ai: true }); if (!res) return;
             close(); await I.addImageBlob(res.blob);
           } catch (err) { console.warn(err); }
-          if (cur === 'mine' && w.classList.contains('open')) render();
+          if (w.classList.contains('open')) { cur = 'mine'; render(); }
         };
         $('ajMine2').onclick = () => $('ajSheetFile').click();
         $('ajSheetFile').onchange = async e => {
@@ -223,38 +279,8 @@
           await MY.addMany(r.blobs, r.pack, Date.now());
           cur = 'mine'; render();
         };
-        MY.all().then(list => {
-          const g = $('ajMineGrid'); if (!g) return; if (list.length) $('ajMineEmpty').style.display = 'none';
-          const groups = new Map(); list.forEach(it => { const k = it.pack || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); });
-          const keys = [...groups.keys()].sort((a, b) => (a === '') - (b === '') || Math.max(...groups.get(b).map(x => x.t)) - Math.max(...groups.get(a).map(x => x.t)));
-          const host = g.parentNode; g.remove();
-          keys.forEach(k => {
-            const items = groups.get(k).sort((a, b) => k ? b.t - a.t : b.t - a.t);
-            if (k || groups.size > 1) {
-              const h = document.createElement('div'); h.className = 'mp-h';
-              h.innerHTML = '<b></b><small></small>' + (k ? '<button type="button" class="mp-del">Paketi sil</button>' : '');
-              h.querySelector('b').textContent = k || 'Tek stickerlar'; h.querySelector('small').textContent = items.length + ' sticker';
-              const db = h.querySelector('.mp-del'); if (db) db.onclick = async () => { if (!confirm('"' + k + '" paketi silinsin mi?')) return; await MY.delPack(k); render(); };
-              host.appendChild(h);
-            }
-            const grid = document.createElement('div'); grid.className = 'sg'; grid.style.setProperty('--m', '96px'); host.appendChild(grid);
-            items.forEach(it => {
-              const wrap = document.createElement('div'); wrap.style.cssText = 'position:relative';
-              const b = document.createElement('button'); b.type = 'button'; b.style.width = '100%';
-              const im = document.createElement('img'); im.decoding = 'async'; im.alt = ''; thumb(it).then(u => { if (u) im.src = u; }); b.appendChild(im);
-              b.onclick = async () => { close(); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } };
-              const x = document.createElement('span'); x.textContent = '✕'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Sil');
-              x.style.cssText = 'position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;cursor:pointer';
-              x.onclick = async e => { e.stopPropagation(); await MY.del(it.id); render(); };
-              wrap.append(b, x); grid.appendChild(wrap);
-            });
-          });
-        });
       } else {
-        const list = X[cur] || [], grid = document.createElement('div'); grid.className = 'sg';
-        grid.style.setProperty('--m', (cur === 'bant' || cur === 'plan' ? 130 : cur === 'simge' ? 76 : 100) + 'px');
-        list.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.title = it.n; b.setAttribute('aria-label', it.n); const im = document.createElement('img'); im.src = urlOf(it.svg); im.alt = it.n; im.loading = 'lazy'; b.appendChild(im); b.onclick = () => addSvg(it); grid.appendChild(b); });
-        body.appendChild(grid);
+        renderMine(cur === 'fav');
       }
     }
     $('ajStkX').onclick = close; w.addEventListener('pointerdown', e => { if (e.target === w) close(); });
