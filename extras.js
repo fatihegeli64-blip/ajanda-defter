@@ -74,6 +74,9 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
 .aj-sm.v2 canvas{max-height:calc(100dvh - 300px)}
 #handBtn,#selectBtn{display:none!important}
 .aj-fontrow{flex-direction:column!important;align-items:stretch!important;gap:6px!important}
+.aj-swc{background:conic-gradient(#f44,#fd4,#4d6,#4cf,#46f,#c4f,#f44)!important;position:relative}
+.aj-swc::after{content:'';position:absolute;inset:5px;border-radius:50%;background:var(--cc,#483641);box-shadow:0 0 0 2px #fff}
+#ajCP{z-index:100200!important}
 .aj-fontbtn{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-width:0}
 .aj-fontbtn b{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aj-fontbtn i{font-style:normal;font-size:22px;color:var(--muted,#8a8195)}
 .aj-fontpick{position:absolute;inset:0;z-index:5;background:var(--card);border-radius:inherit;display:flex;flex-direction:column;padding:16px;box-sizing:border-box}
@@ -190,7 +193,19 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
     const btns = [];
     const set = c => { btns.forEach(b => b.classList.toggle('on', b.dataset.c.toLowerCase() === String(c).toLowerCase())); onPick(c); };
     PALETTE.forEach(c => { const b = el('button', 'aj-sw'); b.type = 'button'; b.dataset.c = c; b.style.background = c; b.setAttribute('aria-label', c); b.addEventListener('click', () => set(c)); btns.push(b); wrap.appendChild(b); });
-    if (allowCustom !== false) { const i = el('input'); i.type = 'color'; i.value = /^#[0-9a-f]{6}$/i.test(selected) ? selected : '#483641'; i.addEventListener('input', () => { btns.forEach(b => b.classList.remove('on')); onPick(i.value); }); wrap.appendChild(i); }
+    if (allowCustom !== false) {
+      // Özel renk: kalemlerdeki gibi uygulamanın kendi renk seçicisi (iOS'un yerleşik seçicisi açılmaz)
+      let cur = /^#[0-9a-f]{6}$/i.test(selected) ? selected : '#483641';
+      const i = el('button', 'aj-sw aj-swc'); i.type = 'button'; i.title = 'Özel renk'; i.setAttribute('aria-label', 'Özel renk');
+      const paint = () => { i.style.setProperty('--cc', cur); };
+      i.addEventListener('click', async () => {
+        const f = window.ajandaPickColor; if (!f) return;
+        const c = await f(cur); if (!c) return;
+        cur = c; paint(); btns.forEach(b => b.classList.remove('on')); i.classList.add('on'); onPick(c);
+      });
+      if (!PALETTE.some(c => c.toLowerCase() === String(selected).toLowerCase()) && /^#[0-9a-f]{6}$/i.test(selected)) i.classList.add('on');
+      paint(); wrap.appendChild(i);
+    }
     btns.forEach(b => b.classList.toggle('on', b.dataset.c.toLowerCase() === String(selected).toLowerCase()));
     return wrap;
   }

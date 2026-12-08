@@ -1,8 +1,8 @@
 {
  "app": "efnotes",
- "v": 2026120807,
- "name": "1.3.2",
- "note": "Sayfa çevirirken alt düğme kaybolmuyor; kütüphaneye dönünce kenar paneli kapanıyor.",
+ "v": 2026120808,
+ "name": "1.3.3",
+ "note": "Metin renginde özel renk seçici.",
  "files": [
   "index.html",
   "manifest.json",
