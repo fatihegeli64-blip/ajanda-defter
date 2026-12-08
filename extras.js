@@ -77,7 +77,7 @@ html body .aj-shp .aj-btns button:not(.ok){background:color-mix(in srgb,var(--in
 .aj-shape{border:1px solid var(--line);border-radius:12px;background:#fff;padding:6px;cursor:pointer;aspect-ratio:1}
 .aj-shape.on{border-color:var(--accent);box-shadow:0 0 0 2px #8a6a5544}
 .aj-shape svg{width:100%;height:100%}
-.aj-preview{margin-top:10px;padding:8px 10px;border:1px dashed var(--line);border-radius:10px;min-height:34px;overflow:hidden;word-break:break-word}
+html body .aj-back.aj-back-top{align-items:flex-start!important;padding-top:max(14px,env(safe-area-inset-top))!important}html body .aj-card.aj-txt{padding:12px 14px 14px!important;max-height:calc(100dvh - 28px);overflow:auto}html body .aj-txt .aj-txh{display:flex;align-items:center;gap:8px;margin:0 0 10px}html body .aj-txt .aj-txh h3{flex:1;margin:0!important;font-size:16px!important}html body .aj-txt .aj-txb{display:flex!important;justify-content:flex-end!important;gap:8px!important;margin-top:12px!important}html body .aj-txt .aj-txb button{border:0!important;border-radius:11px!important;padding:8px 14px!important;font:600 15px system-ui!important;height:auto!important;flex:none!important}html body .aj-txt .aj-txb .cx{background:color-mix(in srgb,var(--ink) 8%,transparent)!important;color:var(--ink)!important}html body .aj-txt .aj-txb .ok{background:#e0457b!important;color:#fff!important}html body .aj-txt textarea{min-height:58px!important;height:64px;padding:8px 10px!important}html body .aj-txt .aj-preview{margin-top:8px!important;min-height:26px!important;padding:6px 10px!important;max-height:60px}html body .aj-txt .aj-row{margin-top:8px!important}.aj-preview{margin-top:10px;padding:8px 10px;border:1px dashed var(--line);border-radius:10px;min-height:34px;overflow:hidden;word-break:break-word}
 /* görsel/sticker tutamaçları: yakınlaşmada büyümesin, dokunması kolay olsun */
 .studio-object .resize-handle{width:26px!important;height:26px!important;right:0!important;bottom:0!important;border-width:3px!important;transform:translate(50%,50%) scale(var(--aj-inv,1))!important}
 .studio-object .delete-handle{right:0!important;top:0!important;width:30px!important;height:30px!important;font-size:19px!important;transform:translate(50%,-50%) scale(var(--aj-inv,1))!important}
@@ -283,10 +283,12 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
     text(o = {}) {
       return modal((card, close) => {
         let color = o.color || '#483641', size = o.size || 22, font = o.font || 'default';
-        card.appendChild(el('h3', null, o.title || 'Metin'));
-        const ta = el('textarea'); ta.value = o.value || ''; ta.placeholder = 'Yazını buraya yaz…'; card.appendChild(ta);
+        // Klavye açılınca düğmeler görünür kalsın: İptal/Ekle başlık satırında, pencere ekranın üstünde ve kompakt.
+        card.classList.add('aj-txt'); if (card.parentElement) card.parentElement.classList.add('aj-back-top');
+        const hdr = el('div', 'aj-txh'); card.appendChild(hdr);
+        const ta = el('textarea'); ta.value = o.value || ''; ta.placeholder = 'Yazını buraya yaz…'; ta.rows = 2; card.appendChild(ta);
         const prev = el('div', 'aj-preview'); card.appendChild(prev);
-        const upd = () => { const F = window.ajandaFonts.get(font); prev.textContent = ta.value || 'Önizleme'; prev.style.color = color; prev.style.fontWeight = F.w; prev.style.fontFamily = F.f || ''; prev.style.fontSize = Math.min(size, 40) + 'px'; };
+        const upd = () => { const F = window.ajandaFonts.get(font); prev.textContent = ta.value || 'Önizleme'; prev.style.color = color; prev.style.fontWeight = F.w; prev.style.fontFamily = F.f || ''; prev.style.fontSize = Math.min(size, 28) + 'px'; };
         ta.addEventListener('input', upd);
         const rf = el('div', 'aj-row aj-fontrow'); rf.appendChild(el('span', null, 'Yazı tipi'));
         // Yazı tipi: tek düğme → ayrı seçim ekranı (yatay kaydırma yok, pencere kaymaz).
@@ -312,9 +314,10 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         const r2 = el('div', 'aj-row'); r2.appendChild(el('span', null, 'Boyut'));
         const rg = el('input'); rg.type = 'range'; rg.min = 12; rg.max = 72; rg.value = size; rg.addEventListener('input', () => { size = Number(rg.value); upd(); });
         r2.appendChild(rg); card.appendChild(r2);
-        const b = el('div', 'aj-btns'); const c1 = el('button', null, 'İptal'), c2 = el('button', 'ok', o.okText || 'Tamam');
+        const c1 = el('button', 'cx', 'İptal'), c2 = el('button', 'ok', o.okText || 'Tamam');
         c1.type = c2.type = 'button'; c1.onclick = () => close(null); c2.onclick = () => close({ text: ta.value.trim() ? ta.value : '', color, size, font });
-        b.append(c1, c2); card.appendChild(b); upd();
+        hdr.append(el('h3', null, o.title || 'Metin'));
+        const bb = el('div', 'aj-btns aj-txb'); bb.append(c1, c2); card.appendChild(bb); upd();
         ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) c2.click(); });
         setTimeout(() => { try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (_) {} }, 30);
       });
