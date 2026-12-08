@@ -78,7 +78,8 @@
   /* küçük ⋯ menüsü ve sol panel */
   html body #ajMore{width:min(252px,calc(100vw - 20px))!important;padding:8px!important;border-radius:18px!important}
   html body #ajMore .qs{gap:6px!important}
-  html body #ajMore .q{height:54px!important;border-radius:11px!important;font-size:10px!important;gap:3px!important}
+  html body #ajMore .q{height:54px!important;border-radius:11px!important;font-size:10px!important;gap:3px!important;min-width:0!important;padding:0 1px!important}
+  html body #ajMore .q span:not(.ci){white-space:nowrap!important;letter-spacing:-.2px;overflow:hidden;text-overflow:clip;max-width:100%}
   html body #ajMore .q .ci{width:26px!important;height:26px!important;border-radius:8px!important}
   html body #ajMore .ci{width:22px!important;height:22px!important;border-radius:7px!important}
   html body #ajMore .ci svg{width:15px!important;height:15px!important}
