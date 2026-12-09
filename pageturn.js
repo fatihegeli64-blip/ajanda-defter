@@ -426,16 +426,16 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const shadows = [];
     if (!document.body.classList.contains("pg-details")) {
       try {
-        const bs = getComputedStyle(book).boxShadow || "";
+        const bs = S.__bs != null ? S.__bs : (S.__bs = getComputedStyle(book).boxShadow || "");
         const re = /((?:rgba?|color|hsla?)\([^)]*\)|#[0-9a-fA-F]+)\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px(?:\s+(-?[\d.]+)px)?(\s+inset)?/g;
         let m; while ((m = re.exec(bs))) if (!m[6]) shadows.push({ c: m[1], x: +m[2], y: +m[3], b: +m[4], s: +(m[5] || 0) });
       } catch (_) {}
     }
     const sc = S.sc || 1;
-    const rad = (function () { try { return parseFloat(getComputedStyle(book).borderTopLeftRadius) || 8; } catch (_) { return 8; } })() * sc;
+    const rad = (S.__r0 != null ? S.__r0 : (S.__r0 = (function () { try { return parseFloat(getComputedStyle(book).borderTopLeftRadius) || 8; } catch (_) { return 8; } })())) * sc;
     // Kitabın ekrandaki ölçeği (küçültme modunda <1): çerçeve kalınlığı ve köşeler gerçek kitapla aynı ölçekte çizilir
 
-    ctx.fillStyle = (function () { try { return getComputedStyle(document.querySelector('.book') || document.body).backgroundColor || BOOK_BG; } catch (_) { return BOOK_BG; } })();
+    ctx.fillStyle = S.__bg != null ? S.__bg : (S.__bg = (function () { try { return getComputedStyle(document.querySelector('.book') || document.body).backgroundColor || BOOK_BG; } catch (_) { return BOOK_BG; } })());
     if (shadows.length) {
       for (const sh of shadows) {
         ctx.save();

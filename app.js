@@ -562,7 +562,7 @@ function drawLiveSegment(index,from,to,stroke) {
 // ===== Sayfa görüntü önbelleği =====
 // Sayfalar baştan keskin kalitede (sharp ile aynı) çizilip saklanır: çevirme sonrası bulanık→keskin "titremesi" olmaz,
 // komşu sayfalar boşta önceden hazırlanır, böylece çevirme hemen başlar.
-const PC_Q=1.15,PC_MAX=14e6;let PC=new Map(),pcPix=0,pcDoc=null;
+const PC_Q=1.15,PC_MAX=48e6;let PC=new Map(),pcPix=0,pcDoc=null;
 const pcSharpKey=(n,size)=>n+'|'+size.width+'x'+size.height+'|'+PC_Q.toFixed(2)+'|'+dpr();
 function pcTrim(keep){
   for(const [k,v] of PC){if(pcPix<=PC_MAX)break;if(v.p||(keep&&keep.has(k)))continue;PC.delete(k);pcPix-=v.pix;}
