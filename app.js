@@ -10,7 +10,7 @@ const STORAGE_KEY = "ajanda-ink-v1";
 const MAX_ZOOM = 10;
 const MIN_ZOOM = 0.75;
 const TILE_SIZE = 640;
-const MAX_DPR = 2.5;
+const MAX_DPR = 2;
 const TILE_QUALITY = 1.3;          // kutular biraz fazla örneklenir; yakınlaştırmada kenarlar keskin kalır
 const TILE_FROM_ZOOM = 1.12;      // bu yakınlaştırmadan sonra görünen bölge ayrıca keskin çizilir
 const INK_PIXEL_BUDGET = 10e6;   // tek bir el yazısı tuvali için en fazla piksel (bellek koruması)
@@ -562,7 +562,7 @@ function drawLiveSegment(index,from,to,stroke) {
 // ===== Sayfa görüntü önbelleği =====
 // Sayfalar baştan keskin kalitede (sharp ile aynı) çizilip saklanır: çevirme sonrası bulanık→keskin "titremesi" olmaz,
 // komşu sayfalar boşta önceden hazırlanır, böylece çevirme hemen başlar.
-const PC_Q=1.5,PC_MAX=18e6;let PC=new Map(),pcPix=0,pcDoc=null;
+const PC_Q=1.15,PC_MAX=14e6;let PC=new Map(),pcPix=0,pcDoc=null;
 const pcSharpKey=(n,size)=>n+'|'+size.width+'x'+size.height+'|'+PC_Q.toFixed(2)+'|'+dpr();
 function pcTrim(keep){
   for(const [k,v] of PC){if(pcPix<=PC_MAX)break;if(v.p||(keep&&keep.has(k)))continue;PC.delete(k);pcPix-=v.pix;}
@@ -577,7 +577,7 @@ async function pageBitmap(n,size){
     const page=await docRef.getPage(n),unit=page.getViewport({scale:1});
     const fit=Math.min(size.width/unit.width,size.height/unit.height);
     const f=snapFit(size,(size.width-unit.width*fit)/2,(size.height-unit.height*fit)/2,unit.width*fit,unit.height*fit);
-    let scale=fit*dpr()*PC_Q;const v1=page.getViewport({scale});if(v1.width*v1.height>20e6)scale*=Math.sqrt(20e6/(v1.width*v1.height));
+    let scale=fit*dpr()*PC_Q;const v1=page.getViewport({scale});if(v1.width*v1.height>7e6)scale*=Math.sqrt(7e6/(v1.width*v1.height));
     const vp=page.getViewport({scale}),c=document.createElement("canvas");
     c.width=Math.max(1,Math.ceil(vp.width));c.height=Math.max(1,Math.ceil(vp.height));
     await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
@@ -747,10 +747,10 @@ async function renderSharpPage(index,pageNumber,version) {
   const canvas=pdfC[index],size=pageSize(index),unit=page.getViewport({scale:1});
   const fit=Math.min(size.width/unit.width,size.height/unit.height);
   const {fx,fy,fw:cssWidth,fh:cssHeight}=snapFit(size,(size.width-unit.width*fit)/2,(size.height-unit.height*fit)/2,unit.width*fit,unit.height*fit);
-  const quality=Math.max(1.5,Math.min(2.2,zoom*1.5)),key=pageNumber+'|'+size.width+'x'+size.height+'|'+quality.toFixed(2)+'|'+dpr();
+  const quality=Math.max(1.15,Math.min(2.2,zoom*1.15)),key=pageNumber+'|'+size.width+'x'+size.height+'|'+quality.toFixed(2)+'|'+dpr();
   if(sharpKey[index]===key)return;
   const scale=fit*dpr()*quality,pixels=page.getViewport({scale}).width*page.getViewport({scale}).height;
-  const safeScale=pixels>20000000?scale*Math.sqrt(20000000/pixels):scale,finalViewport=page.getViewport({scale:safeScale});
+  const safeScale=pixels>7000000?scale*Math.sqrt(7000000/pixels):scale,finalViewport=page.getViewport({scale:safeScale});
   const staging=document.createElement("canvas");staging.width=Math.max(1,Math.ceil(finalViewport.width));staging.height=Math.max(1,Math.ceil(finalViewport.height));
   const task=page.render({canvasContext:staging.getContext("2d"),viewport:finalViewport});sharpTasks[index]=task;
   try{
