@@ -164,6 +164,8 @@ function flushSave(){
   }
 }
 // Uygulama arka plana alınırken / kapanırken bekleyen kayıt hemen yazılır (son çizgi kaybolmasın).
+// geri dönünce (arka planda bırakılan) komşu sayfalar ve çevirme görüntüleri boşta yeniden hazırlanır: ilk çevirme beklemez
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&pdf&&!turning&&zoom<=1.01)setTimeout(()=>{if(document.visibilityState==="visible")prefetchNeighbors();},400);});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){if(saveTimer)flushSave();if(window.ajandaTiles)window.ajandaTiles.trim();if(!turning)try{pcRelease();}catch(_){}}});
 // iOS arka plana alınca (ekran kilidi) tuvallerin içini boşaltabiliyor: geri dönünce keskin katman yeniden çizilir.
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&pdf&&(hdState||zoom>1.01)){book.classList.add("hd-stale");scheduleTileRender(60);}});

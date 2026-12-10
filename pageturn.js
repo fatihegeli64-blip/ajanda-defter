@@ -135,15 +135,23 @@
   // Böylece görüntü yalnızca gerçekten gerekirse ve yalnızca dönen yaprakta hafifçe yumuşar.
   const TURN_PX_MAX = 3.6e6, TURN_PX_MIN = 2.2e6;
   let turnMaxPx = (() => { try { const v = +localStorage.getItem('ef-turn-px'); return v >= TURN_PX_MIN && v <= TURN_PX_MAX ? v : TURN_PX_MAX; } catch (_) { return TURN_PX_MAX; } })();
+  // Karar tek çevirmeye göre değil son 4 çevirmeye göre verilir; değişiklikten sonra pencere sıfırlanır (sürekli inip çıkmaz).
+  // Ani tek bir takılma kaliteyi düşürmez; birkaç çevirmede süren yavaşlık düşürür, birkaç akıcı çevirme kademeli yükseltir.
+  const ADAPT = [];
   function adaptTurn(t) {
-    if (!t || t.frames < 20) return;
-    const slow = t.over33 / t.frames, smooth = t.over17 / t.frames;
+    t.turnMaxMp = +(turnMaxPx / 1e6).toFixed(2);
+    if (!t || t.frames < 20) return;                 // çok kısa (iptal edilen) çevirmeler sayılmaz
+    ADAPT.push({ slow: t.over33 / t.frames, late: t.over17 / t.frames });
+    if (ADAPT.length > 4) ADAPT.shift();
+    if (ADAPT.length < 4) return;
+    const slow = ADAPT.reduce((a, x) => a + x.slow, 0) / 4, late = ADAPT.reduce((a, x) => a + x.late, 0) / 4;
     let v = turnMaxPx;
-    if (slow > 0.12) v = Math.max(TURN_PX_MIN, Math.round(v * 0.85));
-    else if (smooth < 0.04) v = Math.min(TURN_PX_MAX, Math.round(v * 1.05));
-    if (v !== turnMaxPx) { turnMaxPx = v; try { localStorage.setItem('ef-turn-px', String(v)); } catch (_) {} }
+    if (slow > 0.08) v = Math.max(TURN_PX_MIN, Math.round(v * 0.85));
+    else if (slow < 0.01 && late < 0.1) v = Math.min(TURN_PX_MAX, Math.round(v * 1.08));
+    if (v !== turnMaxPx) { turnMaxPx = v; ADAPT.length = 0; try { localStorage.setItem('ef-turn-px', String(v)); } catch (_) {} }
     t.turnMaxMp = +(turnMaxPx / 1e6).toFixed(2);
   }
+
 
   /* Sayfa görüntüsü önbelleği: sonraki/önceki çevirmenin yeni sayfaları boşta önceden hazırlanır, çevirme hemen başlar.
      Anahtar; sayfa, boyut, yazılar ve nesnelerle değişir (değişiklikte eski görüntü kullanılmaz). */
@@ -166,6 +174,17 @@
       if (c0 && COVF.has(c0)) { const f = COVF.get(c0); b -= cvB(f); dropTex(f); COVF.delete(c0); }
       IMGC.delete(k0);
     }
+  }
+  // GPU doku bütçesi (tahmini): doku = görüntü pikseli × 4 bayt × 1,33 (mipmap). CPU tarafındaki görüntü önbelleğinden
+  // (IMGC_BYTES) ayrı tutulur; aynı görüntü iki tarafta da yer kaplar ama her biri kendi bütçesinde bir kez sayılır.
+  const TEX_BYTES = ((navigator.deviceMemory || 4) >= 6 ? 96 : 48) * 1048576;
+  const texB = c => cvB(c) * 1.33;
+  function texBytes() { let b = 0; for (const c of TEXC.keys()) b += texB(c); return b; }
+  function texTouch(c) { const e = TEXC.get(c); if (e) { TEXC.delete(c); TEXC.set(c, e); } }   // en son kullanılan sona (LRU)
+  function trimTex() {
+    if (typeof turning !== "undefined" && turning) return;
+    let b = texBytes();
+    for (const c of [...TEXC.keys()]) { if (b <= TEX_BYTES) break; if (IN_USE.has(c)) continue; b -= texB(c); dropTex(c); }
   }
   // Arka plana geçince sayfa çevirme görüntüleri ve GPU dokuları bırakılır (dönüşte ilk çevirmede yeniden hazırlanır)
   document.addEventListener("visibilitychange", () => {
@@ -242,7 +261,7 @@
         const N = layoutIf(true);
         jobs.push([1, N, S.c, null]);
       }
-      const up = img => { if (img && !TEXC.has(img)) { const g = initGL(); if (g) TEXC.set(img, { gl: g.gl, tex: makeTexture(g, img) }); } };
+      const up = img => { if (img && !TEXC.has(img)) { const g = initGL(); if (g) TEXC.set(img, { gl: g.gl, tex: makeTexture(g, img) }); trimTex(); } };
       for (const [n, N, css, side] of jobs) {
         if (turning) break;
         await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 40)));
@@ -276,7 +295,7 @@
         if (turning || (i === 1 && current + 2 > pdf.numPages) || (i === 0 && current - 2 < 2 && current !== 2)) continue;
         await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 40)));
         if (turning || book.classList.contains("cover")) break;
-        try { if (typeof window.studioPrepare === "function") await window.studioPrepare([n]); const img = frontImage(i, n); if (img && !TEXC.has(img)) { const g = initGL(); if (g) TEXC.set(img, { gl: g.gl, tex: makeTexture(g, img) }); } } catch (_) {}
+        try { if (typeof window.studioPrepare === "function") await window.studioPrepare([n]); const img = frontImage(i, n); if (img && !TEXC.has(img)) { const g = initGL(); if (g) TEXC.set(img, { gl: g.gl, tex: makeTexture(g, img) }); trimTex(); } } catch (_) {}
       }
       for (const [n, css, side] of jobs) {
         if (turning) break;
@@ -286,7 +305,7 @@
           if (typeof window.studioPrepare === "function") await window.studioPrepare([n]); if (turning) break;
           const img = await cachedPageImage(n, R.width, R.height, ratio, css, side);
           // dönen yaprağın arka yüzü olacak sayfa GPU'ya da önceden yüklenir (çevirme başında doku yükleme beklemesi olmasın)
-          if (img && !TEXC.has(img) && (n === current + 2 || n === current - 1)) { await new Promise(r => setTimeout(r, 0)); if (turning) break; const g = initGL(); if (g) TEXC.set(img, { gl: g.gl, tex: makeTexture(g, img) }); }
+          if (img && !TEXC.has(img) && (n === current + 2 || n === current - 1)) { await new Promise(r => setTimeout(r, 0)); if (turning) break; const g = initGL(); if (g) TEXC.set(img, { gl: g.gl, tex: makeTexture(g, img) }); trimTex(); }
         } catch (_) {}
       }
     } finally { pwBusy = false; }
@@ -441,7 +460,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
                 uW: gl.getUniformLocation(sh, "uW"), uAlpha: gl.getUniformLocation(sh, "uAlpha") }
         }
       };
-      canvas.addEventListener("webglcontextlost", () => { GLS = null; });
+      // Bağlantı kaybı: eski dokular geçersiz sayılır (silinmeye çalışılmaz), süren çevirme 2B yedek çizime geçer.
+      // Yeni bağlantı bir sonraki çevirmede kendiliğinden kurulur; sayfa ve yazılar etkilenmez.
+      canvas.addEventListener("webglcontextlost", e => { try { e.preventDefault(); } catch (_) {} glLost(); });
       return GLS;
     } catch (err) {
       console.warn("WebGL kullanılamadı, yedek animasyon kullanılacak:", err);
@@ -450,6 +471,19 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     }
   }
 
+  let CUR = null, glLosses = 0;
+  function glLost() {
+    if (!GLS && !(CUR && CUR.useGL)) return;       // aynı kayıp iki kez sayılmaz
+    glLosses++;
+    GLS = null;
+    TEXC.clear();                                   // ölü bağlamın dokuları: kayıtlar düşer, bütçe sayacı sıfırlanır
+    const S = CUR;
+    if (S && S.useGL) {
+      S.useGL = false; S.gl = null; S.baseDrawn = false;
+      try { for (const c of S.wrap.querySelectorAll("canvas")) if (c !== S.base) c.remove(); } catch (_) {}
+      try { if (!S.done) renderFrame(S, S.tau || 0); } catch (_) {}
+    }
+  }
   function makeTexture(g, img) {
     const { gl, v2 } = g;
     const tex = gl.createTexture();
@@ -837,6 +871,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     wrap.appendChild(baseCanvas);
 
     const S = { wrap, base: baseCanvas, ratio, next, area, O, N, frontImg, backImg, underLImg, underRImg, gl: null, useGL: false };
+    CUR = S;
     for (const c of [frontImg, backImg, underLImg, underRImg]) if (c) IN_USE.add(c);
     // Yerleşim değişmiyorsa (kapak dışı çevirme) gerçek kitap görünür kalır: çerçeve, gölge, cilt gerçek DOM'dan gelir;
     // tuvale yalnızca sayfalar ve yaprak çizilir. Başta ve sonda taklit edilen hiçbir şey olmadığından sıçrama olmaz.
@@ -862,6 +897,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         if (g.canvas.height !== baseCanvas.height) g.canvas.height = baseCanvas.height;
         g.canvas.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;";
         wrap.appendChild(g.canvas);
+        texTouch(frontImg); texTouch(backImg);
         const ef = TEXC.get(frontImg), eb = TEXC.get(backImg), tf = ef && ef.gl === g.gl ? ef.tex : null, tb = eb && eb.gl === g.gl ? eb.tex : null;
         S.gl = { front: tf || makeTexture(g, frontImg), back: tb || makeTexture(g, backImg), ownF: !tf, ownB: !tb };
         S.useGL = true;
@@ -876,6 +912,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
 
   let BASE_POOL = null;
   function disposeScene(S) {
+    if (CUR === S) CUR = null;
     try { for (const c of [S.frontImg, S.backImg, S.underLImg, S.underRImg]) if (c) IN_USE.delete(c); } catch (_) {}
     // tuval kaldırılan kabın içinde kalır: kabından ayrılıp havuza alınır (yoksa havuz hiç dolmuyordu)
     try { if (S.base && !BASE_POOL && (!S.wrap || !S.wrap.isConnected)) { if (S.base.parentNode) S.base.parentNode.removeChild(S.base); BASE_POOL = S.base; } } catch (_) {}
@@ -891,8 +928,8 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   function renderFrame(S, tau) {
     S.tau = tau;
     { const now = performance.now();
-      if (TS._last) { const d = now - TS._last; TS.frames++; if (d > 17.5) TS.over17++; if (d > 33.8) TS.over33++; if (d > TS.worst) TS.worst = d; }
-      else if (TS._t0) TS.startMs = Math.round(now - TS._t0);
+      if (TS._last) { const d = now - TS._last; TS.frames++; TS.sum += d; if (d > 17.5) TS.over17++; if (d > 33.8) TS.over33++; if (d > TS.worst) TS.worst = d; }
+      else if (TS._t0 && !TS.startMs) TS.startMs = Math.max(1, Math.round(now - TS._t0));
       TS._last = now; }
     // Son %10'da yaprak yavaşça kaybolur ve altındaki gerçek sayfa (zaten yeni sayfa) görünür:
     // tuval ile tarayıcının sayfa kenarını piksele oturtması arasındaki yarım piksellik fark bitişte sıçrama yapmaz.
@@ -907,6 +944,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const geo = geometryAt(S, e);
     // WebGL yolunda yerleşim sabitse zemin yalnızca bir kez çizilir
     if (!S.useGL || S.O.cover !== S.N.cover || !S.baseDrawn) { drawBase(S, geo); S.baseDrawn = true; }
+    if (S.useGL && GLS && GLS.gl && GLS.gl.isContextLost()) glLost();
     if (S.useGL) drawLeafGL(S, tau, geo);
     else drawLeafStrips(S, Math.PI * smooth5(tau), geo);
   }
@@ -934,14 +972,16 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
 
   // Son çevirmenin ölçümleri (geliştirici paneli için)
   const TS = window.ajandaTurnStats = { n: 0, startMs: 0, animMs: 0, frames: 0, over17: 0, over33: 0, worst: 0, spreadMs: 0, totalMs: 0 };
-  function turnStatsBegin() { Object.assign(TS, { n: TS.n + 1, _t0: performance.now(), _last: 0, startMs: 0, animMs: 0, frames: 0, over17: 0, over33: 0, worst: 0, spreadMs: 0 }); }
+  function turnStatsBegin() { Object.assign(TS, { n: TS.n + 1, _t0: performance.now(), _last: 0, startMs: 0, animMs: 0, frames: 0, sum: 0, over17: 0, over33: 0, worst: 0, spreadMs: 0, chunkMs: 0, chunk: '', drag: 0 }); }
   function turnStatsEnd() {
     TS.totalMs = Math.round(performance.now() - TS._t0); TS.worst = Math.round(TS.worst); TS._last = 0;
     TS.textures = TEXC.size; TS.images = IMGC.size;
     TS.imageMb = Math.round(imgcBytes() / 1048576);
-    { let t = 0; for (const c of TEXC.keys()) t += cvB(c) * 1.33; TS.gpuMb = Math.round(t / 1048576); }   // mipmap dahil tahmini
+    TS.gpuMb = Math.round(texBytes() / 1048576); TS.gpuMaxMb = Math.round(TEX_BYTES / 1048576);   // mipmap dahil tahmini
+    TS.avg = TS.frames ? +(TS.sum / TS.frames).toFixed(1) : 0; TS.glLosses = glLosses;
+    TS.imageMaxMb = Math.round(IMGC_BYTES / 1048576);
     try { adaptTurn(TS); } catch (_) {}
-    setTimeout(() => { try { trimImgc(); } catch (_) {} }, 0);
+    setTimeout(() => { try { trimImgc(); trimTex(); } catch (_) {} }, 0);
   }
   function play(S) {
     return new Promise(resolve => {
@@ -991,7 +1031,10 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     if (!S.done) renderFrame(S, getTau());
     current = dest;
     // Gerçek kitap yenilenirken her ağır adımdan sonra bir kare çizilmesi beklenir (animasyon kare atlamasın)
-    await spread(afterPaint);
+    // her ağır adımın süresi ölçülür (panelde en uzun adım gösterilir)
+    let _c0 = performance.now(), _ci = 0;
+    const names = ["sol sayfa PDF", "sol sayfa yazı", "sağ sayfa PDF", "sağ sayfa yazı", "son"];
+    await spread(async () => { const dt = performance.now() - _c0; if (dt > TS.chunkMs) { TS.chunkMs = Math.round(dt); TS.chunk = names[_ci] || String(_ci); } _ci++; await afterPaint(); _c0 = performance.now(); });
     // Gerçek kitap artık yeni sayfaları gösteriyor: tuval yalnızca hâlâ eski görünmesi gereken tarafı çizer.
     S.realNew = true;
     S.sameL = !S.next; S.sameR = S.next; S.baseDrawn = false;
@@ -1114,6 +1157,8 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         d.p = Math.abs(diff) < 0.002 ? d.target : d.p + diff * 0.38;
         renderFrame(d.scene, d.p);
         d.raf = d.p === d.target ? 0 : requestAnimationFrame(tick);
+        // parmak dururken yaprak da durur: bu bekleme "yavaş kare" sayılmasın
+        if (!d.raf) TS._last = 0;
       };
       d.raf = requestAnimationFrame(tick);
     },
@@ -1123,9 +1168,10 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       let early = null;
       const KZd = smallZ();
       if (commit && d.scene.keep) early = swapEarly(d.scene, d.dest, () => d.scene.tau || 0).then(() => true, e => { console.error(e); return false; });
+      TS._last = 0;
       await new Promise(res => {
         const t0 = performance.now();
-        const step = now => { const k = clamp((now - t0) / dur, 0, 1), e = k * (2 - k); if (k < 1) { renderFrame(d.scene, lerp(from, to, e)); requestAnimationFrame(step); } else { renderSettled(d.scene, !!commit); d.scene.done = true; res(); } };
+        const step = now => { const k = clamp((now - t0) / dur, 0, 1), e = k * (2 - k); if (k < 1) { renderFrame(d.scene, lerp(from, to, e)); requestAnimationFrame(step); } else { renderSettled(d.scene, !!commit); d.scene.done = true; TS.animMs = Math.round(performance.now() - t0); TS.drag = 1; res(); } };
         requestAnimationFrame(step);
       });
       if (early) early = await early;
