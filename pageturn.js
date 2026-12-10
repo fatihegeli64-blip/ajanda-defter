@@ -134,8 +134,9 @@
           // Kapak: gerçek kitaptaki %0,7 büyütme burada tek seferde uygulanır (iki kez örnekleme bulanıklaştırıyordu)
           const k = number === 1 ? 1.007 : 1, dx = (w * ratio) * (k - 1) / 2, dy = (h * ratio) * (k - 1) / 2;
           // Sayfa detaylarında gerçek kitap PDF'i 1px taşırır (sol sayfa sola, sağ sayfa sağa; kenarda açık çizgi kalmasın): yaprak da birebir aynısını çizer
-          if (side && number !== 1 && document.body.classList.contains("pg-details")) {
-            x.drawImage(b.canvas, (side === "L" ? -1 : b.fx * sx) * ratio, b.fy * sy * ratio, (w + 1) * ratio, b.fh * sy * ratio);
+          if (side && number !== 1 && window.ajandaPdfBleed && window.ajandaPdfBleed(b.fx, b.fw, css.width)) {
+            try { const ec = window.ajandaEdgeColor && window.ajandaEdgeColor(b.canvas, side === "L" ? "R" : "L"); if (ec) { x.fillStyle = ec; x.fillRect(0, 0, c.width, c.height); } } catch (_) {}
+            x.drawImage(b.canvas, -1 * ratio, b.fy * sy * ratio, (w + 2) * ratio, b.fh * sy * ratio);
           } else
           x.drawImage(b.canvas, b.fx * sx * ratio * k - dx, b.fy * sy * ratio * k - dy, b.fw * sx * ratio * k, b.fh * sy * ratio * k);
           c.__k = k;
@@ -236,7 +237,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     if (GLS && GLS.gl && !GLS.gl.isContextLost()) return GLS;
     try {
       const canvas = document.createElement("canvas");
-      const opts = { alpha: true, premultipliedAlpha: true, antialias: true, depth: false, stencil: false, preserveDrawingBuffer: false };
+      // Büyük ekranlı tablette çoklu örnekleme (antialias) GPU'yu çok yoruyordu; orada kapalı, telefonda açık
+      const big = (window.innerWidth * window.innerHeight * Math.pow(Math.min(window.devicePixelRatio || 1, MAX_RATIO), 2)) > 2.6e6;
+      const opts = { alpha: true, premultipliedAlpha: true, antialias: !big, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: "high-performance" };
       let gl = canvas.getContext("webgl2", opts), v2 = true;
       if (!gl) { gl = canvas.getContext("webgl", opts); v2 = false; }
       if (!gl) { GLS = false; return null; }
@@ -426,16 +429,16 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const shadows = [];
     if (!document.body.classList.contains("pg-details")) {
       try {
-        const bs = S.__bs != null ? S.__bs : (S.__bs = getComputedStyle(book).boxShadow || "");
+        const bs = getComputedStyle(book).boxShadow || "";
         const re = /((?:rgba?|color|hsla?)\([^)]*\)|#[0-9a-fA-F]+)\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px(?:\s+(-?[\d.]+)px)?(\s+inset)?/g;
         let m; while ((m = re.exec(bs))) if (!m[6]) shadows.push({ c: m[1], x: +m[2], y: +m[3], b: +m[4], s: +(m[5] || 0) });
       } catch (_) {}
     }
     const sc = S.sc || 1;
-    const rad = (S.__r0 != null ? S.__r0 : (S.__r0 = (function () { try { return parseFloat(getComputedStyle(book).borderTopLeftRadius) || 8; } catch (_) { return 8; } })())) * sc;
+    const rad = (function () { try { return parseFloat(getComputedStyle(book).borderTopLeftRadius) || 8; } catch (_) { return 8; } })() * sc;
     // Kitabın ekrandaki ölçeği (küçültme modunda <1): çerçeve kalınlığı ve köşeler gerçek kitapla aynı ölçekte çizilir
 
-    ctx.fillStyle = S.__bg != null ? S.__bg : (S.__bg = (function () { try { return getComputedStyle(document.querySelector('.book') || document.body).backgroundColor || BOOK_BG; } catch (_) { return BOOK_BG; } })());
+    ctx.fillStyle = (function () { try { return getComputedStyle(document.querySelector('.book') || document.body).backgroundColor || BOOK_BG; } catch (_) { return BOOK_BG; } })();
     if (shadows.length) {
       for (const sh of shadows) {
         ctx.save();
@@ -568,6 +571,8 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     // 3x keskinlik yalnızca tuval makul boyuttaysa (telefon); büyük ekranda 2x yeterli ve akıcı
     let ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
     if (ratio > 2 && window.innerWidth * window.innerHeight * ratio * ratio > 4.2e6) ratio = 2;
+    // Tablet gibi büyük ekranlarda animasyon tuvali en çok ~3,6 milyon piksel olur (iki tam ekran tuval GPU'yu kasıyordu)
+    { const px = window.innerWidth * window.innerHeight; if (px * ratio * ratio > 3.6e6) ratio = Math.max(1, Math.sqrt(3.6e6 / px)); }
 
     const lOld = current >= 2 ? current : 0;
     const rOld = current === 1 ? 1 : current + 1;

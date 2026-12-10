@@ -56,8 +56,10 @@
       if (FS && SH) {
         const uris = [];
         for (const f of files) {
-          const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f.blob); });
-          uris.push((await FS.writeFile({ path: f.name, data, directory: 'CACHE' })).uri);
+          let w;
+          if (window.ajandaWriteBlobNative) w = await window.ajandaWriteBlobNative(FS, f.name, f.blob, 'CACHE');
+          else { const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f.blob); }); w = await FS.writeFile({ path: f.name, data, directory: 'CACHE' }); }
+          uris.push(w.uri);
         }
         await SH.share(uris.length === 1 ? { title: files[0].name, url: uris[0], dialogTitle: files[0].name } : { title: 'Efnotes', files: uris, dialogTitle: 'Dışa aktar' });
         return;

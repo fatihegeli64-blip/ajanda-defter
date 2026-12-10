@@ -98,34 +98,21 @@
     const u = URL.createObjectURL(b); thumbUrls.set(id, u); return u;
   }
   function downloadBlob(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
-  /* Büyük veriyi köprüden (Capacitor bridge) tek parça geçirmek OutOfMemoryError veriyordu → parça parça yaz. */
-  const CHUNK_BYTES = 3 * 512 * 1024; // 1.5 MB, 3'ün katı (base64 hizası)
-  const sliceToBase64 = sl => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(sl); });
-  async function fsWriteBlob(FS, opts, blob) { // ikili dosya (base64 parçalar)
-    let first = true;
-    for (let o = 0; o < blob.size || first; o += CHUNK_BYTES) {
-      const data = await sliceToBase64(blob.slice(o, o + CHUNK_BYTES));
-      if (first) { await FS.writeFile({ ...opts, data }); first = false; }
-      else await FS.appendFile({ path: opts.path, directory: opts.directory, data });
-      if (blob.size === 0) break;
+  // İkili dosyayı köprüden küçük dilimlerle yazar (büyük PDF tek seferde gönderilince Android bellek hatasıyla çöküyordu)
+  window.ajandaWriteBlobNative = async (FS, path, blob, directory) => {
+    const SLB = 3 * 128 * 1024, b64 = x => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { const u = String(r.result); res(u.slice(u.indexOf(',') + 1)); }; r.onerror = rej; r.readAsDataURL(x); });
+    let w = null;
+    for (let o = 0; o < Math.max(1, blob.size); o += SLB) {
+      const data = await b64(blob.slice(o, o + SLB));
+      if (o === 0) w = await FS.writeFile({ path, data, directory, recursive: true }); else await FS.appendFile({ path, data, directory });
     }
-  }
-  async function fsAppendText(FS, opts, str, create) { // metin (utf8) parçalar
-    const N = 1000000; let first = !!create;
-    for (let o = 0; o < str.length || first; ) {
-      let e = Math.min(o + N, str.length);
-      if (e < str.length) { const c = str.charCodeAt(e - 1); if (c >= 0xD800 && c <= 0xDBFF) e--; } // vekil çifti bölme
-      const data = str.slice(o, e);
-      if (first) { await FS.writeFile({ ...opts, data, encoding: 'utf8' }); first = false; }
-      else await FS.appendFile({ path: opts.path, directory: opts.directory, data, encoding: 'utf8' });
-      o = e; if (!str.length) break;
-    }
-  }
+    if (!w || !w.uri) { try { w = await FS.getUri({ path, directory }); } catch (_) {} }
+    return w;
+  };
   window.ajandaNativeShare = async (name, blob) => {
     const C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) return false;
     const P = C.Plugins || {}, FS = P.Filesystem, SH = P.Share; if (!FS || !SH) return false;
-    await fsWriteBlob(FS, { path: name, directory: 'CACHE' }, blob);
-    const w = await FS.getUri({ path: name, directory: 'CACHE' });
+    const w = await window.ajandaWriteBlobNative(FS, name, blob, 'CACHE');
     await SH.share({ title: name, url: w.uri, dialogTitle: name }); return true;
   };
   async function shareOrDownload(name, blob) {
@@ -138,11 +125,32 @@
   const AUTOKEY = 'ajanda-autobk-v1', auto = { timer: 0, busy: false, err: '' };
   function nativeFS() { const C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null; return (C.Plugins || {}).Filesystem || null; }
   function autoState() { try { return JSON.parse(raw.get(AUTOKEY) || '{}'); } catch (_) { return {}; } }
-  function autoOn() { return false; } // otomatik yedek KAPALI (kullanıcı elle yedekliyor). Açmak için: return !!nativeFS();
-  function scheduleAuto(delay) { if (!autoOn()) return; clearTimeout(auto.timer); auto.timer = setTimeout(runAuto, delay == null ? 15000 : delay); }
+  function autoOn() { return false; } // otomatik yedek kapalı: yedek Ayarlar > "Tüm defterleri yedekle" ile elle alınır
+  function scheduleAuto(delay) { if (!autoOn()) return; clearTimeout(auto.timer); auto.timer = setTimeout(runAuto, delay == null ? 60000 : delay); }
+  // Büyük defter (gömülü PDF + fotoğraflar) tek parça yazılınca Android köprüsü yüzlerce MB bellek isteyip uygulamayı
+  // çökertiyordu (OutOfMemoryError). Dosya küçük parçalar hâlinde, PDF de dilim dilim base64'e çevrilerek yazılır.
+  const CH = 512 * 1024, SL = 3 * 128 * 1024;
+  const idle = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 400 }) : setTimeout(r, 30)));
+  const sliceB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { const u = String(r.result); res(u.slice(u.indexOf(',') + 1)); }; r.onerror = rej; r.readAsDataURL(b); });
+  async function writeBackup(FS, path, payload, pdf) {
+    const tmp = path + '.yaziliyor';
+    let json = JSON.stringify(payload);
+    if (pdf) json = json.slice(0, -1) + ',"pdf":"data:application/pdf;base64,';
+    await FS.writeFile({ path: tmp, data: '', directory: 'DOCUMENTS', encoding: 'utf8', recursive: true });
+    for (let i = 0; i < json.length; i += CH) { await FS.appendFile({ path: tmp, data: json.slice(i, i + CH), directory: 'DOCUMENTS', encoding: 'utf8' }); await idle(); }
+    json = null;
+    if (pdf) {
+      for (let o = 0; o < pdf.size; o += SL) { await FS.appendFile({ path: tmp, data: await sliceB64(pdf.slice(o, o + SL)), directory: 'DOCUMENTS', encoding: 'utf8' }); await idle(); }
+      await FS.appendFile({ path: tmp, data: '"}', directory: 'DOCUMENTS', encoding: 'utf8' });
+    }
+    try { await FS.deleteFile({ path, directory: 'DOCUMENTS' }); } catch (_) {}
+    await FS.rename({ from: tmp, to: path, directory: 'DOCUMENTS', toDirectory: 'DOCUMENTS' });
+  }
+  const busyNow = () => { try { return (typeof turning !== 'undefined' && turning) || (typeof pointers !== 'undefined' && pointers.size > 0); } catch (_) { return false; } };
   async function runAuto(force) {
     if (!autoOn()) return 0;
     if (auto.busy) { scheduleAuto(); return 0; }
+    if (!force && busyNow()) { scheduleAuto(20000); return 0; }
     auto.busy = true; const FS = nativeFS(), st = autoState(); st.files = st.files || {}; let n = 0;
     try {
       for (const d of lib.docs) {
@@ -150,20 +158,11 @@
         try {
           const { payload, pdf } = await exportDoc(d.id, { embedPdf: false });
           let name = st.files[d.id] || ('Efnotes/' + safeName(d.title) + '-' + String(d.id).slice(-6) + '.ajanda');
-          // Biçim eskisiyle aynı (PDF, "pdf" alanında dataURL) ama köprüden 1-2 MB'lık parçalarla yazılır.
-          const writeOne = async p => {
-            const o = { path: p, directory: 'DOCUMENTS', recursive: true };
-            const head = JSON.stringify(payload);
-            if (pdf) {
-              await fsAppendText(FS, o, head.slice(0, -1) + ',"pdf":"data:' + (pdf.type || 'application/pdf') + ';base64,', true);
-              for (let off = 0; off < pdf.size; off += CHUNK_BYTES) await FS.appendFile({ path: p, directory: 'DOCUMENTS', data: (await sliceToBase64(pdf.slice(off, off + CHUNK_BYTES))), encoding: 'utf8' });
-              await FS.appendFile({ path: p, directory: 'DOCUMENTS', data: '"}', encoding: 'utf8' });
-            } else await fsAppendText(FS, o, head, true);
-          };
-          try { await writeOne(name); }
-          catch (e) { name = 'Efnotes/' + safeName(d.title) + '-' + String(d.id).slice(-6) + '-' + Date.now().toString(36) + '.ajanda'; await writeOne(name); }
+          try { await writeBackup(FS, name, payload, pdf); }
+          catch (e) { name = 'Efnotes/' + safeName(d.title) + '-' + String(d.id).slice(-6) + '-' + Date.now().toString(36) + '.ajanda'; await writeBackup(FS, name, payload, pdf); }
           st.files[d.id] = name; st[d.id] = Date.now(); n++; auto.err = '';
         } catch (e) { console.warn('otomatik yedek', e); auto.err = String(e && e.message || e).slice(0, 120); }
+        await idle();
       }
       if (n || force) st.last = Date.now();
       raw.set(AUTOKEY, JSON.stringify(st));

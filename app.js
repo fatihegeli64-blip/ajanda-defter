@@ -10,7 +10,7 @@ const STORAGE_KEY = "ajanda-ink-v1";
 const MAX_ZOOM = 10;
 const MIN_ZOOM = 0.75;
 const TILE_SIZE = 640;
-const MAX_DPR = 2;
+const MAX_DPR = 2.5;
 const TILE_QUALITY = 1.3;          // kutular biraz fazla örneklenir; yakınlaştırmada kenarlar keskin kalır
 const TILE_FROM_ZOOM = 1.12;      // bu yakınlaştırmadan sonra görünen bölge ayrıca keskin çizilir
 const INK_PIXEL_BUDGET = 10e6;   // tek bir el yazısı tuvali için en fazla piksel (bellek koruması)
@@ -562,7 +562,8 @@ function drawLiveSegment(index,from,to,stroke) {
 // ===== Sayfa görüntü önbelleği =====
 // Sayfalar baştan keskin kalitede (sharp ile aynı) çizilip saklanır: çevirme sonrası bulanık→keskin "titremesi" olmaz,
 // komşu sayfalar boşta önceden hazırlanır, böylece çevirme hemen başlar.
-const PC_Q=1.15,PC_MAX=48e6;let PC=new Map(),pcPix=0,pcDoc=null;
+// Bellek bol cihazda (ör. 8 GB tablet) daha çok sayfa hazır tutulur; çevirirken yeniden çizim beklenmez
+const AJ_MEM=(navigator.deviceMemory||4),PC_Q=1.5,PC_MAX=AJ_MEM>=6?70e6:AJ_MEM>=4?30e6:18e6;let PC=new Map(),pcPix=0,pcDoc=null;
 const pcSharpKey=(n,size)=>n+'|'+size.width+'x'+size.height+'|'+PC_Q.toFixed(2)+'|'+dpr();
 function pcTrim(keep){
   for(const [k,v] of PC){if(pcPix<=PC_MAX)break;if(v.p||(keep&&keep.has(k)))continue;PC.delete(k);pcPix-=v.pix;}
@@ -577,7 +578,7 @@ async function pageBitmap(n,size){
     const page=await docRef.getPage(n),unit=page.getViewport({scale:1});
     const fit=Math.min(size.width/unit.width,size.height/unit.height);
     const f=snapFit(size,(size.width-unit.width*fit)/2,(size.height-unit.height*fit)/2,unit.width*fit,unit.height*fit);
-    let scale=fit*dpr()*PC_Q;const v1=page.getViewport({scale});if(v1.width*v1.height>7e6)scale*=Math.sqrt(7e6/(v1.width*v1.height));
+    let scale=fit*dpr()*PC_Q;const v1=page.getViewport({scale});if(v1.width*v1.height>20e6)scale*=Math.sqrt(20e6/(v1.width*v1.height));
     const vp=page.getViewport({scale}),c=document.createElement("canvas");
     c.width=Math.max(1,Math.ceil(vp.width));c.height=Math.max(1,Math.ceil(vp.height));
     await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
@@ -599,7 +600,7 @@ function prefetchNeighbors(){
     const S=window.__ajSizes||{};let want,slot;
     if(current===1&&!S.l){const wc=book.classList.contains('cover'),wh=pages[1].hidden;book.classList.remove('cover');pages[1].hidden=false;S.l=pageSize(0);S.r=pageSize(1);book.classList.toggle('cover',wc);pages[1].hidden=wh;window.__ajSizes=S;}
     if(current===1){if(!S.l||!S.l.width)return;const d=nextNumber();want=[d,d+1];slot=n=>n===d?S.l:S.r;}
-    else{want=[current+2,current+3];if(current-2>=2)want.push(current-2,current-1);slot=n=>pageSize(((n-current)%2+2)%2===0?0:1);
+    else{want=[current+2,current+3];if(current-2>=2)want.push(current-2,current-1);if(AJ_MEM>=6){want.push(current+4,current+5);if(current-4>=2)want.push(current-4,current-3);}slot=n=>pageSize(((n-current)%2+2)%2===0?0:1);
       if(current===2&&S.c)want.push(1);}
     const slot0=slot;slot=n=>n===1&&current!==1?S.c:slot0(n);
     const keep=new Set([pcSharpKey(current,pageSize(0)),pcSharpKey(current+1,pageSize(1))]);
@@ -615,6 +616,33 @@ function prefetchNeighbors(){
   },350);
 }
 
+// Sayfanın iç (cilt) kenarındaki rengi okur; sayfa zemini bu renge boyanır ki iki sayfanın birleştiği
+// yarım pikselde açık renkli çizgi görünmesin (sayfalar artık üst üste binmiyor).
+function edgeColor(src,inner){
+  try{
+    const w=src.width,h=src.height;if(w<3||h<3)return "";
+    const x=inner==="R"?w-1:0,t=document.createElement("canvas");t.width=1;t.height=h;
+    const c=t.getContext("2d",{willReadFrequently:true});c.drawImage(src,x,0,1,h,0,0,1,h);
+    const d=c.getImageData(0,0,1,h).data,R=[],G=[],B=[];
+    for(let y=Math.floor(h*.05);y<h*.95;y+=Math.max(1,Math.floor(h/60))){const i=y*4;if(d[i+3]<200)continue;R.push(d[i]);G.push(d[i+1]);B.push(d[i+2]);}
+    if(!R.length)return "";const md=v=>v.sort((p,q)=>p-q)[v.length>>1];
+    return `rgb(${md(R)},${md(G)},${md(B)})`;
+  }catch(_){return "";}
+}
+window.ajandaEdgeColor=edgeColor;
+function paintSeam(index){
+  const pg=pages[index];if(!pg)return;
+  if(!document.body.classList.contains("pg-details")||book.classList.contains("cover")){pg.style.backgroundColor="";return;}
+  const c=edgeColor(pdfC[index],index===0?"R":"L");pg.style.backgroundColor=c||"";
+}
+// Sayfa genişliği tam dolduruyorsa PDF iki yana 1px taşırılır (kenarda/cilt birleşiminde zemin çizgisi görünmesin).
+// Oranı farklı (yanlarda boşluk kalan) sayfada taşırma yapılmaz; yoksa yazılar yana doğru yamulur.
+function pdfBleed(fx,fw,size){return document.body.classList.contains("pg-details")&&!book.classList.contains("cover")&&fx<=0.5&&fw>=size.width-1;}
+window.ajandaPdfBleed=(fx,fw,w)=>document.body.classList.contains("pg-details")&&fx<=0.5&&fw>=w-1;
+function pdfCss(fx,fy,fw,fh,size){
+  const t=`top:${fy/size.height*100}%;height:${fh/size.height*100}%`;
+  return pdfBleed(fx,fw,size)?`position:absolute;left:-1px;width:calc(100% + 2px);${t};visibility:visible`:`position:absolute;left:${fx/size.width*100}%;width:${fw/size.width*100}%;${t};visibility:visible`;
+}
 async function renderBase(number,index) {
   dropHD();
   const canvas=pdfC[index];sharpKey[index]=null;
@@ -627,12 +655,12 @@ async function renderBase(number,index) {
   const {fx,fy,fw,fh}=r;
   // Ekran pikseline birebir küçültülerek çizilir: Safari büyük tuvali ekranda kendi (daha yumuşak) süzgeciyle küçültüyordu;
   // sayfa çevirme katmanı ise yüksek kaliteyle küçülttüğü için katman kalkınca sayfa bir anlık bulanıklaşıp "titriyordu".
-  canvas.style.cssText=`position:absolute;left:${fx/size.width*100}%;top:${fy/size.height*100}%;width:${fw/size.width*100}%;height:${fh/size.height*100}%;visibility:visible`;
+  canvas.style.cssText=pdfCss(fx,fy,fw,fh,size);
   const cs=getComputedStyle(canvas),DR=window.devicePixelRatio||1,W=Math.max(1,Math.round((parseFloat(cs.width)||0)*DR)),H=Math.max(1,Math.round((parseFloat(cs.height)||0)*DR));
   if(W>1&&W<r.canvas.width){
     canvas.width=W;canvas.height=H;const cx=canvas.getContext("2d");cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality="high";cx.drawImage(r.canvas,0,0,W,H);
   }else{canvas.width=r.canvas.width;canvas.height=r.canvas.height;canvas.getContext("2d").drawImage(r.canvas,0,0);}
-  pageFit[index]={x:fx,y:fy,w:fw,h:fh};sharpKey[index]=pcSharpKey(number,size);
+  pageFit[index]={x:fx,y:fy,w:fw,h:fh};sharpKey[index]=pcSharpKey(number,size);paintSeam(index);
 }
 
 let hintEl=null,hintTimer=0,tileFailed=false;
@@ -676,10 +704,12 @@ async function renderVisibleTiles(index,pageNumber,version) {
     const r=pages[i].getBoundingClientRect();
     // sayfanın gerçek (kesirli) ekran boyutu kullanılır: DOM'daki görüntüyle birebir aynı yere çizilsin
     const ps=pageSize(i),zx=r.width/Math.max(1,ps.width),zy=r.height/Math.max(1,ps.height);
-    const x=(r.left-vr.left+fr.x*zx)*ratio,y=(r.top-vr.top+fr.y*zy)*ratio,w=fr.w*zx*ratio,h=fr.h*zy*ratio;
+    const bl=pdfBleed(fr.x,fr.w,ps),zb=r.width/Math.max(1,parseFloat(getComputedStyle(pages[i]).width)||ps.width);
+    // gerçek sayfadaki 1px taşmayla aynı geometri (yoksa zoomda keskin görüntü gelince yazılar hafifçe daralıp genişliyordu)
+    const x=bl?(r.left-vr.left-zb)*ratio:(r.left-vr.left+fr.x*zx)*ratio,y=(r.top-vr.top+fr.y*zy)*ratio,w=bl?(r.width+2*zb)*ratio:fr.w*zx*ratio,h=fr.h*zy*ratio;
     const page=await pdf.getPage(current+i);if(version!==renderVersion)return;
     const sc=w/page.getViewport({scale:1}).width,viewport=page.getViewport({scale:sc});
-    ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+    ctx.save();ctx.beginPath();if(bl)ctx.rect((r.left-vr.left)*ratio,y,r.width*ratio,h);else ctx.rect(x,y,w,h);ctx.clip();
     const task=page.render({canvasContext:ctx,viewport,transform:[1,0,0,h/Math.max(1,viewport.height),x,y]});tileTasks.push(task);
     try{await task.promise;}catch(e){ctx.restore();if(e?.name==="RenderingCancelledException")return;window.__tileErr=String(e&&e.message||e).slice(0,60);tileFailed=true;return;}
     ctx.restore();
@@ -747,19 +777,19 @@ async function renderSharpPage(index,pageNumber,version) {
   const canvas=pdfC[index],size=pageSize(index),unit=page.getViewport({scale:1});
   const fit=Math.min(size.width/unit.width,size.height/unit.height);
   const {fx,fy,fw:cssWidth,fh:cssHeight}=snapFit(size,(size.width-unit.width*fit)/2,(size.height-unit.height*fit)/2,unit.width*fit,unit.height*fit);
-  const quality=Math.max(1.15,Math.min(2.2,zoom*1.15)),key=pageNumber+'|'+size.width+'x'+size.height+'|'+quality.toFixed(2)+'|'+dpr();
+  const quality=Math.max(1.5,Math.min(2.2,zoom*1.5)),key=pageNumber+'|'+size.width+'x'+size.height+'|'+quality.toFixed(2)+'|'+dpr();
   if(sharpKey[index]===key)return;
   const scale=fit*dpr()*quality,pixels=page.getViewport({scale}).width*page.getViewport({scale}).height;
-  const safeScale=pixels>7000000?scale*Math.sqrt(7000000/pixels):scale,finalViewport=page.getViewport({scale:safeScale});
+  const safeScale=pixels>20000000?scale*Math.sqrt(20000000/pixels):scale,finalViewport=page.getViewport({scale:safeScale});
   const staging=document.createElement("canvas");staging.width=Math.max(1,Math.ceil(finalViewport.width));staging.height=Math.max(1,Math.ceil(finalViewport.height));
   const task=page.render({canvasContext:staging.getContext("2d"),viewport:finalViewport});sharpTasks[index]=task;
   try{
     await task.promise;
     if(version===renderVersion){
-      canvas.style.cssText=`position:absolute;left:${fx/size.width*100}%;top:${fy/size.height*100}%;width:${cssWidth/size.width*100}%;height:${cssHeight/size.height*100}%;visibility:visible`;
+      canvas.style.cssText=pdfCss(fx,fy,cssWidth,cssHeight,size);
       const cs=getComputedStyle(canvas),DR=window.devicePixelRatio||1,W=Math.max(1,Math.round((parseFloat(cs.width)||0)*DR)),H=Math.max(1,Math.round((parseFloat(cs.height)||0)*DR));
       if(Math.abs(zoom-1)<.01&&W>1&&W<staging.width){canvas.width=W;canvas.height=H;const cx=canvas.getContext("2d");cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality="high";cx.drawImage(staging,0,0,W,H);}
-      else{canvas.width=staging.width;canvas.height=staging.height;canvas.getContext("2d").drawImage(staging,0,0);}pageFit[index]={x:fx,y:fy,w:cssWidth,h:cssHeight};sharpKey[index]=key;
+      else{canvas.width=staging.width;canvas.height=staging.height;canvas.getContext("2d").drawImage(staging,0,0);}pageFit[index]={x:fx,y:fy,w:cssWidth,h:cssHeight};sharpKey[index]=key;paintSeam(index);
     }
   }catch(e){if(e?.name!=="RenderingCancelledException")console.warn("PDF yeniden çizilemedi",e);}
   finally{if(sharpTasks[index]===task)sharpTasks[index]=null;}
@@ -831,11 +861,11 @@ function nextNumber(){return current===1?(resumeTo>=2&&resumeTo<pdf.numPages?res
 function previousNumber(){return current===2?1:current-2;}
 
 function compositePage(index) {
-  const s=pageSize(index),ratio=Math.min(window.devicePixelRatio||1,3),c=document.createElement("canvas");
+  const s0=pageSize(index),s=s0,ratio=Math.min(window.devicePixelRatio||1,3),c=document.createElement("canvas");
   c.width=Math.max(1,Math.round(s.width*ratio));c.height=Math.max(1,Math.round(s.height*ratio));
   const x=c.getContext("2d"),fr=pageFit[index];
-  if(fr&&fr.w&&document.body.classList.contains("pg-details")&&!book.classList.contains("cover"))x.drawImage(pdfC[index],(index===0?-1:fr.x)*ratio,fr.y*ratio,(s.width+1)*ratio,fr.h*ratio);   // gerçek kitaptaki 1px taşmayla aynı
-  else if(fr&&fr.w)x.drawImage(pdfC[index],fr.x*ratio,fr.y*ratio,fr.w*ratio,fr.h*ratio);
+  if(fr&&fr.w&&pdfBleed(fr.x,fr.w,s0)){const ky=s.height/Math.max(1,s0.height);x.drawImage(pdfC[index],-1*ratio,fr.y*ky*ratio,(s.width+2)*ratio,fr.h*ky*ratio);}   // gerçek kitaptaki 1px taşmayla aynı
+  else if(fr&&fr.w){const kx=s.width/Math.max(1,s0.width),ky=s.height/Math.max(1,s0.height);x.drawImage(pdfC[index],fr.x*kx*ratio,fr.y*ky*ratio,fr.w*kx*ratio,fr.h*ky*ratio);}
   else x.drawImage(pdfC[index],0,0,c.width,c.height);
   x.drawImage(inkC[index],0,0,c.width,c.height);return c;
 }

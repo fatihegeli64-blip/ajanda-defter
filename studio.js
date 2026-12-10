@@ -129,7 +129,21 @@
     refresh();
     status('Seçili sticker/nesne silindi.');
   }
-  function renderPage(i){ const layer=ensureLayer(i); layer.replaceChildren(); const n=pageNumber(i); getItems(n).forEach(item=>{ fixBox(item,pages[i].offsetWidth,pages[i].offsetHeight); const el=document.createElement('div'); el.className='studio-object'+(item.locked?' locked':''); el.dataset.id=item.id; el.dataset.type=item.type; el.style.left=(item.x*100)+'%'; el.style.top=(item.y*100)+'%'; el.style.width=(item.w*100)+'%'; el.style.height=(item.h*100)+'%'; el.style.transform=`rotate(${item.rotation||0}deg)`; el.style.fontSize=(item.fontSize||36)+'px';
+  // Android'de sistem yazı boyutu (ör. %130) uygulama içindeki yazıları büyütür; tuvale çizilen metin (sayfa çevirme,
+  // dışa aktarma) ise büyümez. Bu yüzden metin bir an büyük bir an küçük görünüyordu. Oran ölçülüp metin geri küçültülür.
+  let TZ=0;
+  function tz(){
+    if(TZ)return TZ;
+    try{
+      const d=document.createElement('div');d.style.cssText='position:absolute;left:-9999px;top:0;font-size:100px;line-height:1;white-space:nowrap;font-family:sans-serif;font-weight:400';d.textContent='MMMMMMMMMM';
+      document.body.appendChild(d);const cs=parseFloat(getComputedStyle(d).fontSize)/100,w=d.getBoundingClientRect().width;d.remove();
+      const c=document.createElement('canvas').getContext('2d');c.font='400 100px sans-serif';const cw=c.measureText('MMMMMMMMMM').width;
+      let z=Math.abs(cs-1)>0.02?cs:(cw>0?w/cw:1);if(!(z>0.5&&z<3)||Math.abs(z-1)<0.02)z=1;TZ=z;
+    }catch(_){TZ=1;}
+    return TZ;
+  }
+  window.ajandaTextZoom=()=>tz();
+  function renderPage(i){ const layer=ensureLayer(i); layer.replaceChildren(); const n=pageNumber(i); getItems(n).forEach(item=>{ fixBox(item,pages[i].offsetWidth,pages[i].offsetHeight); const el=document.createElement('div'); el.className='studio-object'+(item.locked?' locked':''); el.dataset.id=item.id; el.dataset.type=item.type; el.style.left=(item.x*100)+'%'; el.style.top=(item.y*100)+'%'; el.style.width=(item.w*100)+'%'; el.style.height=(item.h*100)+'%'; el.style.transform=`rotate(${item.rotation||0}deg)`; el.style.fontSize=((item.fontSize||36)/tz())+'px';
       if(item.type==='image'){ const img=document.createElement('img'); img.alt=''; img.decoding='async'; imgRetry(img,item); const u=itemSrc(item); if(u) img.src=u; else if(item.imgId) ensureUrl(item.imgId).then(url=>{ if(url) img.src=url; }); el.appendChild(img); }
       else if(item.type==='shape'){ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 100 100'); svg.setAttribute('width','100%'); svg.setAttribute('height','100%'); const isPath=!!SHAPE_PATHS[item.shape]; const shape=document.createElementNS('http://www.w3.org/2000/svg',isPath?'path':(item.shape==='circle'?'circle':'rect')); if(isPath){shape.setAttribute('d',SHAPE_PATHS[item.shape]);shape.setAttribute('stroke-linejoin','round');} else if(item.shape==='circle'){shape.setAttribute('cx','50');shape.setAttribute('cy','50');shape.setAttribute('r','43');} else {shape.setAttribute('x','7');shape.setAttribute('y','7');shape.setAttribute('width','86');shape.setAttribute('height','86');shape.setAttribute('rx','7');} shape.setAttribute('fill',item.shape==='line'?'none':(item.fill||'#f3d8df')); shape.setAttribute('stroke',item.stroke||'#a66e87'); shape.setAttribute('stroke-width',String(item.sw||4)); if(item.shape==='line')shape.setAttribute('stroke-linecap','round'); svg.appendChild(shape); el.appendChild(svg); }
       else { const t=document.createElement('div'); t.className='sticker-text'; t.textContent=item.text||''; t.style.color=item.color||'#483641'; t.style.fontSize='100%'; if(item.font&&window.ajandaFonts){ const F=window.ajandaFonts.get(item.font); t.style.fontFamily=F.f; t.style.fontWeight=F.w; } el.appendChild(t); }
@@ -215,7 +229,7 @@
     const d=Math.hypot(P.p2.x-P.p1.x,P.p2.y-P.p1.y), a=Math.atan2(P.p2.y-P.p1.y,P.p2.x-P.p1.x);
     const cx=(P.p1.x+P.p2.x)/2, cy=(P.p1.y+P.p2.y)/2;
     let k=d/Math.max(1,P.d0);
-    if(it.type==='text'){ k=Math.max(3/Math.max(1,P.fs0),Math.min(k,.95/Math.max(P.w0,P.h0))); it.fontSize=Math.round(P.fs0*k*100)/100; g.el.style.fontSize=it.fontSize+'px'; }
+    if(it.type==='text'){ k=Math.max(3/Math.max(1,P.fs0),Math.min(k,.95/Math.max(P.w0,P.h0))); it.fontSize=Math.round(P.fs0*k*100)/100; g.el.style.fontSize=(it.fontSize/tz())+'px'; }
     else { k=Math.max(.03/Math.min(P.w0,P.h0),Math.min(k,.95/Math.max(P.w0,P.h0))); }
     it.w=P.w0*k; it.h=P.h0*k;
     it.rotation=snapRot(P.rot0+(a-P.a0)*180/Math.PI);
@@ -282,7 +296,7 @@
         const outside=other>=0&&(rx+item.w/2<0||rx+item.w/2>1);
         if(outside||g.ghost){
           if(!g.ghost){ const gh=el.cloneNode(true); gh.style.cssText+=';position:fixed!important;z-index:2147482500;pointer-events:none;margin:0;transform:rotate('+(item.rotation||0)+'deg)'; gh.querySelectorAll('button,.resize-handle').forEach(b=>b.remove()); document.body.appendChild(gh); g.ghost=gh; el.style.visibility='hidden'; }
-          const gh=g.ghost; gh.style.width=(item.w*r.width)+'px'; gh.style.height=(item.h*r.height)+'px'; gh.style.left=(r.left+rx*r.width)+'px'; gh.style.top=(r.top+ry*r.height)+'px'; gh.style.fontSize=((item.fontSize||36)*(r.width/Math.max(1,pages[i].offsetWidth)))+'px';
+          const gh=g.ghost; gh.style.width=(item.w*r.width)+'px'; gh.style.height=(item.h*r.height)+'px'; gh.style.left=(r.left+rx*r.width)+'px'; gh.style.top=(r.top+ry*r.height)+'px'; gh.style.fontSize=((item.fontSize||36)*(r.width/Math.max(1,pages[i].offsetWidth))/tz())+'px';
           g.gx=r.left+rx*r.width; g.gy=r.top+ry*r.height;
           e.preventDefault(); return;
         }
@@ -296,7 +310,7 @@
         if(item.type==='text'){
           k=Math.max(3/Math.max(1,g.fs0),Math.min(k,.95/Math.max(g.w0,g.h0),12));
           item.fontSize=Math.max(2,Math.round(g.fs0*k*100)/100);
-          el.style.fontSize=item.fontSize+'px';
+          el.style.fontSize=(item.fontSize/tz())+'px';
         } else {
           k=Math.max(.03/Math.min(g.w0,g.h0),Math.min(k,.95/Math.max(g.w0,g.h0)));
         }

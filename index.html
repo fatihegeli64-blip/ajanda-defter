@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Efnotes">
 <script>(function(){try{var B=JSON.parse(localStorage.getItem('ajanda-theme-boot')||'null'),S=JSON.parse(localStorage.getItem('ajanda-settings-v1')||'{}'),r=document.documentElement;if(B){if(B.d)r.setAttribute('data-theme','dark');for(var k in B.v)r.style.setProperty(k,B.v[k]);}else if(S.dark)r.setAttribute('data-theme','dark');else if(S.theme&&S.theme!=='indigo')r.setAttribute('data-theme',S.theme);}catch(e){}setTimeout(function(){document.documentElement.classList.add('aj-ready')},2500);try{if(!sessionStorage.getItem('aj-splash')&&!sessionStorage.getItem('ajanda-boot')){sessionStorage.setItem('aj-splash','1');document.documentElement.classList.add('aj-splash');}}catch(e){}})();</script>
-<style>html{background:var(--bg,#eceef5)}html:not(.aj-ready) body>*:not(#ajBoot):not(#ajSplash){visibility:hidden!important}
+<style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html{background:var(--bg,#eceef5)}html:not(.aj-ready) body>*:not(#ajBoot):not(#ajSplash){visibility:hidden!important}
 #ajSplash{display:none}html.aj-splash #ajSplash{display:grid;position:fixed;inset:0;z-index:2147483646;place-items:center;background:var(--bg,#eceef5);transition:opacity .4s ease}
 #ajSplash.out{opacity:0;pointer-events:none}
 #ajSplash svg{width:128px;height:128px;overflow:visible;animation:ajSpZ 1.3s cubic-bezier(.2,.8,.2,1) both}
@@ -290,8 +290,8 @@ html body #penPopover .pp-dash button{height:24px!important;border-radius:8px!im
 </div></aside></div>
 <div class="legacy-controls"><label>Renk<input id="penColor" type="color" value="#29202a"></label><label>Kalınlık<input id="penSize" type="range" min="1" max="12" value="3"></label><input id="stickerFileInput" type="file" accept="image/*" multiple hidden><input id="projectFileInput" type="file" accept="application/json,.json" hidden></div></section>
 <script>if(/[?&]debug(?:=|&|$)/.test(location.search)){const u=new URL(location.href);u.searchParams.delete('debug');history.replaceState(null,'',u.pathname+u.search+u.hash);}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="library.js?v=37"></script><script src="app.js?v=20261208-ink47"></script><script src="sticker.js?v=6"></script><script src="imgedit.js?v=3"></script><script src="aicut.js?v=3"></script><script src="sheet.js?v=1"></script><script src="studio.js?v=25"></script><script src="pageturn.js?v=24"></script><script src="extras.js?v=29"></script><script src="export.js?v=5"></script><script src="stickerpack.js?v=13"></script>
-<script src="pages.js?v=27"></script><script src="modern.js?v=35"></script><script src="topbar.js?v=47"></script><script src="today.js?v=4"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="library.js?v=39"></script><script src="app.js?v=20261210-ink50"></script><script src="sticker.js?v=6"></script><script src="imgedit.js?v=3"></script><script src="aicut.js?v=3"></script><script src="sheet.js?v=1"></script><script src="studio.js?v=26"></script><script src="pageturn.js?v=27"></script><script src="extras.js?v=29"></script><script src="export.js?v=6"></script><script src="stickerpack.js?v=13"></script>
+<script src="pages.js?v=27"></script><script src="modern.js?v=37"></script><script src="topbar.js?v=47"></script><script src="today.js?v=4"></script>
 <script src="ota.js?v=5"></script>
 <script>
 (()=>{const $=id=>document.getElementById(id);
