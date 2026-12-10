@@ -224,7 +224,7 @@
       await putPdf(id, file); saveLib(); return id;
     }
     let p; try { p = JSON.parse(await file.text()); } catch (_) { throw new Error('Bu dosya bir Efnotes yedeği ya da PDF değil'); }
-    if (p.format === 'efnotes-backup' && Array.isArray(p.docs)) { let last = null; for (const x of p.docs) { try { last = await importPayload(x, null); const d = docById(last); if (d && folder) d.folder = folder; } catch (e) { console.warn(e); } } saveLib(); return last; }
+    if (p.format === 'efnotes-backup' && Array.isArray(p.docs)) { let last = null; for (let xi = 0; xi < p.docs.length; xi++) { const x = p.docs[xi]; p.docs[xi] = null; /* içe aktarılan defterin büyük metinleri hemen bırakılır */ try { last = await importPayload(x, null); const d = docById(last); if (d && folder) d.folder = folder; } catch (e) { console.warn(e); } } saveLib(); return last; }
     if (p.format === 'ajanda-defter-project') throw new Error('Bu eski bir proje dosyası. PDF içermediği için önce PDF\'yi ekleyip sonra bu dosyayı eski yöntemle aç.');
     const id = await importPayload(p, null); const d = docById(id); if (d && folder) d.folder = folder; saveLib(); return id;
   }
@@ -915,16 +915,38 @@
     box.querySelector('#ajLsBackup').onclick = async () => {
       if (!lib.docs.length) return toast('Yedeklenecek defter yok');
       try {
-        toast('Yedek hazırlanıyor…'); const docs = [];
-        for (const d of lib.docs) { try { docs.push((await exportDoc(d.id)).payload); } catch (e) { console.warn(e); } }
+        toast('Yedek hazırlanıyor…');
+        // Yedek defter defter, parça parça Blob olarak kurulur: tüm defterler (ve PDF'lerin base64 hâli) aynı anda
+        // tek bir dev metin olarak bellekte tutulmaz. Dosya biçimi değişmedi (eski yedeklerle aynı JSON).
+        const parts = ['{"format":"efnotes-backup","created":' + Date.now() + ',"docs":['];
+        let count = 0;
+        for (const d of lib.docs) {
+          try {
+            const { payload, pdf } = await exportDoc(d.id, { embedPdf: false });
+            let js = JSON.stringify(payload);
+            const docParts = [count ? ',' : ''];
+            if (pdf) {
+              docParts.push(js.slice(0, -1) + ',"pdf":"data:application/pdf;base64,'); js = null;
+              for (let o = 0; o < pdf.size; o += SL) { docParts.push(await sliceB64(pdf.slice(o, o + SL))); }
+              docParts.push('"}');
+            } else docParts.push(js);
+            parts.push(new Blob(docParts)); count++;
+          } catch (e) { console.warn(e); }
+        }
+        parts.push(']}');
+        const docs = { length: count };
         const day = new Date().toISOString().slice(0, 10);
-        const r = await shareOrDownload('Efnotes-yedek-' + day + '.ajanda', new Blob([JSON.stringify({ format: 'efnotes-backup', created: Date.now(), docs })], { type: 'application/json' }));
+        const r = await shareOrDownload('Efnotes-yedek-' + day + '.ajanda', new Blob(parts, { type: 'application/json' }));
         if (r !== 'cancel') { toast(docs.length + ' defter yedeklendi'); raw.set('ajanda-last-backup', String(Date.now())); const v = box.querySelector('#ajLsBackup .v'); if (v) v.innerHTML = '<small style="opacity:.7;margin-right:4px">bugün</small>' + CH; }
       } catch (e) { toast('Yedek alınamadı: ' + (e && e.message || e)); }
     };
     { const lb = +(raw.get('ajanda-last-backup') || 0), v = box.querySelector('#ajLsBackup .v'); if (v) v.innerHTML = '<small style="opacity:.7;margin-right:4px">' + (lb ? agoText(lb) : 'hiç alınmadı') + '</small>' + CH; }
     box.querySelector('#ajLsRestore').onclick = () => { const i = ui.root.querySelector('#ajImp'); const a = i.accept; i.accept = ''; /* Android .ajanda uzantısını tanımıyor ve dosyayı gizliyordu: tüm dosyalar gösterilir, tür içeriğinden anlaşılır */ i.click(); setTimeout(() => { i.accept = a; }, 1500); };
     (async () => {
+      { // geliştirici paneli: "Depolama" satırına art arda 5 dokunuş
+        let taps = 0, tt = 0; const row = box.querySelector('#ajLsStore').parentNode;
+        row.addEventListener('click', () => { clearTimeout(tt); tt = setTimeout(() => { taps = 0; }, 1500); if (++taps >= 5) { taps = 0; if (window.ajandaDebug) toast(window.ajandaDebug.toggle() ? 'Performans paneli açık' : 'Performans paneli kapalı'); } });
+      }
       const el = box.querySelector('#ajLsStore'), pb = box.querySelector('#ajLsPersist');
       const mb = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(0.1, n / 1e6).toFixed(1) + ' MB';
       try {
@@ -1084,7 +1106,7 @@
       const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .82)); if (b) { await dbPut('thumbs', DOC, b); const old = thumbUrls.get(DOC); if (old) URL.revokeObjectURL(old); thumbUrls.delete(DOC); }
     } catch (_) {}
   }
-  async function openLib() { relockAll(); document.body.classList.add('aj-lib-open'); ui.root.classList.add('open'); ui.cwd = ui.cwd || null; renderAll(); backupNudge(); await makeThumb(); renderBody(); }
+  async function openLib() { if (window.ajandaTiles) window.ajandaTiles.reset(); relockAll(); document.body.classList.add('aj-lib-open'); ui.root.classList.add('open'); ui.cwd = ui.cwd || null; renderAll(); backupNudge(); await makeThumb(); renderBody(); }
   function closeLib() { closeMenu(); document.body.classList.remove('aj-lib-open'); ui.root.classList.remove('open'); }
   api.open = openLib; api.close = closeLib;
 

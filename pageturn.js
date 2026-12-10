@@ -21,6 +21,8 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const smooth5 = k => k * k * k * (k * (6 * k - 15) + 10);
   const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+  // Bir kare ekrana çizildikten hemen sonra devam eder: ağır iş animasyon karesinin içine düşmez
+  const afterPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
   const reduceMotion = () =>
     !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
@@ -91,6 +93,8 @@
     const c = newCanvas(w * ratio, h * ratio);
     const ctx = c.getContext("2d");
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    // Gerçek sayfadaki kalem çizimiyle aynısı (basınç, uç türü): çevirme bitince yazılar incelip kalınlaşmaz
+    if (typeof paintStrokes === "function") { try { paintStrokes(ctx, strokes[number] || [], w, h); return c; } catch (_) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height); ctx.setTransform(ratio, 0, 0, ratio, 0, 0); } }
     for (const st of (strokes[number] || [])) {
       if (!st.points || !st.points.length) continue;
       ctx.save();
@@ -457,7 +461,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
 
     const V = fillMesh(S, tau, geo);
     gl.bindBuffer(gl.ARRAY_BUFFER, g.vbo);
-    gl.bufferData(gl.ARRAY_BUFFER, V, gl.DYNAMIC_DRAW);
+    // yaprak verisi her karede yeniden ayrılmaz, yalnız içeriği güncellenir
+    if (g.vboLen !== V.length) { gl.bufferData(gl.ARRAY_BUFFER, V, gl.DYNAMIC_DRAW); g.vboLen = V.length; }
+    else gl.bufferSubData(gl.ARRAY_BUFFER, 0, V);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.ibo);
     const A = S.area, area = [A.left, A.top, A.width, A.height];
     const stride = 28, count = COLS * ROWS * 6;
@@ -543,20 +549,28 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       return;
     }
     ctx.save();
-    // Gölge, gerçek kitabın CSS gölgesinden okunur (tuval gölgesi ekran pikseliyle çalışır: oran ve ölçekle çarpılır)
-    const shadows = [];
-    if (!document.body.classList.contains("pg-details")) {
-      try {
-        const bs = getComputedStyle(book).boxShadow || "";
-        const re = /((?:rgba?|color|hsla?)\([^)]*\)|#[0-9a-fA-F]+)\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px(?:\s+(-?[\d.]+)px)?(\s+inset)?/g;
-        let m; while ((m = re.exec(bs))) if (!m[6]) shadows.push({ c: m[1], x: +m[2], y: +m[3], b: +m[4], s: +(m[5] || 0) });
-      } catch (_) {}
-    }
+    // CSS değerleri sahne başına bir kez okunur (her karede getComputedStyle stil hesaplamasını zorluyor, kapak geçişinde takılma yapıyordu)
+    const ST = S._st || (S._st = (() => {
+      const o = { details: document.body.classList.contains("pg-details"), shadows: [], rad: 8, fill: BOOK_BG, coverColor: null };
+      // Gölge, gerçek kitabın CSS gölgesinden okunur (tuval gölgesi ekran pikseliyle çalışır: oran ve ölçekle çarpılır)
+      if (!o.details) {
+        try {
+          const bs = getComputedStyle(book).boxShadow || "";
+          const re = /((?:rgba?|color|hsla?)\([^)]*\)|#[0-9a-fA-F]+)\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px(?:\s+(-?[\d.]+)px)?(\s+inset)?/g;
+          let m; while ((m = re.exec(bs))) if (!m[6]) o.shadows.push({ c: m[1], x: +m[2], y: +m[3], b: +m[4], s: +(m[5] || 0) });
+        } catch (_) {}
+      }
+      try { o.rad = parseFloat(getComputedStyle(book).borderTopLeftRadius) || 8; } catch (_) {}
+      try { o.fill = getComputedStyle(document.querySelector('.book') || document.body).backgroundColor || BOOK_BG; } catch (_) {}
+      if (o.details) { try { o.coverColor = window.ajandaCover && window.ajandaCover(); } catch (_) {} }
+      return o;
+    })());
+    const shadows = ST.shadows;
     const sc = S.sc || 1;
-    const rad = (function () { try { return parseFloat(getComputedStyle(book).borderTopLeftRadius) || 8; } catch (_) { return 8; } })() * sc;
+    const rad = ST.rad * sc;
     // Kitabın ekrandaki ölçeği (küçültme modunda <1): çerçeve kalınlığı ve köşeler gerçek kitapla aynı ölçekte çizilir
 
-    ctx.fillStyle = (function () { try { return getComputedStyle(document.querySelector('.book') || document.body).backgroundColor || BOOK_BG; } catch (_) { return BOOK_BG; } })();
+    ctx.fillStyle = ST.fill;
     if (shadows.length) {
       for (const sh of shadows) {
         ctx.save();
@@ -570,10 +584,10 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     ctx.fill();
     ctx.restore();
     try {
-      if (document.body.classList.contains('pg-details')) {
+      if (ST.details) {
         ctx.save();
         ctx.strokeStyle = '#3a2f55';
-        try { const c = window.ajandaCover && window.ajandaCover(); if (c) ctx.strokeStyle = c; } catch (_) {}
+        if (ST.coverColor) ctx.strokeStyle = ST.coverColor;
         ctx.fillStyle = ctx.strokeStyle; roundRectPath(ctx, bk.left - 7 * sc, bk.top - 7 * sc, bk.width + 14 * sc, bk.height + 14 * sc, 17 * sc); ctx.fill(); roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 10 * sc); ctx.fill();
         ctx.restore();
         const layer = (r, dir) => { for (let i = 3; i >= 1; i--) { ctx.fillStyle = i === 2 ? '#cfc6b3' : '#f7f3ea'; ctx.fillRect(r.left + dir * i, r.top + i, r.width, r.height); } };
@@ -761,7 +775,13 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     wrap.style.cssText =
       "position:fixed;left:" + area.left + "px;top:" + area.top + "px;width:" + area.width +
       "px;height:" + area.height + "px;z-index:2147483000;pointer-events:none;opacity:1;transition:opacity .16s ease;";
-    const baseCanvas = newCanvas(area.width * ratio, area.height * ratio);
+    // Zemin tuvali çevirmeler arasında yeniden kullanılır (her çevirmede ~10 MB yeni tuval açılıp atılmaz)
+    let baseCanvas = BASE_POOL; BASE_POOL = null;
+    { const bw = Math.max(1, Math.round(area.width * ratio)), bh = Math.max(1, Math.round(area.height * ratio));
+      if (!baseCanvas) baseCanvas = newCanvas(bw, bh);
+      else if (baseCanvas.width !== bw || baseCanvas.height !== bh) { baseCanvas.width = bw; baseCanvas.height = bh; }
+      else { const x = baseCanvas.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, bw, bh); }
+      baseCanvas.style.filter = ""; }
     baseCanvas.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;";
     wrap.appendChild(baseCanvas);
 
@@ -785,8 +805,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const g = initGL();
     if (g) {
       try {
-        g.canvas.width = baseCanvas.width;
-        g.canvas.height = baseCanvas.height;
+        // boyut aynıysa WebGL çizim alanı yeniden ayrılmaz
+        if (g.canvas.width !== baseCanvas.width) g.canvas.width = baseCanvas.width;
+        if (g.canvas.height !== baseCanvas.height) g.canvas.height = baseCanvas.height;
         g.canvas.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;";
         wrap.appendChild(g.canvas);
         const ef = TEXC.get(frontImg), eb = TEXC.get(backImg), tf = ef && ef.gl === g.gl ? ef.tex : null, tb = eb && eb.gl === g.gl ? eb.tex : null;
@@ -801,7 +822,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     return S;
   }
 
+  let BASE_POOL = null;
   function disposeScene(S) {
+    try { if (S.base && !S.base.parentNode && !BASE_POOL) BASE_POOL = S.base; } catch (_) {}
     try {
       if (S.gl && GLS && GLS.gl && !GLS.gl.isContextLost()) {
         if (S.gl.ownF !== false) GLS.gl.deleteTexture(S.gl.front);
@@ -813,6 +836,10 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   /* tau: 0..1 doğrusal zaman. */
   function renderFrame(S, tau) {
     S.tau = tau;
+    { const now = performance.now();
+      if (TS._last) { const d = now - TS._last; TS.frames++; if (d > 17.5) TS.over17++; if (d > 33.8) TS.over33++; if (d > TS.worst) TS.worst = d; }
+      else if (TS._t0) TS.startMs = Math.round(now - TS._t0);
+      TS._last = now; }
     // Son %10'da yaprak yavaşça kaybolur ve altındaki gerçek sayfa (zaten yeni sayfa) görünür:
     // tuval ile tarayıcının sayfa kenarını piksele oturtması arasındaki yarım piksellik fark bitişte sıçrama yapmaz.
     if (S.keep && S.realNew) {
@@ -851,6 +878,14 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     } catch (_) {}
   }
 
+  // Son çevirmenin ölçümleri (geliştirici paneli için)
+  const TS = window.ajandaTurnStats = { n: 0, startMs: 0, animMs: 0, frames: 0, over17: 0, over33: 0, worst: 0, spreadMs: 0, totalMs: 0 };
+  function turnStatsBegin() { Object.assign(TS, { n: TS.n + 1, _t0: performance.now(), _last: 0, startMs: 0, animMs: 0, frames: 0, over17: 0, over33: 0, worst: 0, spreadMs: 0 }); }
+  function turnStatsEnd() {
+    TS.totalMs = Math.round(performance.now() - TS._t0); TS.worst = Math.round(TS.worst); TS._last = 0;
+    TS.textures = TEXC.size; TS.images = IMGC.size;
+    let b = 0; for (const c of IMGC.values()) if (c && c.width) b += c.width * c.height * 4; TS.imageMb = Math.round(b / 1048576);
+  }
   function play(S) {
     return new Promise(resolve => {
       // Sanal saat: bir kare gecikirse (doku yükleme vb.) yaprak ileri sıçramaz, kaldığı yerden devam eder.
@@ -890,11 +925,16 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   /* Aynı düzende çevirmede gerçek kitap animasyon sürerken yeni sayfalara geçirilir; tuval eski sayfayı onun üstüne çizer.
      Böylece animasyon bittiğinde ekrandaki görüntü zaten gerçek kitaptır: bitişte çizgi/oturma sıçraması olmaz. */
   async function swapEarly(S, dest, getTau) {
+    const _s0 = performance.now();
+    try { await swapEarly0(S, dest, getTau); } finally { TS.spreadMs = Math.round(performance.now() - _s0); }
+  }
+  async function swapEarly0(S, dest, getTau) {
     // Gerçek kitap yenilenirken (sayfalar tek tek değişir) tuval iki alt sayfayı da kendisi çizer: yarım değişim görünmez.
     S.sameL = false; S.sameR = false; S.baseDrawn = false;
     if (!S.done) renderFrame(S, getTau());
     current = dest;
-    await spread();
+    // Gerçek kitap yenilenirken her ağır adımdan sonra bir kare çizilmesi beklenir (animasyon kare atlamasın)
+    await spread(afterPaint);
     // Gerçek kitap artık yeni sayfaları gösteriyor: tuval yalnızca hâlâ eski görünmesi gereken tarafı çizer.
     S.realNew = true;
     S.sameL = !S.next; S.sameR = S.next; S.baseDrawn = false;
@@ -907,6 +947,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     if (destination < 1 || destination > pdf.numPages) return;
     const KZ = smallZ();
     turning = true;
+    turnStatsBegin();
     clearTimeout(renderTimer);
     cancelTiles();
     let scene = null, early = null;
@@ -918,7 +959,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         renderFrame(scene, 0);
         if (!scene.keep) book.style.opacity = "0";              // kapak geçişinde gerçek kitap tuvalle değiştirilir
         if (scene.keep) { const sc0 = scene; early = swapEarly(sc0, destination, () => sc0.tau || 0).then(() => true, e => { console.error(e); return false; }); }
+        const _p0 = performance.now();
         await play(scene);
+        TS.animMs = Math.round(performance.now() - _p0);
         if (early) early = await early;
       }
     } catch (e) {
@@ -934,6 +977,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       }
       book.style.opacity = "";
       turning = false;
+      turnStatsEnd();
       if (scene) {
         // Gerçek sayfa ekrana çizildikten sonra tuval bir anda kaldırılır (yarı saydam geçiş çift görüntü/titreme yapıyordu)
         // Sayfalar önbellekten zaten çizili: tuval aynı karede kaldırılır (kapak geçişinde gerçek kitap ile tuval
@@ -966,7 +1010,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       if (!pdf || turning || active || reduceMotion() || window.__ajNoDrag) return false;
       const dest = direction === "next" ? nextNumber() : previousNumber();
       if (dest < 1 || dest > pdf.numPages) return false;
-      turning = true; clearTimeout(renderTimer); cancelTiles();
+      turning = true; clearTimeout(renderTimer); cancelTiles(); turnStatsBegin();
       try {
         const scene = await buildScene(direction, dest);
         scene.wrap.style.visibility = "hidden";
@@ -1021,6 +1065,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       else if (commit) afterSpread(KZd);
       book.style.opacity = "";
       turning = false;
+      turnStatsEnd();
       dropScene(d.scene, !!commit && !d.scene.fadeOut);
     }
   };
