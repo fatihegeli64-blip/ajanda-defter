@@ -306,15 +306,13 @@ function clampPan() {
   panY=Math.max(b.minY,Math.min(b.maxY,panY));
 }
 
-// Kaydırırken keskin katmanın kapladığı yer dışında defter normal hâliyle (sayfa görüntüsü, kenarlık) gösterilir:
-// deftere keskin bölge kadar delik açılır, keskin katman o delikten görünür. Açılan kenarlarda boş/beyaz alan kalmaz.
-function hdPanClear(){if(!book.classList.contains("hd-pan"))return;book.classList.remove("hd-pan");book.style.clipPath="";if(hdState)book.classList.add("hd-on");}
+// Kaydırırken keskin katman defterin önüne alınır: kendi alanında keskin görüntü, açılan kenarlarda defterin
+// normal görüntüsü (sayfa, yazı, sticker, kenarlık) görünür. Sadece katman sırası değişir; kaydırma hızını etkilemez.
+function hdPanClear(){if(!book.classList.contains("hd-pan"))return;book.classList.remove("hd-pan");if(hdCanvas)hdCanvas.style.zIndex="";if(hdState)book.classList.add("hd-on");}
 function hdPanHole(sx,sy){
   if(!sx&&!sy){hdPanClear();return;}
-  const vr=book.parentElement.getBoundingClientRect(),r=book.getBoundingClientRect(),W=book.offsetWidth||1,H=book.offsetHeight||1,kx=r.width/W,ky=r.height/H;
-  // 1px içeriden: keskin katmanla defter kenarda üst üste biner, arada çizgi kalmaz
-  const x1=(vr.left+sx-r.left)/kx+1/kx,y1=(vr.top+sy-r.top)/ky+1/ky,x2=x1+vr.width/kx-2/kx,y2=y1+vr.height/ky-2/ky,P=40;
-  book.style.clipPath=`polygon(evenodd,${-P}px ${-P}px,${W+P}px ${-P}px,${W+P}px ${H+P}px,${-P}px ${H+P}px,${-P}px ${-P}px,${x1}px ${y1}px,${x2}px ${y1}px,${x2}px ${y2}px,${x1}px ${y2}px,${x1}px ${y1}px)`;
+  if(book.classList.contains("hd-pan"))return;
+  if(hdCanvas)hdCanvas.style.zIndex="4";
   book.classList.add("hd-pan");book.classList.remove("hd-on");
 }
 function writeTransform() {
