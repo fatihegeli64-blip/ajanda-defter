@@ -839,7 +839,8 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
 
   let BASE_POOL = null;
   function disposeScene(S) {
-    try { if (S.base && !S.base.parentNode && !BASE_POOL) BASE_POOL = S.base; } catch (_) {}
+    // Zemin tuvali sahne kabından ayrılıp havuza alınır (kap kaldırılsa da tuval onun içinde kaldığı için eskiden havuz hiç dolmuyordu)
+    try { if (S.base && !BASE_POOL && (!S.wrap || !S.wrap.isConnected)) { if (S.base.parentNode) S.base.parentNode.removeChild(S.base); BASE_POOL = S.base; } } catch (_) {}
     try {
       if (S.gl && GLS && GLS.gl && !GLS.gl.isContextLost()) {
         if (S.gl.ownF !== false) GLS.gl.deleteTexture(S.gl.front);

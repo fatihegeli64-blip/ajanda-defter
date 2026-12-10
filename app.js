@@ -291,7 +291,10 @@ function writeTransform() {
   book.style.transition="none";
   // will-change yalnızca parmak/animasyon sürerken açık kalır; dururken kapanır ki tarayıcı
   // sayfayı yeni ölçekte yeniden çizsin (aksi halde özellikle Safari yakınlaşmış görüntüyü bulanık büyütür).
-  book.style.willChange=(pointers.size>0||settleRaf)?"transform":"auto";
+  // Tam görünümde de açık kalır: zoomdan çıkış bitince tarayıcı tüm defteri yeniden çizmek zorunda kalmaz
+  // (Redmi Pad 2 gibi büyük ekranlı tablette bu, zoomdan çıkarken hissedilen takılmanın ana nedeniydi). Yakınlaşmış dururken kapanır (keskinlik).
+  const moving=pointers.size>0||!!settleRaf;
+  book.style.willChange=(moving||(zoom===1&&!panX&&!panY))?"transform":"auto";
   // Tam görünümde resetZoom ile aynı değer yazılır: "none" → "translate(0,0) scale(1)" değişimi Safari'de katmanı yeniden çizdirip sayfa çevirince titreme yapıyordu.
   book.style.transform=(zoom===1&&!panX&&!panY)?"none":`translate(${panX}px,${panY}px) scale(${zoom})`;
   if(hdState){
@@ -302,8 +305,11 @@ function writeTransform() {
     else if(hdCanvas){hdCanvas.style.transform=(sx||sy)?`translate(${sx}px,${sy}px)`:"";hdPanHole(sx,sy);if(sx||sy)scheduleTileRender(220);}
   }
   appliedZoom=zoom; appliedPanX=panX; appliedPanY=panY;
-  book.classList.toggle("is-zoomed",zoom>1.01);
-  if(tilesOK()){window.ajandaTiles.onTransform();if(zoom>1.01&&pointers.size<2)window.ajandaTiles.schedule(pointers.size?220:90);}
+  // Zoomdan çıkarken karo katmanı ve "is-zoomed" hareket bitene kadar kalır: geçiş animasyonun ortasında
+  // (katman değişimi + yeniden boyama) değil, hareket durunca tek seferde yapılır.
+  const out=zoom<=1.01&&moving;
+  if(!out)book.classList.toggle("is-zoomed",zoom>1.01);
+  if(tilesOK()){if(!out)window.ajandaTiles.onTransform();if(zoom>1.01&&pointers.size<2)window.ajandaTiles.schedule(pointers.size?220:90);}
   try{updateZoomBadge();}catch(_){}
 }
 let zbEl=null,zbTimer=0;
@@ -1000,7 +1006,8 @@ function scheduleTileRender(delay=320) {
         inkResizeIfNeeded();
         return;
       }
-      if(tilesOK()){window.ajandaTiles.onTransform();if(!zoomed)window.ajandaTiles.idle();}
+      // karo belleğinin bırakılması (çok sayıda tuvalin silinmesi) zoomdan çıkışın hemen ardından değil, boşta yapılır
+      if(tilesOK()){window.ajandaTiles.onTransform();if(!zoomed){const T=window.ajandaTiles,f=()=>{if(zoom<=1.01&&!T.disabled)T.idle();};if(window.requestIdleCallback)requestIdleCallback(f,{timeout:1500});else setTimeout(f,400);}}
       // yakınlaşma bitti: ekran boyutundaki canlı yazı tuvali bırakılır (yeniden yakınlaşınca tekrar açılır)
       if(!zoomed&&tlLiveC&&!active&&tlLiveC.width>1){tlLiveC.width=tlLiveC.height=1;tlLiveC.style.display="none";if(window.ajandaTiles)window.ajandaTiles.setLiveBytes(0);}
       if(zoom>=TILE_FROM_ZOOM){
