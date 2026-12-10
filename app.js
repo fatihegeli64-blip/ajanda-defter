@@ -81,7 +81,8 @@ function hdCompose(skipId){
 window.ajandaHDCompose=id=>{const ok=hdCompose(id);if(ok){hdSelKey="";if(window.ajandaHDSelSync)window.ajandaHDSelSync();}return ok;};
 // Yeni çizgi zemine işlenir (nesnelerin altında kalır), sonra katman birleştirilir.
 function hdPaintStroke(index,st){
-  if(hdInkL&&hdSameView()){const b=hdInkL.getContext("2d");b.save();hdPageXf(b,index);const sz=pageSize(index);paintStrokes(b,[st],sz.width,sz.height);b.restore();}
+  if(!hdSameView())return false;
+  if(hdInkL){const b=hdInkL.getContext("2d");b.save();hdPageXf(b,index);const sz=pageSize(index);paintStrokes(b,[st],sz.width,sz.height);b.restore();}
   const k=hdCanvas.getContext("2d");k.save();hdPageXf(k,index);const sz=pageSize(index);paintStrokes(k,[st],sz.width,sz.height);k.restore();return true;
 }
 function hdLiveClear(){if(hdLiveC){const x=hdLiveC.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,hdLiveC.width,hdLiveC.height);hdLiveC.style.display="none";}}
@@ -110,8 +111,7 @@ function hdEraseTrail(index,st){
 function hdLiveCommit(index,st){
   if(liveCtx&&liveIndex===index&&st._hd){
     if(!st.erase){
-      hdPaintStroke(index,st);
-      hdBaked[current+index]=(strokes[current+index]||[]).length;
+      if(hdPaintStroke(index,st))hdBaked[current+index]=(strokes[current+index]||[]).length;
       hdLiveClear();
     }
   }
@@ -164,7 +164,9 @@ let penProfile = { kind:"fountain", opacity:1, widthFactor:1 };
 const dpr = () => Math.min(window.devicePixelRatio || 1, MAX_DPR);
 // El yazısı tuvali: yakınlaştırdıkça çözünürlük artar; piksel bütçesi ile sınırlıdır.
 const inkRatio = size => {
-  const wanted = dpr() * Math.max(1, zoom);
+  // Yazı sayfa görüntüsüne ekran çözünürlüğünde işlenir; yakınlaşmada keskinliği keskin katman sağlar.
+  // Zoom ile büyüyen dev tuval hem yavaşlatıyor hem de tablette bellek yetmeyince yazının bir an kaybolmasına yol açıyordu.
+  const wanted = dpr();
   const budget = size && size.width > 0 && size.height > 0 ? Math.sqrt(INK_PIXEL_BUDGET / (size.width * size.height)) : 3.5;
   return Math.max(1, Math.min(wanted, 8, budget));
 };
@@ -416,7 +418,7 @@ function settle() {
     zoom=fromZ+(toZ-fromZ)*e;panX=fromX+(toX-fromX)*e;panY=fromY+(toY-fromY)*e;
     applyTransform(true);
     if(k<1)settleRaf=requestAnimationFrame(step);
-    else{settleRaf=0;zoom=toZ;panX=toX;panY=toY;applyTransform(true);scheduleTileRender(120);}
+    else{settleRaf=0;zoom=toZ;panX=toX;panY=toY;applyTransform(true);scheduleTileRender(60);}
   };
   settleRaf=requestAnimationFrame(step);
   return{x:toX,y:toY};
@@ -742,8 +744,6 @@ function bakeOK(index){const b=pdfBase[index];return !!(b&&b.__geo&&b.__geo.full
 function composePage(index){
   const pg=pages[index];
   if(!bakeOK(index)){pg.classList.remove("baked");return false;}
-  // yakınlaşmada canlı ink katmanı yalnızca keskin katmanda olmayan çizgileri tutar; katman düşünce tam yeniden çizilip işlenir
-  if(book.classList.contains("hd-live"))return true;
   const c=pdfC[index],b=pdfBase[index],g0=b.__geo,x=c.getContext("2d"),n=current+index,s0=pageSize(index);
   // gerçek (kesirli) CSS sayfa ölçüsü: DOM'daki yüzde konumlarla birebir aynı yere çizmek için
   const cs=getComputedStyle(pg),s={width:parseFloat(cs.width)||s0.width,height:parseFloat(cs.height)||s0.height};
@@ -895,19 +895,27 @@ async function renderVisibleTiles(index,pageNumber,version) {
 }
 
 // Keskin katmanda henüz olmayan çizgi varsa canlı (ink) katman görünür kalsın: yazı bitince kaybolmasın.
+// Keskin katmanda henüz olmayan çizgiler doğrudan keskin katmana (yazı en üstte olduğu için üstüne) çizilir.
+// Katman o an kaydırılmış/ölçeklenmişse bırakılır: altındaki sayfa görüntüsü zaten tüm yazıyı içerir; sonra yeniden çizilir.
 function ensureInkLive(){
   if(!hdState)return;
   let need=false;
   for(let k=0;k<2;k++){if(!pages[k].hidden&&(strokes[current+k]||[]).length>(hdBaked[current+k]||0))need=true;}
   if(!need)return;
-  if(!book.classList.contains("hd-live")){
-    book.classList.add("hd-live");
-    for(let k=0;k<2;k++){
-      if(pages[k].hidden)continue;
-      const c=inkC[k],n=current+k,x=c.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);
-      const rest=(strokes[n]||[]).slice(hdBaked[n]||0);
-      if(rest.length){const o=inkCanvasSetup(k);paintStrokes(o.ctx,rest,o.width,o.height);}
-    }
+  if(!hdSameView()){dropHD();scheduleTileRender(300);return;}
+  for(let k=0;k<2;k++){
+    if(pages[k].hidden)continue;
+    const n=current+k,rest=(strokes[n]||[]).slice(hdBaked[n]||0);
+    for(const st of rest)if(!st.erase)hdPaintStroke(k,st);
+    hdBaked[n]=(strokes[n]||[]).length;
+  }
+}
+function inkResizeIfNeeded(){
+  if(active)return;
+  for(let i=0;i<2;i++){
+    if(pages[i].hidden)continue;
+    const c=inkC[i],s=pageSize(i),r=inkRatio(s),w=Math.max(1,Math.round(s.width*r)),h=Math.max(1,Math.round(s.height*r));
+    if(c.width!==w||c.height!==h)drawInk(i,current+i);
   }
 }
 function redrawInk(){if(active)return;for(let i=0;i<2;i++)if(!pages[i].hidden)drawInk(i,current+i);}
@@ -930,7 +938,7 @@ async function renderSharpPage(index,pageNumber,version) {
     if(version===renderVersion){
       canvas.style.cssText=pdfCss(fx,fy,cssWidth,cssHeight,size);
       const cs=getComputedStyle(canvas),DR=window.devicePixelRatio||1,W=Math.max(1,Math.round((parseFloat(cs.width)||0)*DR)),H=Math.max(1,Math.round((parseFloat(cs.height)||0)*DR));
-      if(Math.abs(zoom-1)<.01&&W>1&&W<staging.width){canvas.width=W;canvas.height=H;const cx=canvas.getContext("2d");cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality="high";cx.drawImage(staging,0,0,W,H);}
+      if(W>1&&W<staging.width){canvas.width=W;canvas.height=H;const cx=canvas.getContext("2d");cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality="high";cx.drawImage(staging,0,0,W,H);}
       else{canvas.width=staging.width;canvas.height=staging.height;canvas.getContext("2d").drawImage(staging,0,0);}pageFit[index]={x:fx,y:fy,w:cssWidth,h:cssHeight};sharpKey[index]=key;paintSeam(index);snapBase(index);composeNow(index);window.__ajRenderGen=(window.__ajRenderGen||0)+1;
     }
   }catch(e){if(e?.name!=="RenderingCancelledException")console.warn("PDF yeniden çizilemedi",e);}
@@ -959,7 +967,7 @@ function scheduleTileRender(delay=320) {
           await renderSharpPage(i,current+i,version);if(version!==renderVersion)return;
         }
       }
-      if(hdState){const v0=version;(window.requestIdleCallback||setTimeout)(()=>{if(v0===renderVersion&&!active)redrawInk();},{timeout:1500});}else redrawInk();
+      inkResizeIfNeeded();
     }finally{
       if(version===renderVersion){
         // Hareket bitti: will-change kapanır, tarayıcı yeni ölçekte yeniden çizer.
@@ -1103,7 +1111,7 @@ function redoLastStroke() {
   // yalnızca çizgi geri geliyorsa: keskin katmana doğrudan işlenir (bekleme/titreme yok)
   const ri=entry.number-current;
   if(!entry.next&&!entry.stroke.erase&&hdInkOK()&&ri>=0&&ri<2&&!pages[ri].hidden&&(hdBaked[entry.number]||0)===strokes[entry.number].length-1){
-    save();inkAppend(ri,entry.number,entry.stroke);hdPaintStroke(ri,entry.stroke);hdBaked[entry.number]=strokes[entry.number].length;return;
+    save();inkAppend(ri,entry.number,entry.stroke);if(hdPaintStroke(ri,entry.stroke))hdBaked[entry.number]=strokes[entry.number].length;else ensureInkLive();return;
   }
   save();redrawHistoryPage(entry.number,true);
 }
@@ -1190,20 +1198,9 @@ inkC.forEach((canvas,index)=>{
     const number=current+index;
     const viaHD=hdInkOK();
     if(viaHD){}
-    else if(tool==="eraser")dropHD();
-    else if(hdState){
-      // Keskin katman açıkken yazı yazılırsa katman kalkmaz (görüntü bozulmaz): yalnızca canlı çizgi üstte çizilir.
-      if(!book.classList.contains("hd-live")){
-        book.classList.add("hd-live");
-        // Keskin katman yazıldıktan sonra eklenen çizgiler katmanda yok: yalnızca onlar canlı katmana yeniden çizilir.
-        for(let k=0;k<2;k++){
-          if(pages[k].hidden)continue;
-          const c=inkC[k],n=current+k,x=c.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);
-          const rest=(strokes[n]||[]).slice(hdBaked[n]||0);
-          if(rest.length){const o=inkCanvasSetup(k);paintStrokes(o.ctx,rest,o.width,o.height);}
-        }
-      }
-    }
+    // Keskin katman o an kullanılamıyorsa kaldırılır: altındaki sayfa görüntüsü tüm yazıyı içerir, canlı çizgi onun üstünde görünür.
+    // (Eskiden el yazısı katmanı geçici olarak yarım bırakılıyordu; sayfa görüntüsü bundan etkilenince yazılar bir süre kayboluyordu.)
+    else if(hdState)dropHD();
     active={
       erase:tool==="eraser",
       color:$("penColor").value,
@@ -1422,7 +1419,7 @@ function finishTouch(e) {
   pointers.delete(e.pointerId);
   if(pointers.size===0){
     gesture=null;
-    if(pinchWasActive){pinchSession=false;settle();scheduleTileRender(220);}
+    if(pinchWasActive){pinchSession=false;settle();if(!settleRaf)scheduleTileRender(60);}
     else if(oldGesture&&oldGesture.type==="pan"&&zoom>1.01){fling(oldGesture);}
     else if(swipe&&zoom<=1.01&&Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*1.25)animatePageTurn(dx<0?"next":"prev");
     else scheduleTileRender(140);
