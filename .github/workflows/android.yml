@@ -35,6 +35,29 @@ jobs:
           rm -f www/sw.js
           sed -i "s#navigator.serviceWorker.register('sw.js')#Promise.resolve()#" www/modern.js
 
+      - name: Yazı tiplerini uygulamaya göm (internetsiz metin)
+        continue-on-error: true
+        run: |
+          mkdir -p www/fonts
+          cat > fonts.mjs <<'JS'
+          import fs from 'fs';
+          const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+          const src = fs.readFileSync('www/extras.js', 'utf8').match(/https:\/\/fonts\.googleapis\.com\/css2\?[^'"]+/)[0];
+          let css = await (await fetch(src, { headers: { 'User-Agent': UA } })).text();
+          const urls = [...new Set(css.match(/https:\/\/fonts\.gstatic\.com\/[^)]+/g) || [])];
+          const files = [];
+          for (let i = 0; i < urls.length; i++) {
+            const name = 'f' + i + '.woff2';
+            fs.writeFileSync('www/fonts/' + name, Buffer.from(await (await fetch(urls[i])).arrayBuffer()));
+            css = css.split(urls[i]).join(name); files.push(name);
+          }
+          fs.writeFileSync('www/fonts/fonts.css', css); files.push('fonts.css');
+          fs.writeFileSync('www/fonts/manifest.json', JSON.stringify({ ok: 1, files }));
+          console.log('Yazı tipi dosyası:', files.length);
+          JS
+          node fonts.mjs
+          ls -la www/fonts
+
       - name: Yapay zekâ modelini uygulamaya göm (internetsiz sticker)
         continue-on-error: true
         run: |
@@ -58,13 +81,23 @@ jobs:
 
       - name: Android projesini oluştur
         run: |
+          # Köprü kayıtları kapatılır (her eklenti çağrısı konsola yazılmaz, yazma/kaydetme daha hızlı)
+          node -e "const f='capacitor.config.json',c=JSON.parse(require('fs').readFileSync(f,'utf8'));c.loggingBehavior='none';c.android=Object.assign({},c.android,{webContentsDebuggingEnabled:false});require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
           npx cap add android
           npx @capacitor/assets generate --android --assetPath .
-          sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          # Büyük defterlerde Android'in uygulamaya ayırdığı bellek yetmiyordu (OutOfMemoryError): geniş bellek açılır
+          sed -i 's#<application#<application android:largeHeap="true" android:hardwareAccelerated="true"#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application android:largeHeap="true" android:hardwareAccelerated="true"#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application android:largeHeap="true" android:hardwareAccelerated="true"#' android/app/src/main/AndroidManifest.xml
           cat > android/app/src/main/java/com/efnotes/app/MainActivity.java <<'JAVA'
           package com.efnotes.app;
 
+          import android.os.Build;
           import android.os.Bundle;
+          import android.view.Display;
+          import android.view.View;
+          import android.view.WindowManager;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
           import androidx.core.view.WindowCompat;
           import androidx.core.view.WindowInsetsCompat;
           import androidx.core.view.WindowInsetsControllerCompat;
@@ -74,19 +107,61 @@ jobs:
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+                  tuneWebView();
+                  highestRefreshRate();
                   hideNavigation();
               }
 
               @Override
               public void onResume() {
                   super.onResume();
+                  highestRefreshRate();
                   hideNavigation();
               }
 
               @Override
               public void onWindowFocusChanged(boolean hasFocus) {
                   super.onWindowFocusChanged(hasFocus);
-                  if (hasFocus) hideNavigation();
+                  if (hasFocus) { highestRefreshRate(); hideNavigation(); }
+              }
+
+              private void tuneWebView() {
+                  try {
+                      WebView wv = getBridge().getWebView();
+                      WebSettings s = wv.getSettings();
+                      // Sistem yazı boyutu uygulama içindeki yazıları büyütmesin
+                      s.setTextZoom(100);
+                      // Ekran dışındaki kısımlar da önceden hazırlanır: kaydırma, zoom ve sayfa çevirmede boş/takılan kare olmaz
+                      if (Build.VERSION.SDK_INT >= 23) s.setOffscreenPreRaster(true);
+                      // Uygulama öndeyken WebView en yüksek öncelikle çalışır
+                      if (Build.VERSION.SDK_INT >= 26) wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+                      // Kenarda esneme efekti kapalı (zoom/kaydırmayı uygulama kendisi yönetiyor)
+                      wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                      wv.setVerticalScrollBarEnabled(false);
+                      wv.setHorizontalScrollBarEnabled(false);
+                  } catch (Exception e) {}
+              }
+
+              // Ekranın desteklediği en yüksek yenileme hızı istenir (ör. 90/120 Hz): kalem ve zoom daha akıcı
+              private void highestRefreshRate() {
+                  try {
+                      if (Build.VERSION.SDK_INT < 23) return;
+                      Display d = getWindow().getDecorView().getDisplay();
+                      if (d == null) d = getWindowManager().getDefaultDisplay();
+                      if (d == null) return;
+                      Display.Mode cur = d.getMode(), best = null;
+                      for (Display.Mode m : d.getSupportedModes()) {
+                          if (m.getPhysicalWidth() != cur.getPhysicalWidth() || m.getPhysicalHeight() != cur.getPhysicalHeight()) continue;
+                          if (best == null || m.getRefreshRate() > best.getRefreshRate()) best = m;
+                      }
+                      if (best == null) return;
+                      WindowManager.LayoutParams lp = getWindow().getAttributes();
+                      if (lp.preferredDisplayModeId != best.getModeId()) {
+                          lp.preferredDisplayModeId = best.getModeId();
+                          lp.preferredRefreshRate = best.getRefreshRate();
+                          getWindow().setAttributes(lp);
+                      }
+                  } catch (Exception e) {}
               }
 
               // Alttaki gezinme tuşları gizlenir; ekranın altından yukarı kaydırınca geçici olarak görünür.
@@ -101,13 +176,55 @@ jobs:
           sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
           npx cap sync android
 
+      # Hız için "release" (yayın) sürümü derlenir: hata ayıklama modu kapalı, Android uygulamayı tam hızda çalıştırır.
+      # İmza: depo ayarlarında ANDROID_KEYSTORE gizli değişkeni varsa o kullanılır (APK eskisinin üstüne güncelleme olarak kurulur);
+      # yoksa bu derleme için yeni bir anahtar üretilir (bu durumda önceki APK kaldırılıp kurulmalı).
+      - name: İmza anahtarı
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > ~/.android/efnotes.keystore
+            echo "Sabit imza kullanılıyor."
+          else
+            keytool -genkeypair -keystore ~/.android/efnotes.keystore -storetype JKS -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=Efnotes, O=Efnotes, C=TR"
+            echo "::warning::ANDROID_KEYSTORE tanımlı değil: yeni imza üretildi, bu APK eskisinin üstüne kurulamaz."
+          fi
+          cat >> android/app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  efnotes {
+                      storeFile file(System.getProperty('user.home') + '/.android/efnotes.keystore')
+                      storePassword 'android'
+                      keyAlias 'androiddebugkey'
+                      keyPassword 'android'
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.efnotes
+                      minifyEnabled false
+                      shrinkResources false
+                      debuggable false
+                  }
+              }
+              lint {
+                  checkReleaseBuilds false
+                  abortOnError false
+              }
+          }
+          GRADLE
+
       - name: APK derle
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../Efnotes.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: Efnotes-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: Efnotes.apk
