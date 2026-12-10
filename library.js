@@ -12,14 +12,132 @@
   const docKey = (id, k) => id === 'default' ? k : `d:${id}:${k}`;
   const mapKey = k => (DOC !== 'default' && NS_KEYS.includes(k)) ? docKey(DOC, k) : k;
   let touchTimer = 0;
-  Storage.prototype.getItem = function (k) { return nget.call(this, this === localStorage ? mapKey(k) : k); };
+
+  /* ---------- El yazısı deposu (IndexedDB) ----------
+     Yazılar eskiden yalnızca localStorage'daydı (~5 MB, tüm defterler ortak; dolunca kayıt duruyordu).
+     Artık asıl kayıt IndexedDB'de; bellekte bir kopya tutulur, uygulamanın geri kalanı yine eşzamanlı getItem/setItem kullanır.
+     Güvenlik:
+     - Açık defterin yazısı sığdığı sürece localStorage'da da sıra numarasıyla (ajanda-inkseq:) yedeklenir.
+     - Açılışta IndexedDB ile localStorage karşılaştırılır, yeni olan kullanılır; localStorage kopyası ancak
+       IndexedDB'ye yazıldığı kesinleşince silinir. Eski (sıra numarasız) localStorage verisi her zaman taşınır.
+     - IndexedDB hiç açılamazsa her şey eskisi gibi localStorage'da kalır. */
+  const INK = (() => {
+    const isInk = k => typeof k === 'string' && (k === 'ajanda-ink-v1' || (k.startsWith('d:') && k.endsWith(':ajanda-ink-v1')));
+    const SEQ = k => 'ajanda-inkseq:' + k, MIRROR_MAX = 1.2e6;
+    const MEM = new Map(), early = new Map(), unsafe = new Set(), pending = new Set();
+    let on = !!(window.indexedDB), ready = false, warned = 0, seq = 0;
+    const nextSeq = () => (seq = Math.max(seq + 1, Date.now()));
+    const lsGet = k => { try { return nget.call(localStorage, k); } catch (_) { return null; } };
+    const lsSet = (k, v) => { try { nset.call(localStorage, k, v); return true; } catch (_) { return false; } };
+    const lsDel = k => { try { nrem.call(localStorage, k); } catch (_) {} };
+    const activeKey = () => docKey(DOC, 'ajanda-ink-v1');
+    const warn = () => {
+      if (Date.now() - warned < 60000) return; warned = Date.now();
+      const t = 'Notlar kaydedilemedi', m = 'Cihazın depolama alanı dolmuş olabilir. Ayarlar → Tüm defterleri yedekle ile yedek al, kullanmadığın defterleri sil.';
+      try { window.ajandaInfo ? window.ajandaInfo(t, m) : alert(t + ': ' + m); } catch (_) {}
+    };
+    const dbP = !on ? Promise.reject(new Error('IndexedDB yok')) : new Promise((res, rej) => {
+      try { const r = indexedDB.open('efnotes-ink-db', 1); r.onupgradeneeded = () => r.result.createObjectStore('ink'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')); } catch (e) { rej(e); }
+    });
+    dbP.catch(() => {});
+    const tx = (mode, fn) => {
+      const p = dbP.then(db => new Promise(res => {
+        try { const t = db.transaction('ink', mode); const q = fn(t.objectStore('ink')); t.oncomplete = () => res(mode === 'readonly' ? q.result : true); t.onerror = t.onabort = () => res(mode === 'readonly' ? null : false); }
+        catch (_) { res(mode === 'readonly' ? null : false); }
+      }), () => (mode === 'readonly' ? null : false));
+      if (mode !== 'readonly') { pending.add(p); p.then(() => pending.delete(p)); }
+      return p;
+    };
+    const put = (k, rec) => tx('readwrite', st => st.put(rec, k));
+    // Açık defterin localStorage yedeği; sığmazsa eski yedek silinir (eski veri okunmasın)
+    function mirror(k, rec) {
+      if (k === activeKey() && rec.v.length <= MIRROR_MAX && lsSet(k, rec.v)) { if (lsSet(SEQ(k), String(rec.seq))) return true; }
+      lsDel(k); lsDel(SEQ(k)); return false;
+    }
+    function write(k, rec) {
+      MEM.set(k, rec);
+      const m = mirror(k, rec);
+      put(k, rec).then(ok => { if (!ok && !m) warn(); });
+    }
+    function get(k) {
+      if (!on) return lsGet(k);
+      const m = MEM.get(k); if (m) return m.v;
+      if (ready) return null;
+      const v = lsGet(k); if (v != null) return v;
+      unsafe.add(k); return null;            // henüz yüklenmedi: bu oturumda üstüne yazılmaz
+    }
+    function set(k, v) {
+      v = v == null ? '' : String(v);
+      if (!on) { nset.call(localStorage, k, v); return; }
+      const rec = { v, seq: nextSeq() };
+      if (!ready && unsafe.has(k)) { early.set(k, rec); return; }
+      write(k, rec);
+    }
+    function del(k) {
+      MEM.delete(k); early.delete(k); lsDel(k); lsDel(SEQ(k));
+      if (on) tx('readwrite', st => st.delete(k));
+    }
+    async function load() {
+      let db; try { db = await dbP; } catch (_) { on = false; ready = true; return; }
+      const rows = await new Promise(res => {
+        const out = [];
+        try {
+          const t = db.transaction('ink', 'readonly'), q = t.objectStore('ink').openCursor();
+          q.onsuccess = () => { const c = q.result; if (c) { out.push([c.key, c.value]); c.continue(); } };
+          t.oncomplete = () => res(out); t.onerror = t.onabort = () => res(null);
+        } catch (_) { res(null); }
+      });
+      if (!rows) { on = false; ready = true; return; }   // okunamadı: eski yönteme dön (localStorage'daki veriye dokunulmaz)
+      for (const [k, r] of rows) {
+        if (!isInk(k) || !r || typeof r.v !== 'string') continue;
+        seq = Math.max(seq, r.seq || 0);
+        if (!MEM.has(k)) MEM.set(k, r);
+      }
+      // localStorage'daki yazılar: eski kayıtlar taşınır, daha yeni yedek varsa o kullanılır
+      const keys = [];
+      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (isInk(k)) keys.push(k); } } catch (_) {}
+      for (const k of keys) {
+        const lv = lsGet(k); if (lv == null) continue;
+        const ls = Number(lsGet(SEQ(k)) || 0), m = MEM.get(k);
+        const lsWins = !m || !ls || ls > m.seq || (ls === m.seq && lv !== m.v);
+        if (m && lsWins && !ls && lv !== m.v) put(k + ':kurtarma:' + m.seq, m);   // farklı eski kayıt: IndexedDB'deki sürüm de saklanır
+        if (lsWins && !(m && m.v === lv)) {
+          if (early.has(k)) continue;
+          const rec = { v: lv, seq: nextSeq() }; MEM.set(k, rec);
+          put(k, rec).then(ok => { if (ok && k !== activeKey()) { lsDel(k); lsDel(SEQ(k)); } else if (ok) mirror(k, rec); });
+        } else if (k !== activeKey()) { lsDel(k); lsDel(SEQ(k)); }   // IndexedDB'de zaten var: yer açılır
+      }
+      ready = true;
+      // yükleme bitmeden yazılanlar: kayıt yoksa asıl kayıt olur, varsa üstüne yazılmaz, kurtarma kopyası olarak saklanır
+      for (const [k, rec] of early) { if (!MEM.has(k)) write(k, rec); else put(k + ':kurtarma:' + rec.seq, rec); }
+      early.clear(); unsafe.clear();
+    }
+    const readyP = (on ? load() : Promise.resolve()).catch(() => { ready = true; });
+    return { isInk, get, set, del, ready: readyP, flush: () => Promise.all([...pending]).then(() => {}), stats: () => ({ on, ready, docs: MEM.size, chars: [...MEM.values()].reduce((a, r) => a + r.v.length, 0) }) };
+  })();
+  window.ajandaInkReady = INK.ready;
+  window.ajandaInkFlush = INK.flush;
+  window.ajandaInkStats = INK.stats;
+
+  Storage.prototype.getItem = function (k) {
+    if (this !== localStorage) return nget.call(this, k);
+    const m = mapKey(k); return INK.isInk(m) ? INK.get(m) : nget.call(this, m);
+  };
   Storage.prototype.setItem = function (k, v) {
-    const r = nset.call(this, this === localStorage ? mapKey(k) : k, v);
-    if (this === localStorage && (k === 'ajanda-ink-v1' || k === 'ajanda-studio-objects-v1' || k === 'ajanda-bookmarks-v1')) { clearTimeout(touchTimer); touchTimer = setTimeout(() => api.touch(DOC), 800); }
+    if (this !== localStorage) return nset.call(this, k, v);
+    const m = mapKey(k), r = INK.isInk(m) ? INK.set(m, v) : nset.call(this, m, v);
+    if (k === 'ajanda-ink-v1' || k === 'ajanda-studio-objects-v1' || k === 'ajanda-bookmarks-v1') { clearTimeout(touchTimer); touchTimer = setTimeout(() => api.touch(DOC), 800); }
     return r;
   };
-  Storage.prototype.removeItem = function (k) { return nrem.call(this, this === localStorage ? mapKey(k) : k); };
-  const raw = { get: k => { try { return nget.call(localStorage, k); } catch (_) { return null; } }, set: (k, v) => { try { nset.call(localStorage, k, v); } catch (_) {} }, del: k => { try { nrem.call(localStorage, k); } catch (_) {} } };
+  Storage.prototype.removeItem = function (k) {
+    if (this !== localStorage) return nrem.call(this, k);
+    const m = mapKey(k); return INK.isInk(m) ? INK.del(m) : nrem.call(this, m);
+  };
+  const raw = {
+    get: k => { try { return INK.isInk(k) ? INK.get(k) : nget.call(localStorage, k); } catch (_) { return null; } },
+    set: (k, v) => { try { INK.isInk(k) ? INK.set(k, v) : nset.call(localStorage, k, v); } catch (_) {} },
+    del: k => { try { INK.isInk(k) ? INK.del(k) : nrem.call(localStorage, k); } catch (_) {} }
+  };
 
   /* ---------- Veri ---------- */
   const COLORS = ['#4f46e5', '#0b7fd6', '#0f9d74', '#e0457b', '#f08a24', '#8b5cf6', '#475569', '#b45309'];
@@ -188,6 +306,7 @@
 
   /* ---------- Belge dışa / içe aktarma ---------- */
   async function exportDoc(id, { embedPdf = true } = {}) {
+    try { await INK.ready; } catch (_) {}
     const d = docById(id); if (!d) throw new Error('Belge yok');
     const objects = JSON.parse(raw.get(docKey(id, 'ajanda-studio-objects-v1')) || '{}'), images = {};
     for (const list of Object.values(objects)) for (const it of list) if (it.imgId && !images[it.imgId]) { const b = await imgGet(it.imgId); if (b) images[it.imgId] = await blobToDataURL(b); }
@@ -201,6 +320,7 @@
     return { payload, pdf };
   }
   async function importPayload(p, pdfBlob, { overwriteId = false } = {}) {
+    try { await INK.ready; } catch (_) {}
     if (!p || p.format !== 'ajanda-note') throw new Error('Bu dosya bir Ajanda defteri değil.');
     let id = overwriteId && p.id && docById(p.id) ? p.id : (p.id && !docById(p.id) ? p.id : uid());
     if (id === 'default' && !overwriteId) id = uid();
@@ -646,12 +766,14 @@
     ui.root.classList.remove('open'); document.body.classList.remove('aj-lib-open');
     try { if (window.ajandaFlushSave) window.ajandaFlushSave(); } catch (_) {}
     await new Promise(r => setTimeout(r, 350)); // bekleyen otomatik kayıtlar tamamlansın
+    try { await Promise.race([INK.flush(), new Promise(r => setTimeout(r, 3000))]); } catch (_) {}   // yazılar IndexedDB'ye işlensin
     raw.set(ACTIVE, id); raw.set('ajanda-skip-lib', '1'); location.reload();
   }
   async function renameDoc(id) { const d = docById(id), n = await askText('Defter adı', d.title); if (n) { d.title = n; d.modified = Date.now(); saveLib(); scheduleSync(); renderAll(); } }
   async function moveDoc(id) { const d = docById(id), r = await askFolder('Klasöre taşı', d.folder, d.title); if (r) { d.folder = r.id; saveLib(); scheduleSync(); renderAll(); const f = r.id && folderById(r.id); toast(f ? '“' + f.name + '” klasörüne taşındı' : 'Kütüphaneye taşındı'); } }
   async function dupDoc(id) {
     if (!(await unlockDoc(id))) return;
+    try { await INK.ready; } catch (_) {}
     const d = docById(id), nid = uid(), c = { ...d, id: nid, title: d.title + ' kopyası', created: Date.now(), modified: Date.now(), fav: false }; delete c.syncedAt; delete c.syncRel; delete c.syncPdf;
     for (const k of NS_KEYS) { const v = raw.get(docKey(id, k)); if (v != null) raw.set(docKey(nid, k), v); }
     const pdf = await getPdf(id); if (pdf) await dbPut('pdfs', nid, pdf);
@@ -662,6 +784,7 @@
     if (id === 'default') return;
     if (!quiet && !(await askConfirm('Defter silinsin mi?', `“${d.title}” ve üzerindeki tüm notlar bu cihazdan silinecek.${sync.handle ? ' Bağlı klasördeki dosyalar da silinir.' : ''}`))) return;
     if (sync.handle && d.syncRel) { try { const parts = d.syncRel.split('/'), nm = parts.pop(); let od = sync.handle; for (const p of parts) od = await od.getDirectoryHandle(p); await od.removeEntry(nm + '.ajanda').catch(() => {}); await od.removeEntry(nm + '.pdf').catch(() => {}); } catch (_) {} }
+    try { await INK.ready; } catch (_) {}
     for (const k of NS_KEYS) raw.del(docKey(id, k));
     await dbDel('pdfs', id); await dbDel('thumbs', id); thumbUrls.delete(id);
     lib.docs = lib.docs.filter(x => x.id !== id); saveLib();

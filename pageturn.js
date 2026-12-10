@@ -136,9 +136,21 @@
   const IMGC = new Map(), TEXC = new Map(), COVF = new WeakMap();   // TEXC: önceden GPU'ya yüklenmiş yaprak dokuları (görüntü → doku)
   const dropTex = c => { const e = TEXC.get(c); if (e) { TEXC.delete(c); try { if (!e.gl.isContextLost()) e.gl.deleteTexture(e.tex); } catch (_) {} } };
   const IMGC_MAX = (navigator.deviceMemory || 4) >= 6 ? 10 : 6;
+  // Sayfa imzası: çizgi sayısı + toplam nokta + her çizginin ilk/son noktası, kalınlığı ve rengi.
+  // (Eskiden yalnızca son çizgiye bakılıyordu; kement ile taşınan ya da silinen yazı fark edilmiyor, yaprakta eski hâli görünüyordu.)
+  function inkSig(a) {
+    let pts = 0, h = 0, cut = 0;
+    for (let i = 0; i < a.length; i++) {
+      const st = a[i]; if (!st) continue; if (st.cut) cut++;
+      const p = st.points; if (!p || !p.length) continue; pts += p.length;
+      const f = p[0], l = p[p.length - 1], c = st.color || "";
+      h = (h * 31 + Math.round((f.x * 7 + f.y * 13 + l.x * 17 + l.y * 19) * 1e5) + Math.round((Number(st.width) || 0) * 100) + (st.erase ? 7 : 0) + (c.length ? c.charCodeAt(c.length - 1) * 3 + c.charCodeAt(1 % c.length) : 0)) | 0;
+    }
+    return a.length + "." + pts + "." + cut + "." + h;
+  }
   function pageSig(n) {
     let s = "";
-    try { const a = (typeof strokes !== "undefined" && strokes[n]) || []; s += a.length; if (a.length) { const l = a[a.length - 1]; s += ":" + ((l.points && l.points.length) || 0) + (l.color || "") + (l.erase ? "e" : ""); } } catch (_) {}
+    try { const a = (typeof strokes !== "undefined" && strokes[n]) || []; s += inkSig(a); } catch (_) {}
     try { if (window.studioPageSig) s += "|" + window.studioPageSig(n); } catch (_) {}
     return s;
   }
@@ -217,11 +229,14 @@
     pwBusy = true;
     try {
       const R = rectOf(pages[1]), ratio = sceneRatio(), cssOf = i => ({ width: pages[i].clientWidth, height: pages[i].clientHeight });
-      const jobs = [];
+      let jobs = [];
       if (current + 2 <= pdf.numPages) { jobs.push([current + 2, cssOf(0), "L"]); if (current + 3 <= pdf.numPages) jobs.push([current + 3, cssOf(1), "R"]); }
       if (current - 2 >= 2) { jobs.push([current - 1, cssOf(1), "R"]); jobs.push([current - 2, cssOf(0), "L"]); }
+      // Son çevirme geriye doğruysa önce önceki sayfalar hazırlanır (art arda geri çevirmede beklenmez)
+      const back = window.__ajTurnDir === "prev";
+      if (back) jobs = jobs.filter(j => j[0] < current).concat(jobs.filter(j => j[0] > current));
       // ön yüzler: ileri çevirmede sağ sayfa, geri çevirmede sol sayfa
-      for (const [i, n] of [[1, current + 1], [0, current]]) {
+      for (const [i, n] of (back ? [[0, current], [1, current + 1]] : [[1, current + 1], [0, current]])) {
         if (turning || (i === 1 && current + 2 > pdf.numPages) || (i === 0 && current - 2 < 2 && current !== 2)) continue;
         await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 40)));
         if (turning || book.classList.contains("cover")) break;
@@ -941,8 +956,17 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     if (!S.done) renderFrame(S, getTau());
   }
 
+  /* Çevirme sürerken basılan ileri/geri bir sonraki çevirme olarak sıraya alınır (art arda hızlı çevirmede dokunuş kaybolmaz). */
+  let queuedTurn = null;
+  window.ajandaQueueTurn = function (direction) {
+    if (typeof pdf === "undefined" || !pdf) return;
+    if (turning) { queuedTurn = direction; return; }
+    window.animatePageTurn(direction);
+  };
+  const runQueued = () => { const q = queuedTurn; queuedTurn = null; if (q) setTimeout(() => { if (!turning) window.animatePageTurn(q); }, 0); };
   window.animatePageTurn = async function animatePageTurn(direction) {
     if (!pdf || turning || active) return;
+    window.__ajTurnDir = direction;
     const destination = direction === "next" ? nextNumber() : previousNumber();
     if (destination < 1 || destination > pdf.numPages) return;
     const KZ = smallZ();
@@ -984,6 +1008,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         // bir an üst üste gelip gölge koyulaşmasın).
         dropScene(scene, !scene.fadeOut);
       }
+      runQueued();
     }
   };
 
@@ -1008,6 +1033,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   window.ajandaTurnDrag = {
     async begin(direction) {
       if (!pdf || turning || active || reduceMotion() || window.__ajNoDrag) return false;
+      queuedTurn = null; window.__ajTurnDir = direction;
       const dest = direction === "next" ? nextNumber() : previousNumber();
       if (dest < 1 || dest > pdf.numPages) return false;
       turning = true; clearTimeout(renderTimer); cancelTiles(); turnStatsBegin();

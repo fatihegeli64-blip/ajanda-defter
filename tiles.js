@@ -83,12 +83,28 @@
   }
   const keyOf = (n, L, sig, tx, ty) => n + '|' + L + '|' + sig + '|' + tx + '|' + ty;
 
+  // Çizgi imzası: kement ile taşınan/büyütülen yazı aynı nesne üzerinde değiştirilir; imza bunu yakalar.
+  function strokeHash(st) {
+    const p = st.points || [], f = p[0], m = p[p.length >> 1], l = p[p.length - 1], c = st.color || '';
+    if (!f) return p.length;
+    return (p.length * 2654435761 + Math.round((f.x * 7 + f.y * 13 + m.x * 17 + m.y * 19 + l.x * 23 + l.y * 29) * 1e5) * 31 + Math.round((Number(st.width) || 0) * 100) * 7 + (st.erase ? 13 : 0) + (c.length ? c.charCodeAt(c.length - 1) : 0) + (st.cut ? 101 : 0)) | 0;
+  }
+  // sayfadaki ilk i çizginin birikimli imzası (H[i]); aynı çağrı içinde bir kez hesaplanır
+  let hashMemo = new Map();
+  function prefixHashes(list) {
+    let H = hashMemo.get(list);
+    if (H && H.length === list.length + 1) return H;
+    H = new Int32Array(list.length + 1); let h = 0;
+    for (let i = 0; i < list.length; i++) { const st = list[i]; h = (h * 31 + (st ? strokeHash(st) : 0)) | 0; H[i + 1] = h; }
+    hashMemo.set(list, H); return H;
+  }
   function strokeBox(st) {
+    const hh = strokeHash(st);
     let b = bboxes.get(st);
-    if (b) return b;
+    if (b && b.h === hh) return b;
     let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
     for (const p of st.points) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
-    b = { x0, y0, x1, y1, pad: (Math.max(0.5, Number(st.width) || 2) * (st.erase ? 4 : 2) + 4) };
+    b = { x0, y0, x1, y1, h: hh, pad: (Math.max(0.5, Number(st.width) || 2) * (st.erase ? 4 : 2) + 4) };
     bboxes.set(st, b); return b;
   }
   function inkFor(t, list, P) {
@@ -130,7 +146,7 @@
   // karoya işlenmiş çizgi sayısı: çizilmekte olan çizgi (ve sonrası) sayılmaz, kalem kalkınca eklenir
   function markInk(t, list) {
     const ai = active ? list.indexOf(active) : -1, nn = ai >= 0 ? ai : list.length;
-    t.inkArr = list; t.inkN = nn; t.inkLast = nn ? list[nn - 1] : null;
+    t.inkArr = list; t.inkN = nn; t.inkLast = nn ? list[nn - 1] : null; t.inkH = prefixHashes(list)[nn];
   }
   function paintInk(x, t, ink, P) {
     // silgi yoksa doğrudan parçaya çizilir (aynı sonuç; büyük yardımcı tuval gerekmez)
@@ -152,7 +168,7 @@
   // İçerik değiştiğinde: yalnız yeni çizgi eklendiyse üstüne çizilir, değilse zeminden birleştirilir
   function refreshTile(t, i, P, osig) {
     const list = strokes[t.n] || [];
-    if (t.objSig === osig && t.inkArr === list && list.length >= t.inkN && (t.inkN === 0 || list[t.inkN - 1] === t.inkLast)) {
+    if (t.objSig === osig && t.inkArr === list && list.length >= t.inkN && (t.inkN === 0 || list[t.inkN - 1] === t.inkLast) && prefixHashes(list)[t.inkN] === t.inkH) {
       if (list.length === t.inkN && !(active && list.includes(active))) { t.dirty = false; t.cv.style.visibility = ''; return; }
       const ai = active ? list.indexOf(active) : -1, add = list.slice(t.inkN, ai >= t.inkN ? ai : list.length);
       if (!add.some(s => s && s.erase)) {
@@ -267,6 +283,7 @@
       const cv = document.createElement('canvas'); cv.width = st.width; cv.height = st.height;
       cv.style.cssText = `left:${ax0 * cw}px;top:${by * cw}px;width:${pw / k}px;height:${ph / k}px;z-index:${Math.round(L * 10)}`;
       const t = { n, L, sig, k, cx: ax0 * cw, cy: by * cw, pw: cols * cw, ph: rows * cw, base: st, cv, keys: [], used: performance.now(), dirty: true, bytes: st.width * st.height * 8 };
+      hashMemo = new Map();
       try { compose(t, i, P, osig); } catch (e) { cv.width = cv.height = 1; st.width = st.height = 1; throw e; }
       fails = 0;
       for (let ty = by; ty < by + rows; ty++) for (let tx = ax0; tx <= b.x1; tx++) { const key = keyOf(n, L, sig, tx, ty); if (!cache.has(key)) { cache.set(key, t); t.keys.push(key); } }
@@ -340,6 +357,7 @@
     pages[i].classList.remove('tl-has');
   }
   function freshen(i, n, P, only) {
+    hashMemo = new Map();
     const osig = objSig(n);
     for (const t of patches) {
       if (t.n !== n) continue;
@@ -353,6 +371,7 @@
   // Sayfa içeriği değişti (yazı, silme, sticker, seçim): görünen karolar hemen, diğerleri gösterilmeden önce güncellenir
   function contentChanged(i) {
     if (disabled || !patches.size || pages[i].hidden) return;
+    hashMemo = new Map();
     const n = current + i, P = pageCss(i), osig = objSig(n), vr = zoom > 1.01 ? visibleRect(i, P, 0) : null;
     for (const t of patches) {
       if (t.n !== n) continue;

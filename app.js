@@ -705,25 +705,39 @@ function prefetchNeighbors(){
     if(current===1&&!S.l){const wc=book.classList.contains('cover'),wh=pages[1].hidden;book.classList.remove('cover');pages[1].hidden=false;S.l=pageSize(0);S.r=pageSize(1);book.classList.toggle('cover',wc);pages[1].hidden=wh;window.__ajSizes=S;}
     if(current===1){if(!S.l||!S.l.width)return;const d=nextNumber();want=[d,d+1];slot=n=>n===d?S.l:S.r;}
     else{want=[current+2,current+3];if(current-2>=2)want.push(current-2,current-1);if(AJ_MEM>=6){want.push(current+4,current+5);if(current-4>=2)want.push(current-4,current-3);}slot=n=>pageSize(((n-current)%2+2)%2===0?0:1);
+      // son çevirme yönündeki sayfalar önce hazırlanır (art arda geri çevirmede de beklenmez)
+      if(window.__ajTurnDir==="prev"){const near=n=>Math.abs(n-current);want=want.filter(n=>n<current).sort((a,b)=>near(a)-near(b)).concat(want.filter(n=>n>current));}
       if(current===2&&S.c)want.push(1);}
     const slot0=slot;slot=n=>n===1&&current!==1?S.c:slot0(n);
     const keep=new Set([pcSharpKey(current,pageSize(0)),pcSharpKey(current+1,pageSize(1))]);
     for(const n of want)if(slot(n))keep.add(pcSharpKey(n,slot(n)));
+    let done=0;
     for(const n of want){
       if(!pdf||turning||zoom>1.01)return;
       if(n<1||n>pdf.numPages)continue;
       const sz=slot(n);if(!sz)continue;try{await pageBitmap(n,sz);}catch(_){}
       keep.add(pcSharpKey(n,sz));
+      // bir sonraki çevirmenin iki sayfası hazır olunca yaprak görüntüleri hemen hazırlanır; uzaktaki sayfalar sonra gelir
+      if(++done===2&&want.length>2&&window.ajandaTurnPrewarm)window.ajandaTurnPrewarm();
       await new Promise(r=>setTimeout(r,30));
     }
     pcTrim(keep);
     if(window.ajandaTurnPrewarm)window.ajandaTurnPrewarm();
-  },350);
+  },220);
 }
 
 // Sayfanın iç (cilt) kenarındaki rengi okur; sayfa zemini bu renge boyanır ki iki sayfanın birleştiği
 // yarım pikselde açık renkli çizgi görünmesin (sayfalar artık üst üste binmiyor).
+// Sonuç sayfa görüntüsü başına saklanır: piksel okumak GPU'yu bekletir, her çevirmede tekrarlanmasın.
+const edgeMemo=new WeakMap();
 function edgeColor(src,inner){
+  const m=src&&edgeMemo.get(src),mk=inner+"|"+(src&&src.width)+"x"+(src&&src.height);
+  if(m&&m[mk]!=null)return m[mk];
+  const v=edgeColorRead(src,inner);
+  if(src&&typeof src==="object"){const o=m||{};o[mk]=v;edgeMemo.set(src,o);}
+  return v;
+}
+function edgeColorRead(src,inner){
   try{
     const w=src.width,h=src.height;if(w<3||h<3)return "";
     const x=inner==="R"?w-1:0,t=document.createElement("canvas");t.width=1;t.height=h;
@@ -1038,6 +1052,8 @@ async function openPDF(file) {
     if(pdf){try{await pdf.destroy();}catch(_){}}
     pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     if(window.ajandaWrapPdf)pdf=await window.ajandaWrapPdf(pdf);
+    // Yazılar IndexedDB'den belleğe yüklenmeden okunmasın (library.js)
+    if(window.ajandaInkReady){try{await window.ajandaInkReady;}catch(_){}}
     current=1;window.__ajSizes={};loadNotes();undo=[];redoStack=[];resumeTo=readLast();
     $("welcome").hidden=true;$("reader").hidden=false;
     resetZoom();await spread();
@@ -1073,8 +1089,8 @@ async function animatePageTurn(direction) {
   try{current=destination;resetZoom();await spread();}finally{turning=false;}
 }
 
-$("nextBtn").addEventListener("click",()=>animatePageTurn("next"));
-$("prevBtn").addEventListener("click",()=>animatePageTurn("prev"));
+$("nextBtn").addEventListener("click",()=>window.ajandaQueueTurn?window.ajandaQueueTurn("next"):animatePageTurn("next"));
+$("prevBtn").addEventListener("click",()=>window.ajandaQueueTurn?window.ajandaQueueTurn("prev"):animatePageTurn("prev"));
 
 /* Notein benzeri kalem profilleri ve araç modları */
 function setToolMode(mode) {
