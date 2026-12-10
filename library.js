@@ -223,7 +223,7 @@
       lib.docs.push({ id, title: name, folder: folder || null, created: Date.now(), modified: Date.now(), pages: 0, color: COLORS[lib.docs.length % COLORS.length], type: 'pdf' });
       await putPdf(id, file); saveLib(); return id;
     }
-    const p = JSON.parse(await file.text());
+    let p; try { p = JSON.parse(await file.text()); } catch (_) { throw new Error('Bu dosya bir Efnotes yedeği ya da PDF değil'); }
     if (p.format === 'efnotes-backup' && Array.isArray(p.docs)) { let last = null; for (const x of p.docs) { try { last = await importPayload(x, null); const d = docById(last); if (d && folder) d.folder = folder; } catch (e) { console.warn(e); } } saveLib(); return last; }
     if (p.format === 'ajanda-defter-project') throw new Error('Bu eski bir proje dosyası. PDF içermediği için önce PDF\'yi ekleyip sonra bu dosyayı eski yöntemle aç.');
     const id = await importPayload(p, null); const d = docById(id); if (d && folder) d.folder = folder; saveLib(); return id;
@@ -923,7 +923,7 @@
       } catch (e) { toast('Yedek alınamadı: ' + (e && e.message || e)); }
     };
     { const lb = +(raw.get('ajanda-last-backup') || 0), v = box.querySelector('#ajLsBackup .v'); if (v) v.innerHTML = '<small style="opacity:.7;margin-right:4px">' + (lb ? agoText(lb) : 'hiç alınmadı') + '</small>' + CH; }
-    box.querySelector('#ajLsRestore').onclick = () => { const i = ui.root.querySelector('#ajImp'); const a = i.accept; i.accept = '.ajanda,application/json,application/pdf,.pdf'; i.click(); setTimeout(() => { i.accept = a; }, 1500); };
+    box.querySelector('#ajLsRestore').onclick = () => { const i = ui.root.querySelector('#ajImp'); const a = i.accept; i.accept = ''; /* Android .ajanda uzantısını tanımıyor ve dosyayı gizliyordu: tüm dosyalar gösterilir, tür içeriğinden anlaşılır */ i.click(); setTimeout(() => { i.accept = a; }, 1500); };
     (async () => {
       const el = box.querySelector('#ajLsStore'), pb = box.querySelector('#ajLsPersist');
       const mb = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(0.1, n / 1e6).toFixed(1) + ' MB';
