@@ -499,6 +499,7 @@
   };
   window.studioSelectedId=()=>selected;
   window.studioPageHasObjects=n=>getItems(n).length>0;
+  window.studioPageSig=n=>(objects[n]||[]).map(it=>[it.id,it.x,it.y,it.w,it.h,it.rotation,it.fontSize,it.text,it.color,it.imgId,it.shape,it.fill,it.stroke,it.sw,it.font,it.locked?1:0].join(',')).join(';');
   // Yalnızca tek nesneyi çizer (yakınlaşmada seçili nesne keskin katmanla aynı yöntemle gösterilsin). Resim hazır değilse false.
   window.studioPaintOne=(ctx,n,W,H,id)=>{ const it=(objects[n]||[]).find(o=>o.id===id); if(!it)return false; if(it.type==='image'){ const im=getImg(itemSrc(it)||''); if(!(im.complete&&im.naturalWidth))return false; } window.studioPaintObjects(ctx,n,W,H,null,id); return true; };
   window.studioGeomKey=(n,id)=>{ const it=(objects[n]||[]).find(o=>o.id===id); return it?[it.x,it.y,it.w,it.h,it.rotation,it.fontSize,it.text,it.color,it.fill,it.stroke,it.sw,it.shape,it.imgId,it.font].join('|'):''; };

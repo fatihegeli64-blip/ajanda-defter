@@ -118,6 +118,122 @@
   }
 
   /* Ekranda olmayan sayfa: PDF + el yazısı + nesneler */
+
+  function sceneRatio() {
+    let ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
+    if (ratio > 2 && window.innerWidth * window.innerHeight * ratio * ratio > 4.2e6) ratio = 2;
+    // Tablet gibi büyük ekranlarda animasyon tuvali en çok ~3,6 milyon piksel olur (iki tam ekran tuval GPU'yu kasıyordu)
+    { const px = window.innerWidth * window.innerHeight; if (px * ratio * ratio > 3.6e6) ratio = Math.max(1, Math.sqrt(3.6e6 / px)); }
+    return ratio;
+  }
+
+  /* Sayfa görüntüsü önbelleği: sonraki/önceki çevirmenin yeni sayfaları boşta önceden hazırlanır, çevirme hemen başlar.
+     Anahtar; sayfa, boyut, yazılar ve nesnelerle değişir (değişiklikte eski görüntü kullanılmaz). */
+  const IMGC = new Map(), TEXC = new Map(), COVF = new WeakMap();   // TEXC: önceden GPU'ya yüklenmiş yaprak dokuları (görüntü → doku)
+  const dropTex = c => { const e = TEXC.get(c); if (e) { TEXC.delete(c); try { if (!e.gl.isContextLost()) e.gl.deleteTexture(e.tex); } catch (_) {} } };
+  const IMGC_MAX = (navigator.deviceMemory || 4) >= 6 ? 10 : 6;
+  function pageSig(n) {
+    let s = "";
+    try { const a = (typeof strokes !== "undefined" && strokes[n]) || []; s += a.length; if (a.length) { const l = a[a.length - 1]; s += ":" + ((l.points && l.points.length) || 0) + (l.color || "") + (l.erase ? "e" : ""); } } catch (_) {}
+    try { if (window.studioPageSig) s += "|" + window.studioPageSig(n); } catch (_) {}
+    return s;
+  }
+  function imgKey(n, w, h, ratio, css, side) {
+    return [n, w.toFixed(2), h.toFixed(2), ratio.toFixed(3), css ? css.width + "x" + css.height : "", side || "", document.body.classList.contains("pg-details") ? 1 : 0, pageSig(n)].join("|");
+  }
+  async function cachedPageImage(n, w, h, ratio, css, side) {
+    const k = imgKey(n, w, h, ratio, css, side);
+    const hit = IMGC.get(k);
+    if (hit) { IMGC.delete(k); IMGC.set(k, hit); return hit; }
+    const c = await renderPageImage(n, w, h, ratio, css, side);
+    IMGC.set(k, c);
+    while (IMGC.size > IMGC_MAX) { const k0 = IMGC.keys().next().value; { const c0 = IMGC.get(k0); dropTex(c0); if (c0 && COVF.has(c0)) dropTex(COVF.get(c0)); } IMGC.delete(k0); }
+    return c;
+  }
+
+  // Ekrandaki sayfanın görüntüsü (dönen yaprağın ön yüzü); boşta önceden hazırlanıp GPU'ya yüklenebilir
+  function frontKey(i, n) { const s = pageSize(i); return ["F", n, i, s.width, s.height, Math.min(window.devicePixelRatio || 1, 3), document.body.classList.contains("pg-details") ? 1 : 0, pageSig(n), (window.__ajRenderGen || 0)].join("|"); }
+  function frontImage(i, n) {
+    const k = frontKey(i, n), hit = IMGC.get(k);
+    if (hit) return hit;
+    const c = compositePage(i, PAPER), s = pageSize(i);
+    paintObjects(c, n, s.width, s.height);
+    IMGC.set(k, c);
+    while (IMGC.size > IMGC_MAX) { const k0 = IMGC.keys().next().value; { const c0 = IMGC.get(k0); dropTex(c0); if (c0 && COVF.has(c0)) dropTex(COVF.get(c0)); } IMGC.delete(k0); }
+    return c;
+  }
+    // Kapak sayfası gerçek kitapta %0,7 büyütülerek gösteriliyor (kenardaki açık çizgi görünmesin); yaprakta da aynısı.
+  function coverFix(c, n) {
+    if (n !== 1 || !c || c.__k) return c;
+    if (COVF.has(c)) return COVF.get(c);
+    const k = 1.007, o = newCanvas(c.width, c.height), x = o.getContext("2d");
+    x.drawImage(c, -c.width * (k - 1) / 2, -c.height * (k - 1) / 2, c.width * k, c.height * k);
+    COVF.set(c, o);
+    return o;
+  };
+  let pwBusy = false;
+
+  // Kapak geçişleri: kapaktan açarken 2-3. sayfalar, 2. sayfadan kapağa dönerken kapak önceden hazırlanır
+  async function prewarmCover() {
+    pwBusy = true;
+    try {
+      await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 800 }) : setTimeout(r, 60)));
+      if (turning || (typeof zoom === "number" && zoom > 1.01)) return;
+      const S = window.__ajSizes || {}, ratio = sceneRatio();
+      const jobs = [];
+      if (current === 1 && S.l && S.r && pdf.numPages >= 2) {
+        const N = layoutIf(false);
+        jobs.push([2, N, S.l, "L"]); if (pdf.numPages >= 3) jobs.push([3, N, S.r, "R"]);
+      } else if (current === 2 && S.c) {
+        const N = layoutIf(true);
+        jobs.push([1, N, S.c, null]);
+      }
+      const up = img => { if (img && !TEXC.has(img)) { const g = initGL(); if (g) TEXC.set(img, { gl: g.gl, tex: makeTexture(g, img) }); } };
+      for (const [n, N, css, side] of jobs) {
+        if (turning) break;
+        await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 40)));
+        if (turning) break;
+        try {
+          if (typeof window.studioPrepare === "function") await window.studioPrepare([n]); if (turning) break;
+          const img = coverFix(await cachedPageImage(n, N.R.width, N.R.height, ratio, css, side), n);
+          if ((current === 1 && n === 2) || (current === 2 && n === 1)) { await new Promise(r => setTimeout(r, 0)); if (!turning) up(img); }
+        } catch (_) {}
+      }
+      // kapaktan açarken dönen yaprağın ön yüzü kapağın kendisi
+      if (current === 1 && !turning) { try { await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 40))); if (!turning && book.classList.contains("cover")) up(coverFix(frontImage(0, 1), 1)); } catch (_) {} }
+    } finally { pwBusy = false; }
+  }
+  window.ajandaTurnPrewarm = async function () {
+    if (pwBusy || typeof pdf === "undefined" || !pdf || turning || (typeof zoom === "number" && zoom > 1.01)) return;
+    if (reduceMotion()) return;
+    if (book.classList.contains("cover") || pages[1].hidden) return prewarmCover();
+    if (current === 2) { await prewarmCover(); if (turning) return; }
+    pwBusy = true;
+    try {
+      const R = rectOf(pages[1]), ratio = sceneRatio(), cssOf = i => ({ width: pages[i].clientWidth, height: pages[i].clientHeight });
+      const jobs = [];
+      if (current + 2 <= pdf.numPages) { jobs.push([current + 2, cssOf(0), "L"]); if (current + 3 <= pdf.numPages) jobs.push([current + 3, cssOf(1), "R"]); }
+      if (current - 2 >= 2) { jobs.push([current - 1, cssOf(1), "R"]); jobs.push([current - 2, cssOf(0), "L"]); }
+      // ön yüzler: ileri çevirmede sağ sayfa, geri çevirmede sol sayfa
+      for (const [i, n] of [[1, current + 1], [0, current]]) {
+        if (turning || (i === 1 && current + 2 > pdf.numPages) || (i === 0 && current - 2 < 2 && current !== 2)) continue;
+        await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 40)));
+        if (turning || book.classList.contains("cover")) break;
+        try { if (typeof window.studioPrepare === "function") await window.studioPrepare([n]); const img = frontImage(i, n); if (img && !TEXC.has(img)) { const g = initGL(); if (g) TEXC.set(img, { gl: g.gl, tex: makeTexture(g, img) }); } } catch (_) {}
+      }
+      for (const [n, css, side] of jobs) {
+        if (turning) break;
+        await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 40)));
+        if (turning) break;
+        try {
+          if (typeof window.studioPrepare === "function") await window.studioPrepare([n]); if (turning) break;
+          const img = await cachedPageImage(n, R.width, R.height, ratio, css, side);
+          // dönen yaprağın arka yüzü olacak sayfa GPU'ya da önceden yüklenir (çevirme başında doku yükleme beklemesi olmasın)
+          if (img && !TEXC.has(img) && (n === current + 2 || n === current - 1)) { await new Promise(r => setTimeout(r, 0)); if (turning) break; const g = initGL(); if (g) TEXC.set(img, { gl: g.gl, tex: makeTexture(g, img) }); }
+        } catch (_) {}
+      }
+    } finally { pwBusy = false; }
+  };
   async function renderPageImage(number, w, h, ratio, css, side) {
     const c = newCanvas(w * ratio, h * ratio);
     const x = c.getContext("2d");
@@ -136,7 +252,7 @@
           // Sayfa detaylarında gerçek kitap PDF'i 1px taşırır (sol sayfa sola, sağ sayfa sağa; kenarda açık çizgi kalmasın): yaprak da birebir aynısını çizer
           if (side && number !== 1 && window.ajandaPdfBleed && window.ajandaPdfBleed(b.fx, b.fw, css.width)) {
             try { const ec = window.ajandaEdgeColor && window.ajandaEdgeColor(b.canvas, side === "L" ? "R" : "L"); if (ec) { x.fillStyle = ec; x.fillRect(0, 0, c.width, c.height); } } catch (_) {}
-            x.drawImage(b.canvas, -1 * ratio, b.fy * sy * ratio, (w + 2) * ratio, b.fh * sy * ratio);
+            x.drawImage(b.canvas, -1 * ratio, b.fy * sy * ratio, (w + 2) * ratio, (b.fh * sy + 1) * ratio);
           } else
           x.drawImage(b.canvas, b.fx * sx * ratio * k - dx, b.fy * sy * ratio * k - dy, b.fw * sx * ratio * k, b.fh * sy * ratio * k);
           c.__k = k;
@@ -569,10 +685,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const O = layoutNow();
     const N = (cover === toCover) ? O : layoutIf(toCover);
     // 3x keskinlik yalnızca tuval makul boyuttaysa (telefon); büyük ekranda 2x yeterli ve akıcı
-    let ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
-    if (ratio > 2 && window.innerWidth * window.innerHeight * ratio * ratio > 4.2e6) ratio = 2;
-    // Tablet gibi büyük ekranlarda animasyon tuvali en çok ~3,6 milyon piksel olur (iki tam ekran tuval GPU'yu kasıyordu)
-    { const px = window.innerWidth * window.innerHeight; if (px * ratio * ratio > 3.6e6) ratio = Math.max(1, Math.sqrt(3.6e6 / px)); }
+    const ratio = sceneRatio();
 
     const lOld = current >= 2 ? current : 0;
     const rOld = current === 1 ? 1 : current + 1;
@@ -607,22 +720,11 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const getImage = async n => {
       if (!n) return null;
       const i = existingIndex(n);
-      if (i >= 0) {
-        const c = withPaper(compositePage(i));
-        const s = pageSize(i);
-        paintObjects(c, n, s.width, s.height);
-        return c;
-      }
+      if (i >= 0) return frontImage(i, n);
       const side = (toCover && n === 1) ? null : ((n === lNew || n === lOld) ? "L" : "R");
-      return renderPageImage(n, N.R.width, N.R.height, ratio, cssFor(n), side);
+      return cachedPageImage(n, N.R.width, N.R.height, ratio, cssFor(n), side);
     };
-    // Kapak sayfası gerçek kitapta %0,7 büyütülerek gösteriliyor (kenardaki açık çizgi görünmesin); yaprakta da aynısı.
-    const coverFix = (c, n) => {
-      if (n !== 1 || !c || c.__k) return c;
-      const k = 1.007, o = newCanvas(c.width, c.height), x = o.getContext("2d");
-      x.drawImage(c, -c.width * (k - 1) / 2, -c.height * (k - 1) / 2, c.width * k, c.height * k);
-      return o;
-    };
+
     const [frontImg, backImg, underLImg, underRImg] = (await Promise.all([
       getImage(front), getImage(back), getImage(underL), getImage(underR)
     ])).map((c, k) => coverFix(c, [front, back, underL, underR][k]));
@@ -685,7 +787,8 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         g.canvas.height = baseCanvas.height;
         g.canvas.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;";
         wrap.appendChild(g.canvas);
-        S.gl = { front: makeTexture(g, frontImg), back: makeTexture(g, backImg) };
+        const ef = TEXC.get(frontImg), eb = TEXC.get(backImg), tf = ef && ef.gl === g.gl ? ef.tex : null, tb = eb && eb.gl === g.gl ? eb.tex : null;
+        S.gl = { front: tf || makeTexture(g, frontImg), back: tb || makeTexture(g, backImg), ownF: !tf, ownB: !tb };
         S.useGL = true;
       } catch (err) {
         console.warn("WebGL sahnesi kurulamadı, yedek yol:", err);
@@ -699,8 +802,8 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   function disposeScene(S) {
     try {
       if (S.gl && GLS && GLS.gl && !GLS.gl.isContextLost()) {
-        GLS.gl.deleteTexture(S.gl.front);
-        GLS.gl.deleteTexture(S.gl.back);
+        if (S.gl.ownF !== false) GLS.gl.deleteTexture(S.gl.front);
+        if (S.gl.ownB !== false) GLS.gl.deleteTexture(S.gl.back);
       }
     } catch (_) {}
   }
@@ -870,11 +973,12 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         await nextFrame(); await nextFrame();          // ilk kare tuvale işlensin, siyah kare görünmesin
         renderFrame(scene, 0);
         // Yaprak ilk karede siyah çıkıyorsa (bazı cihazlarda WebGL dokusu) sürüklemeyi hiç başlatma.
-        if (scene.useGL && GLS && GLS.gl) {
+        if (scene.useGL && GLS && GLS.gl && !window.__ajGLok) {
           try {
             const gl = GLS.gl, px = new Uint8Array(4), r = scene.O.R || scene.O.L;
             const cx = Math.round((r.left + r.width * 0.5 - scene.area.left) * scene.ratio), cy = Math.round(GLS.canvas.height - (r.top + r.height * 0.5 - scene.area.top) * scene.ratio);
             renderFrame(scene, 0); gl.readPixels(clamp(cx, 0, GLS.canvas.width - 1), clamp(cy, 0, GLS.canvas.height - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            if (!(px[3] > 200 && px[0] + px[1] + px[2] < 60)) window.__ajGLok = true;
             if (px[3] > 200 && px[0] + px[1] + px[2] < 60) { scene.wrap.remove(); disposeScene(scene); turning = false; window.__ajNoDrag = true; return false; }
           } catch (_) {}
         }

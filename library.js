@@ -631,6 +631,7 @@
     if (id === DOC) { const d0 = docById(id); if (d0) { d0.opened = Date.now(); saveLib(); } closeLib(); return; }
     const d = docById(id); if (d) { d.opened = Date.now(); saveLib(); } bootCover(d && d.title, d && d.color);
     ui.root.classList.remove('open'); document.body.classList.remove('aj-lib-open');
+    try { if (window.ajandaFlushSave) window.ajandaFlushSave(); } catch (_) {}
     await new Promise(r => setTimeout(r, 350)); // bekleyen otomatik kayıtlar tamamlansın
     raw.set(ACTIVE, id); raw.set('ajanda-skip-lib', '1'); location.reload();
   }
