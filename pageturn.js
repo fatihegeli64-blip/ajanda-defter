@@ -77,13 +77,13 @@
     return c;
   }
 
-  function paintObjects(canvas, number, cssW, cssH) {
+  function paintObjects(canvas, number, cssW, cssH, onlyId) {
     const fn = window.studioPaintObjects;
     if (typeof fn !== "function") return;
     const x = canvas.getContext("2d");
     x.save();
     x.setTransform(canvas.width / cssW, 0, 0, canvas.height / cssH, 0, 0);
-    try { fn(x, number, cssW, cssH); } catch (e) { console.warn("Nesneler çizilemedi:", e); }
+    try { fn(x, number, cssW, cssH, null, onlyId || null); } catch (e) { console.warn("Nesneler çizilemedi:", e); }
     x.restore();
   }
 
@@ -157,7 +157,9 @@
     const k = frontKey(i, n), hit = IMGC.get(k);
     if (hit) return hit;
     const c = compositePage(i, PAPER), s = pageSize(i);
-    paintObjects(c, n, s.width, s.height);
+    // Sayfa tek yüzey olarak işlenmişse yazı ve nesneler zaten görüntüde; yalnızca seçili nesne eklenir
+    if (c.__baked) { const sel = window.studioSelectedId && window.studioSelectedId(); if (sel) paintObjects(c, n, s.width, s.height, sel); }
+    else paintObjects(c, n, s.width, s.height);
     IMGC.set(k, c);
     while (IMGC.size > IMGC_MAX) { const k0 = IMGC.keys().next().value; { const c0 = IMGC.get(k0); dropTex(c0); if (c0 && COVF.has(c0)) dropTex(COVF.get(c0)); } IMGC.delete(k0); }
     return c;
@@ -256,8 +258,8 @@
           } else
           x.drawImage(b.canvas, b.fx * sx * ratio * k - dx, b.fy * sy * ratio * k - dy, b.fw * sx * ratio * k, b.fh * sy * ratio * k);
           c.__k = k;
-          x.drawImage(strokesLayer(number, w, h, ratio), 0, 0, c.width, c.height);
           paintObjects(c, number, w, h);
+          x.drawImage(strokesLayer(number, w, h, ratio), 0, 0, c.width, c.height);
           return c;
         }
       } catch (_) {}
@@ -270,8 +272,8 @@
     await page.render({ canvasContext: tmp.getContext("2d"), viewport: vp }).promise;
     const fw = v0.width * fit, fh = v0.height * fit;
     x.drawImage(tmp, ((w - fw) / 2) * ratio, ((h - fh) / 2) * ratio, fw * ratio, fh * ratio);
-    x.drawImage(strokesLayer(number, w, h, ratio), 0, 0, c.width, c.height);
     paintObjects(c, number, w, h);
+    x.drawImage(strokesLayer(number, w, h, ratio), 0, 0, c.width, c.height);
     return c;
   }
 

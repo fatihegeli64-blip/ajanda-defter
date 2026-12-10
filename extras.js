@@ -412,7 +412,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         if (o.message) card.appendChild(el('p', null, o.message));
         const b = el('div', 'aj-btns'); const c1 = el('button', null, 'Vazgeç'), c2 = el('button', o.danger ? 'danger' : 'ok', o.okText || 'Tamam');
         c1.type = c2.type = 'button'; c1.onclick = () => close(false); c2.onclick = () => close(true);
-        b.append(c1, c2); card.appendChild(b);
+        if (o.info) b.append(c2); else b.append(c1, c2); card.appendChild(b);
       }).then(v => !!v);
     },
     choice(o = {}) {
@@ -424,7 +424,24 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
       });
     }
   };
+  // Tarayıcının gri alert/prompt/confirm pencereleri yerine uygulamanın kendi pencereleri
+  dialogs.ask = (o = {}) => modal((card, close) => {
+    card.appendChild(el('h3', null, o.title || ''));
+    if (o.message) card.appendChild(el('p', null, o.message));
+    const inp = el('input', 'aj-ask-in'); inp.type = o.type || 'text'; inp.value = o.value != null ? String(o.value) : ''; if (o.placeholder) inp.placeholder = o.placeholder;
+    if (o.min != null) inp.min = o.min; if (o.max != null) inp.max = o.max;
+    inp.style.cssText = 'width:100%;box-sizing:border-box;margin:6px 0 4px;padding:11px 12px;border-radius:12px;border:1px solid rgba(0,0,0,.14);font:inherit;font-size:16px;background:var(--card,#fff);color:inherit';
+    card.appendChild(inp);
+    const b = el('div', 'aj-btns'); const c1 = el('button', null, 'Vazgeç'), c2 = el('button', 'ok', o.okText || 'Tamam');
+    c1.type = c2.type = 'button'; c1.onclick = () => close(null); c2.onclick = () => close(inp.value);
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); close(inp.value); } });
+    b.append(c1, c2); card.appendChild(b); setTimeout(() => { try { inp.focus(); inp.select(); } catch (_) {} }, 60);
+  });
+  dialogs.info = (o = {}) => dialogs.confirm({ ...o, okText: o.okText || 'Tamam', info: true });
   window.ajandaDialogs = dialogs;
+  window.ajandaAsk = o => dialogs.ask(o);
+  window.ajandaConfirm = o => dialogs.confirm(o);
+  window.ajandaInfo = (title, message) => dialogs.info({ title, message });
 
   /* "Sayfayı temizle": sayfa numarası sormak yerine sol/sağ/iki sayfa seçtirir; geri alınabilir. */
   const oldClear = $('clearBtn');

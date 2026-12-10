@@ -263,7 +263,7 @@
       const f = document.createElement('span'); f.className = 'fv' + (it.fav ? ' on' : ''); f.setAttribute('role', 'button'); f.setAttribute('aria-label', it.fav ? 'Favorilerden çıkar' : 'Favorilere ekle'); f.innerHTML = it.fav ? STAR_ON : STAR_OFF;
       f.onclick = async e => { e.stopPropagation(); await MY.toggleFav(it.id); render(); };
       const x = document.createElement('span'); x.className = 'dx'; x.textContent = '✕'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Sil');
-      x.onclick = async e => { e.stopPropagation(); if (!confirm('Bu sticker silinsin mi?')) return; await MY.del(it.id); render(); };
+      x.onclick = async e => { e.stopPropagation(); if (!(window.ajandaConfirm ? await window.ajandaConfirm({ title: 'Sticker silinsin mi?', okText: 'Sil', danger: true }) : confirm('Bu sticker silinsin mi?'))) return; await MY.del(it.id); render(); };
       wrap.append(b, f, x); grid.appendChild(wrap);
     }
     function emptyMsg(t) { const p = document.createElement('p'); p.className = 'emp'; p.textContent = t; body.appendChild(p); }
@@ -284,7 +284,7 @@
           const h = document.createElement('div'); h.className = 'mp-h';
           h.innerHTML = '<small></small><button type="button" class="mp-del">Paketi sil</button>';
           h.querySelector('small').textContent = items.length + ' sticker';
-          h.querySelector('.mp-del').onclick = async () => { if (!confirm('"' + openPack + '" paketi silinsin mi?')) return; await MY.delPack(openPack); openPack = null; render(); };
+          h.querySelector('.mp-del').onclick = async () => { if (!(window.ajandaConfirm ? await window.ajandaConfirm({ title: '“' + openPack + '” paketi silinsin mi?', okText: 'Sil', danger: true }) : confirm('"' + openPack + '" paketi silinsin mi?'))) return; await MY.delPack(openPack); openPack = null; render(); };
           body.appendChild(h);
           const g = grid0(); items.forEach(it => stickerTile(it, g)); return;
         }

@@ -531,7 +531,20 @@
     box.querySelector('[data-x]').onclick = () => done(null);
     box.querySelector('[data-n]').onclick = async () => { const n = await askText('Yeni klasör adı'); if (!n) return done(null); const f = { id: uid(), name: n, parent: null, color: COLORS[lib.folders.length % COLORS.length] }; lib.folders.push(f); saveLib(); done({ id: f.id }); };
   });
-  const toast = msg => { let t = document.getElementById('ajToast'); if (!t) { t = document.createElement('div'); t.id = 'ajToast'; t.style.cssText = 'position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483600;background:#1d2033;color:#fff;padding:10px 18px;border-radius:99px;font:14px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:90vw;text-align:center'; document.body.appendChild(t); } t.textContent = msg; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 3200); };
+  const toast = msg => { let t = document.getElementById('ajToast'); if (!t) { t = document.createElement('div'); t.id = 'ajToast'; t.style.cssText = 'position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483600;background:#1d2033;color:#fff;padding:10px 18px;border-radius:99px;font:14px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.3);width:max-content;max-width:min(90vw,520px);box-sizing:border-box;text-align:center;line-height:1.35'; document.body.appendChild(t); } t.textContent = msg; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', Math.max(3200, String(msg).length * 70)); };
+  window.ajandaToast = msg => toast(msg);
+  const agoText = t => { const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'bugün' : d === 1 ? 'dün' : d + ' gün önce'; };
+  // Otomatik yedek kapalı: uzun süredir yedek alınmadıysa kütüphanede günde en fazla bir kez hatırlatılır
+  function backupNudge() {
+    try {
+      if (!lib.docs.length) return;
+      const lb = +(raw.get('ajanda-last-backup') || 0), last = +(raw.get('ajanda-backup-nudge') || 0), now = Date.now();
+      const changed = lib.docs.some(d => (d.modified || 0) > lb);
+      if (!changed || now - lb < 14 * 864e5 || now - last < 864e5) return;
+      raw.set('ajanda-backup-nudge', String(now));
+      setTimeout(() => toast(lb ? 'Son yedeğin ' + agoText(lb) + ' · Ayarlar’dan yedekleyebilirsin' : 'Henüz yedek almadın · Ayarlar’dan yedekleyebilirsin'), 1200);
+    } catch (_) {}
+  }
 
   /* yeni defter */
   async function newNotebook() {
@@ -906,9 +919,10 @@
         for (const d of lib.docs) { try { docs.push((await exportDoc(d.id)).payload); } catch (e) { console.warn(e); } }
         const day = new Date().toISOString().slice(0, 10);
         const r = await shareOrDownload('Efnotes-yedek-' + day + '.ajanda', new Blob([JSON.stringify({ format: 'efnotes-backup', created: Date.now(), docs })], { type: 'application/json' }));
-        if (r !== 'cancel') toast(docs.length + ' defter yedeklendi');
+        if (r !== 'cancel') { toast(docs.length + ' defter yedeklendi'); raw.set('ajanda-last-backup', String(Date.now())); const v = box.querySelector('#ajLsBackup .v'); if (v) v.innerHTML = '<small style="opacity:.7;margin-right:4px">bugün</small>' + CH; }
       } catch (e) { toast('Yedek alınamadı: ' + (e && e.message || e)); }
     };
+    { const lb = +(raw.get('ajanda-last-backup') || 0), v = box.querySelector('#ajLsBackup .v'); if (v) v.innerHTML = '<small style="opacity:.7;margin-right:4px">' + (lb ? agoText(lb) : 'hiç alınmadı') + '</small>' + CH; }
     box.querySelector('#ajLsRestore').onclick = () => { const i = ui.root.querySelector('#ajImp'); const a = i.accept; i.accept = '.ajanda,application/json,application/pdf,.pdf'; i.click(); setTimeout(() => { i.accept = a; }, 1500); };
     (async () => {
       const el = box.querySelector('#ajLsStore'), pb = box.querySelector('#ajLsPersist');
@@ -1070,7 +1084,7 @@
       const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .82)); if (b) { await dbPut('thumbs', DOC, b); const old = thumbUrls.get(DOC); if (old) URL.revokeObjectURL(old); thumbUrls.delete(DOC); }
     } catch (_) {}
   }
-  async function openLib() { relockAll(); document.body.classList.add('aj-lib-open'); ui.root.classList.add('open'); ui.cwd = ui.cwd || null; renderAll(); await makeThumb(); renderBody(); }
+  async function openLib() { relockAll(); document.body.classList.add('aj-lib-open'); ui.root.classList.add('open'); ui.cwd = ui.cwd || null; renderAll(); backupNudge(); await makeThumb(); renderBody(); }
   function closeLib() { closeMenu(); document.body.classList.remove('aj-lib-open'); ui.root.classList.remove('open'); }
   api.open = openLib; api.close = closeLib;
 

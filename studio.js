@@ -86,7 +86,7 @@
     x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'};
   const status = (message) => { const el=$('studioStatus'); if(el) el.textContent=message; };
   function loadObjects(){ try { return JSON.parse(localStorage.getItem(STORE)||'{}'); } catch { return {}; } }
-  function persist(){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ try { localStorage.setItem(STORE,JSON.stringify(objects)); status('✓ Otomatik kaydedildi'); if(window.ajandaHDRefresh)window.ajandaHDRefresh(120); } catch(e){ status('Kayıt alanı dolu olabilir. Projeyi dışa aktarın.'); } },180); }
+  function persist(){ if(window.ajandaCompose)window.ajandaCompose(); clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ try { localStorage.setItem(STORE,JSON.stringify(objects)); status('✓ Otomatik kaydedildi'); if(window.ajandaHDRefresh)window.ajandaHDRefresh(120); } catch(e){ status('Kayıt alanı dolu olabilir. Projeyi dışa aktarın.'); } },180); }
   function pageNumber(i){
     // app.js owns the real PDF page cursor. Use it directly so sticker data
     // is stored under the actual PDF page, never under the spread label.
@@ -113,6 +113,8 @@
     const was=selected;
     selected=null;
     if(was&&!(window.ajandaHDCompose&&window.ajandaHDCompose(null))&&window.ajandaHDChange)window.ajandaHDChange(was);
+    // önce nesne sayfaya işlenir, sonra düzenleme kopyası gizlenir: bir kare bile boş görünmez
+    if(was&&window.ajandaComposeNow)window.ajandaComposeNow();
     document.querySelectorAll('.studio-object.selected').forEach(x=>x.classList.remove('selected'));
     updateDeleteButton();
   }
@@ -180,7 +182,7 @@
       remove.addEventListener('click',e=>{e.stopPropagation();selectById(item.id);deleteSelected();});
       el.appendChild(remove);
       layer.appendChild(el); bindObject(el,i,item);
-    }); }
+    }); if(window.ajandaCompose)window.ajandaCompose(i); }
   function refresh(){ pages.forEach((p,i)=>{ if(!p.hidden) renderPage(i); }); }
   // Yakınlaşmışken yeni nesne ekranda görünen bölgenin ortasına, ekrana uygun boyutta yerleştirilir.
   function fitToView(i,item){
@@ -204,6 +206,7 @@
     if(window.ajandaHDSelSync)window.ajandaHDSelSync();
     const el=document.querySelector(`.studio-object[data-id="${CSS.escape(id)}"]`);
     if(el) el.classList.add('selected');
+    if(window.ajandaComposeNow)window.ajandaComposeNow();
     updateDeleteButton();
   }
   // Metin kutusu yazının kendi boyutuna oturtulur: tutamaçlar yazının köşesinde olur, büyütüp küçültmek doğal çalışır.
@@ -498,6 +501,8 @@
     await Promise.all(jobs);
   };
   window.studioSelectedId=()=>selected;
+  // Sayfaya işlenecek resimlerden henüz yüklenmemiş olanlar (yüklenince sayfa yeniden birleştirilir)
+  window.studioPendingImages=n=>{ const out=[]; for(const it of (objects[n]||[])) if(it.type==='image'){ if(it.imgId&&!imgUrls.has(it.imgId)){ ensureUrl(it.imgId).then(()=>{ if(window.ajandaCompose)window.ajandaCompose(); }).catch(()=>{}); continue; } const im=getImg(itemSrc(it)||''); if(!(im.complete&&im.naturalWidth)) out.push(im); } return out; };
   window.studioPageHasObjects=n=>getItems(n).length>0;
   window.studioPageSig=n=>(objects[n]||[]).map(it=>[it.id,it.x,it.y,it.w,it.h,it.rotation,it.fontSize,it.text,it.color,it.imgId,it.shape,it.fill,it.stroke,it.sw,it.font,it.locked?1:0].join(',')).join(';');
   // Yalnızca tek nesneyi çizer (yakınlaşmada seçili nesne keskin katmanla aynı yöntemle gösterilsin). Resim hazır değilse false.

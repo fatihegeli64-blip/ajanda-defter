@@ -815,7 +815,7 @@
         const wst = box.querySelector('#wst'); if (wst) wst.onclick = () => { grab(); S.showTitle = !S.showTitle; draw(); };
         const wsp = box.querySelector('#wsp'); if (wsp) wsp.onclick = () => { grab(); S.spiral = !S.spiral; draw(); };
         box.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { grab(); const p = presets()[+b.dataset.ps]; if (p) { Object.assign(S, p.s, { title: S.title, sub: S.sub }); draw(); } });
-        const sv = box.querySelector('#wsave'); if (sv) sv.onclick = () => { grab(); const name = (prompt('Şablon adı', 'Şablonum') || '').trim(); if (!name) return; const { title, sub, ...rest } = S; const list = presets(); list.push({ name, s: rest }); localStorage.setItem(PK, JSON.stringify(list.slice(-8))); draw(); };
+        const sv = box.querySelector('#wsave'); if (sv) sv.onclick = async () => { grab(); const name = ((window.ajandaAsk ? await window.ajandaAsk({ title: 'Şablon adı', value: 'Şablonum', okText: 'Kaydet' }) : prompt('Şablon adı', 'Şablonum')) || '').trim(); if (!name) return; const { title, sub, ...rest } = S; const list = presets(); list.push({ name, s: rest }); localStorage.setItem(PK, JSON.stringify(list.slice(-8))); draw(); };
         ['#wt', '#ws'].forEach(q => { const el = box.querySelector(q); if (el) el.oninput = () => { grab(); const t = box.querySelector('.tc'); if (t && t.tagName === 'CANVAS') { const x = t.getContext('2d'); drawCover(x, 420, 595, cvOf()); } }; });
       };
       draw();
@@ -909,7 +909,7 @@
       if (a === 'dup') { const out = []; L.forEach((it, i) => { out.push(it); if (arr.includes(i + 1)) out.push({ from: it.from, e: { ...it.e } }); }); return commit(out, arr[0] + 1); }
       if (a === 'start') return movePages(arr, minDest);
       if (a === 'end') return movePages(arr, L.length + 1);
-      if (a === 'to') { const v = parseInt(prompt('Hangi sayfanın önüne taşınsın? (1–' + (L.length + 1) + ', sona taşımak için ' + (L.length + 1) + ')', String(L.length + 1)), 10); if (!v) return; return movePages(arr, Math.max(minDest, Math.min(L.length + 1, v))); }
+      if (a === 'to') { const q = 'Hangi sayfanın önüne taşınsın? (1–' + (L.length + 1) + ', sona taşımak için ' + (L.length + 1) + ')'; const v = parseInt(window.ajandaAsk ? await window.ajandaAsk({ title: 'Sayfayı taşı', message: q, type: 'number', min: 1, max: L.length + 1, value: String(L.length + 1), okText: 'Taşı' }) : prompt(q, String(L.length + 1)), 10); if (!v) return; return movePages(arr, Math.max(minDest, Math.min(L.length + 1, v))); }
       if (a === 'paper') { const p = await pickPaper('Seçili sayfaların kağıdı', L[arr[0] - 1].e); if (!p) return; const out = L.map((it, i) => arr.includes(i + 1) ? { from: it.from, e: { k: 'b', t: p.t, bg: p.bg } } : it); return commit(out, arr[0]); }
       if (a === 'del') {
         const ok = await sheet((box, done) => { box.innerHTML = `<h3>${arr.length} sayfa silinsin mi?</h3><p style="opacity:.75;margin:0 0 6px">Bu sayfalardaki notlar da silinir.</p><div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o style="background:#d1344f">Sil</button></div>`; box.querySelector('[data-x]').onclick = () => done(false); box.querySelector('[data-o]').onclick = () => done(true); });
@@ -999,7 +999,7 @@
               draw();
             };
             rec.start(); draw(); const tt = box.querySelector('#atime'); timer = setInterval(() => { const el2 = box.querySelector('#atime'); if (el2) el2.textContent = fmtT((Date.now() - t0) / 1000); }, 500);
-          } catch (e) { rec = null; alert('Mikrofona erişilemedi. Tarayıcı izin verdi mi?'); }
+          } catch (e) { rec = null; (window.ajandaInfo || alert)('Mikrofona erişilemedi', 'Uygulamanın mikrofon izni açık mı? Ayarlardan izin verip tekrar dene.'); }
         };
       };
       draw();
@@ -1042,7 +1042,7 @@
     const lib = window.ajandaLib; if (!lib) return;
     const key = id === 'default' ? MAPKEY : `d:${id}:${MAPKEY}`;
     let map = null; try { map = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {}
-    if (!map || !map.cover) { alert('Bu defterde ayrı bir kapak sayfası yok.'); return; }
+    if (!map || !map.cover) { (window.ajandaInfo || alert)('Kapak sayfası yok', 'Bu defterde ayrı bir kapak sayfası bulunmuyor.'); return; }
     const c = map.cover, ci = CCOLORS.findIndex(x => x[0] === c.c1 && x[1] === c.c2);
     const r = await window.ajandaWizard({ coverOnly: true, cstyle: c.style || 'solid', c1: c.c1, c2: c.c2, ci: Math.max(0, ci), spiral: false, img: c.img || null, title: c.title || (lib.lib.docs.find(d => d.id === id) || {}).title || '', sub: c.sub || '', showTitle: !!c.title });
     if (!r) return;
