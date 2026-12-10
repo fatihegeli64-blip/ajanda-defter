@@ -54,7 +54,7 @@ function dropHD(){
   }
   hdSelStop();
   if(!hdState)return;
-  hdState=null;hdBaseC=null;hdInkL=null;book.classList.remove("hd-on","hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));
+  hdState=null;hdBaseC=null;hdInkL=null;hdPanClear();book.classList.remove("hd-on","hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));
   if(hdCanvas){hdCanvas.style.visibility="hidden";hdCanvas.style.transform="";}
 }
 // ===== Yakınlaşmışken yazı: canlı çizgi ve bitmiş çizgi doğrudan keskin katmana (ekran pikseli) çizilir =====
@@ -306,6 +306,17 @@ function clampPan() {
   panY=Math.max(b.minY,Math.min(b.maxY,panY));
 }
 
+// Kaydırırken keskin katmanın kapladığı yer dışında defter normal hâliyle (sayfa görüntüsü, kenarlık) gösterilir:
+// deftere keskin bölge kadar delik açılır, keskin katman o delikten görünür. Açılan kenarlarda boş/beyaz alan kalmaz.
+function hdPanClear(){if(!book.classList.contains("hd-pan"))return;book.classList.remove("hd-pan");book.style.clipPath="";if(hdState)book.classList.add("hd-on");}
+function hdPanHole(sx,sy){
+  if(!sx&&!sy){hdPanClear();return;}
+  const vr=book.parentElement.getBoundingClientRect(),r=book.getBoundingClientRect(),W=book.offsetWidth||1,H=book.offsetHeight||1,kx=r.width/W,ky=r.height/H;
+  // 1px içeriden: keskin katmanla defter kenarda üst üste biner, arada çizgi kalmaz
+  const x1=(vr.left+sx-r.left)/kx+1/kx,y1=(vr.top+sy-r.top)/ky+1/ky,x2=x1+vr.width/kx-2/kx,y2=y1+vr.height/ky-2/ky,P=40;
+  book.style.clipPath=`polygon(evenodd,${-P}px ${-P}px,${W+P}px ${-P}px,${W+P}px ${H+P}px,${-P}px ${H+P}px,${-P}px ${-P}px,${x1}px ${y1}px,${x2}px ${y1}px,${x2}px ${y2}px,${x1}px ${y2}px,${x1}px ${y1}px)`;
+  book.classList.add("hd-pan");book.classList.remove("hd-on");
+}
 function writeTransform() {
   book.style.transformOrigin="0 0";
   book.style.transition="none";
@@ -317,8 +328,9 @@ function writeTransform() {
   if(hdState){
     // Yalnızca kaydırma değiştiyse keskin katman atılmaz, birlikte kaydırılır (avuç içi kayması yazarken sayfayı bulanıklaştırmasın).
     const sx=panX-hdState.x,sy=panY-hdState.y;
-    if(hdState.z!==zoom||Math.hypot(sx,sy)>80)dropHD();
-    else if(hdCanvas){hdCanvas.style.transform=(sx||sy)?`translate(${sx}px,${sy}px)`:"";if(sx||sy)scheduleTileRender(320);}
+    // Kaydırmada keskin katman atılmaz: açılan kenarlarda defterin kendi görüntüsü anında görünür, keskin katman parmak kalkınca tamamlanır.
+    if(hdState.z!==zoom)dropHD();
+    else if(hdCanvas){hdCanvas.style.transform=(sx||sy)?`translate(${sx}px,${sy}px)`:"";hdPanHole(sx,sy);if(sx||sy)scheduleTileRender(220);}
   }
   appliedZoom=zoom; appliedPanX=panX; appliedPanY=panY;
   book.classList.toggle("is-zoomed",zoom>1.01);
@@ -385,7 +397,7 @@ function fling(g){
   const tr=g.trk||[];let vx=0,vy=0;
   if(tr.length>=2){const a=tr[0],b=tr[tr.length-1],dt=Math.max(8,b.t-a.t);if(performance.now()-b.t<60){vx=(b.x-a.x)/dt;vy=(b.y-a.y)/dt;}}
   const sp=Math.hypot(vx,vy);
-  if(sp<0.25){settle();scheduleTileRender(140);return;}
+  if(sp<0.25){settle();scheduleTileRender(60);return;}
   cancelAnimationFrame(settleRaf);settleRaf=0;flinging=true;
   let last=performance.now();
   const step=now=>{
@@ -399,7 +411,7 @@ function fling(g){
     const f=Math.pow(0.9955,dt);vx*=f;vy*=f;
     applyTransform(true);
     if(Math.hypot(vx,vy)>0.02)settleRaf=requestAnimationFrame(step);
-    else{settleRaf=0;flinging=false;settle();scheduleTileRender(120);}
+    else{settleRaf=0;flinging=false;settle();scheduleTileRender(60);}
   };
   settleRaf=requestAnimationFrame(step);
 }
@@ -886,7 +898,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if(version!==renderVersion||z!==zoom||px0!==panX||py0!==panY)return;
   // Katman hazırlanırken kalemle çizgi başladı/bittiyse keskin katmanda eksik kalır ve canlı yazı gizlenir: şimdi uygulama, sonra yeniden çiz.
   if(active||[0,1].some(i=>!pages[i].hidden&&(strokes[current+i]||[]).length!==(bakedNow[current+i]||0))){scheduleTileRender(450);return;}
-  hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.style.transform="";hdCanvas.getContext("2d").drawImage(st,0,0);
+  hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.style.transform="";hdPanClear();hdCanvas.getContext("2d").drawImage(st,0,0);
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
   hdState={z,x:px0,y:py0,skip:hdSkipNow,ratio};hdBaked=bakedNow;hdBaseC=baseNext;hdInkL=inkNext;hdLiveClear();hdSelKey="";if(window.ajandaHDSelSync)window.ajandaHDSelSync();
   if(gen0===hdGen){book.classList.remove("hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));}else scheduleTileRender(300);
