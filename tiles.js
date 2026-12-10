@@ -428,11 +428,12 @@
         `PDF çizimi ${s.rendering ? 'sürüyor' : 'yok'}  kuyruk ${s.busy ? 'çalışıyor' : 'boş'}${s.again ? ' +bekleyen' : ''}`,
         `çizim ${s.renders}  iptal ${s.cancels}  bant ${s.bands}  isabet ${hr} (${s.hit}/${s.miss})`,
         `sayfa tuvalleri ${mb(dom)} MB (${domN})  zemin/nesne ${mb(app)} MB`,
-        `tahmini toplam tuval ${s.totalMb + mb(dom) + mb(app)} MB  JS ${heap}`,
+        (() => { const p = window.ajandaPcStats && window.ajandaPcStats(); return p ? `PDF sayfa önbelleği ${p.pages} sayfa ${p.mb}/${p.maxMb} MB` : ''; })(),
+        `tahmini toplam ${s.totalMb + mb(dom) + mb(app) + ((window.ajandaPcStats && window.ajandaPcStats().mb) || 0) + ((window.ajandaTurnStats && window.ajandaTurnStats.imageMb) || 0)} MB  JS ${heap}`,
         (() => { const t = window.ajandaTurnStats; if (!t || !t.n) return 'sayfa çevirme: henüz yok';
           return `çevirme #${t.n}: başlama ${t.startMs} ms  süre ${t.animMs || '-'} ms  toplam ${t.totalMs} ms\n` +
                  `  kare ${t.frames}  >16,7ms ${t.over17}  >33,3ms ${t.over33}  en uzun ${t.worst} ms\n` +
-                 `  sayfa kurma ${t.spreadMs} ms  doku ${t.textures}  görüntü ${t.images} (${t.imageMb} MB)`; })(),
+                 `  sayfa kurma ${t.spreadMs} ms  görüntü ${t.images} (${t.imageMb} MB)  doku ${t.textures} (~${t.gpuMb || 0} MB GPU)  yaprak sınırı ${t.turnMaxMp || '-'} MP`; })(),
         `karo hata ${s.errors}${s.lastErr ? ' (' + s.lastErr + ')' : ''}${s.disabled ? '  KAPALI' : ''}`
       ].join('\n');
       maxDt = 0;

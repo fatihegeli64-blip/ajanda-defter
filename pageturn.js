@@ -127,15 +127,51 @@
     let ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
     if (ratio > 2 && window.innerWidth * window.innerHeight * ratio * ratio > 4.2e6) ratio = 2;
     // Tablet gibi büyük ekranlarda animasyon tuvali en çok ~3,6 milyon piksel olur (iki tam ekran tuval GPU'yu kasıyordu)
-    { const px = window.innerWidth * window.innerHeight; if (px * ratio * ratio > 3.6e6) ratio = Math.max(1, Math.sqrt(3.6e6 / px)); }
+    { const px = window.innerWidth * window.innerHeight; if (px * ratio * ratio > turnMaxPx) ratio = Math.max(1, Math.sqrt(turnMaxPx / px)); }
     return ratio;
+  }
+  // Cihaza uyum: animasyon tuvalinin piksel sınırı son çevirmelerin kare sürelerine göre ayarlanır.
+  // Ekran kartı yetişemiyorsa (uzun kareler) sınır biraz düşer, akıcıysa yavaşça eski değerine döner.
+  // Böylece görüntü yalnızca gerçekten gerekirse ve yalnızca dönen yaprakta hafifçe yumuşar.
+  const TURN_PX_MAX = 3.6e6, TURN_PX_MIN = 2.2e6;
+  let turnMaxPx = (() => { try { const v = +localStorage.getItem('ef-turn-px'); return v >= TURN_PX_MIN && v <= TURN_PX_MAX ? v : TURN_PX_MAX; } catch (_) { return TURN_PX_MAX; } })();
+  function adaptTurn(t) {
+    if (!t || t.frames < 20) return;
+    const slow = t.over33 / t.frames, smooth = t.over17 / t.frames;
+    let v = turnMaxPx;
+    if (slow > 0.12) v = Math.max(TURN_PX_MIN, Math.round(v * 0.85));
+    else if (smooth < 0.04) v = Math.min(TURN_PX_MAX, Math.round(v * 1.05));
+    if (v !== turnMaxPx) { turnMaxPx = v; try { localStorage.setItem('ef-turn-px', String(v)); } catch (_) {} }
+    t.turnMaxMp = +(turnMaxPx / 1e6).toFixed(2);
   }
 
   /* Sayfa görüntüsü önbelleği: sonraki/önceki çevirmenin yeni sayfaları boşta önceden hazırlanır, çevirme hemen başlar.
      Anahtar; sayfa, boyut, yazılar ve nesnelerle değişir (değişiklikte eski görüntü kullanılmaz). */
   const IMGC = new Map(), TEXC = new Map(), COVF = new WeakMap();   // TEXC: önceden GPU'ya yüklenmiş yaprak dokuları (görüntü → doku)
   const dropTex = c => { const e = TEXC.get(c); if (e) { TEXC.delete(c); try { if (!e.gl.isContextLost()) e.gl.deleteTexture(e.tex); } catch (_) {} } };
-  const IMGC_MAX = (navigator.deviceMemory || 4) >= 6 ? 10 : 6;
+  // Önbellek sınırı kayıt sayısıyla değil gerçek bellekle (bayt) tutulur: sayfa görüntüleri ekran boyutuna göre çok farklı büyüklükte.
+  // Kapak düzeltme kopyaları (COVF) da sayılır. Sürmekte olan çevirmenin görüntüleri asla silinmez.
+  const IMGC_MAX = (navigator.deviceMemory || 4) >= 6 ? 14 : 8;
+  const IMGC_BYTES = ((navigator.deviceMemory || 4) >= 6 ? 120 : 60) * 1048576;
+  const IN_USE = new Set();
+  const cvB = c => (c && c.width > 1 ? c.width * c.height * 4 : 0);
+  function imgcBytes() { let b = 0; for (const c of IMGC.values()) { b += cvB(c); if (c && COVF.has(c)) b += cvB(COVF.get(c)); } return b; }
+  function trimImgc() {
+    if (typeof turning !== "undefined" && turning) return;   // çevirme sürerken sahnenin görüntüleri/dokuları silinmez; sonra temizlenir
+    let b = imgcBytes();
+    for (const [k0, c0] of [...IMGC]) {
+      if (IMGC.size <= IMGC_MAX && b <= IMGC_BYTES) break;
+      if (IN_USE.has(c0) || (c0 && COVF.has(c0) && IN_USE.has(COVF.get(c0)))) continue;
+      b -= cvB(c0); dropTex(c0);
+      if (c0 && COVF.has(c0)) { const f = COVF.get(c0); b -= cvB(f); dropTex(f); COVF.delete(c0); }
+      IMGC.delete(k0);
+    }
+  }
+  // Arka plana geçince sayfa çevirme görüntüleri ve GPU dokuları bırakılır (dönüşte ilk çevirmede yeniden hazırlanır)
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden" || turning) return;
+    for (const [k0, c0] of [...IMGC]) { if (IN_USE.has(c0) || (c0 && COVF.has(c0) && IN_USE.has(COVF.get(c0)))) continue; dropTex(c0); if (c0 && COVF.has(c0)) { dropTex(COVF.get(c0)); COVF.delete(c0); } IMGC.delete(k0); }
+  });
   // Sayfa imzası: çizgi sayısı + toplam nokta + her çizginin ilk/son noktası, kalınlığı ve rengi.
   // (Eskiden yalnızca son çizgiye bakılıyordu; kement ile taşınan ya da silinen yazı fark edilmiyor, yaprakta eski hâli görünüyordu.)
   function inkSig(a) {
@@ -163,7 +199,7 @@
     if (hit) { IMGC.delete(k); IMGC.set(k, hit); return hit; }
     const c = await renderPageImage(n, w, h, ratio, css, side);
     IMGC.set(k, c);
-    while (IMGC.size > IMGC_MAX) { const k0 = IMGC.keys().next().value; { const c0 = IMGC.get(k0); dropTex(c0); if (c0 && COVF.has(c0)) dropTex(COVF.get(c0)); } IMGC.delete(k0); }
+    trimImgc();
     return c;
   }
 
@@ -177,7 +213,7 @@
     if (c.__baked) { const sel = window.studioSelectedId && window.studioSelectedId(); if (sel) paintObjects(c, n, s.width, s.height, sel); }
     else paintObjects(c, n, s.width, s.height);
     IMGC.set(k, c);
-    while (IMGC.size > IMGC_MAX) { const k0 = IMGC.keys().next().value; { const c0 = IMGC.get(k0); dropTex(c0); if (c0 && COVF.has(c0)) dropTex(COVF.get(c0)); } IMGC.delete(k0); }
+    trimImgc();
     return c;
   }
     // Kapak sayfası gerçek kitapta %0,7 büyütülerek gösteriliyor (kenardaki açık çizgi görünmesin); yaprakta da aynısı.
@@ -801,6 +837,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     wrap.appendChild(baseCanvas);
 
     const S = { wrap, base: baseCanvas, ratio, next, area, O, N, frontImg, backImg, underLImg, underRImg, gl: null, useGL: false };
+    for (const c of [frontImg, backImg, underLImg, underRImg]) if (c) IN_USE.add(c);
     // Yerleşim değişmiyorsa (kapak dışı çevirme) gerçek kitap görünür kalır: çerçeve, gölge, cilt gerçek DOM'dan gelir;
     // tuvale yalnızca sayfalar ve yaprak çizilir. Başta ve sonda taklit edilen hiçbir şey olmadığından sıçrama olmaz.
     S.keep = O.cover === N.cover && !O.cover;
@@ -839,7 +876,8 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
 
   let BASE_POOL = null;
   function disposeScene(S) {
-    // Zemin tuvali sahne kabından ayrılıp havuza alınır (kap kaldırılsa da tuval onun içinde kaldığı için eskiden havuz hiç dolmuyordu)
+    try { for (const c of [S.frontImg, S.backImg, S.underLImg, S.underRImg]) if (c) IN_USE.delete(c); } catch (_) {}
+    // tuval kaldırılan kabın içinde kalır: kabından ayrılıp havuza alınır (yoksa havuz hiç dolmuyordu)
     try { if (S.base && !BASE_POOL && (!S.wrap || !S.wrap.isConnected)) { if (S.base.parentNode) S.base.parentNode.removeChild(S.base); BASE_POOL = S.base; } } catch (_) {}
     try {
       if (S.gl && GLS && GLS.gl && !GLS.gl.isContextLost()) {
@@ -900,7 +938,10 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   function turnStatsEnd() {
     TS.totalMs = Math.round(performance.now() - TS._t0); TS.worst = Math.round(TS.worst); TS._last = 0;
     TS.textures = TEXC.size; TS.images = IMGC.size;
-    let b = 0; for (const c of IMGC.values()) if (c && c.width) b += c.width * c.height * 4; TS.imageMb = Math.round(b / 1048576);
+    TS.imageMb = Math.round(imgcBytes() / 1048576);
+    { let t = 0; for (const c of TEXC.keys()) t += cvB(c) * 1.33; TS.gpuMb = Math.round(t / 1048576); }   // mipmap dahil tahmini
+    try { adaptTurn(TS); } catch (_) {}
+    setTimeout(() => { try { trimImgc(); } catch (_) {} }, 0);
   }
   function play(S) {
     return new Promise(resolve => {

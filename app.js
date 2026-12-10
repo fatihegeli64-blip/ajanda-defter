@@ -164,7 +164,7 @@ function flushSave(){
   }
 }
 // Uygulama arka plana alınırken / kapanırken bekleyen kayıt hemen yazılır (son çizgi kaybolmasın).
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){if(saveTimer)flushSave();if(window.ajandaTiles)window.ajandaTiles.trim();}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){if(saveTimer)flushSave();if(window.ajandaTiles)window.ajandaTiles.trim();if(!turning)try{pcRelease();}catch(_){}}});
 // iOS arka plana alınca (ekran kilidi) tuvallerin içini boşaltabiliyor: geri dönünce keskin katman yeniden çizilir.
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&pdf&&(hdState||zoom>1.01)){book.classList.add("hd-stale");scheduleTileRender(60);}});
 window.addEventListener("pageshow",e=>{if(e.persisted&&pdf&&(hdState||zoom>1.01)){book.classList.add("hd-stale");scheduleTileRender(60);}});
@@ -677,6 +677,13 @@ const pcSharpKey=(n,size)=>n+'|'+size.width+'x'+size.height+'|'+PC_Q.toFixed(2)+
 function pcTrim(keep){
   for(const [k,v] of PC){if(pcPix<=PC_MAX)break;if(v.p||(keep&&keep.has(k)))continue;PC.delete(k);pcPix-=v.pix;}
 }
+// Arka plana geçince yalnızca açık sayfaların görüntüsü tutulur (Android arka plandaki uygulamayı bellek için kapatabiliyor)
+function pcRelease(){
+  if(!pdf)return;const keep=new Set();
+  for(let i=0;i<2;i++)if(!pages[i].hidden)keep.add(pcSharpKey(current+i,pageSize(i)));
+  for(const [k,v] of [...PC]){if(v.p||keep.has(k))continue;PC.delete(k);pcPix-=v.pix;}
+}
+window.ajandaPcStats=()=>({pages:PC.size,mb:Math.round(pcPix*4/1048576),maxMb:Math.round(PC_MAX*4/1048576)});
 async function pageBitmap(n,size){
   if(!pdf||n<1||n>pdf.numPages)return null;
   if(pcDoc!==pdf){PC=new Map();pcPix=0;pcDoc=pdf;}
