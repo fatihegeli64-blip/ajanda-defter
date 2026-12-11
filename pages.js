@@ -318,8 +318,8 @@
     window.ajandaPageMap = map;
     document.documentElement.style.setProperty('--pg-ar', (base.width / base.height).toFixed(5)); document.body.classList.add('aj-ar'); delete document.documentElement.dataset.arBook;
     const fake = e => ({
-      getViewport: ({ scale = 1 } = {}) => ({ width: base.width * scale, height: base.height * scale, scale, rotation: 0, viewBox: [0, 0, base.width, base.height] }),
-      getAnnotations: async () => [],
+      getViewport: ({ scale = 1 } = {}) => ({ width: base.width * scale, height: base.height * scale, scale, rotation: 0, viewBox: [0, 0, base.width, base.height], convertToViewportRectangle: r => [r[0] * scale, (base.height - r[1]) * scale, r[2] * scale, (base.height - r[3]) * scale] }),
+      getAnnotations: async () => (e.k === 'pl' && window.ajandaPlanner) ? window.ajandaPlanner.annots(e, map.pages.indexOf(e) + 1, map, base.width, base.height) : [],
       render({ canvasContext: ctx, viewport, transform }) {
         let dead = false;
         const promise = (async () => {
@@ -327,7 +327,8 @@
           if (transform) ctx.transform(transform[0], transform[1], transform[2], transform[3], transform[4], transform[5]);
           ctx.beginPath(); ctx.rect(0, 0, viewport.width, viewport.height); ctx.clip();
           ctx.scale(viewport.scale, viewport.scale);
-          if (e.k === 'c') await drawCover(ctx, base.width, base.height, map.cover || {});
+          if (e.k === 'pl' && window.ajandaPlanner) window.ajandaPlanner.render(ctx, e, base.width, base.height, map);
+          else if (e.k === 'c') await drawCover(ctx, base.width, base.height, map.cover || {});
           else drawPaper(ctx, e, base.width, base.height);
           ctx.restore();
           if (dead) { const err = new Error('iptal'); err.name = 'RenderingCancelledException'; throw err; }
@@ -470,7 +471,7 @@
       used.add(it.from);
     });
     const old = loadMap() || {};
-    localStorage.setItem(MAPKEY, JSON.stringify({ v: 1, pages: list.map(x => x.e), cover: old.cover || null }));
+    localStorage.setItem(MAPKEY, JSON.stringify(Object.assign({}, old, { v: 1, pages: list.map(x => x.e), cover: old.cover || null })));
     localStorage.setItem('ajanda-ink-v1', JSON.stringify(ni));
     localStorage.setItem('ajanda-studio-objects-v1', JSON.stringify(no));
     localStorage.setItem('ajanda-bookmarks-v1', JSON.stringify(nm));
@@ -678,7 +679,7 @@
     const sameLbl = e.k === 'c' ? null : 'Mevcut şablon';
     apHost.innerHTML = `<div class="card"><i class="caret"></i><h3>Sayfa ekle</h3>
       <div class="seg"><button type="button" data-w="before">Öncesine</button><button type="button" data-w="after" class="on">Sonrasına</button></div>
-      <div class="hs">${sameLbl ? `<button type="button" class="tp" data-same><span class="th"></span>${sameLbl}</button>` : ''}${quick.map(k => `<button type="button" class="tp" data-k="${k}"><span class="th"></span>${esc((PAPERS.find(p => p[0] === k) || [0, k])[1])}</button>`).join('')}</div>
+      <div class="hs">${sameLbl ? `<button type="button" class="tp" data-same><span class="th"></span>${sameLbl}</button>` : ''}${window.ajandaPlanner ? `<button type="button" class="tp" data-mood><span class="th"></span>Ruh hali</button>` : ''}${quick.map(k => `<button type="button" class="tp" data-k="${k}"><span class="th"></span>${esc((PAPERS.find(p => p[0] === k) || [0, k])[1])}</button>`).join('')}</div>
       <div class="lst">
         <button type="button" data-a="more"><svg viewBox="0 0 24 24">${AI.tpl}</svg>Daha fazla şablon<svg class="chev" viewBox="0 0 24 24">${AI.chev}</svg></button>
         <button type="button" data-a="img"><svg viewBox="0 0 24 24">${AI.img}</svg>Görüntüden sayfa</button>
@@ -699,6 +700,7 @@
     const at = () => where === 'after' ? n : n - (e.k === 'c' ? 0 : 1);
     const insert = entry => { close(); const L = list.slice(), i = at(); L.splice(i, 0, entry); commit(L, i + 1); };
     apHost.querySelectorAll('.tp[data-k]').forEach(b => b.onclick = () => insert({ from: null, e: { k: 'b', t: b.dataset.k, bg } }));
+    const mb = apHost.querySelector('[data-mood]'); if (mb) { try { const cv = window.ajandaPlanner.moodThumb(104); cv.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; const d = document.createElement('div'); d.className = 'pdfc'; d.appendChild(cv); mb.querySelector('.th').replaceWith(d); } catch (_) {} mb.onclick = () => insert({ from: null, e: window.ajandaPlanner.moodEntry() }); }
     if (sb) sb.onclick = () => insert({ from: null, e: { ...e } });
     apHost.querySelector('[data-a=more]').onclick = async () => { close(); const p = await pickPaper('Yeni sayfa kağıdı', e.k === 'b' ? e : null); if (!p) return; insert({ from: null, e: { k: 'b', t: p.t, bg: p.bg } }); };
     const dup = apHost.querySelector('[data-a=dup]'); if (dup) dup.onclick = () => { close(); const L = list.slice(); L.splice(n, 0, { from: L[n - 1].from, e: { ...e } }); commit(L, n + 1); };

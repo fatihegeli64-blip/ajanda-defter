@@ -666,6 +666,27 @@
     } catch (_) {}
   }
 
+  /* yeni 1 yıllık ajanda (planner.js) */
+  async function newPlanner() {
+    if (!window.ajandaPlanner) return toast('Ajanda modülü yüklenemedi');
+    const o = await window.ajandaPlanner.wizard(); if (!o) return;
+    const map = window.ajandaPlanner.buildMap(o), th = window.ajandaPlanner.THEMES[o.th] || window.ajandaPlanner.THEMES[0];
+    const id = uid(), title = (o.name ? o.name + ' · ' : '') + 'Ajanda ' + o.y;
+    lib.docs.push({ id, title, folder: ui.cwd || null, created: Date.now(), modified: Date.now(), pages: map.pages.length, color: th[1], type: 'blank', coverMode: 'preview' });
+    raw.set(docKey(id, 'ajanda-pagemap-v1'), JSON.stringify(map));
+    await putPdf(id, makePdf(window.ajandaPlanner.W, window.ajandaPlanner.H, 1, 'blank')); saveLib(); scheduleSync();
+    openDoc(id);
+  }
+  async function newJournal() {
+    if (!window.ajandaPlanner) return toast('Günlük modülü yüklenemedi');
+    const o = await window.ajandaPlanner.jwizard(); if (!o) return;
+    const map = window.ajandaPlanner.buildJournal(o), th = window.ajandaPlanner.THEMES[o.th] || window.ajandaPlanner.THEMES[0];
+    const id = uid(), title = (o.name ? o.name + ' · ' : '') + 'Günlük ' + map.planner.y;
+    lib.docs.push({ id, title, folder: ui.cwd || null, created: Date.now(), modified: Date.now(), pages: map.pages.length, color: th[1], type: 'blank', coverMode: 'preview' });
+    raw.set(docKey(id, 'ajanda-pagemap-v1'), JSON.stringify(map));
+    await putPdf(id, makePdf(window.ajandaPlanner.W, window.ajandaPlanner.H, 1, 'blank')); saveLib(); scheduleSync();
+    openDoc(id);
+  }
   /* yeni defter */
   async function newNotebook() {
     if (window.ajandaWizard) {
@@ -1165,7 +1186,7 @@
         const k = a.dataset.act;
         if (k === 'settings') { const g = document.getElementById('ajSetBtn'); if (g) g.click(); libSettings(); return; }
         if (k === 'srch') { const bar = r.querySelector('.lb-bar'), i = bar.querySelector('input'); bar.hidden = !bar.hidden; if (!bar.hidden) setTimeout(() => i.focus(), 30); else if (ui.q) { i.value = ''; ui.q = ''; renderBody(); } return; }
-        if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: MI('book') + 'Yeni defter', fn: newNotebook }, { label: MI('folder') + 'Yeni klasör', fn: newFolder }, { label: MI('download') + 'PDF içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
+        if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: MI('star') + '1 yıllık ajanda', fn: newPlanner }, { label: MI('edit') + 'Günlük', fn: newJournal }, { label: MI('book') + 'Yeni defter', fn: newNotebook }, { label: MI('folder') + 'Yeni klasör', fn: newFolder }, { label: MI('download') + 'PDF içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
         else if (k === 'opts') optionsMenu(a); else if (k === 'sort' || k === 'view') mainMenu(a); else if (k === 'selDel') delPicked(); else if (k === 'selMove') movePicked(); else if (k === 'selEnd') { ui.selMode = false; ui.picked = new Set(); renderAll(); } else if (k === 'pickdir') pickFolder();
         else if (k === 'perm') { await checkPerm(true); if (sync.state === 'ready') { await scanFolder(); await syncAll(false); } renderAll(); }
         else if (k === 'syncnow') { await syncAll(true); renderAll(); } else if (k === 'scan') { await scanFolder(); await syncAll(false); renderAll(); } else if (k === 'unlink') unlinkFolder();
