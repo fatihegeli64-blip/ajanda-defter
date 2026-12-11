@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kisayol_son">Son defter</string>
+    <string name="kisayol_bugun">Bugünün sayfası</string>
+    <string name="kisayol_yeni">Yeni defter</string>
+</resources>

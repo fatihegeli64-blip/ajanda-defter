@@ -91,8 +91,25 @@
   }
   const human = k => { const [y, m, d] = k.split('-').map(Number); return d + ' ' + MONTH_NAMES[m] + ' ' + y; };
 
+  // Uygulamanın kendi ajandası / günlüğü: bugünün sayfası sayfa düzeninden bulunur (PDF metni yok)
+  async function goTodayPlanner(map) {
+    const now = new Date(), y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), py = map.planner && map.planner.y;
+    let i = map.pages.findIndex(q => q.k === 'pl' && ((q.v === 'day' && py === y) || (q.v === 'jday' && (q.y == null ? py : q.y) === y)) && q.m === m && q.d === d);
+    let note = '';
+    if (i < 0) {
+      const days = map.pages.map((q, k) => [q, k]).filter(([q]) => q.k === 'pl' && (q.v === 'day' || q.v === 'jday'));
+      if (!days.length) { toast('Bu defterde tarihli sayfa yok.', 3000); return; }
+      const key = ([q]) => ((q.y != null ? q.y : py) * 400 + q.m * 32 + q.d), t = y * 400 + m * 32 + d;
+      const after = days.find(x => key(x) > t); i = (after || days[days.length - 1])[1];
+      note = 'Bugün bu ajandada yok, en yakın gün açıldı';
+    }
+    if (window.ajandaGoToPage) await window.ajandaGoToPage(i + 1);
+    toast(note || 'Bugün: ' + d + ' ' + MONTH_NAMES[m + 1], note ? 3500 : 1800);
+  }
   async function goToday() {
     if (typeof pdf === 'undefined' || !pdf) return;
+    const pm = window.ajandaPageMap;
+    if (pm && pm.planner && Array.isArray(pm.pages)) return goTodayPlanner(pm);
     if (building) return;
     const slow = setTimeout(() => toast('Ajandada tarihler aranıyor…', 60000), 350);
     let map;
