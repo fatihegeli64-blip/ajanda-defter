@@ -594,6 +594,12 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         }
       }
     } catch (_) {}
+    // İki sayfanın birleştiği çizgide yarım piksellik aralıktan koyu kitap zemini görünmesin (kapak açılırken ortada titreyen çizgi)
+    try {
+      const ee = geo.e == null ? 1 : geo.e;
+      const spread = S.O.cover === S.N.cover ? !S.N.cover : (S.N.cover ? ee < 0.5 : ee > 0.5);
+      if (spread && Rr && Rr.width) { ctx.fillStyle = PAPER; ctx.fillRect(Rr.left - 2, Rr.top, 4, Rr.height); }
+    } catch (_) {}
     if (S.underLImg) ctx.drawImage(S.underLImg, Lr.left, Lr.top, Lr.width, Lr.height);
     if (S.underRImg) ctx.drawImage(S.underRImg, Rr.left, Rr.top, Rr.width, Rr.height);
     const g = Math.max(14, W * 0.05);
