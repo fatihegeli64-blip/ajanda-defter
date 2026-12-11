@@ -446,6 +446,15 @@
     modal: b => modal(b), confirm: (t, x, ok, danger) => askConfirm(t, x, ok, danger), toast: m => toast(m),
     // Android'den gelen dosyalar ve kısayollar (incoming.js) için
     get current() { return DOC; }, importFile: (f, folder) => importFile(f, folder), openDoc: id => openDoc(id), newNotebook: () => { openLib(); return newNotebook(); },
+    // Android geri tuşu (geri.js) için: kütüphanede bir adım geri (seçim, arama, klasör). Yapacak bir şey yoksa false.
+    canBack() { if (!ui.root || !ui.root.classList.contains('open')) return false; return !!(ui.selMode || ui.q || ui.cwd); },
+    back() {
+      if (!api.canBack()) return false;
+      if (ui.selMode) { ui.selMode = false; ui.picked = new Set(); renderAll(); return true; }
+      if (ui.q) { const i = ui.root.querySelector('.lb-bar input'); if (i) i.value = ''; ui.q = ''; renderBody(); return true; }
+      if (ui.cwd) { const f = folderById(ui.cwd); ui.cwd = (f && f.parent) || null; ui.sel = null; renderAll(); return true; }
+      return false;
+    },
     pagemapOf: id => { try { return JSON.parse(raw.get(docKey(id, 'ajanda-pagemap-v1')) || 'null'); } catch (_) { return null; } },
     // Geri yüklemeden önce: tüm defterler Belgeler/<klasör> içine .ajanda olarak yazılır (parça parça, bellek dostu)
     async localBackup(dir) {
