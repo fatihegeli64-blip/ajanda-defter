@@ -529,7 +529,7 @@
       body: ({ seg, row }) => `
         <div class="h">Yıl</div>${seg('y', [[y0, y0], [y0 + 1, y0 + 1], [y0 + 2, y0 + 2]])}
         <div class="two"><div><div class="h">Hafta başı</div>${seg('ws', [[1, 'Pzt'], [0, 'Paz']])}</div><div><div class="h">Kâğıt</div>${seg('pa', PAPERS.map((p, i) => [i, p[0]]))}</div></div>
-        <div class="h">Ek sayfalar</div><div class="card">${row('habit', 'Alışkanlık')}${row('mood', 'Yılın pikselleri')}${row('budget', 'Bütçe', 'her ay')}${row('read', 'Okuma listesi')}${row('notes', 'Not sayfaları', '10 sayfa')}${row('tabs', 'Yan sekmeler')}</div>`,
+        <div class="h">Ek sayfalar</div><div class="card">${row('habit', 'Alışkanlık')}${row('mood', 'Yılın pikselleri')}${row('budget', 'Bütçe')}${row('read', 'Okuma listesi')}${row('notes', 'Not sayfaları')}${row('tabs', 'Yan sekmeler')}</div>`,
       foot: S => count(S) + ' sayfa'
     });
   }
