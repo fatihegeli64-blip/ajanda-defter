@@ -102,12 +102,24 @@ function hdLiveBegin(index,st){
 // Silgi yakınlaşmışken: silinecek yer yarı saydam iz olarak gösterilir, kalem kalkınca katman yeniden çizilir.
 function hdEraseTrail(index,st){
   if(!liveCtx||liveIndex!==index||!st._hd)return;
+  // keskin katmandaki yazı katmanından (PDF ve nesnelere dokunmadan) silinir, katman yeniden birleştirilir
+  if(hdInkL&&hdSameView()){
+    const sz=pageSize(index),pts=st.points,from=Math.max(0,(st._ek||0)-1);
+    const b=hdInkL.getContext("2d");b.save();hdPageXf(b,index);
+    b.globalCompositeOperation="destination-out";b.strokeStyle="#000";b.fillStyle="#000";b.lineCap="round";b.lineJoin="round";b.lineWidth=Math.max(.5,Number(st.width)||3)*4;
+    if(pts.length===1){b.beginPath();b.arc(pts[0].x*sz.width,pts[0].y*sz.height,b.lineWidth/2,0,Math.PI*2);b.fill();}
+    else{b.beginPath();b.moveTo(pts[from].x*sz.width,pts[from].y*sz.height);for(let k=from+1;k<pts.length;k++)b.lineTo(pts[k].x*sz.width,pts[k].y*sz.height);b.stroke();}
+    b.restore();st._ek=pts.length;
+    if(!hdEraseRaf)hdEraseRaf=requestAnimationFrame(()=>{hdEraseRaf=0;if(hdState)hdCompose(hdState.skip);});
+    return;
+  }
   const sz=pageSize(index),pts=st.points,x=liveCtx;
   x.save();x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,hdLiveC.width,hdLiveC.height);x.restore();
   x.save();x.strokeStyle="rgba(255,255,255,.75)";x.fillStyle="rgba(255,255,255,.75)";x.lineCap="round";x.lineJoin="round";x.lineWidth=Math.max(.5,Number(st.width)||3)*4;
   x.beginPath();x.moveTo(pts[0].x*sz.width,pts[0].y*sz.height);for(let k=1;k<pts.length;k++)x.lineTo(pts[k].x*sz.width,pts[k].y*sz.height);
   if(pts.length===1){x.arc(pts[0].x*sz.width,pts[0].y*sz.height,x.lineWidth/2,0,Math.PI*2);x.fill();}else x.stroke();x.restore();
 }
+let hdEraseRaf=0;
 function hdLiveCommit(index,st){
   if(liveCtx&&liveIndex===index&&st._hd){
     if(!st.erase){
@@ -115,7 +127,7 @@ function hdLiveCommit(index,st){
       hdLiveClear();
     }
   }
-  liveCtx=null;liveIndex=-1;delete st._s;delete st._ratio;delete st._hd;
+  liveCtx=null;liveIndex=-1;delete st._s;delete st._ratio;delete st._hd;delete st._ek;
 }
 // Yakınlaşmışken seçili nesne: DOM resmi yerine keskin katmanla aynı çizim (ekran pikseli) üstte gösterilir.
 // Seçerken / bırakırken nesne bulanıklaşıp birkaç piksel kaymaz.
@@ -1208,8 +1220,8 @@ inkC.forEach((canvas,index)=>{
     if(!pdf||turning||pages[index].hidden)return;
     canvas.setPointerCapture(e.pointerId);
     const number=current+index;
-    // silgi keskin katman yolunu kullanmaz: yarı saydam iz yerine çizgiler silerken anında kaybolur
-    const viaHD=tool!=="eraser"&&hdInkOK();
+    // silgi de keskin katmanda çalışır: çizgiler silerken anında (bulanıklaşmadan) kaybolur
+    const viaHD=hdInkOK()&&(tool!=="eraser"||!!hdInkL);
     if(viaHD){}
     // Keskin katman o an kullanılamıyorsa kaldırılır: altındaki sayfa görüntüsü tüm yazıyı içerir, canlı çizgi onun üstünde görünür.
     // (Eskiden el yazısı katmanı geçici olarak yarım bırakılıyordu; sayfa görüntüsü bundan etkilenince yazılar bir süre kayboluyordu.)
