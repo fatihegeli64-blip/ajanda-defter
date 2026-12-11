@@ -1078,6 +1078,9 @@
     let slotC = document.getElementById('ajSlotCloud');
     if (!slotC) { slotC = document.createElement('div'); slotC.id = 'ajSlotCloud'; slotD.parentNode.insertBefore(slotC, slotD); }
     if (window.ajandaCloud) { try { window.ajandaCloud.render(slotC); } catch (e) { console.warn(e); slotC.innerHTML = ''; } } else slotC.innerHTML = '';
+    let slotK = document.getElementById('ajSlotFolder');
+    if (!slotK) { slotK = document.createElement('div'); slotK.id = 'ajSlotFolder'; slotC.parentNode.insertBefore(slotK, slotC); }
+    if (window.ajandaKlasor) { try { window.ajandaKlasor.render(slotK); } catch (e) { console.warn(e); slotK.innerHTML = ''; } } else slotK.innerHTML = '';
     box.querySelector('#ajLsBackup').onclick = async () => {
       if (!lib.docs.length) return toast('Yedeklenecek defter yok');
       try {
