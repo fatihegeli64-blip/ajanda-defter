@@ -503,3 +503,29 @@
   function init() { try { build(); } catch (e) { console.error('topbar', e); } requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('aj-ready'))); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+
+/* Sticker / Fotoğraf / Metin / Şekil: açıkken aynı düğmeye tekrar basınca pencere kapanır (yeniden açılmaz). */
+(() => {
+  const IDS = ['ajStickerBtn', 'stickerUploadBtn', 'textAddBtn', 'shapeAddBtn'];
+  let opener = null, suppress = null;
+  const overlayOpen = () => !!(document.querySelector('.aj-back.aj-anch') || document.querySelector('#ajStk.open'));
+  const under = (x, y) => IDS.map(id => document.getElementById(id)).find(b => { if (!b || !b.offsetWidth) return false; const r = b.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
+  // açık pencerenin arka planına dokunulduğunda (pencere kendi kendine kapanmadan önce) altındaki düğmeye bakılır
+  window.addEventListener('pointerdown', e => {
+    if (!overlayOpen()) return;
+    const b = under(e.clientX, e.clientY);
+    if (b && b === opener) suppress = { b, until: performance.now() + 900 };
+  }, true);
+  window.addEventListener('click', e => {
+    const b = e.target && e.target.closest && e.target.closest(IDS.map(i => '#' + i).join(','));
+    if (!b) return;
+    if (suppress && suppress.b === b && performance.now() < suppress.until) {
+      suppress = null; opener = null; e.stopImmediatePropagation(); e.preventDefault();
+      // pencere hâlâ açıksa (arka plana dokunulmadıysa) kapatılır
+      document.querySelectorAll('.aj-back.aj-anch').forEach(x => x.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+      const s = document.querySelector('#ajStk.open'); if (s) s.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      return;
+    }
+    suppress = null; opener = b;
+  }, true);
+})();
