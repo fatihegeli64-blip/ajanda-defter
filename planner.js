@@ -432,64 +432,98 @@
   const css = `
   #ajPlan{position:fixed;inset:0;z-index:100003;background:rgba(30,24,34,.46);display:none;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif}
   #ajPlan.open{display:flex}
-  #ajPlan .pb{width:min(720px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--panel,#fff);color:var(--ink,#2a2233);border-radius:24px;padding:22px 24px 18px;box-shadow:0 14px 40px rgba(0,0,0,.25)}
-  #ajPlan h2{margin:0;font:800 21px inherit}#ajPlan .sub{color:#8b8fa0;font-size:13px;margin:4px 0 14px}
-  #ajPlan .f{display:flex;gap:10px;margin-bottom:12px;align-items:flex-start}
-  #ajPlan .f>label{width:118px;flex:none;font:600 13px inherit;color:#5a5066;padding-top:8px}
-  #ajPlan .o{display:flex;flex-wrap:wrap;gap:7px;flex:1}
-  #ajPlan .ch{padding:8px 12px;border-radius:12px;border:0;background:#f3f1f5;color:#3a3046;font:600 13px inherit;cursor:pointer}
-  #ajPlan .ch.on{background:var(--pa,#b0456f);color:#fff}
-  #ajPlan .ck{padding:7px 11px;border-radius:12px;border:1.5px solid #e2dbe6;background:transparent;color:#3a3046;font:600 13px inherit;cursor:pointer}
-  #ajPlan .ck.on{border-color:var(--pa,#b0456f);background:color-mix(in srgb,var(--pa,#b0456f) 10%,#fff);color:var(--pa,#b0456f)}
-  #ajPlan .dt{width:30px;height:30px;border-radius:50%;border:0;cursor:pointer}
-  #ajPlan .dt.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--pa,#b0456f)}
-  #ajPlan input[type=text]{flex:1;padding:10px 12px;border-radius:12px;border:1px solid #e2dbe6;font:600 14px inherit;background:#fff;color:inherit;min-width:0}
-  #ajPlan .pv{display:flex;gap:10px;overflow-x:auto;padding:6px 2px 8px}
-  #ajPlan .pv canvas{width:92px;border-radius:5px;box-shadow:0 3px 10px rgba(60,30,50,.18);flex:none}
-  #ajPlan .bt{display:flex;align-items:center;gap:10px;margin-top:10px}
-  #ajPlan .bt span{flex:1;font:600 13px inherit;color:#5a5066}
-  #ajPlan .bt button{padding:12px 20px;border-radius:14px;border:0;font:800 14px inherit;cursor:pointer;background:#f3f1f5;color:#3a3046}
-  #ajPlan .bt .pri{background:var(--pa,#b0456f);color:#fff}
-  #ajPlan .busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 15px inherit;color:#fff}
-  @media (max-width:560px){#ajPlan .f{flex-direction:column;gap:6px}#ajPlan .f>label{width:auto;padding:0}}
+  #ajPlan .pb{position:relative;width:min(460px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--panel,#fff);color:var(--ink,#2a2233);border-radius:24px;padding:20px 20px 0;box-shadow:0 14px 40px rgba(0,0,0,.25);box-sizing:border-box}
+  #ajPlan .hd{display:flex;gap:16px;align-items:center}
+  #ajPlan .hd canvas{width:96px;height:auto;flex:0 0 96px;border-radius:4px 9px 9px 4px;box-shadow:0 6px 16px rgba(60,30,50,.28)}
+  #ajPlan .hd .tx{flex:1;min-width:0}
+  #ajPlan h2{margin:0;font:800 20px inherit}#ajPlan .sub{color:#8b8fa0;font-size:12px;line-height:1.35;margin:4px 0 10px}
+  #ajPlan input[type=text]{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:11px;border:1px solid #e2dbe6;font:600 14px inherit;background:#fff;color:inherit}
+  #ajPlan .h{font:600 12px inherit;color:#8a7f90;margin:16px 0 7px}
+  #ajPlan .dots{display:flex;gap:10px;flex-wrap:wrap}
+  #ajPlan .dt{width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;padding:0}
+  #ajPlan .dt.on{box-shadow:0 0 0 2px #fff,0 0 0 4px #2a2233}
+  #ajPlan .two{display:flex;gap:10px}#ajPlan .two>div{flex:1;min-width:0}
+  #ajPlan .sg{display:flex;background:#f3eff4;border-radius:11px;padding:3px;gap:2px}
+  #ajPlan .sg button{flex:1;min-width:0;border:0;background:transparent;padding:8px 4px;border-radius:9px;font:600 13px inherit;color:#5a5066;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ajPlan .sg button.on{background:#fff;color:#2a2233;box-shadow:0 1px 3px rgba(40,20,40,.14)}
+  #ajPlan .card{background:#faf7fa;border-radius:14px;padding:2px 12px}
+  #ajPlan .rw{display:flex;align-items:center;gap:11px;width:100%;padding:9px 0;border:0;border-bottom:1px solid #f0eaf1;background:transparent;font:500 14px inherit;color:#2a2233;cursor:pointer;text-align:left}
+  #ajPlan .rw:last-child{border-bottom:0}
+  #ajPlan .ti{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 30px}
+  #ajPlan .ti svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+  #ajPlan .rw .lb{flex:1;min-width:0}#ajPlan .rw small{display:block;color:#9a90a0;font-size:11px;font-weight:500}
+  #ajPlan .sw{width:38px;height:22px;border-radius:11px;background:#d9d2dd;position:relative;flex:0 0 38px;transition:background .15s}
+  #ajPlan .sw:after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
+  #ajPlan .rw.on .sw{background:var(--pa,#7a2a52)}#ajPlan .rw.on .sw:after{left:18px}
+  #ajPlan .bt{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;margin:16px -20px 0;padding:12px 20px calc(14px + env(safe-area-inset-bottom));background:var(--panel,#fff);border-top:1px solid #f0eaf1}
+  #ajPlan .bt span{flex:1;font:600 13px inherit;color:#8a7f90}
+  #ajPlan .bt button{padding:12px 16px;border-radius:13px;border:0;font:700 14px inherit;cursor:pointer;background:transparent;color:#5a5066}
+  #ajPlan .bt .pri{background:var(--pa,#7a2a52);color:#fff;padding:12px 26px}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
-  function wizard() {
-    const now = new Date(), y0 = now.getFullYear();
-    const S = { y: now.getMonth() >= 9 ? y0 + 1 : y0, th: 0, pa: 0, ws: 1, tabs: true, habit: true, mood: false, budget: false, read: false, notes: true, name: '' };
+  const WI = {
+    habit: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+    mood: '<circle cx="12" cy="12" r="8.5"/><path d="M9 14.5a4 4 0 0 0 6 0M9.5 10h.01M14.5 10h.01"/>',
+    budget: '<path d="M5 7h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10v3"/><path d="M15.5 13h.01"/>',
+    read: '<path d="M5 5h4v14H5zM10 5h4v14h-4z"/><path d="m15 6 3.5-1 2.5 13.5-3.5 1z"/>',
+    notes: '<rect x="6" y="3" width="13" height="18" rx="2"/><path d="M9.5 8h6M9.5 12h6M9.5 16h3"/>',
+    q: '<circle cx="12" cy="12" r="8.5"/><path d="M10 9.5a2 2 0 1 1 3 1.7c-.7.4-1 .9-1 1.6M12 16h.01"/>',
+    grat: '<path d="M12 19s-7-4.3-7-9.2A3.8 3.8 0 0 1 12 7.6a3.8 3.8 0 0 1 7 2.2C19 14.7 12 19 12 19z"/>',
+    photo: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.5"/><path d="m5 17 4.5-4.5 3.5 3.5 2-2 4 4"/>',
+    water: '<path d="M12 4s5.5 6 5.5 10a5.5 5.5 0 0 1-11 0C6.5 10 12 4 12 4z"/>',
+    cover: '<path d="M18 4v16H7.5A2.5 2.5 0 0 1 5 17.5v-11A2.5 2.5 0 0 1 7.5 4z"/><path d="M9 4v16"/>',
+    mstart: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M16 3v4M8 3v4M4 10h16"/>',
+    moodPage: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    tabs: '<rect x="4" y="4" width="13" height="16" rx="2"/><path d="M17 7h3M17 11h3M17 15h3"/>'
+  };
+  const WC = { habit: ['#f6d7e2', '#8a2a52'], mood: ['#ebe6f5', '#5e4590'], budget: ['#d9efd4', '#3b7a36'], read: ['#d9e5f6', '#2f4f86'], notes: ['#fbe7bf', '#8a5a10'], q: ['#d9e5f6', '#2f4f86'], grat: ['#f6d7e2', '#8a2a52'], photo: ['#fbe7bf', '#8a5a10'], water: ['#d6eef2', '#1f6f80'], cover: ['#f6d7e2', '#8a2a52'], mstart: ['#d9efd4', '#3b7a36'], moodPage: ['#ebe6f5', '#5e4590'], tabs: ['#eceaf0', '#4a4458'] };
+  const escA = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+  // ortak kurulum penceresi: üstte canlı kapak, altta sade ayarlar, en altta sabit oluştur çubuğu
+  function sheet(S, o) {
     return new Promise(resolve => {
       let host = document.getElementById('ajPlan'); if (!host) { host = document.createElement('div'); host.id = 'ajPlan'; document.body.appendChild(host); }
       const done = v => { host.classList.remove('open'); host.innerHTML = ''; resolve(v); };
       host.onclick = ev => { if (ev.target === host) done(null); };
+      const grab = () => { const i = host.querySelector('#pn'); if (i) S.name = i.value.trim().slice(0, 40); };
+      const paintCover = () => { const cv = host.querySelector('#pcv'); if (!cv) return; const m = o.map(S), e = m.pages.find(q => q.v === 'cover' || q.v === 'jcover') || { k: 'pl', v: o.coverV }; const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.scale(cv.width / W, cv.width / W); draw2(x, e, m); };
+      const seg = (key, list) => `<div class="sg">${list.map(([v, t]) => `<button class="${S[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}">${t}</button>`).join('')}</div>`;
+      const row = (k, t, sub) => { const c = WC[k] || WC.tabs; return `<button class="rw ${S[k] ? 'on' : ''}" data-c="${k}"><span class="ti" style="background:${c[0]};color:${c[1]}"><svg viewBox="0 0 24 24">${WI[k] || ''}</svg></span><span class="lb">${t}${sub ? `<small>${sub}</small>` : ''}</span><span class="sw"></span></button>`; };
       const draw = () => {
-        // Seçim yapınca pencere yeniden çiziliyor: kaydırma yeri korunur (yoksa en üste atıyordu)
-        const st0 = host.querySelector('.pb') ? host.querySelector('.pb').scrollTop : 0;
-        const A = mix(THEMES[S.th][1], THEMES[S.th][2], .2);
-        const chips = (key, list) => list.map(([v, t]) => `<button class="ch ${S[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}">${t}</button>`).join('');
-        const cks = list => list.map(([k, t]) => `<button class="ck ${S[k] ? 'on' : ''}" data-c="${k}">${S[k] ? '✓ ' : ''}${t}</button>`).join('');
-        host.innerHTML = `<div class="pb" style="--pa:${A}"><h2>Yeni ajanda</h2><div class="sub">Bütün yıl hazır oluşturulur. Sağdaki ay sekmelerine, takvimdeki günlere ve üstteki düğmelere parmakla dokununca o sayfaya gider.</div>
-          <div class="f"><label>Ad</label><input type="text" id="pn" value="${String(S.name).replace(/"/g, '&quot;')}" placeholder="Kapakta görünür (isteğe bağlı)"></div>
-          <div class="f"><label>Yıl</label><div class="o">${chips('y', [[y0, y0], [y0 + 1, y0 + 1], [y0 + 2, y0 + 2]])}</div></div>
-          <div class="f"><label>Hafta başlangıcı</label><div class="o">${chips('ws', [[1, 'Pazartesi'], [0, 'Pazar']])}</div></div>
-          <div class="f"><label>Renk teması</label><div class="o">${THEMES.map((t, i) => `<button class="dt ${S.th === i ? 'on' : ''}" title="${t[0]}" data-th="${i}" style="background:linear-gradient(135deg,${t[2]},${t[1]})"></button>`).join('')}</div></div>
-          <div class="f"><label>Kâğıt</label><div class="o">${chips('pa', PAPERS.map((p, i) => [i, p[0]]))}</div></div>
-          <div class="f"><label>İçindekiler</label><div class="o"><button class="ck on" disabled>✓ Kapak</button><button class="ck on" disabled>✓ Yıllık bakış</button><button class="ck on" disabled>✓ Aylık (12)</button><button class="ck on" disabled>✓ Günlük (${new Date(S.y, 1, 29).getDate() === 29 ? 366 : 365})</button>${cks([['habit', 'Alışkanlık (her ay)'], ['mood', 'Ruh hali (yıl pikselleri)'], ['budget', 'Bütçe (her ay)'], ['read', 'Okuma listesi'], ['notes', 'Not sayfaları (10)']])}</div></div>
-          <div class="f"><label>Yan sekmeler</label><div class="o">${chips('tabs', [[true, 'Aylar (OCA–ARA)'], [false, 'Kapalı']])}</div></div>
-          <div class="pv" id="ppv"></div>
-          <div class="bt"><span>Toplam ${count(S)} sayfa</span><button data-x>Vazgeç</button><button class="pri" data-ok>Ajandayı oluştur</button></div></div>`;
-        const pv = host.querySelector('#ppv'), m = buildMap(S);
-        const sample = [m.pages[0], m.pages[1], m.pages.find(e => e.v === 'month'), m.pages.find(e => e.v === 'habit'), m.pages.find(e => e.v === 'day' && e.d === 4) || m.pages.find(e => e.v === 'day')].concat(['mood', 'budget', 'read'].map(v => m.pages.find(e => e.v === v))).filter(Boolean);
-        for (const e of sample) { const cv = document.createElement('canvas'); cv.width = 184; cv.height = Math.round(184 * H / W); const x = cv.getContext('2d'); x.scale(184 / W, 184 / W); draw2(x, e, m); pv.appendChild(cv); }
-        host.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { grab(); const k = b.dataset.k, v = b.dataset.v; S[k] = v === 'true' ? true : v === 'false' ? false : +v; draw(); });
+        const pb0 = host.querySelector('.pb'), st0 = pb0 ? pb0.scrollTop : 0;
+        const A = THEMES[S.th][1];
+        const body = o.body({ seg, row, S }), m = o.map(S);
+        host.innerHTML = `<div class="pb" style="--pa:${A}">
+          <div class="hd"><canvas id="pcv" width="192" height="${Math.round(192 * H / W)}"></canvas><div class="tx"><h2>${o.title}</h2><div class="sub">${o.sub}</div><input type="text" id="pn" value="${escA(S.name)}" placeholder="Ad (kapakta görünür)"></div></div>
+          <div class="h">Kapak rengi</div><div class="dots">${THEMES.map((t, i) => `<button class="dt ${S.th === i ? 'on' : ''}" title="${t[0]}" data-th="${i}" style="background:${t[1]}"></button>`).join('')}</div>
+          ${body}
+          <div class="bt"><span>${o.foot(S, m)}</span><button data-x>Vazgeç</button><button class="pri" data-ok>Oluştur</button></div></div>`;
+        paintCover();
+        host.querySelector('#pn').oninput = () => { grab(); paintCover(); };
+        host.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { grab(); const k = b.dataset.k, v = b.dataset.v; S[k] = v === 'true' ? true : v === 'false' ? false : (isNaN(+v) ? v : +v); draw(); });
         host.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { grab(); S.th = +b.dataset.th; draw(); });
         host.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { grab(); S[b.dataset.c] = !S[b.dataset.c]; draw(); });
         host.querySelector('[data-x]').onclick = () => done(null);
         host.querySelector('[data-ok]').onclick = () => { grab(); done(Object.assign({}, S)); };
         { const pb = host.querySelector('.pb'); if (pb && st0) pb.scrollTop = st0; }
       };
-      const grab = () => { const i = host.querySelector('#pn'); if (i) S.name = i.value.trim().slice(0, 40); };
       draw(); host.classList.add('open');
+    });
+  }
+
+  function wizard() {
+    const now = new Date(), y0 = now.getFullYear();
+    const S = { y: now.getMonth() >= 9 ? y0 + 1 : y0, th: 0, pa: 0, ws: 1, tabs: true, habit: true, mood: false, budget: false, read: false, notes: true, name: '' };
+    return sheet(S, {
+      title: 'Yeni ajanda', coverV: 'cover',
+      sub: 'Kapak, yıllık bakış, 12 ay ve her gün hazır gelir.',
+      map: buildMap,
+      body: ({ seg, row }) => `
+        <div class="h">Yıl</div>${seg('y', [[y0, y0], [y0 + 1, y0 + 1], [y0 + 2, y0 + 2]])}
+        <div class="two"><div><div class="h">Hafta başı</div>${seg('ws', [[1, 'Pzt'], [0, 'Paz']])}</div><div><div class="h">Kâğıt</div>${seg('pa', PAPERS.map((p, i) => [i, p[0]]))}</div></div>
+        <div class="h">Ek sayfalar</div><div class="card">${row('habit', 'Alışkanlık', 'her ay')}${row('mood', 'Yılın pikselleri', 'ruh hali')}${row('budget', 'Bütçe', 'her ay')}${row('read', 'Okuma listesi')}${row('notes', 'Not sayfaları', '10 sayfa')}${row('tabs', 'Yan sekmeler', 'OCA–ARA')}</div>`,
+      foot: S => count(S) + ' sayfa'
     });
   }
   const draw2 = (x, e, m) => { const keep = window.ajandaPageMap; try { draw(x, e, m); } finally { window.ajandaPageMap = keep; } };
@@ -519,41 +553,18 @@
   function jwizard() {
     const now = new Date(), y0 = now.getFullYear();
     const S = { range: 'year', y: defYear(), style: 'q', q: true, mood: true, grat: true, photo: true, water: false, th: 4, pa: 0, ws: 1, tabs: true, cover: true, mstart: true, moodPage: true, name: '' };
-    return new Promise(resolve => {
-      let host = document.getElementById('ajPlan'); if (!host) { host = document.createElement('div'); host.id = 'ajPlan'; document.body.appendChild(host); }
-      const done = v => { host.classList.remove('open'); host.innerHTML = ''; resolve(v); };
-      host.onclick = ev => { if (ev.target === host) done(null); };
-      const grab = () => { const i = host.querySelector('#pn'); if (i) S.name = i.value.trim().slice(0, 40); };
-      const draw = () => {
-        // Seçim yapınca pencere yeniden çiziliyor: kaydırma yeri korunur (yoksa en üste atıyordu)
-        const st0 = host.querySelector('.pb') ? host.querySelector('.pb').scrollTop : 0;
-        const A = mix(THEMES[S.th][1], THEMES[S.th][2], .2);
-        const chips = (key, list) => list.map(([v, t]) => `<button class="ch ${S[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}">${t}</button>`).join('');
-        const cks = list => list.map(([k, t]) => `<button class="ck ${S[k] ? 'on' : ''}" data-c="${k}">${S[k] ? '✓ ' : ''}${t}</button>`).join('');
-        const m = buildJournal(S), nd = m.pages.filter(e => e.v === 'jday').length;
-        host.innerHTML = `<div class="pb" style="--pa:${A}"><h2>Yeni günlük</h2><div class="sub">Her güne tarihli bir sayfa hazırlanır. Ruh halini, suyu ve ay sekmelerini parmakla dokunarak işaretleyebilirsin; seçtiğin ruh hali yıl piksellerine de işlenir.</div>
-          <div class="f"><label>Ad</label><input type="text" id="pn" value="${String(S.name).replace(/"/g, '&quot;')}" placeholder="Kapakta görünür (isteğe bağlı)"></div>
-          <div class="f"><label>Tarih aralığı</label><div class="o">${chips('range', [['year', 'Tam yıl'], ['month', 'Bu ay'], ['3m', 'Bugünden 3 ay']])}</div></div>
-          ${S.range === 'year' ? `<div class="f"><label>Yıl</label><div class="o">${chips('y', [[y0, y0], [y0 + 1, y0 + 1], [y0 + 2, y0 + 2]])}</div></div>` : ''}
-          <div class="f"><label>Sayfa tarzı</label><div class="o">${chips('style', [['q', 'Sorulu günlük'], ['free', 'Serbest yazı'], ['photo', 'Foto günlük']])}</div></div>
-          <div class="f"><label>Sayfada olsun</label><div class="o">${cks((S.style === 'q' ? [['q', 'Günün sorusu']] : []).concat([['mood', 'Ruh hali']], S.style === 'q' ? [['grat', 'Minnettarım…'], ['photo', 'Fotoğraf alanı']] : [], [['water', 'Su takibi']]))}</div></div>
-          <div class="f"><label>Renk teması</label><div class="o">${THEMES.map((t, i) => `<button class="dt ${S.th === i ? 'on' : ''}" title="${t[0]}" data-th="${i}" style="background:linear-gradient(135deg,${t[2]},${t[1]})"></button>`).join('')}</div></div>
-          <div class="f"><label>Kâğıt</label><div class="o">${chips('pa', PAPERS.map((p, i) => [i, p[0]]))}</div></div>
-          <div class="f"><label>Ek sayfalar</label><div class="o">${cks([['cover', 'Kapak'], ['mstart', 'Ay başı sayfası'], ['moodPage', 'Ruh hali (yıl pikselleri)']])}</div></div>
-          <div class="f"><label>Yan sekmeler</label><div class="o">${chips('tabs', [[true, 'Aylar'], [false, 'Kapalı']])}</div></div>
-          <div class="pv" id="ppv"></div>
-          <div class="bt"><span>${nd} gün · toplam ${m.pages.length} sayfa</span><button data-x>Vazgeç</button><button class="pri" data-ok>Günlüğü oluştur</button></div></div>`;
-        const pv = host.querySelector('#ppv');
-        const sample = [m.pages.find(e => e.v === 'jcover'), m.pages.find(e => e.v === 'mood'), m.pages.find(e => e.v === 'jmonth'), ...m.pages.filter(e => e.v === 'jday').slice(0, 2)].filter(Boolean);
-        for (const e of sample) { const cv = document.createElement('canvas'); cv.width = 184; cv.height = Math.round(184 * H / W); const x = cv.getContext('2d'); x.scale(184 / W, 184 / W); draw2(x, e, m); pv.appendChild(cv); }
-        host.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { grab(); const k = b.dataset.k, v = b.dataset.v; S[k] = v === 'true' ? true : v === 'false' ? false : (isNaN(+v) ? v : +v); draw(); });
-        host.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { grab(); S.th = +b.dataset.th; draw(); });
-        host.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { grab(); S[b.dataset.c] = !S[b.dataset.c]; draw(); });
-        host.querySelector('[data-x]').onclick = () => done(null);
-        host.querySelector('[data-ok]').onclick = () => { grab(); done(Object.assign({}, S)); };
-        { const pb = host.querySelector('.pb'); if (pb && st0) pb.scrollTop = st0; }
-      };
-      draw(); host.classList.add('open');
+    return sheet(S, {
+      title: 'Yeni günlük', coverV: 'jcover',
+      sub: 'Her güne tarihli bir sayfa. Ruh halini ve suyu dokunarak işaretlersin.',
+      map: o => buildJournal(Object.assign({}, o, { cover: true })),
+      body: ({ seg, row, S }) => `
+        <div class="h">Tarih aralığı</div>${seg('range', [['year', 'Tam yıl'], ['month', 'Bu ay'], ['3m', '3 ay']])}
+        ${S.range === 'year' ? `<div class="h">Yıl</div>${seg('y', [[y0, y0], [y0 + 1, y0 + 1], [y0 + 2, y0 + 2]])}` : ''}
+        <div class="h">Sayfa tarzı</div>${seg('style', [['q', 'Sorulu'], ['free', 'Serbest'], ['photo', 'Foto']])}
+        <div class="h">Kâğıt</div>${seg('pa', PAPERS.map((p, i) => [i, p[0]]))}
+        <div class="h">Sayfada olsun</div><div class="card">${S.style === 'q' ? row('q', 'Günün sorusu') : ''}${row('mood', 'Ruh hali')}${S.style === 'q' ? row('grat', 'Minnettarım…') + row('photo', 'Fotoğraf alanı') : ''}${row('water', 'Su takibi')}</div>
+        <div class="h">Ek sayfalar</div><div class="card">${row('cover', 'Kapak')}${row('mstart', 'Ay başı sayfası')}${row('moodPage', 'Yılın pikselleri', 'ruh hali')}${row('tabs', 'Yan sekmeler', 'aylar')}</div>`,
+      foot: (S) => { const m = buildJournal(S); return m.pages.filter(e => e.v === 'jday').length + ' gün · ' + m.pages.length + ' sayfa'; }
     });
   }
   // Herhangi bir deftere tek sayfa ruh hali (yıl pikselleri)
