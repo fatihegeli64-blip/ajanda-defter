@@ -293,7 +293,7 @@ precision mediump float;
 #endif
 varying vec2 vST; varying vec2 vN;
 uniform sampler2D uFront; uniform sampler2D uBack;
-uniform float uMirror; uniform float uAO; uniform float uEdge;
+uniform float uMirror; uniform float uAO; uniform float uEdge; uniform float uShade;
 void main(){
   bool front=gl_FrontFacing;
   float s=vST.x, t=vST.y;
@@ -304,7 +304,7 @@ void main(){
   vec3 L=normalize(vec3(-0.50,0.0,0.87));
   float d=max(dot(n,L),0.0);
   float flatLight=0.64+0.38*L.z;
-  float shade=min((0.64+0.38*d)/flatLight,1.0);
+  float shade=mix(1.0,min((0.64+0.38*d)/flatLight,1.0),uShade);
   vec3 H=normalize(L+vec3(0.0,0.0,1.0));
   float sp=max(pow(max(dot(n,H),0.0),28.0)-pow(H.z,28.0),0.0)*0.04;
   float ao=1.0-uAO*exp(-s*9.0);
@@ -376,7 +376,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         loc: {
           leaf: { aPos: gl.getAttribLocation(leaf, "aPos"), aST: gl.getAttribLocation(leaf, "aST"), aN: gl.getAttribLocation(leaf, "aN"),
                   uArea: gl.getUniformLocation(leaf, "uArea"), uFront: gl.getUniformLocation(leaf, "uFront"), uBack: gl.getUniformLocation(leaf, "uBack"),
-                  uMirror: gl.getUniformLocation(leaf, "uMirror"), uAO: gl.getUniformLocation(leaf, "uAO"), uEdge: gl.getUniformLocation(leaf, "uEdge") },
+                  uMirror: gl.getUniformLocation(leaf, "uMirror"), uAO: gl.getUniformLocation(leaf, "uAO"), uEdge: gl.getUniformLocation(leaf, "uEdge"), uShade: gl.getUniformLocation(leaf, "uShade") },
           sh: { aPos: gl.getAttribLocation(sh, "aPos"), aH: gl.getAttribLocation(sh, "aH"),
                 uArea: gl.getUniformLocation(sh, "uArea"), uShift: gl.getUniformLocation(sh, "uShift"),
                 uW: gl.getUniformLocation(sh, "uW"), uAlpha: gl.getUniformLocation(sh, "uAlpha") }
@@ -480,7 +480,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     } catch (_) {}
     for (const [shift, alpha] of pass) {
       gl.uniform2f(ls.uShift, shift * 0.55, shift * 0.40);
-      gl.uniform1f(ls.uAlpha, alpha);
+      gl.uniform1f(ls.uAlpha, alpha * landing(S, S.tau == null ? 1 : S.tau));
       gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
     }
     if (scissor) gl.disable(gl.SCISSOR_TEST);
@@ -494,7 +494,10 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     gl.enableVertexAttribArray(ll.aN);   gl.vertexAttribPointer(ll.aN, 2, gl.FLOAT, false, stride, 16);
     gl.uniform4f(ll.uArea, area[0], area[1], area[2], area[3]);
     gl.uniform1f(ll.uMirror, S.next ? 0 : 1);
-    gl.uniform1f(ll.uAO, 0.22 * Math.sin(Math.PI * clamp(tau, 0, 1)));
+    // Kapak açılıp kapanırken yaprak yere inerken gölgeler son çeyrekte tamamen kaybolur (ortadaki çizgide koyu şerit kalmasın)
+    const land = landing(S, tau);
+    gl.uniform1f(ll.uAO, 0.22 * Math.sin(Math.PI * clamp(tau, 0, 1)) * land);
+    gl.uniform1f(ll.uShade, land);
     // Kâğıt kenarındaki açık çizgi yalnızca yaprak kalkınca görünür (başta/sonda sayfa düz ve gerçek sayfayla aynı kalsın)
     { const k = clamp(tau, 0, 1); gl.uniform1f(ll.uEdge, Math.min(1, k / 0.08) * Math.min(1, (1 - k) / 0.08)); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.front); gl.uniform1i(ll.uFront, 0);
@@ -584,7 +587,8 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         let m; const sc = S.sc || 1;
         while ((m = re.exec(str))) {
           if (m[6]) continue;
-          ctx.save(); roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 8 * sc); ctx.clip(); ctx.globalAlpha = w; ctx.fillStyle = PAPER;
+          // Gölge sol sayfanın üstüne düşmez: kapak açılırken sol sayfada (ortadaki çizgi boyunca) koyu şerit bırakıyordu
+          ctx.save(); roundRectPath(ctx, bk.left, bk.top, bk.width, bk.height, 8 * sc); if (!S.O.cover || !S.N.cover) ctx.rect(Lr.left, Lr.top, Lr.width, Lr.height); ctx.clip('evenodd'); ctx.globalAlpha = w; ctx.fillStyle = PAPER;
           ctx.shadowColor = m[1]; ctx.shadowBlur = +m[4] * sc * ratio; ctx.shadowOffsetX = +m[2] * sc * ratio; ctx.shadowOffsetY = +m[3] * sc * ratio;
           ctx.fillRect(Rr.left, Rr.top, Rr.width, Rr.height); ctx.restore();
         }
@@ -661,7 +665,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         ctx.fillRect(dl, top, dw, hAvg);
       }
       const flat = Math.abs(Math.cos(phis[i]));
-      const shade = (facingFront ? 0 : 0.05) + 0.2 * (1 - flat);
+      const shade = ((facingFront ? 0 : 0.05) + 0.2 * (1 - flat)) * landing(S, S.tau == null ? 1 : S.tau);
       if (shade > 0.004) {
         ctx.fillStyle = "rgba(55,35,22," + shade.toFixed(3) + ")";
         ctx.fillRect(dl, top, Math.abs(xb - xa), hAvg);
@@ -713,6 +717,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       if (toCover && n === 1 && S.c) return S.c;
       if (!toCover && n === lNew && S.l) return S.l;
       if (!toCover && n === rNew && S.r) return S.r;
+      // İlk kapak açılışında iki sayfa düzeninin ölçüleri henüz kaydedilmemiştir: sol sayfa için sağ sayfanın ölçüsü kullanılıyordu.
+      // Sol sayfa farklı boyuttaysa görüntü kenarında boşluk kalıyor, ortadaki çizgide koyu şerit görünüyordu.
+      if (!toCover && n === lNew && N.L && N.L.width) return { width: Math.round(N.L.width / scrScale), height: Math.round(N.L.height / scrScale) };
       return { width: Math.round(N.R.width / scrScale), height: Math.round(N.R.height / scrScale) };
     };
     const getImage = async n => {
@@ -806,6 +813,10 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     } catch (_) {}
   }
 
+  function landing(S, tau) {
+    if (!S || !S.O || !S.N || S.O.cover === S.N.cover) return 1;
+    const k = clamp((tau - 0.5) / 0.35, 0, 1); return 1 - k * k * (3 - 2 * k);
+  }
   /* tau: 0..1 doğrusal zaman. */
   function renderFrame(S, tau) {
     S.tau = tau;
