@@ -225,18 +225,46 @@
     return L;
   }
   function cover(c, C, th, jmap) {
-    const g = c.createLinearGradient(0, 0, W * .6, H); g.addColorStop(0, th[2]); g.addColorStop(.55, th[1]); g.addColorStop(1, th[3]);
+    // deri cilt: tema renginde deri, dikiş, sırt, lastik bant, yaldızlı yazı
+    const base = th[1], dk = th[3], spine = 34, band = W - 66, cx = (spine + band) / 2;
+    c.fillStyle = base; c.fillRect(0, 0, W, H);
+    let g = c.createRadialGradient(W * .42, H * .3, 10, W * .42, H * .3, H * .75);
+    g.addColorStop(0, rgba(mix(base, '#ffffff', .22), .55)); g.addColorStop(.55, rgba(base, 0)); g.addColorStop(1, rgba(dk, .55));
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.5; rr(c, 26, 26, W - 52, H - 52, 8); c.stroke();
-    c.fillStyle = '#fff'; c.textAlign = 'center';
-    c.globalAlpha = .82; c.font = F(600, 15); const t = jmap ? 'G Ü N L Ü K' : 'A J A N D A'; c.fillText(t, W / 2, H * .38);
+    // deri dokusu (her seferinde aynı)
+    let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 5200; k++) { const x = rnd() * W, y = rnd() * H, r = .5 + rnd() * 1.1; c.fillStyle = rnd() < .5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.08)'; c.fillRect(x, y, r, r); }
+    // sırt
+    g = c.createLinearGradient(0, 0, spine + 8, 0); g.addColorStop(0, rgba(dk, .85)); g.addColorStop(.75, rgba(dk, .25)); g.addColorStop(1, rgba(dk, 0));
+    c.fillStyle = g; c.fillRect(0, 0, spine + 8, H);
+    c.fillStyle = 'rgba(255,255,255,.10)'; c.fillRect(spine, 0, 1.2, H);
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(spine + 1.2, 0, 1, H);
+    // dikiş
+    c.save(); c.setLineDash([8, 6]); c.lineWidth = 1.6; c.strokeStyle = 'rgba(244,226,196,.55)'; rr(c, spine + 22, 26, W - spine - 22 - 24, H - 52, 14); c.stroke(); c.restore();
+    // lastik bant
+    c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 6; c.shadowOffsetX = -2;
+    g = c.createLinearGradient(band, 0, band + 16, 0); g.addColorStop(0, mix(dk, '#000000', .35)); g.addColorStop(.5, mix(dk, '#000000', .15)); g.addColorStop(1, mix(dk, '#000000', .4));
+    c.fillStyle = g; c.fillRect(band, 0, 16, H); c.restore();
+    // yaldız
+    const gold = (y0, y1) => { const q = c.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, '#f6dc96'); q.addColorStop(.5, '#d6ac58'); q.addColorStop(1, '#a97c2c'); return q; };
+    const ty = H * .40;
+    c.textAlign = 'center'; c.fillStyle = '#e9c67a'; c.globalAlpha = .95; c.font = F(700, 15);
+    const t = jmap ? 'G Ü N L Ü K' : 'A J A N D A'; c.fillText(t, cx, ty);
+    c.globalAlpha = 1;
+    const shadow = on => { c.shadowColor = on ? 'rgba(0,0,0,.35)' : 'transparent'; c.shadowBlur = on ? 6 : 0; c.shadowOffsetY = on ? 3 : 0; };
     const days = jmap ? jmap.pages.filter(q => q.v === 'jday') : null;
+    let oy;
     if (days && days.length && (days[0].y !== days[days.length - 1].y || days[0].m !== 0 || days[days.length - 1].m !== 11)) {
       const a = days[0], b = days[days.length - 1];
-      c.globalAlpha = 1; c.font = F(900, 64); c.fillText(AYLAR[a.m] + (a.y !== b.y ? ' ' + a.y : ''), W / 2, H * .38 + 84);
-      c.font = F(900, 64); c.fillText('– ' + AYLAR[b.m], W / 2, H * .38 + 156); c.font = F(700, 22); c.fillText(String(b.y), W / 2, H * .38 + 192);
-    } else { c.globalAlpha = 1; c.font = F(900, 110); c.fillText(String(days && days.length ? days[0].y : C.y), W / 2, H * .38 + 118); }
-    if (C.name) { c.globalAlpha = .88; c.font = 'italic 17px Georgia, serif'; c.fillText(C.name, W / 2, H * .38 + (jmap ? 232 : 160)); }
+      shadow(true); c.font = F(900, 60); c.fillStyle = gold(ty + 30, ty + 90); c.fillText(AYLAR[a.m] + (a.y !== b.y ? ' ' + a.y : ''), cx, ty + 84);
+      c.fillStyle = gold(ty + 100, ty + 160); c.fillText('– ' + AYLAR[b.m], cx, ty + 154);
+      c.font = F(700, 22); c.fillStyle = '#e9c67a'; c.fillText(String(b.y), cx, ty + 190); shadow(false); oy = ty + 214;
+    } else {
+      shadow(true); c.font = F(900, 108); c.fillStyle = gold(ty + 30, ty + 118); c.fillText(String(days && days.length ? days[0].y : C.y), cx, ty + 118); shadow(false); oy = ty + 150;
+    }
+    c.strokeStyle = '#d9b466'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(cx - 44, oy); c.lineTo(cx + 44, oy); c.stroke();
+    c.fillStyle = '#e9c67a'; c.beginPath(); c.arc(cx, oy, 3, 0, Math.PI * 2); c.fill();
+    if (C.name) { c.globalAlpha = .9; c.fillStyle = '#ecd29a'; c.font = 'italic 17px Georgia, serif'; c.fillText(C.name, cx, oy + 36); }
     c.globalAlpha = 1; c.textAlign = 'left';
   }
 
@@ -440,7 +468,7 @@
         const A = mix(THEMES[S.th][1], THEMES[S.th][2], .2);
         const chips = (key, list) => list.map(([v, t]) => `<button class="ch ${S[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}">${t}</button>`).join('');
         const cks = list => list.map(([k, t]) => `<button class="ck ${S[k] ? 'on' : ''}" data-c="${k}">${S[k] ? '✓ ' : ''}${t}</button>`).join('');
-        host.innerHTML = `<div class="pb" style="--pa:${A}"><h2>Yeni 1 yıllık ajanda</h2><div class="sub">Bütün yıl hazır oluşturulur. Sağdaki ay sekmelerine, takvimdeki günlere ve üstteki düğmelere parmakla dokununca o sayfaya gider.</div>
+        host.innerHTML = `<div class="pb" style="--pa:${A}"><h2>Yeni ajanda</h2><div class="sub">Bütün yıl hazır oluşturulur. Sağdaki ay sekmelerine, takvimdeki günlere ve üstteki düğmelere parmakla dokununca o sayfaya gider.</div>
           <div class="f"><label>Ad</label><input type="text" id="pn" value="${String(S.name).replace(/"/g, '&quot;')}" placeholder="Kapakta görünür (isteğe bağlı)"></div>
           <div class="f"><label>Yıl</label><div class="o">${chips('y', [[y0, y0], [y0 + 1, y0 + 1], [y0 + 2, y0 + 2]])}</div></div>
           <div class="f"><label>Hafta başlangıcı</label><div class="o">${chips('ws', [[1, 'Pazartesi'], [0, 'Pazar']])}</div></div>

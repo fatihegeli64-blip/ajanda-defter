@@ -43,7 +43,7 @@
       const isPlanner = id => { const m = lib.pagemapOf(id); return !!(m && m.planner); };
       const cur = lib.current;
       const target = (cur !== 'default' && isPlanner(cur)) ? cur : (docsByOpened().find(d => isPlanner(d.id)) || {}).id || (cur !== 'default' ? cur : null);
-      if (!target) { toast('Ajanda bulunamadı. Kütüphaneden “1 yıllık ajanda” oluşturabilirsin.'); return; }
+      if (!target) { toast('Ajanda bulunamadı. Kütüphaneden “Ajanda” oluşturabilirsin.'); return; }
       if (target === cur) { await lib.openDoc(cur); if (await docReady()) await window.ajandaToday(); return; }
       ls.set(AFTER, JSON.stringify({ act: 'today', id: target, t: Date.now() }));
       return lib.openDoc(target); // sayfa yenilenir, açılınca "bugün"e gidilir

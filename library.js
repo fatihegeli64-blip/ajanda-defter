@@ -1211,7 +1211,7 @@
         const k = a.dataset.act;
         if (k === 'settings' || k === 'cloud') { const g = document.getElementById('ajSetBtn'); if (g) g.click(); libSettings(); if (k === 'cloud') setTimeout(() => { const c = document.getElementById('ajSlotCloud'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 250); return; }
         if (k === 'srch') { const bar = r.querySelector('.lb-bar'), i = bar.querySelector('input'); bar.hidden = !bar.hidden; if (!bar.hidden) setTimeout(() => i.focus(), 30); else if (ui.q) { i.value = ''; ui.q = ''; renderBody(); } return; }
-        if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: MI('star') + '1 yıllık ajanda', fn: newPlanner }, { label: MI('edit') + 'Günlük', fn: newJournal }, { label: MI('book') + 'Yeni defter', fn: newNotebook }, { label: MI('folder') + 'Yeni klasör', fn: newFolder }, { label: MI('download') + 'PDF içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
+        if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: MI('star') + 'Ajanda', fn: newPlanner }, { label: MI('edit') + 'Günlük', fn: newJournal }, { label: MI('book') + 'Yeni defter', fn: newNotebook }, { label: MI('folder') + 'Yeni klasör', fn: newFolder }, { label: MI('download') + 'PDF içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
         else if (k === 'opts') optionsMenu(a); else if (k === 'sort' || k === 'view') mainMenu(a); else if (k === 'selDel') delPicked(); else if (k === 'selMove') movePicked(); else if (k === 'selEnd') { ui.selMode = false; ui.picked = new Set(); renderAll(); } else if (k === 'pickdir') pickFolder();
         else if (k === 'perm') { await checkPerm(true); if (sync.state === 'ready') { await scanFolder(); await syncAll(false); } renderAll(); }
         else if (k === 'syncnow') { await syncAll(true); renderAll(); } else if (k === 'scan') { await scanFolder(); await syncAll(false); renderAll(); } else if (k === 'unlink') unlinkFolder();
@@ -1254,7 +1254,24 @@
       const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .82)); if (b) { await dbPut('thumbs', DOC, b); const old = thumbUrls.get(DOC); if (old) URL.revokeObjectURL(old); thumbUrls.delete(DOC); }
     } catch (_) {}
   }
-  async function openLib() { relockAll(); document.body.classList.add('aj-lib-open'); ui.root.classList.add('open'); ui.cwd = ui.cwd || null; renderAll(); backupNudge(); await makeThumb(); renderBody(); }
+  // ajanda/günlük kapakları değişince eski küçük resimler bir kez yeniden çizilir
+  async function plannerThumbs() {
+    const KEY = 'efnotes-thumb-deri1';
+    try { if (localStorage.getItem(KEY)) return; } catch (_) { return; }
+    const P = window.ajandaPlanner; if (!P || !P.render) return;
+    for (const d of lib.docs || []) {
+      try {
+        if (d.lock) continue;
+        const m = JSON.parse(raw.get(docKey(d.id, 'ajanda-pagemap-v1')) || 'null'), e = m && m.pages && m.pages[0];
+        if (!e || (e.v !== 'cover' && e.v !== 'jcover')) continue;
+        const c = document.createElement('canvas'); c.width = 600; c.height = Math.round(600 * P.H / P.W);
+        P.render(c.getContext('2d'), e, c.width, c.height, m);
+        const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .82)); if (b) { await dbPut('thumbs', d.id, b); const old = thumbUrls.get(d.id); if (old) URL.revokeObjectURL(old); thumbUrls.delete(d.id); }
+      } catch (_) {}
+    }
+    try { localStorage.setItem(KEY, '1'); } catch (_) {}
+  }
+  async function openLib() { relockAll(); document.body.classList.add('aj-lib-open'); ui.root.classList.add('open'); ui.cwd = ui.cwd || null; renderAll(); backupNudge(); await makeThumb(); await plannerThumbs(); renderBody(); }
   function closeLib() { closeMenu(); document.body.classList.remove('aj-lib-open'); ui.root.classList.remove('open'); }
   api.open = openLib; api.close = closeLib;
 
