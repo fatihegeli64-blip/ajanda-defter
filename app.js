@@ -348,7 +348,7 @@ function writeTransform() {
   book.classList.toggle("is-zoomed",zoom>1.01);
   try{updateZoomBadge();}catch(_){}
 }
-// Yakınlaştırma çubuğu (sayfa çubuğunun üstünde): yüzde ve kilit. Yakınlaşınca ya da kilit açıkken görünür.
+// Yakınlaştırma çubuğu (sayfa çubuğunun üstünde): yalnızca yakınlaştırma kilitliyken görünür; kilide dokununca kilit açılır.
 let zbEl=null,zbTimer=0;
 const ZP_OPEN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>';
 const ZP_SHUT='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -367,6 +367,7 @@ function updateZoomBadge(){
       +"#ajZoomPill .zp-d{width:1px;height:18px;background:var(--line,#e2dbe6);margin:0 4px 0 10px}"
       +"#ajZoomPill .zp-l{width:34px;height:30px;border:0;border-radius:15px;background:transparent;color:var(--ink2,#5a5066);display:grid;place-items:center;padding:0;margin:0;min-height:0;box-shadow:none;cursor:pointer}"
       +"#ajZoomPill .zp-l.lk{background:#eeedfe;color:#5b4ce0}"
+      +"#ajZoomPill.ul{padding:0 2px}#ajZoomPill.ul .zp-v,#ajZoomPill.ul .zp-d{display:none}"
       +"body.aj-lib-open #ajZoomPill,body:has(#ajExp.open) #ajZoomPill,body:has(#ajPg.open) #ajZoomPill,body:has(#ajPO.open) #ajZoomPill,body:has(.aj-back) #ajZoomPill,body:has(#ajSet.open) #ajZoomPill{display:none}";
     document.head.appendChild(st);
     zbEl=document.createElement("div");zbEl.id="ajZoomPill";
@@ -379,7 +380,8 @@ function updateZoomBadge(){
   zbEl.querySelector('.zp-v').textContent='%'+Math.round(zoom*100);
   const b=zbEl.querySelector('.zp-l');b.classList.toggle('lk',lk);b.innerHTML=lk?ZP_SHUT:ZP_OPEN;b.setAttribute('aria-label',lk?'Yakınlaştırma kilidini aç':'Yakınlaştırmayı kilitle');
   clearTimeout(zbTimer);
-  zbEl.classList.toggle('on',off||lk);
+  zbEl.classList.toggle('on',lk);   // yalnızca kilitliyken görünür (yüzde + kilit); kilit Ayarlar'dan açılır
+  zbEl.classList.toggle('ul',!lk);
 }
 function animateZoomReset(){
   cancelAnimationFrame(settleRaf);settleRaf=0;
