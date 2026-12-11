@@ -462,7 +462,7 @@
     $('ajDetails').onclick = () => { S.details = !S.details; store(); applyTheme(); sync(); };
     $('ajSnap').onclick = () => { S.snap = !S.snap; store(); applyInk(); sync(); };
     // Yakınlaştırma kilidi: açıkken iki parmak yalnızca kaydırır, büyütme değişmez (çift dokunuş da büyütmez)
-    if ($('ajZLock')) $('ajZLock').onclick = () => { window.__ajZoomLock = !window.__ajZoomLock; try { localStorage.setItem('efnotes-zoomlock', window.__ajZoomLock ? '1' : ''); } catch (_) {} sync(); };
+    if ($('ajZLock')) $('ajZLock').onclick = () => { if (window.ajandaZoomLock) window.ajandaZoomLock(!window.__ajZoomLock); else { window.__ajZoomLock = !window.__ajZoomLock; try { localStorage.setItem('efnotes-zoomlock', window.__ajZoomLock ? '1' : ''); } catch (_) {} } sync(); };
     $('ajFocus').onclick = () => { S.focus = true; store(); applyTheme(); close(); };
     const fsOk = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
     if (!fsOk) $('ajFull').style.display = 'none';

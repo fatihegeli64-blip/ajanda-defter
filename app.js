@@ -348,17 +348,38 @@ function writeTransform() {
   book.classList.toggle("is-zoomed",zoom>1.01);
   try{updateZoomBadge();}catch(_){}
 }
+// Yakınlaştırma çubuğu (sayfa çubuğunun üstünde): yüzde ve kilit. Yakınlaşınca ya da kilit açıkken görünür.
 let zbEl=null,zbTimer=0;
+const ZP_OPEN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>';
+const ZP_SHUT='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function zoomLockSet(on){
+  window.__ajZoomLock=!!on;try{localStorage.setItem('efnotes-zoomlock',on?'1':'');}catch(_){}
+  const sw=document.getElementById('ajZLock');if(sw)sw.classList.toggle('on',!!on);
+  updateZoomBadge();
+}
+window.ajandaZoomLock=zoomLockSet;
 function updateZoomBadge(){
   if(!zbEl){
-    zbEl=document.createElement("div");zbEl.id="ajZoomBadge";
-    zbEl.style.cssText="position:fixed;left:50%;bottom:62px;transform:translateX(-50%);z-index:2147482000;padding:5px 12px;border-radius:14px;background:rgba(40,36,60,.82);color:#fff;font:600 13px system-ui;pointer-events:none;opacity:0;transition:opacity .2s;letter-spacing:.2px";
+    const st=document.createElement("style");st.id="ajZoomPillCss";
+    st.textContent="#ajZoomPill{position:fixed;left:50%;bottom:calc(58px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483050;display:flex;align-items:center;height:36px;padding:0 4px 0 14px;border-radius:18px;background:var(--panel,#fff);border:1px solid var(--line,#e2dbe6);box-shadow:0 4px 16px rgba(30,32,70,.16);font:600 14px system-ui,-apple-system,sans-serif;color:var(--ink,#2a2233);opacity:0;pointer-events:none;transition:opacity .18s;letter-spacing:.2px}"
+      +"#ajZoomPill.on{opacity:.96;pointer-events:auto}"
+      +"#ajZoomPill .zp-v{min-width:46px;text-align:center;font-variant-numeric:tabular-nums}"
+      +"#ajZoomPill .zp-d{width:1px;height:18px;background:var(--line,#e2dbe6);margin:0 4px 0 10px}"
+      +"#ajZoomPill .zp-l{width:34px;height:30px;border:0;border-radius:15px;background:transparent;color:var(--ink2,#5a5066);display:grid;place-items:center;padding:0;margin:0;min-height:0;box-shadow:none;cursor:pointer}"
+      +"#ajZoomPill .zp-l.lk{background:#eeedfe;color:#5b4ce0}"
+      +"body.aj-lib-open #ajZoomPill,body:has(#ajExp.open) #ajZoomPill,body:has(#ajPg.open) #ajZoomPill,body:has(#ajPO.open) #ajZoomPill,body:has(.aj-back) #ajZoomPill,body:has(#ajSet.open) #ajZoomPill{display:none}";
+    document.head.appendChild(st);
+    zbEl=document.createElement("div");zbEl.id="ajZoomPill";
+    zbEl.innerHTML='<span class="zp-v"></span><span class="zp-d"></span><button type="button" class="zp-l" aria-label="Yakınlaştırmayı kilitle"></button>';
+    zbEl.querySelector('.zp-l').addEventListener('click',e=>{e.stopPropagation();zoomLockSet(!window.__ajZoomLock);});
+    ["pointerdown","pointerup","touchstart"].forEach(t=>zbEl.addEventListener(t,e=>e.stopPropagation()));
     document.body.appendChild(zbEl);
   }
-  const off=Math.abs(zoom-1)>0.01;
-  zbEl.textContent=(zoom<1?"Küçültme: %":"Zoom: %")+Math.round(zoom*100);
+  const off=Math.abs(zoom-1)>0.01,lk=!!window.__ajZoomLock;
+  zbEl.querySelector('.zp-v').textContent='%'+Math.round(zoom*100);
+  const b=zbEl.querySelector('.zp-l');b.classList.toggle('lk',lk);b.innerHTML=lk?ZP_SHUT:ZP_OPEN;b.setAttribute('aria-label',lk?'Yakınlaştırma kilidini aç':'Yakınlaştırmayı kilitle');
   clearTimeout(zbTimer);
-  zbEl.style.opacity=off?"1":"0";
+  zbEl.classList.toggle('on',off||lk);
 }
 function animateZoomReset(){
   cancelAnimationFrame(settleRaf);settleRaf=0;
