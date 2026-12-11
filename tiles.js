@@ -409,40 +409,34 @@
      Normal kullanımda görünmez. Ayarlar > "Depolama" satırına art arda 5 kez dokununca açılır/kapanır
      (ya da localStorage 'ef-debug' = '1'). Ekrana dokunmayı engellemez. */
   (() => {
-    let el = null, raf = 0, iv = 0, frames = 0, lastF = 0, lastDt = 0, maxDt = 0, fps = 0, sumDt = 0, nDt = 0, o17 = 0, o33 = 0;
+    let el = null, raf = 0, iv = 0, frames = 0, lastF = 0, lastDt = 0, maxDt = 0, fps = 0;
     const cvBytes = c => (c && c.width > 1 ? c.width * c.height * 4 : 0);
-    function loop(t) { if (lastF) { lastDt = t - lastF; if (lastDt > maxDt) maxDt = lastDt; sumDt += lastDt; nDt++; if (lastDt > 17.5) o17++; if (lastDt > 33.8) o33++; } lastF = t; frames++; raf = requestAnimationFrame(loop); }
+    function loop(t) { if (lastF) { lastDt = t - lastF; if (lastDt > maxDt) maxDt = lastDt; } lastF = t; frames++; raf = requestAnimationFrame(loop); }
     function tick() {
       fps = frames; frames = 0;
-      const s = window.ajandaTiles.stats(), mb = b => Math.round(b / 1048576);
-      // Tuval belleği (tahmini, piksel × 4 bayt). Her tuval yalnızca bir kalemde sayılır:
-      // karo parçaları ve canlı kalem tuvali karo satırında; diğer ekrandaki tuvaller "sayfa tuvalleri"nde.
-      let dom = 0, domN = 0; document.querySelectorAll('canvas').forEach(c => { if (c.closest('.aj-tiles') || c.classList.contains('ink-live-tl')) return; dom += cvBytes(c); domN++; });
+      const s = window.ajandaTiles.stats();
+      let dom = 0, domN = 0; document.querySelectorAll('canvas').forEach(c => { if (c.closest('.aj-tiles')) return; dom += cvBytes(c); domN++; });
       let app = 0; try { for (const c of [...(typeof pdfBase !== 'undefined' ? pdfBase : []), ...(typeof objLayer !== 'undefined' ? objLayer : [])]) app += cvBytes(c); } catch (_) {}
-      const pc = (window.ajandaPcStats && window.ajandaPcStats()) || { pages: 0, mb: 0, maxMb: 0 };
-      const t = window.ajandaTurnStats || {};
-      const cpu = mb(dom) + mb(app) + s.totalMb + pc.mb + (t.imageMb || 0);
-      const heap = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : 'ölçülemiyor';
+      const heap = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '—';
       const hr = s.hit + s.miss ? Math.round(s.hit / (s.hit + s.miss) * 100) + '%' : '—';
+      const mb = b => Math.round(b / 1048576);
       el.textContent = [
-        `FPS ${fps}  ort. kare ${nDt ? (sumDt / nDt).toFixed(1) : '-'} ms  en uzun ${maxDt.toFixed(0)} ms  >17ms ${o17}  >33ms ${o33}`,
+        `FPS ${fps}  son kare ${lastDt.toFixed(1)} ms  en uzun ${maxDt.toFixed(0)} ms`,
         `zoom ${zoom.toFixed(2)}  seviye ${s.level}  hazır ${s.readyL || '-'} (${s.lastMs} ms)`,
-        `PDF çizimi ${s.rendering ? 'sürüyor' : 'yok'}  kuyruk ${s.busy ? 'çalışıyor' : 'boş'}${s.again ? ' +bekleyen' : ''}  çizim ${s.renders}  iptal ${s.cancels}  isabet ${hr}`,
-        `— bellek (tahmini) —`,
-        `CPU tuval toplam ${cpu} MB:`,
-        `  sayfa tuvalleri ${mb(dom)} MB (${domN})  zemin/nesne ${mb(app)} MB`,
-        `  karo ${s.mb}/${s.budgetMb} MB (${s.patches} parça)  geçici ${s.scratchMb}  canlı kalem ${s.liveMb} MB`,
-        `  PDF sayfa önbelleği ${pc.mb}/${pc.maxMb} MB (${pc.pages} sayfa)`,
-        `  çevirme görüntüleri ${t.imageMb || 0}/${t.imageMaxMb || '-'} MB (${t.images || 0})`,
-        `GPU doku ~${t.gpuMb || 0}/${t.gpuMaxMb || '-'} MB (${t.textures || 0}, mipmap dahil)  bağlantı kaybı ${t.glLosses || 0}`,
-        `JS heap ${heap}`,
-        (() => { if (!t.n) return 'sayfa çevirme: henüz yok';
-          return `çevirme #${t.n}${t.drag ? ' (parmakla)' : ''}: başlama ${t.startMs} ms  süre ${t.animMs || '-'} ms  toplam ${t.totalMs} ms\n` +
-                 `  kare ${t.frames}  ort. ${t.avg || '-'} ms  >16,7ms ${t.over17}  >33,3ms ${t.over33}  en uzun ${Math.round(t.worst)} ms\n` +
-                 `  sayfa kurma ${t.spreadMs} ms (en uzun adım ${t.chunkMs || 0} ms ${t.chunk || ''})  yaprak sınırı ${t.turnMaxMp || '-'} MP`; })(),
+        `karo ${s.tiles}  parça ${s.patches}  ${s.mb}/${s.budgetMb} MB`,
+        `geçici ${s.scratchMb} MB  canlı kalem ${s.liveMb} MB  toplam ${s.totalMb} MB`,
+        `PDF çizimi ${s.rendering ? 'sürüyor' : 'yok'}  kuyruk ${s.busy ? 'çalışıyor' : 'boş'}${s.again ? ' +bekleyen' : ''}`,
+        `çizim ${s.renders}  iptal ${s.cancels}  bant ${s.bands}  isabet ${hr} (${s.hit}/${s.miss})`,
+        `sayfa tuvalleri ${mb(dom)} MB (${domN})  zemin/nesne ${mb(app)} MB`,
+        (() => { const p = window.ajandaPcStats && window.ajandaPcStats(); return p ? `PDF sayfa önbelleği ${p.pages} sayfa ${p.mb}/${p.maxMb} MB` : ''; })(),
+        `tahmini toplam ${s.totalMb + mb(dom) + mb(app) + ((window.ajandaPcStats && window.ajandaPcStats().mb) || 0) + ((window.ajandaTurnStats && window.ajandaTurnStats.imageMb) || 0)} MB  JS ${heap}`,
+        (() => { const t = window.ajandaTurnStats; if (!t || !t.n) return 'sayfa çevirme: henüz yok';
+          return `çevirme #${t.n}: başlama ${t.startMs} ms  süre ${t.animMs || '-'} ms  toplam ${t.totalMs} ms\n` +
+                 `  kare ${t.frames}  >16,7ms ${t.over17}  >33,3ms ${t.over33}  en uzun ${t.worst} ms\n` +
+                 `  sayfa kurma ${t.spreadMs} ms  görüntü ${t.images} (${t.imageMb} MB)  doku ${t.textures} (~${t.gpuMb || 0} MB GPU)  yaprak sınırı ${t.turnMaxMp || '-'} MP`; })(),
         `karo hata ${s.errors}${s.lastErr ? ' (' + s.lastErr + ')' : ''}${s.disabled ? '  KAPALI' : ''}`
       ].join('\n');
-      maxDt = 0; sumDt = 0; nDt = 0; o17 = 0; o33 = 0;
+      maxDt = 0;
     }
     function on() {
       if (el) return;
