@@ -594,7 +594,7 @@
       // küçük resim
       const th = poHost.querySelector('.th');
       if (isPaper) th.appendChild(miniPaper(e, 54));
-      else if (e.k === 'p') (async () => { try { const pg = await pdf.getPage(e.n), v = pg.getViewport({ scale: 1 }), k = 108 / v.width, c = document.createElement('canvas'); c.width = 108; c.height = Math.round(v.height * k); await pg.render({ canvasContext: c.getContext('2d'), viewport: pg.getViewport({ scale: k }) }).promise; th.appendChild(c); } catch (_) {} })();
+      else if (e.k === 'p') (async () => { try { const pg = await pdf.getPage(e.n), v = pg.getViewport({ scale: 1 }), k = 108 / v.width, c = document.createElement('canvas'); c.width = 108; c.height = Math.round(v.height * k); await pg.render({ canvasContext: c.getContext('2d'), viewport: pg.getViewport({ scale: k }) }).promise; if (window.ajandaReleasePdfPage) window.ajandaReleasePdfPage(pg, null); th.appendChild(c); } catch (_) {} })();
       poHost.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a));
       poHost.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { close(); const L = L0(); L[n - 1] = { from: L[n - 1].from, e: { ...e, bg: b.dataset.c } }; commit(L, n); });
       if (poHost.classList.contains('open') && window.ajandaAnchorPop) window.ajandaAnchorPop(poHost.querySelector('.sh'), anchor, 320);
@@ -693,7 +693,7 @@
       if (e.k === 'b') sb.querySelector('.th').replaceWith(miniPaper(e, 104));
       else { // PDF sayfası: o sayfanın küçük görüntüsü
         const d = document.createElement('div'); d.className = 'pdfc'; sb.querySelector('.th').replaceWith(d);
-        try { const pg = await pdf.getPage(e.n), v = pg.getViewport({ scale: 1 }), k = 208 / v.width, c = document.createElement('canvas'); c.width = 208; c.height = Math.round(v.height * k); await pg.render({ canvasContext: c.getContext('2d'), viewport: pg.getViewport({ scale: k }) }).promise; c.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; d.appendChild(c); } catch (_) {}
+        try { const pg = await pdf.getPage(e.n), v = pg.getViewport({ scale: 1 }), k = 208 / v.width, c = document.createElement('canvas'); c.width = 208; c.height = Math.round(v.height * k); await pg.render({ canvasContext: c.getContext('2d'), viewport: pg.getViewport({ scale: k }) }).promise; if (window.ajandaReleasePdfPage) window.ajandaReleasePdfPage(pg, null); c.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; d.appendChild(c); } catch (_) {}
       }
     }
     apHost.querySelectorAll('.seg button').forEach(b => b.onclick = () => { where = b.dataset.w; apHost.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); });
@@ -989,8 +989,8 @@
     const cur = (typeof current !== 'undefined' ? current : 1);
     const target = cur, nums = [cur];
     let rec = null, chunks = [], t0 = 0, timer = 0, stream = null;
+    const urls = [];
     await sheet((box, done) => {
-      const urls = [];
       const draw = async () => {
         const all = audGet(), pages = Object.keys(all).map(Number).filter(n => (all[n] || []).length).sort((a, b) => a - b);
         const mine = pages.sort((a, b) => (a === target ? -1 : b === target ? 1 : a - b));
@@ -1026,6 +1026,9 @@
       };
       draw();
     });
+    // Pencere dışına dokunarak kapatınca da Kapat düğmesiyle aynısı yapılır: kayıt durur (kaydedilir), ses adresleri bırakılır
+    if (rec) { try { rec.stop(); } catch (_) {} }
+    urls.forEach(u => { try { URL.revokeObjectURL(u); } catch (_) {} });
   }
   function addAudioButton() {
     const iv = setInterval(() => {

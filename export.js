@@ -47,6 +47,7 @@
     if (o.objs && window.studioPaintObjects) window.studioPaintObjects(x, n, S.width, S.height, null);
     if (o.ink) paintStrokes(x, (strokes[n] || []).filter(s => s && !s.cut), S.width, S.height);
     x.restore();
+    if (window.ajandaReleasePdfPage) window.ajandaReleasePdfPage(page, n);
     return c;
   }
   async function shareFiles(files) { // [{name, blob}]
@@ -79,6 +80,7 @@
         const c = await renderPage(list[i], o);
         if (o.fmt === 'png') files.push({ name: name + (list.length > 1 ? ' - ' + list[i] : '') + '.png', blob: await new Promise(r => c.toBlob(r, 'image/png')) });
         else { const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .9)); out.push({ jpeg: new Uint8Array(await b.arrayBuffer()), w: c.width, h: c.height }); }
+        c.width = c.height = 0;   // bellek: sayfa tuvali dosyaya yazıldı, pikselleri hemen bırakılır
         await new Promise(r => setTimeout(r, 0));
       }
       if (o.fmt !== 'png') files.push({ name: name + '.pdf', blob: buildPdf(out) });

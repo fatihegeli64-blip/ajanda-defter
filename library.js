@@ -1224,6 +1224,7 @@
       const page = await pdf.getPage(1), v0 = page.getViewport({ scale: 1 }), sc = 600 / v0.width, vp = page.getViewport({ scale: sc });
       const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      if (window.ajandaReleasePdfPage) window.ajandaReleasePdfPage(page, 1);
       try { const list = (typeof strokes !== 'undefined' && strokes[1]) || []; if (list.length && typeof paintStrokes === 'function') { const x = c.getContext('2d'); x.save(); paintStrokes(x, list, c.width, c.height); x.restore(); } } catch (_) {}
       const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .82)); if (b) { await dbPut('thumbs', DOC, b); const old = thumbUrls.get(DOC); if (old) URL.revokeObjectURL(old); thumbUrls.delete(DOC); }
     } catch (_) {}

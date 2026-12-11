@@ -131,7 +131,9 @@
      Anahtar; sayfa, boyut, yazılar ve nesnelerle değişir (değişiklikte eski görüntü kullanılmaz). */
   const IMGC = new Map(), TEXC = new Map(), COVF = new WeakMap();   // TEXC: önceden GPU'ya yüklenmiş yaprak dokuları (görüntü → doku)
   const dropTex = c => { const e = TEXC.get(c); if (e) { TEXC.delete(c); try { if (!e.gl.isContextLost()) e.gl.deleteTexture(e.tex); } catch (_) {} } };
-  const IMGC_MAX = (navigator.deviceMemory || 4) >= 6 ? 10 : 6;
+  const IMGC_MAX = (navigator.deviceMemory || 4) >= 6 ? 8 : 6;   // açık yaprak + ileri/geri komşular (6) + 2 yedek
+  // Bellek: uygulama arka plandayken hazır yaprak görüntüleri ve GPU dokuları bırakılır (çevirme sürerken dokunulmaz)
+  window.ajandaTurnCacheTrim = () => { try { if (typeof turning !== "undefined" && turning) return; for (const c of IMGC.values()) { dropTex(c); if (c && COVF.has(c)) dropTex(COVF.get(c)); } IMGC.clear(); } catch (_) {} };
   function pageSig(n) {
     let s = "";
     try { const a = (typeof strokes !== "undefined" && strokes[n]) || []; s += a.length; if (a.length) { const l = a[a.length - 1]; s += ":" + ((l.points && l.points.length) || 0) + (l.color || "") + (l.erase ? "e" : ""); } } catch (_) {}
@@ -259,7 +261,7 @@
           x.drawImage(b.canvas, b.fx * sx * ratio * k - dx, b.fy * sy * ratio * k - dy, b.fw * sx * ratio * k, b.fh * sy * ratio * k);
           c.__k = k;
           paintObjects(c, number, w, h);
-          x.drawImage(strokesLayer(number, w, h, ratio), 0, 0, c.width, c.height);
+          { const sl = strokesLayer(number, w, h, ratio); x.drawImage(sl, 0, 0, c.width, c.height); sl.width = sl.height = 0; }
           return c;
         }
       } catch (_) {}
@@ -270,10 +272,12 @@
     const vp = page.getViewport({ scale: fit * ratio });
     const tmp = newCanvas(Math.ceil(vp.width), Math.ceil(vp.height));
     await page.render({ canvasContext: tmp.getContext("2d"), viewport: vp }).promise;
+    if (window.ajandaReleasePdfPage) window.ajandaReleasePdfPage(page, number);
     const fw = v0.width * fit, fh = v0.height * fit;
     x.drawImage(tmp, ((w - fw) / 2) * ratio, ((h - fh) / 2) * ratio, fw * ratio, fh * ratio);
+    tmp.width = tmp.height = 0;
     paintObjects(c, number, w, h);
-    x.drawImage(strokesLayer(number, w, h, ratio), 0, 0, c.width, c.height);
+    { const sl = strokesLayer(number, w, h, ratio); x.drawImage(sl, 0, 0, c.width, c.height); sl.width = sl.height = 0; }
     return c;
   }
 

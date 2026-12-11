@@ -55,7 +55,9 @@ function dropHD(){
   hdSelStop();
   if(!hdState)return;
   hdState=null;hdBaseC=null;hdInkL=null;hdPanClear();book.classList.remove("hd-on","hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));
-  if(hdCanvas){hdCanvas.style.visibility="hidden";hdCanvas.style.transform="";}
+  if(hdCanvas){hdCanvas.style.visibility="hidden";hdCanvas.style.transform="";hdCanvas.width=hdCanvas.height=1;}
+  // Bellek: gizlenen keskin katman tuvalleri küçültülür (yeniden yakınlaşınca zaten baştan boyutlanıp çiziliyorlar)
+  if(!active){if(hdLiveC){hdLiveC.width=hdLiveC.height=1;}if(hdSelC){hdSelC.width=hdSelC.height=1;}}
 }
 // ===== Yakınlaşmışken yazı: canlı çizgi ve bitmiş çizgi doğrudan keskin katmana (ekran pikseli) çizilir =====
 // Böylece kalem kalkınca bulanık→keskin değişimi ve 1-2 piksellik kayma olmaz; keskin katman sonra yeniden çizilse de aynı kalır.
@@ -540,8 +542,8 @@ function paintRoundStroke(ctx,st,w,h){
   const variable=(st.ps||0)>0&&pts.some(p=>p.pr!=null)&&(()=>{let lo=2,hi=-1;for(const p of pts)if(p.pr!=null){lo=Math.min(lo,p.pr);hi=Math.max(hi,p.pr);}return hi-lo>.03;})();
   ctx.save();
   if(!variable||st.dash){
-    // basınç neredeyse sabitse (silgiyle kesilmiş kısa parça gibi) yine de basınca göre kalınlık: parça birden kalınlaşmasın
-    let fw=1;if((st.ps||0)>0){let n=0,sum=0;for(const p of pts)if(p.pr!=null){sum+=p.pr;n++;}if(n)fw=pressF(sum/n,st.ps);}
+    // silgiyle kesilmiş parçada basınç neredeyse sabit kalırsa yine basınca göre kalınlık: parça birden kalınlaşmasın (eski notların görünümü değişmez)
+    let fw=1;if((st.ps||0)>0&&st.cp){let n=0,sum=0;for(const p of pts)if(p.pr!=null){sum+=p.pr;n++;}if(n)fw=pressF(sum/n,st.ps);}
     ctx.globalAlpha=op;ctx.strokeStyle=color;ctx.lineWidth=base*fw;ctx.lineCap="round";ctx.lineJoin="round";
     if(st.dash==="dot")ctx.setLineDash([.01,base*2.2]);else if(st.dash==="dash")ctx.setLineDash([base*3,base*2.6]);
     ctx.beginPath();ctx.moveTo(segs[0][0],segs[0][1]);
@@ -666,14 +668,23 @@ function drawLiveSegment(index,from,to,stroke) {
 // Sayfalar baştan keskin kalitede (sharp ile aynı) çizilip saklanır: çevirme sonrası bulanık→keskin "titremesi" olmaz,
 // komşu sayfalar boşta önceden hazırlanır, böylece çevirme hemen başlar.
 // Bellek bol cihazda (ör. 8 GB tablet) daha çok sayfa hazır tutulur; çevirirken yeniden çizim beklenmez
-const AJ_MEM=(navigator.deviceMemory||4),PC_Q=1.5,PC_MAX=AJ_MEM>=6?70e6:AJ_MEM>=4?30e6:18e6;let PC=new Map(),pcPix=0,pcDoc=null;
+// Sayfa görüntü önbelleği (piksel). Eskiden 70 milyon piksel (~280 MB) tutuyordu; açık sayfalar + komşuları için ~28 milyon yeter (~110 MB).
+const AJ_MEM=(navigator.deviceMemory||4),PC_Q=1.25,PC_MAX=AJ_MEM>=6?28e6:AJ_MEM>=4?20e6:14e6;let PC=new Map(),pcPix=0,pcDoc=null;
 const pcSharpKey=(n,size)=>n+'|'+size.width+'x'+size.height+'|'+PC_Q.toFixed(2)+'|'+dpr();
-function pcTrim(keep){
-  for(const [k,v] of PC){if(pcPix<=PC_MAX)break;if(v.p||(keep&&keep.has(k)))continue;PC.delete(k);pcPix-=v.pix;}
+// Bellek: önbellekten çıkan sayfa tuvalinin pikselleri hemen bırakılır (tuval belleği çöp toplamayı beklemesin).
+// Kısa gecikme: bu tuvali o an kullanan çizim (await sonrası hemen, eşzamanlı) çoktan bitmiş olur.
+function pcFree(v){const c=v&&v.canvas;if(c)setTimeout(()=>{c.width=c.height=0;},3000);}
+function pcTrim(keep,max){
+  const lim=max==null?PC_MAX:max;
+  for(const [k,v] of PC){if(pcPix<=lim)break;if(v.p||(keep&&keep.has(k)))continue;PC.delete(k);pcPix-=v.pix;pcFree(v);}
 }
+// Bellek: ekranda olmayan PDF sayfasının pdf.js iç önbellekleri (çözülmüş resimler, çizim komutları) bırakılır.
+// Sayfa yeniden gerekirse pdf.js bunları kendisi yeniden hazırlar; görüntü aynı kalır. Çizim sürerken pdf.js temizliği erteler.
+function releasePdfPage(page,n){try{if(!page||typeof page.cleanup!=="function")return;if(n!=null&&(n===current||n===current+1))return;page.cleanup();}catch(_){}}
+window.ajandaReleasePdfPage=releasePdfPage;
 async function pageBitmap(n,size){
   if(!pdf||n<1||n>pdf.numPages)return null;
-  if(pcDoc!==pdf){PC=new Map();pcPix=0;pcDoc=pdf;}
+  if(pcDoc!==pdf){PC.forEach(pcFree);PC=new Map();pcPix=0;pcDoc=pdf;}
   const key=pcSharpKey(n,size),hit=PC.get(key);
   if(hit){PC.delete(key);PC.set(key,hit);return hit.p?hit.p:hit;}
   const docRef=pdf;
@@ -685,6 +696,7 @@ async function pageBitmap(n,size){
     const vp=page.getViewport({scale}),c=document.createElement("canvas");
     c.width=Math.max(1,Math.ceil(vp.width));c.height=Math.max(1,Math.ceil(vp.height));
     await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+    releasePdfPage(page,n);
     return {canvas:c,fx:f.fx,fy:f.fy,fw:f.fw,fh:f.fh,pix:c.width*c.height,key};
   })();
   PC.set(key,{p});
@@ -692,7 +704,17 @@ async function pageBitmap(n,size){
   catch(e){if(PC.get(key)&&PC.get(key).p===p)PC.delete(key);throw e;}
 }
 window.ajandaPageBitmap=pageBitmap;
-window.ajandaPageCacheClear=()=>{PC=new Map();pcPix=0;};
+window.ajandaPageCacheClear=()=>{PC.forEach(pcFree);PC=new Map();pcPix=0;};
+// Bellek: uygulama bir süre arka planda kalınca önbellekler küçültülür (sistem uygulamayı bellek için kapatmasın).
+// Yalnızca ekrandaki sayfalar tutulur; geri dönünce komşu sayfalar boşta yeniden hazırlanır.
+let bgTrimTimer=0;
+function trimMemory(){
+  try{const keep=new Set();for(let i=0;i<2;i++)if(pages[i]&&!pages[i].hidden)keep.add(pcSharpKey(current+i,pageSize(i)));pcTrim(keep,0);}catch(_){}
+  try{if(window.ajandaTurnCacheTrim)window.ajandaTurnCacheTrim();}catch(_){}
+  try{if(window.studioTrimImages)window.studioTrimImages();}catch(_){}
+}
+window.ajandaTrimMemory=trimMemory;
+document.addEventListener("visibilitychange",()=>{clearTimeout(bgTrimTimer);bgTrimTimer=0;if(document.visibilityState==="hidden")bgTrimTimer=setTimeout(trimMemory,20000);else if(pdf)prefetchNeighbors();});
 // Boşta komşu yaprakları hazırla (bir sonraki/önceki çevirme bekletmesin)
 let pfTimer=0;
 function prefetchNeighbors(){
@@ -910,7 +932,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if(version!==renderVersion||z!==zoom||px0!==panX||py0!==panY)return;
   // Katman hazırlanırken kalemle çizgi başladı/bittiyse keskin katmanda eksik kalır ve canlı yazı gizlenir: şimdi uygulama, sonra yeniden çiz.
   if(active||[0,1].some(i=>!pages[i].hidden&&(strokes[current+i]||[]).length!==(bakedNow[current+i]||0))){scheduleTileRender(450);return;}
-  hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.style.transform="";hdPanClear();hdCanvas.getContext("2d").drawImage(st,0,0);
+  hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.style.transform="";hdPanClear();hdCanvas.getContext("2d").drawImage(st,0,0);st.width=st.height=0;
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
   hdState={z,x:px0,y:py0,skip:hdSkipNow,ratio};hdBaked=bakedNow;hdBaseC=baseNext;hdInkL=inkNext;hdLiveClear();hdSelKey="";if(window.ajandaHDSelSync)window.ajandaHDSelSync();
   if(gen0===hdGen){book.classList.remove("hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));}else scheduleTileRender(300);
@@ -966,7 +988,7 @@ async function renderSharpPage(index,pageNumber,version) {
       else{canvas.width=staging.width;canvas.height=staging.height;canvas.getContext("2d").drawImage(staging,0,0);}pageFit[index]={x:fx,y:fy,w:cssWidth,h:cssHeight};sharpKey[index]=key;paintSeam(index);snapBase(index);composeNow(index);window.__ajRenderGen=(window.__ajRenderGen||0)+1;
     }
   }catch(e){if(e?.name!=="RenderingCancelledException")console.warn("PDF yeniden çizilemedi",e);}
-  finally{if(sharpTasks[index]===task)sharpTasks[index]=null;}
+  finally{if(sharpTasks[index]===task)sharpTasks[index]=null;staging.width=staging.height=0;}
 }
 
 function scheduleTileRender(delay=320) {
@@ -1107,7 +1129,7 @@ function realErase(number,er,index){
     changed=true;
     // Ara (yeniden örneklenmiş) noktalar yalnızca kesik uçlarda kalır: nokta aralığı değişmesin, fırça/basınç kalınlığı aynı kalsın.
     const strip=r=>r.filter((q,i)=>!q._r||i===0||i===r.length-1).map(q=>{if(!q._r)return q;const o={...q};delete o._r;return o;});
-    let run=[];const flush=()=>{if(run.length>=2||(run.length===1&&st.points.length===1)){const c=Object.assign({},st,{points:strip(run)});delete c._s;delete c._ratio;delete c._snapped;out.push(c);}run=[];};
+    let run=[];const flush=()=>{if(run.length>=2||(run.length===1&&st.points.length===1)){const c=Object.assign({},st,{points:strip(run),cp:1});delete c._s;delete c._ratio;delete c._snapped;out.push(c);}run=[];};
     for(let i=0;i<P.length;i++){if(keep[i])run.push(P[i]);else flush();}flush();
   }
   const u=undo.lastIndexOf(number);

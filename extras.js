@@ -207,6 +207,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
 .aj-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .aj-grid{flex:1;overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;align-content:start;-webkit-overflow-scrolling:touch}
 .aj-cell{position:relative;cursor:pointer;text-align:center;font-size:12px;color:var(--ink2)}
+.aj-pages .aj-cell{content-visibility:auto;contain-intrinsic-size:auto 220px}
 .aj-cell .th{display:block;width:100%;aspect-ratio:800/1280;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 8px rgba(60,40,30,.08);overflow:hidden}
 .aj-cell canvas{width:100%;height:100%;display:block}
 .aj-cell.cur .th{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
@@ -765,6 +766,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
         const sig = thumbSig(job.n);
         await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        if (window.ajandaReleasePdfPage) window.ajandaReleasePdfPage(page, job.n);
         // sayfadaki yazı ve nesneler de küçük resme işlenir (dışa aktarmadaki yerleşimle aynı)
         try {
           const S = pageSize(0);

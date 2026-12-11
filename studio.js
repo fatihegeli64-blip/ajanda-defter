@@ -492,8 +492,15 @@
   },true);
 
   // ---- Sayfa çevirme animasyonu için: nesneleri tuvale çizme ----
-  const imgCache=new Map();
-  const getImg=src=>{ let im=imgCache.get(src); if(!im){ im=new Image(); im.src=src; imgCache.set(src,im); } return im; };
+  // Bellek: çözülmüş resimler sınırsız birikmesin. En uzun süredir kullanılmayanlar bırakılır; son 15 sn içinde
+  // kullanılanlara (o an çizilen sayfa) dokunulmaz. Bırakılan resim gerekirse bellekteki kopyasından yeniden yüklenir.
+  const imgCache=new Map(), IMG_PIX_MAX=(navigator.deviceMemory||4)>=6?48e6:24e6, IMG_KEEP_MS=15000;
+  let imgTrimT=0;
+  const imgPix=e=>(e.im.naturalWidth||0)*(e.im.naturalHeight||0);
+  const imgTrim=force=>{ imgTrimT=0; const now=performance.now(); let pix=0; for(const e of imgCache.values()) pix+=imgPix(e);
+    for(const [k,e] of imgCache){ if(!force&&pix<=IMG_PIX_MAX&&imgCache.size<=160)break; if(now-e.t<IMG_KEEP_MS)break; imgCache.delete(k); pix-=imgPix(e); } };
+  const getImg=src=>{ let e=imgCache.get(src); if(e) imgCache.delete(src); else { const im=new Image(); im.src=src; e={im}; } e.t=performance.now(); imgCache.set(src,e); if(!imgTrimT) imgTrimT=setTimeout(()=>imgTrim(false),2000); return e.im; };
+  window.studioTrimImages=()=>imgTrim(true);
   window.studioPrepare=async numbers=>{
     const jobs=[];
     for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='image'){ if(it.imgId&&!imgUrls.has(it.imgId)) await ensureUrl(it.imgId); const im=getImg(itemSrc(it)||''); if(!im.complete||!im.naturalWidth) jobs.push((im.decode?im.decode():Promise.resolve()).catch(()=>{})); }
