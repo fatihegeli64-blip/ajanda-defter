@@ -1499,3 +1499,37 @@ if(/[?&]debug/.test(location.search)){
   };
   tick();
 }
+/* Klavye açılınca defter yeniden boyutlanmaz: klavye sayfanın üstüne açılır.
+   Android uygulamasında klavye pencereyi küçültüyor, ekran yüksekliğine bağlı sayfa ölçüleri de küçülüp
+   defter iki kez zıplıyordu. Yazı alanı odaklanınca (klavye açılmadan önce) defter katmanlarının ölçüsü sabitlenir,
+   klavye kapanınca serbest bırakılır. */
+(()=>{
+  const PROPS=["width","height","min-width","min-height","max-width","max-height","flex"];
+  let pinned=null,relT=0;
+  const editable=t=>t&&(t.tagName==="TEXTAREA"||(t.tagName==="INPUT"&&!/^(range|checkbox|radio|button|submit|color|file)$/i.test(t.type||""))||t.isContentEditable);
+  const readerOn=()=>{const r=document.getElementById("reader");return r&&!r.hidden&&!document.body.classList.contains("aj-lib-open");};
+  function pin(){
+    if(pinned||!readerOn())return;
+    const vp=book.parentElement,els=[vp,book,...pages.filter(p=>!p.hidden)],list=[];
+    const sizes=els.map(e=>[e.offsetWidth,e.offsetHeight]);
+    els.forEach((e,i)=>{
+      const old={};PROPS.forEach(p=>old[p]=[e.style.getPropertyValue(p),e.style.getPropertyPriority(p)]);list.push([e,old]);
+      const[w,h]=sizes[i];if(!w||!h)return;
+      e.style.setProperty("width",w+"px","important");e.style.setProperty("height",h+"px","important");
+      e.style.setProperty("min-width",w+"px","important");e.style.setProperty("min-height",h+"px","important");
+      e.style.setProperty("max-width",w+"px","important");e.style.setProperty("max-height",h+"px","important");
+      e.style.setProperty("flex","none","important");
+    });
+    pinned=list;document.documentElement.classList.add("kb-pin");
+  }
+  function unpin(){
+    if(!pinned)return;
+    for(const[e,old]of pinned)PROPS.forEach(p=>{const[v,pr]=old[p];if(v)e.style.setProperty(p,v,pr);else e.style.removeProperty(p);});
+    pinned=null;document.documentElement.classList.remove("kb-pin");
+    requestAnimationFrame(()=>{try{captureBaseRect();applyTransform();scheduleTileRender(200);}catch(_){}});
+  }
+  document.addEventListener("focusin",e=>{if(editable(e.target)){clearTimeout(relT);pin();}},true);
+  document.addEventListener("focusout",()=>{clearTimeout(relT);relT=setTimeout(()=>{if(!editable(document.activeElement))unpin();},250);},true);
+  // genişlik değişirse (döndürme) sabitleme bırakılır
+  let w0=innerWidth;window.addEventListener("resize",()=>{if(innerWidth!==w0){w0=innerWidth;unpin();}});
+})();
