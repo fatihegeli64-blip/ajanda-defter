@@ -540,7 +540,9 @@ function paintRoundStroke(ctx,st,w,h){
   const variable=(st.ps||0)>0&&pts.some(p=>p.pr!=null)&&(()=>{let lo=2,hi=-1;for(const p of pts)if(p.pr!=null){lo=Math.min(lo,p.pr);hi=Math.max(hi,p.pr);}return hi-lo>.03;})();
   ctx.save();
   if(!variable||st.dash){
-    ctx.globalAlpha=op;ctx.strokeStyle=color;ctx.lineWidth=base;ctx.lineCap="round";ctx.lineJoin="round";
+    // basınç neredeyse sabitse (silgiyle kesilmiş kısa parça gibi) yine de basınca göre kalınlık: parça birden kalınlaşmasın
+    let fw=1;if((st.ps||0)>0){let n=0,sum=0;for(const p of pts)if(p.pr!=null){sum+=p.pr;n++;}if(n)fw=pressF(sum/n,st.ps);}
+    ctx.globalAlpha=op;ctx.strokeStyle=color;ctx.lineWidth=base*fw;ctx.lineCap="round";ctx.lineJoin="round";
     if(st.dash==="dot")ctx.setLineDash([.01,base*2.2]);else if(st.dash==="dash")ctx.setLineDash([base*3,base*2.6]);
     ctx.beginPath();ctx.moveTo(segs[0][0],segs[0][1]);
     for(const g of segs)ctx.quadraticCurveTo(g[2],g[3],g[4],g[5]);
@@ -1098,12 +1100,14 @@ function realErase(number,er,index){
     const P=[];const step=Math.max(1,Math.min(3,sw*.5));
     for(let i=0;i<st.points.length;i++){const a=st.points[i];
       if(i){const b=st.points[i-1],dx=(a.x-b.x)*W,dy=(a.y-b.y)*H,n=Math.floor(Math.hypot(dx,dy)/step);
-        for(let j=1;j<n;j++){const t=j/n,q={x:r5(b.x+(a.x-b.x)*t),y:r5(b.y+(a.y-b.y)*t)};if(a.pr!=null&&b.pr!=null)q.pr=Math.round((b.pr+(a.pr-b.pr)*t)*100)/100;else if(a.pr!=null)q.pr=a.pr;P.push(q);}}
+        for(let j=1;j<n;j++){const t=j/n,q={x:r5(b.x+(a.x-b.x)*t),y:r5(b.y+(a.y-b.y)*t),_r:1};if(a.pr!=null&&b.pr!=null)q.pr=Math.round((b.pr+(a.pr-b.pr)*t)*100)/100;else if(a.pr!=null)q.pr=a.pr;P.push(q);}}
       P.push(a);}
     const keep=P.map(p=>!hit(p.x*W,p.y*H,r));
     if(keep.every(Boolean)){out.push(st);continue;}
     changed=true;
-    let run=[];const flush=()=>{if(run.length>=2||(run.length===1&&st.points.length===1)){const c=Object.assign({},st,{points:run});delete c._s;delete c._ratio;delete c._snapped;out.push(c);}run=[];};
+    // Ara (yeniden örneklenmiş) noktalar yalnızca kesik uçlarda kalır: nokta aralığı değişmesin, fırça/basınç kalınlığı aynı kalsın.
+    const strip=r=>r.filter((q,i)=>!q._r||i===0||i===r.length-1).map(q=>{if(!q._r)return q;const o={...q};delete o._r;return o;});
+    let run=[];const flush=()=>{if(run.length>=2||(run.length===1&&st.points.length===1)){const c=Object.assign({},st,{points:strip(run)});delete c._s;delete c._ratio;delete c._snapped;out.push(c);}run=[];};
     for(let i=0;i<P.length;i++){if(keep[i])run.push(P[i]);else flush();}flush();
   }
   const u=undo.lastIndexOf(number);
