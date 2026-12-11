@@ -535,7 +535,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
   window.ajandaGoToPage = goToPage;
   async function activateLink(d) {
     d.classList.add('flash'); setTimeout(() => d.classList.remove('flash'), 320);
-    if (d._annot && d._annot.ajT) { if (window.ajandaPlanner) window.ajandaPlanner.tap(d._annot.ajT); return; }   // ajanda: dokununca dolan alanlar
+    if (d._annot && d._annot.ajT) { if (window.ajandaPlanner) window.ajandaPlanner.tap(d._annot.ajT, d); return; }   // ajanda: dokununca dolan alanlar
     let t; try { t = await resolveLink(d._annot); } catch (e) { console.warn(e); }
     if (!t) return;
     if (t.type === 'page') goToPage(t.number);

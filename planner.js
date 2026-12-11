@@ -14,6 +14,8 @@
   const PAPERS = [['Krem', '#fbf8f2'], ['Beyaz', '#ffffff']];
   const MOODS = ['#f9c3d2', '#fde1a8', '#c8e3c0', '#b9d6f0', '#e9c8f0'];
   const MOODN = ['Harika', 'İyi', 'Normal', 'Yorgun', 'Kötü'];
+  // Yılın pikselleri: daha belirgin renkler (boş kutucuk beyaz, ince çerçeveli)
+  const PIX = ['#e98aa6', '#f2c25e', '#8cc489', '#7fb0e0', '#b68ad8'];
   const BOOKC = ['#f4a7bd', '#9fc9e8', '#c8e3c0', '#f6d58f', '#e9c8f0', '#f7b89a'];
   const W = 480, H = 768;
 
@@ -67,9 +69,24 @@
       });
     }
     // başlık
+    // Simge: emoji yerine tema renginde çizgi çizim (her cihazda aynı görünür)
+    const icon = (k, x, y) => {
+      c.save(); c.strokeStyle = A; c.fillStyle = A; c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round';
+      if (k === 'smile') {
+        c.beginPath(); c.arc(x + 22, y, 20, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.arc(x + 15, y - 5, 2.6, 0, Math.PI * 2); c.arc(x + 29, y - 5, 2.6, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.moveTo(x + 12, y + 6); c.quadraticCurveTo(x + 22, y + 15, x + 32, y + 6); c.stroke();
+      } else if (k === 'book') {
+        c.beginPath(); c.moveTo(x + 22, y - 12); c.quadraticCurveTo(x + 12, y - 18, x + 2, y - 15); c.lineTo(x + 2, y + 13); c.quadraticCurveTo(x + 12, y + 10, x + 22, y + 16);
+        c.quadraticCurveTo(x + 32, y + 10, x + 42, y + 13); c.lineTo(x + 42, y - 15); c.quadraticCurveTo(x + 32, y - 18, x + 22, y - 12); c.lineTo(x + 22, y + 16); c.stroke();
+      }
+      c.restore(); return 44;
+    };
     const head = (big, t1, t2, pills) => {
-      c.fillStyle = A; c.font = F(900, 46); c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillText(big, X, 70);
-      const bw = c.measureText(big).width;
+      let bw;
+      if (big && typeof big === 'object') bw = icon(big.icon, X, 50);
+      else { c.fillStyle = A; c.font = F(900, 46); c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillText(big, X, 70); bw = c.measureText(big).width; }
+      c.textBaseline = 'alphabetic'; c.textAlign = 'left';
       c.fillStyle = '#2a2233'; c.font = F(800, 17); c.fillText(t1, X + bw + 10, 50);
       c.fillStyle = mute; c.font = F(600, 11); c.fillText(t2, X + bw + 10, 67);
       let px = R;
@@ -154,20 +171,24 @@
         L.push({ x: hx2 - 7, y: hy - 9, w: 14, h: 18, t: 'r' + (k + 1) });
       }
     } else if (e.v === 'mood') {
-      head('☺', 'Yılın pikselleri', String(C.y) + ' · dokundukça renk değişir', []);
-      let lx = X; c.font = F(700, 8);
-      MOODN.forEach((t, i) => { c.fillStyle = MOODS[i]; rr(c, lx, 82, 10, 10, 2); c.fill(); c.fillStyle = '#5a5066'; c.fillText(t, lx + 14, 90.5); lx += c.measureText(t).width + 30; });
-      const gx = X + 16, cw = (R - gx) / 12, ch = (H - 140) / 31, s = e.s || {}, jm = {};
+      head({ icon: 'smile' }, 'Yılın pikselleri', String(C.y) + ' · kutucuğa dokun, rengini seç', []);
+      const gx = X + 16, cw = (R - gx) / 12, y0 = 126, ch = (H - y0 - 24) / 31, s = e.s || {}, jm = {}, lw = (R - gx) / 5;
+      c.font = F(700, 10.5);
+      MOODN.forEach((t, i) => { const lx = gx + i * lw; c.fillStyle = PIX[i]; rr(c, lx, 82, 14, 14, 3); c.fill(); c.fillStyle = '#4a3f55'; c.fillText(t, lx + 19, 93.5); });
+      const now = new Date(), todayKey = now.getFullYear() === C.y ? 'm' + now.getMonth() + '_' + now.getDate() : null;
       for (const q of map.pages) if (q.k === 'pl' && q.v === 'jday' && q.s && q.s.mo && (q.y == null || q.y === C.y)) jm['m' + q.m + '_' + q.d] = q.s.mo;
       c.textAlign = 'center';
-      for (let m = 0; m < 12; m++) { c.fillStyle = A; c.font = F(800, 7); c.fillText(AYK[m], gx + (m + .5) * cw, 112); }
+      for (let m = 0; m < 12; m++) { c.fillStyle = A; c.font = F(800, 8); c.fillText(AYK[m], gx + (m + .5) * cw, y0 - 6); }
+      const white = mix(paper, '#ffffff', .7);
       for (let d = 1; d <= 31; d++) {
-        c.fillStyle = mute; c.font = F(700, 6.5); c.fillText(String(d), X + 6, 118 + (d - .5) * ch + 2);
+        c.fillStyle = mute; c.font = F(700, 7.5); c.fillText(String(d), X + 6, y0 + (d - .5) * ch + 2.5);
         for (let m = 0; m < 12; m++) {
           if (d > dim(C.y, m)) continue;
-          const v = s['m' + m + '_' + d] || jm['m' + m + '_' + d] || 0, x = gx + m * cw + 1, y = 118 + (d - 1) * ch + 1;
-          c.fillStyle = v ? MOODS[v - 1] : soft; rr(c, x, y, cw - 2, ch - 2, 2.5); c.fill();
-          L.push({ x, y, w: cw - 2, h: ch - 2, t: 'm' + m + '_' + d });
+          const key = 'm' + m + '_' + d, v = s[key] || jm[key] || 0, x = gx + m * cw + 1, y = y0 + (d - 1) * ch + 1;
+          rr(c, x + .5, y + .5, cw - 3, ch - 3, 3); c.fillStyle = v ? PIX[v - 1] : white; c.fill();
+          if (key === todayKey) { c.strokeStyle = A; c.lineWidth = 2; c.stroke(); }
+          else if (!v) { c.strokeStyle = line; c.lineWidth = 1; c.stroke(); }
+          L.push({ x, y, w: cw - 2, h: ch - 2, t: key });
         }
       }
       c.textAlign = 'left';
@@ -182,7 +203,7 @@
       c.strokeStyle = line; c.beginPath(); c.moveTo(X + 58, ty + 24); c.lineTo(X + 58, ty + th2 - 8); c.moveTo(R - 70, ty + 24); c.lineTo(R - 70, ty + th2 - 8); c.stroke();
       box(X, H - 76, R - X, 52, 'KALAN / TASARRUF');
     } else if (e.v === 'read') {
-      head('📚', 'Okuma listesi', String(C.y) + ' · okudukça kitaba dokun', []);
+      head({ icon: 'book' }, 'Okuma listesi', String(C.y) + ' · okudukça kitaba dokun', []);
       const s = e.s || {}, n = 24, cw = (R - X) / 12;
       for (let k = 0; k < n; k++) {
         const x = X + (k % 12) * cw + 2, y = 92 + Math.floor(k / 12) * 104, on = s['b' + k];
@@ -311,16 +332,52 @@
   }
   const os = window.studioPageSig; window.studioPageSig = n => (os ? os(n) : '') + sig(n);
 
+  // Yılın pikselleri: dokunulan kutucuğun yanında renk seçici açılır
+  function moodPick(el, cur) {
+    return new Promise(res => {
+      document.getElementById('ajMoodPick')?.remove();
+      if (!document.getElementById('ajMoodPickCss')) {
+        const st = document.createElement('style'); st.id = 'ajMoodPickCss';
+        st.textContent = `#ajMoodPick{position:fixed;z-index:100040;background:#fff;color:#2a2233;border-radius:16px;padding:10px 10px 8px;box-shadow:0 12px 34px rgba(30,24,40,.22);display:flex;flex-direction:column;gap:8px;font:600 12px Inter,system-ui,sans-serif;touch-action:manipulation}
+#ajMoodPick .r{display:flex;gap:6px}
+#ajMoodPick button{-webkit-appearance:none;appearance:none;border:0;background:transparent;margin:0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:4px;width:54px;color:#4a3f55;font:inherit;border-radius:10px;min-height:0;box-shadow:none}
+#ajMoodPick button i{width:30px;height:30px;border-radius:9px;display:block}
+#ajMoodPick button.on{background:#f3eef4}
+#ajMoodPick button.on i{box-shadow:0 0 0 2px #fff,0 0 0 4px #4a3f55}
+#ajMoodPick .x{flex-direction:row;justify-content:center;width:auto;padding:6px 10px;color:#8a7f90;font-weight:600}`;
+        document.head.appendChild(st);
+      }
+      const w = document.createElement('div'); w.id = 'ajMoodPick'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Renk seç');
+      w.innerHTML = '<div class="r">' + MOODN.map((t, i) => `<button type="button" data-v="${i + 1}"${cur === i + 1 ? ' class="on"' : ''}><i style="background:${PIX[i]}"></i>${t}</button>`).join('') + '</div>'
+        + (cur ? '<button type="button" class="x" data-v="0">Rengi kaldır</button>' : '');
+      document.body.appendChild(w);
+      const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 2, bottom: innerHeight / 2, width: 0 };
+      const pw = w.offsetWidth, ph = w.offsetHeight, cx = r.left + r.width / 2;
+      let x = Math.max(8, Math.min(innerWidth - pw - 8, cx - pw / 2)), y = r.top - ph - 8;
+      if (y < 8) y = Math.min(innerHeight - ph - 8, r.bottom + 8);
+      w.style.left = x + 'px'; w.style.top = y + 'px';
+      let done = false;
+      const end = v => { if (done) return; done = true; document.removeEventListener('pointerdown', out, true); w.remove(); res(v); };
+      const out = ev => { if (!w.contains(ev.target)) end(null); };
+      setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
+      w.addEventListener('click', ev => { const b = ev.target.closest('[data-v]'); if (b) end(+b.dataset.v); });
+    });
+  }
+
   let busy = false;
-  async function tap(a) {
+  async function tap(a, el) {
     const map = window.ajandaPageMap, e = map && map.pages[a.n - 1]; if (!e || e.k !== 'pl' || busy) return;
     busy = true;
     try {
       const s = e.s || (e.s = {}), t = a.t;
-      if (t[0] === 'r') { const v = +t.slice(1); s.r = s.r === v ? v - 1 : v; }
+      if (t[0] === 'm') {
+        const v = await moodPick(el, s[t] || 0);
+        if (v == null || v === (s[t] || 0)) return;
+        if (v) s[t] = v; else delete s[t];
+      }
+      else if (t[0] === 'r') { const v = +t.slice(1); s.r = s.r === v ? v - 1 : v; }
       else if (t[0] === 'f') { const v = +t.slice(1); if (s.mo === v) delete s.mo; else s.mo = v; }
       else if (t[0] === 'w') { const v = +t.slice(1); s.w = s.w === v ? v - 1 : v; }
-      else if (t[0] === 'm') { s[t] = ((s[t] || 0) + 1) % 6; if (!s[t]) delete s[t]; }
       else { if (s[t]) delete s[t]; else s[t] = 1; }
       localStorage.setItem(MAPKEY, JSON.stringify(map));
       try { if (window.ajandaPageCacheClear) window.ajandaPageCacheClear(); } catch (_) {}
