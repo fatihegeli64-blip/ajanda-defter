@@ -527,7 +527,7 @@
       sub: 'Kapak, yıllık bakış, 12 ay ve her gün hazır gelir.',
       map: buildMap,
       body: ({ seg, row }) => `
-        <div class="h">Yıl</div>${seg('y', [[y0, y0], [y0 + 1, y0 + 1], [y0 + 2, y0 + 2]])}
+        <div class="h">Yıl</div>${seg('y', [0, 1, 2].map(k => [defYear() + k, defYear() + k]))}
         <div class="two"><div><div class="h">Hafta başı</div>${seg('ws', [[1, 'Pzt'], [0, 'Paz']])}</div><div><div class="h">Kâğıt</div>${seg('pa', PAPERS.map((p, i) => [i, p[0]]))}</div></div>
         <div class="h">Ek sayfalar</div><div class="card">${row('habit', 'Alışkanlık')}${row('mood', 'Yılın pikselleri')}${row('budget', 'Bütçe')}${row('read', 'Okuma listesi')}${row('notes', 'Not sayfaları')}${row('tabs', 'Yan sekmeler')}</div>`,
       foot: S => count(S) + ' sayfa'
@@ -566,7 +566,7 @@
       map: o => buildJournal(Object.assign({}, o, { cover: true })),
       body: ({ seg, row, S }) => `
         <div class="h">Tarih aralığı</div>${seg('range', [['year', 'Tam yıl'], ['month', 'Bu ay'], ['3m', '3 ay']])}
-        ${S.range === 'year' ? `<div class="h">Yıl</div>${seg('y', [[y0, y0], [y0 + 1, y0 + 1], [y0 + 2, y0 + 2]])}` : ''}
+        ${S.range === 'year' ? `<div class="h">Yıl</div>${seg('y', [0, 1, 2].map(k => [defYear() + k, defYear() + k]))}` : ''}
         <div class="h">Sayfa tarzı</div>${seg('style', [['q', 'Sorulu'], ['free', 'Serbest'], ['photo', 'Foto']])}
         <div class="h">Kâğıt</div>${seg('pa', PAPERS.map((p, i) => [i, p[0]]))}
         <div class="h">Sayfada olsun</div><div class="card">${S.style === 'q' ? row('q', 'Günün sorusu') : ''}${row('mood', 'Ruh hali')}${S.style === 'q' ? row('grat', 'Minnettarım…') + row('photo', 'Fotoğraf alanı') : ''}${row('water', 'Su takibi')}</div>
