@@ -251,16 +251,16 @@
     c.textAlign = 'center'; c.fillStyle = '#e9c67a'; c.globalAlpha = .95; c.font = F(700, 15);
     const t = jmap ? 'G Ü N L Ü K' : 'A J A N D A'; c.fillText(t, cx, ty);
     c.globalAlpha = 1;
-    const shadow = on => { c.shadowColor = on ? 'rgba(0,0,0,.35)' : 'transparent'; c.shadowBlur = on ? 6 : 0; c.shadowOffsetY = on ? 3 : 0; };
+    const gt = (txt, x, y, g) => { c.fillStyle = 'rgba(0,0,0,.28)'; c.fillText(txt, x, y + 3); c.fillStyle = g; c.fillText(txt, x, y); };
     const days = jmap ? jmap.pages.filter(q => q.v === 'jday') : null;
     let oy;
     if (days && days.length && (days[0].y !== days[days.length - 1].y || days[0].m !== 0 || days[days.length - 1].m !== 11)) {
       const a = days[0], b = days[days.length - 1];
-      shadow(true); c.font = F(900, 60); c.fillStyle = gold(ty + 30, ty + 90); c.fillText(AYLAR[a.m] + (a.y !== b.y ? ' ' + a.y : ''), cx, ty + 84);
-      c.fillStyle = gold(ty + 100, ty + 160); c.fillText('– ' + AYLAR[b.m], cx, ty + 154);
-      c.font = F(700, 22); c.fillStyle = '#e9c67a'; c.fillText(String(b.y), cx, ty + 190); shadow(false); oy = ty + 214;
+      c.font = F(900, 60); gt(AYLAR[a.m] + (a.y !== b.y ? ' ' + a.y : ''), cx, ty + 84, gold(ty + 30, ty + 90));
+      gt('– ' + AYLAR[b.m], cx, ty + 154, gold(ty + 100, ty + 160));
+      c.font = F(700, 22); c.fillStyle = '#e9c67a'; c.fillText(String(b.y), cx, ty + 190); oy = ty + 214;
     } else {
-      shadow(true); c.font = F(900, 108); c.fillStyle = gold(ty + 30, ty + 118); c.fillText(String(days && days.length ? days[0].y : C.y), cx, ty + 118); shadow(false); oy = ty + 150;
+      c.font = F(900, 108); gt(String(days && days.length ? days[0].y : C.y), cx, ty + 118, gold(ty + 30, ty + 118)); oy = ty + 150;
     }
     c.strokeStyle = '#d9b466'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(cx - 44, oy); c.lineTo(cx + 44, oy); c.stroke();
     c.fillStyle = '#e9c67a'; c.beginPath(); c.arc(cx, oy, 3, 0, Math.PI * 2); c.fill();

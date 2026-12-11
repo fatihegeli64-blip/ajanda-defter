@@ -488,6 +488,8 @@
   };
   const MIP = {"logout":"<path d=\"M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V11\"/><path d=\"M11 19H5.5a2 2 0 0 1-2-2V7\"/><path d=\"M15 15.5h6M18.5 13l2.5 2.5-2.5 2.5\"/>","lock":"<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/>","unlock":"<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 7.5-1.9\"/>","sort":"<path d=\"M4 7h16M7 12h10M10 17h4\"/>","check":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8.5 12.2l2.5 2.5 4.5-5\"/>","play": "<path d=\"M8 5.5l11 6.5-11 6.5z\"/>", "edit": "<path d=\"M4 20h4L19 9l-4-4L4 16z\"/><path d=\"M13.5 6.5l4 4\"/>", "folder": "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "star": "<path d=\"m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z\"/>", "sparkle": "<path d=\"M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z\"/><path d=\"M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z\"/>", "palette": "<path d=\"M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.2-1-1.5-1-2.7 0-.9.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z\"/><circle cx=\"7.5\" cy=\"11\" r=\"1\"/><circle cx=\"10\" cy=\"7.5\" r=\"1\"/><circle cx=\"14.5\" cy=\"7.5\" r=\"1\"/>", "image": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M4 17l5-4.5 4 3.5 3-2.5 4 3.5\"/>", "copy": "<rect x=\"8.5\" y=\"8.5\" width=\"11\" height=\"11\" rx=\"2.2\"/><path d=\"M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8\"/>", "upload": "<path d=\"M12 16V4M7 9l5-5 5 5\"/><path d=\"M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3\"/>", "download": "<path d=\"M12 4v12M7 11l5 5 5-5\"/><path d=\"M5 20h14\"/>", "trash": "<path d=\"M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13\"/><path d=\"M10 11v6M14 11v6\"/>", "down": "<path d=\"M12 5v14M6 13l6 6 6-6\"/>", "up": "<path d=\"M12 19V5M6 11l6-6 6 6\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "book": "<rect x=\"5\" y=\"3.5\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 3.5v17M12 8h4\"/>"};
   const MI = n => '<svg class="mi" viewBox="0 0 24 24">' + MIP[n] + '</svg>';
+  const TIP = { ajanda: '<rect x="4" y="5" width="16" height="16" rx="2.5"/><path d="M16 3v4M8 3v4M4 11h16"/><rect x="8" y="14.5" width="3" height="3" rx=".6"/>', gunluk: '<path d="M19 4v16H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M19 16H7a2 2 0 0 0-2 2M9 8h6"/>', defter: '<rect x="6" y="3" width="13" height="18" rx="2"/><path d="M9.5 3v18M13 8h3M13 12h3"/>', klasor: '<path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M12 10v6M9 13h6"/>', pdf: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M12 11v6M9.5 14.5 12 17l2.5-2.5"/>' };
+  const TI = (n, bg, fg) => `<span class="ajti" style="background:${bg};color:${fg}"><svg viewBox="0 0 24 24">${TIP[n]}</svg></span>`;
   const SORTS = [['modified', 'Son değiştirme'], ['created', 'Oluşturma tarihi'], ['name', 'Ad'], ['pages', 'Sayfa sayısı'], ['type', 'Tür']];
 
   const css = `
@@ -589,6 +591,7 @@
   #ajLib .tl .ev .t{flex:1;min-width:0}#ajLib .tl .ev b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #ajLib .tl .ev small{color:var(--muted)}
   #ajLib .menu{position:fixed;z-index:99500;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;max-height:80vh;overflow:auto}
+  #ajLib .ajti{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;flex:0 0 34px;margin-right:13px;vertical-align:middle}#ajLib .ajti svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #ajLib .mi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;margin-right:11px;vertical-align:-4px;opacity:.85}
   #ajLib .menu button span{display:flex;align-items:center}
   #ajLib .menu button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:var(--ink);font-size:15px}
@@ -1211,7 +1214,7 @@
         const k = a.dataset.act;
         if (k === 'settings' || k === 'cloud') { const g = document.getElementById('ajSetBtn'); if (g) g.click(); libSettings(); if (k === 'cloud') setTimeout(() => { const c = document.getElementById('ajSlotCloud'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 250); return; }
         if (k === 'srch') { const bar = r.querySelector('.lb-bar'), i = bar.querySelector('input'); bar.hidden = !bar.hidden; if (!bar.hidden) setTimeout(() => i.focus(), 30); else if (ui.q) { i.value = ''; ui.q = ''; renderBody(); } return; }
-        if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: MI('star') + 'Ajanda', fn: newPlanner }, { label: MI('edit') + 'Günlük', fn: newJournal }, { label: MI('book') + 'Yeni defter', fn: newNotebook }, { label: MI('folder') + 'Yeni klasör', fn: newFolder }, { label: MI('download') + 'PDF içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
+        if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: TI('ajanda', '#f6d7e2', '#8a2a52') + 'Ajanda', fn: newPlanner }, { label: TI('gunluk', '#d9e5f6', '#2f4f86') + 'Günlük', fn: newJournal }, { label: TI('defter', '#fbe7bf', '#8a5a10') + 'Yeni defter', fn: newNotebook }, '-', { label: TI('klasor', '#d9efd4', '#3b7a36') + 'Yeni klasör', fn: newFolder }, { label: TI('pdf', '#ebe6f5', '#5e4590') + 'PDF içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
         else if (k === 'opts') optionsMenu(a); else if (k === 'sort' || k === 'view') mainMenu(a); else if (k === 'selDel') delPicked(); else if (k === 'selMove') movePicked(); else if (k === 'selEnd') { ui.selMode = false; ui.picked = new Set(); renderAll(); } else if (k === 'pickdir') pickFolder();
         else if (k === 'perm') { await checkPerm(true); if (sync.state === 'ready') { await scanFolder(); await syncAll(false); } renderAll(); }
         else if (k === 'syncnow') { await syncAll(true); renderAll(); } else if (k === 'scan') { await scanFolder(); await syncAll(false); renderAll(); } else if (k === 'unlink') unlinkFolder();
@@ -1256,7 +1259,7 @@
   }
   // ajanda/günlük kapakları değişince eski küçük resimler bir kez yeniden çizilir
   async function plannerThumbs() {
-    const KEY = 'efnotes-thumb-deri1';
+    const KEY = 'efnotes-thumb-deri2';
     try { if (localStorage.getItem(KEY)) return; } catch (_) { return; }
     const P = window.ajandaPlanner; if (!P || !P.render) return;
     for (const d of lib.docs || []) {
