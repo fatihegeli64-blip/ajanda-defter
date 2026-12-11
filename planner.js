@@ -435,6 +435,8 @@
       const done = v => { host.classList.remove('open'); host.innerHTML = ''; resolve(v); };
       host.onclick = ev => { if (ev.target === host) done(null); };
       const draw = () => {
+        // Seçim yapınca pencere yeniden çiziliyor: kaydırma yeri korunur (yoksa en üste atıyordu)
+        const st0 = host.querySelector('.pb') ? host.querySelector('.pb').scrollTop : 0;
         const A = mix(THEMES[S.th][1], THEMES[S.th][2], .2);
         const chips = (key, list) => list.map(([v, t]) => `<button class="ch ${S[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}">${t}</button>`).join('');
         const cks = list => list.map(([k, t]) => `<button class="ck ${S[k] ? 'on' : ''}" data-c="${k}">${S[k] ? '✓ ' : ''}${t}</button>`).join('');
@@ -456,6 +458,7 @@
         host.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { grab(); S[b.dataset.c] = !S[b.dataset.c]; draw(); });
         host.querySelector('[data-x]').onclick = () => done(null);
         host.querySelector('[data-ok]').onclick = () => { grab(); done(Object.assign({}, S)); };
+        { const pb = host.querySelector('.pb'); if (pb && st0) pb.scrollTop = st0; }
       };
       const grab = () => { const i = host.querySelector('#pn'); if (i) S.name = i.value.trim().slice(0, 40); };
       draw(); host.classList.add('open');
@@ -494,6 +497,8 @@
       host.onclick = ev => { if (ev.target === host) done(null); };
       const grab = () => { const i = host.querySelector('#pn'); if (i) S.name = i.value.trim().slice(0, 40); };
       const draw = () => {
+        // Seçim yapınca pencere yeniden çiziliyor: kaydırma yeri korunur (yoksa en üste atıyordu)
+        const st0 = host.querySelector('.pb') ? host.querySelector('.pb').scrollTop : 0;
         const A = mix(THEMES[S.th][1], THEMES[S.th][2], .2);
         const chips = (key, list) => list.map(([v, t]) => `<button class="ch ${S[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}">${t}</button>`).join('');
         const cks = list => list.map(([k, t]) => `<button class="ck ${S[k] ? 'on' : ''}" data-c="${k}">${S[k] ? '✓ ' : ''}${t}</button>`).join('');
@@ -518,6 +523,7 @@
         host.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { grab(); S[b.dataset.c] = !S[b.dataset.c]; draw(); });
         host.querySelector('[data-x]').onclick = () => done(null);
         host.querySelector('[data-ok]').onclick = () => { grab(); done(Object.assign({}, S)); };
+        { const pb = host.querySelector('.pb'); if (pb && st0) pb.scrollTop = st0; }
       };
       draw(); host.classList.add('open');
     });
