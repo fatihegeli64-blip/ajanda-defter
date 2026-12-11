@@ -912,7 +912,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   while(vr.width*vr.height*ratio*ratio>9e6&&ratio>1)ratio-=.25;
   const st=document.createElement("canvas");st.width=Math.max(1,Math.ceil(vr.width*ratio));st.height=Math.max(1,Math.ceil(vr.height*ratio));
   const ctx=st.getContext("2d"),br=book.getBoundingClientRect();
-  ctx.fillStyle=(window.ajandaCover&&window.ajandaCover())||"#e2d9cc";{const rg=(window.ajandaCover&&window.ajandaCover())?7*zoom:0;ctx.fillRect((br.left-vr.left-rg)*ratio,(br.top-vr.top-rg)*ratio,(br.width+2*rg)*ratio,(br.height+2*rg)*ratio);}
+  ctx.fillStyle=(window.ajandaCover&&window.ajandaCover())||"#e2d9cc";{const rg=(window.ajandaCover&&window.ajandaCover())?7*zoom:0;{const x0=(br.left-vr.left-rg)*ratio,y0=(br.top-vr.top-rg)*ratio,w0=(br.width+2*rg)*ratio,h0=(br.height+2*rg)*ratio,r0=Math.min(w0/2,h0/2,(rg?17:8)*zoom*ratio);ctx.beginPath();ctx.moveTo(x0+r0,y0);ctx.arcTo(x0+w0,y0,x0+w0,y0+h0,r0);ctx.arcTo(x0+w0,y0+h0,x0,y0+h0,r0);ctx.arcTo(x0,y0+h0,x0,y0,r0);ctx.arcTo(x0,y0,x0+w0,y0,r0);ctx.closePath();ctx.fill();}}
   const z=zoom,px0=panX,py0=panY;
   for(let i=0;i<2;i++){
     if(pages[i].hidden)continue;
