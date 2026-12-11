@@ -419,6 +419,7 @@
       <h6 class="sh6">Kalem ve sayfa</h6>
       <div class="scard">
         <div class="srw">${window.ajandaSetIcon('#e0457b', SI.pen)}Basılı tutunca şekli düzelt<button type="button" class="sw" id="ajSnap" aria-label="Şekil düzeltme"></button></div>
+        <div class="srw">${window.ajandaSetIcon('#5b4ce0', '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}Yakınlaştırmayı kilitle<button type="button" class="sw" id="ajZLock" aria-label="Yakınlaştırmayı kilitle"></button></div>
         <button type="button" class="srw" data-x="tone">${window.ajandaSetIcon('#c48a2c', SI.tone)}Okuma tonu<span class="v" id="ajToneV"></span></button>
         <div class="seg in" id="ajTones" hidden></div>
         <button type="button" class="srw rd-only" id="ajFull">${window.ajandaSetIcon('#5c6075', SI.full)}Tam ekran<span class="v">${sv(SI.chev)}</span></button>
@@ -452,7 +453,7 @@
       on($('ajMode'), S.mode); on($('ajDesks'), S.desk); on($('ajUi'), S.ui); on($('ajBar'), S.bar); on($('ajTones'), S.tone);
       $('ajUiV').innerHTML = nm(UIS, S.ui) + sv(SI.chev); $('ajBarV').innerHTML = nm(BARS, S.bar) + sv(SI.chev);
       $('ajToneV').innerHTML = { none: 'Normal', warm: 'Sıcak', night: 'Gece' }[S.tone] + sv(SI.chev);
-      $('ajSnap').classList.toggle('on', S.snap); $('ajDetails').classList.toggle('on', S.details);
+      $('ajSnap').classList.toggle('on', S.snap); $('ajDetails').classList.toggle('on', S.details); { const z = $('ajZLock'); if (z) z.classList.toggle('on', !!window.__ajZoomLock); }
       $('ajDark').classList.toggle('on', isDark()); $('ajPin').classList.toggle('on', !!S.railPin);
       const pv = $('ajPrev'); pv.className = 'prev pv-' + S.desk + (isDark() ? ' pv-dark' : '') + ' pvb-' + S.bar;
     };
@@ -460,6 +461,8 @@
     $('ajPin').onclick = () => { S.railPin = !S.railPin; store(); sync(); window.ajandaRail && window.ajandaRail(!!S.railPin); };
     $('ajDetails').onclick = () => { S.details = !S.details; store(); applyTheme(); sync(); };
     $('ajSnap').onclick = () => { S.snap = !S.snap; store(); applyInk(); sync(); };
+    // Yakınlaştırma kilidi: açıkken iki parmak yalnızca kaydırır, büyütme değişmez (çift dokunuş da büyütmez)
+    if ($('ajZLock')) $('ajZLock').onclick = () => { window.__ajZoomLock = !window.__ajZoomLock; try { localStorage.setItem('efnotes-zoomlock', window.__ajZoomLock ? '1' : ''); } catch (_) {} sync(); };
     $('ajFocus').onclick = () => { S.focus = true; store(); applyTheme(); close(); };
     const fsOk = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
     if (!fsOk) $('ajFull').style.display = 'none';

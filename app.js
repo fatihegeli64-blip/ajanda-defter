@@ -19,6 +19,8 @@ let tool = "pen", active = null, activePage = null, turning = false;
 let zoom = 1, panX = 0, panY = 0, baseRect = null;
 let pointers = new Map(), gesture = null;
 let pinchSession = false;
+// Yakınlaştırma kilidi (Ayarlar): açıkken iki parmak yalnızca kaydırır
+try{window.__ajZoomLock=localStorage.getItem('efnotes-zoomlock')==='1';}catch(_){window.__ajZoomLock=false;}
 let renderVersion = 0, renderTimer = null, tileTasks = [];
 let sharpTasks = [null, null];
 let sharpKey = [null, null];
@@ -1401,13 +1403,13 @@ book.addEventListener("pointermove",e=>{
     const a=[...pointers.values()].slice(0,2),m=mid(a[0],a[1]),gap=dist(a[0],a[1]);
     if(gesture.type==="pinch-gate"){
       const distanceMoved=Math.abs(gap-gesture.startDistance),midpointMoved=dist(m,gesture.startMid);
-      if(distanceMoved<10&&midpointMoved<10)return;
+      if(distanceMoved<12&&midpointMoved<12)return;
       pinchSession=true;
       gesture={type:"pinch",startDistance:Math.max(1,gap),startZoom:zoom,anchor:screenToBook(m.x,m.y)};
       return;
     }
     if(gesture.type==="pinch"){
-      const nextZoom=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,gesture.startZoom*gap/Math.max(1,gesture.startDistance)));
+      const nextZoom=window.__ajZoomLock?gesture.startZoom:Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,gesture.startZoom*gap/Math.max(1,gesture.startDistance)));
       zoom=nextZoom;const fx=m.x-baseRect.left-gesture.anchor.x*zoom,fy=m.y-baseRect.top-gesture.anchor.y*zoom;
       const rp=rubberPan(zoom,fx,fy);panX=rp.x;panY=rp.y;
       applyTransform(true);
@@ -1473,7 +1475,7 @@ function finishTouch(e) {
     const moved=oldGesture.startX!=null?Math.hypot(p.x-oldGesture.startX,p.y-oldGesture.startY):99;
     if(moved<14&&now-(oldGesture.t0||0)<320){
       // Çift dokunuş: yakınlaşmışken tam görünüme döner, tam görünümdeyken dokunulan yere yakınlaşır (popüler not uygulamaları gibi)
-      if(now-lastTap.t<380&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<40){lastTap.t=0;pointers.delete(e.pointerId);gesture=null;if(Math.abs(zoom-1)>0.01)animateZoomReset();else animateZoomTo(2.2,p.x,p.y);return;}
+      if(!window.__ajZoomLock&&now-lastTap.t<380&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<40){lastTap.t=0;pointers.delete(e.pointerId);gesture=null;if(Math.abs(zoom-1)>0.01)animateZoomReset();else animateZoomTo(2.2,p.x,p.y);return;}
       lastTap={t:now,x:p.x,y:p.y};
     }
   }
