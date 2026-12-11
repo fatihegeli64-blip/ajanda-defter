@@ -179,9 +179,9 @@
   html body #ajStk .sheet.sub .st{min-width:0}
   html body #ajStk .sheet.sub .sg button{min-height:0!important;height:62px;width:100%;padding:6px!important;border-radius:12px;background:#f6f4f7;border:0!important;display:block!important;overflow:hidden;box-sizing:border-box}
   html body #ajStk .sheet.sub .sg img{width:100%;height:100%;max-height:none!important;object-fit:contain}
-  html body #ajStk .sheet.sub .st .fv,html body #ajStk .sheet.sub .st .dx{width:20px;height:20px;top:-4px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15);border:0}
-  html body #ajStk .sheet.sub .st .fv{left:-4px}html body #ajStk .sheet.sub .st .dx{right:-4px;font-size:10px}
-  html body #ajStk .sheet.sub .st .fv svg{width:12px;height:12px}
+  html body #ajStk .sheet.sub .st .fv,html body #ajStk .sheet.sub .st .dx{width:24px;height:24px;top:-5px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15);border:0}
+  html body #ajStk .sheet.sub .st .fv{left:-5px}html body #ajStk .sheet.sub .st .dx{right:-5px;font-size:12px}
+  html body #ajStk .sheet.sub .st .fv svg{width:14px;height:14px}
   #ajStk .pk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:6px}
   html body #ajStk .pkf{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px!important;border-radius:14px!important;border:0!important;background:#f6f4f7!important;color:#1d2033!important;text-align:left;min-width:0}
   #ajStk .pkc{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:100%;height:76px;margin-bottom:4px;border-radius:10px;background:#fff;padding:4px;box-sizing:border-box;position:relative}
