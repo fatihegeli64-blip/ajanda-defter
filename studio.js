@@ -233,7 +233,7 @@
     const cx=(P.p1.x+P.p2.x)/2, cy=(P.p1.y+P.p2.y)/2;
     let k=d/Math.max(1,P.d0);
     if(it.type==='text'){ k=Math.max(3/Math.max(1,P.fs0),Math.min(k,.95/Math.max(P.w0,P.h0))); it.fontSize=Math.round(P.fs0*k*100)/100; g.el.style.fontSize=(it.fontSize/tz())+'px'; }
-    else { k=Math.max(.03/Math.min(P.w0,P.h0),Math.min(k,.95/Math.max(P.w0,P.h0))); }
+    else { k=Math.max(.008/Math.min(P.w0,P.h0),Math.min(k,.95/Math.max(P.w0,P.h0))); }
     it.w=P.w0*k; it.h=P.h0*k;
     it.rotation=snapRot(P.rot0+(a-P.a0)*180/Math.PI);
     const ox=P.ox0+(cx-P.c0x)/r.width, oy=P.oy0+(cy-P.c0y)/r.height;
@@ -315,7 +315,7 @@
           item.fontSize=Math.max(2,Math.round(g.fs0*k*100)/100);
           el.style.fontSize=(item.fontSize/tz())+'px';
         } else {
-          k=Math.max(.03/Math.min(g.w0,g.h0),Math.min(k,.95/Math.max(g.w0,g.h0)));
+          k=Math.max(.008/Math.min(g.w0,g.h0),Math.min(k,.95/Math.max(g.w0,g.h0)));
         }
         item.w=g.w0*k; item.h=g.h0*k;
         // Merkez sabit kalır (nesne kayıp gitmez).
