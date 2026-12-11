@@ -338,13 +338,13 @@
       document.getElementById('ajMoodPick')?.remove();
       if (!document.getElementById('ajMoodPickCss')) {
         const st = document.createElement('style'); st.id = 'ajMoodPickCss';
-        st.textContent = `#ajMoodPick{position:fixed;z-index:100040;background:#fff;color:#2a2233;border-radius:16px;padding:10px 10px 8px;box-shadow:0 12px 34px rgba(30,24,40,.22);display:flex;flex-direction:column;gap:8px;font:600 12px Inter,system-ui,sans-serif;touch-action:manipulation}
-#ajMoodPick .r{display:flex;gap:6px}
-#ajMoodPick button{-webkit-appearance:none;appearance:none;border:0;background:transparent;margin:0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:4px;width:54px;color:#4a3f55;font:inherit;border-radius:10px;min-height:0;box-shadow:none}
-#ajMoodPick button i{width:30px;height:30px;border-radius:9px;display:block}
+        st.textContent = `#ajMoodPick{position:fixed;z-index:100040;background:#fff;color:#2a2233;border-radius:12px;padding:5px;box-shadow:0 8px 24px rgba(30,24,40,.22);display:flex;flex-direction:column;gap:2px;font:600 9px Inter,system-ui,sans-serif;touch-action:manipulation}
+#ajMoodPick .r{display:flex;gap:1px}
+#ajMoodPick button{-webkit-appearance:none;appearance:none;border:0;background:transparent;margin:0;padding:3px 1px;display:flex;flex-direction:column;align-items:center;gap:2px;width:35px;color:#4a3f55;font:inherit;border-radius:8px;min-height:0;box-shadow:none}
+#ajMoodPick button i{width:18px;height:18px;border-radius:5px;display:block}
 #ajMoodPick button.on{background:#f3eef4}
-#ajMoodPick button.on i{box-shadow:0 0 0 2px #fff,0 0 0 4px #4a3f55}
-#ajMoodPick .x{flex-direction:row;justify-content:center;width:auto;padding:6px 10px;color:#8a7f90;font-weight:600}`;
+#ajMoodPick button.on i{box-shadow:0 0 0 1.5px #fff,0 0 0 3px #4a3f55}
+#ajMoodPick .x{flex-direction:row;justify-content:center;width:auto;padding:4px 8px;color:#8a7f90;font-weight:600}`;
         document.head.appendChild(st);
       }
       const w = document.createElement('div'); w.id = 'ajMoodPick'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Renk seç');
