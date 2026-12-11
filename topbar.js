@@ -107,7 +107,7 @@
   html body #ajSideBody .aj-cell{font-size:11px!important}
   html body #ajSideBody .aj-cell.cur .th,html body #ajSideBody .aj-cell.on .th{border-width:2px!important}
   html body #ajMore{width:min(236px,calc(100vw - 20px))!important;background:color-mix(in srgb,var(--ink) 4%,var(--card))!important;border:0!important;border-radius:24px!important;padding:8px!important;box-shadow:0 16px 44px rgba(20,22,40,.25)!important;box-sizing:border-box}
-  #ajMore .qs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  #ajMore .qs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   html body #ajMore .q{background:var(--card)!important;border:0!important;border-radius:16px;height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:500 12px system-ui;color:var(--ink)!important;padding:0 2px;cursor:pointer}
   html body #ajMore .q.on{box-shadow:inset 0 0 0 2px #0b7fd6!important}
   #ajMore .ci{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;flex:0 0 auto}
@@ -369,7 +369,6 @@
     const Q = [];
     Q.push({ c: '#7c4dce', ic: IC.read, t: 'Okuma', fn: () => clickLegacy('ajReadBtn') });
     if (window.ajandaToday) Q.push({ c: '#e0457b', ic: IC.today, t: 'Bugün', fn: () => window.ajandaToday() });
-    Q.push({ c: '#e07b2e', ic: IC.mic, t: 'Ses kaydı', fn: () => window.ajandaAudio && window.ajandaAudio() });
     if (star) Q.push({ c: '#0b7fd6', ic: IC.mark, t: starOn ? 'İmi kaldır' : 'Yer imi', on: starOn, fn: () => star.click() });
     const A = [
       { c: '#12996e', ic: IC.pageadd, t: 'Sayfa ekle', fn: () => { if (window.ajandaAddPage) window.ajandaAddPage($('ajMoreBtn')); } },
@@ -377,7 +376,7 @@
     ];
     const B = [{ c: '#b0577f', ic: IC.share, t: 'Dışa aktar', fn: () => { if (window.ajandaExportDialog) window.ajandaExportDialog((document.title || 'Efnotes').replace(/ — .*/, ''), { anchor: $('ajMoreBtn') }); else clickLegacy('ajPdfBtn'); } }];
     if (lock) B.push({ c: '#8b8fa0', ic: IC.lock, t: 'Kilitli stickerlar', sw: 1, on: lockOn, fn: () => lock.click() });
-    const F = [{ ic: IC.lib, t: 'Kütüphane', fn: () => clickLegacy('ajLibBtn') }, { ic: IC.gear, t: 'Ayarlar', fn: () => clickLegacy('ajSetBtn') }];
+    const F = [{ ic: IC.gear, t: 'Ayarlar', fn: () => clickLegacy('ajSetBtn') }];
     const all = Q.concat(A, B, F); let k = 0;
     const qh = Q.map(x => `<button type="button" class="q${x.on ? ' on' : ''}" data-i="${k++}">${CI(x.c, x.ic)}<span>${x.t}</span></button>`).join('');
     const rows = list => list.map(x => x.sw
