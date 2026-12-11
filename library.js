@@ -591,7 +591,7 @@
   #ajLib .tl .ev .t{flex:1;min-width:0}#ajLib .tl .ev b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #ajLib .tl .ev small{color:var(--muted)}
   #ajLib .menu{position:fixed;z-index:99500;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;max-height:80vh;overflow:auto}
-  #ajLib .ajti{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;flex:0 0 34px;margin-right:13px;vertical-align:middle}#ajLib .ajti svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #ajLib .ajti{display:inline-flex;align-items:center;justify-content:center;padding:0;box-sizing:border-box;width:34px;height:34px;border-radius:10px;flex:0 0 34px;margin-right:13px;vertical-align:middle}#ajLib .ajti svg{display:block;flex:0 0 19px;width:19px;height:19px;margin:0!important;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #ajLib .mi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;margin-right:11px;vertical-align:-4px;opacity:.85}
   #ajLib .menu button span{display:flex;align-items:center}
   #ajLib .menu button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:var(--ink);font-size:15px}
