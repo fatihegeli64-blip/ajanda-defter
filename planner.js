@@ -523,13 +523,13 @@
     const now = new Date(), y0 = now.getFullYear();
     const S = { y: now.getMonth() >= 9 ? y0 + 1 : y0, th: 0, pa: 0, ws: 1, tabs: true, habit: true, mood: false, budget: false, read: false, notes: true, name: '' };
     return sheet(S, {
-      title: 'Yeni ajanda', coverV: 'cover',
+      title: 'Yeni Ajanda', coverV: 'cover',
       sub: 'Kapak, yıllık bakış, 12 ay ve her gün hazır gelir.',
       map: buildMap,
       body: ({ seg, row }) => `
         <div class="h">Yıl</div>${seg('y', [[y0, y0], [y0 + 1, y0 + 1], [y0 + 2, y0 + 2]])}
         <div class="two"><div><div class="h">Hafta başı</div>${seg('ws', [[1, 'Pzt'], [0, 'Paz']])}</div><div><div class="h">Kâğıt</div>${seg('pa', PAPERS.map((p, i) => [i, p[0]]))}</div></div>
-        <div class="h">Ek sayfalar</div><div class="card">${row('habit', 'Alışkanlık', 'her ay')}${row('mood', 'Yılın pikselleri', 'ruh hali')}${row('budget', 'Bütçe', 'her ay')}${row('read', 'Okuma listesi')}${row('notes', 'Not sayfaları', '10 sayfa')}${row('tabs', 'Yan sekmeler', 'OCA–ARA')}</div>`,
+        <div class="h">Ek sayfalar</div><div class="card">${row('habit', 'Alışkanlık')}${row('mood', 'Yılın pikselleri')}${row('budget', 'Bütçe', 'her ay')}${row('read', 'Okuma listesi')}${row('notes', 'Not sayfaları', '10 sayfa')}${row('tabs', 'Yan sekmeler')}</div>`,
       foot: S => count(S) + ' sayfa'
     });
   }
@@ -561,7 +561,7 @@
     const now = new Date(), y0 = now.getFullYear();
     const S = { range: 'year', y: defYear(), style: 'q', q: true, mood: true, grat: true, photo: true, water: false, th: 4, pa: 0, ws: 1, tabs: true, cover: true, mstart: true, moodPage: true, name: '' };
     return sheet(S, {
-      title: 'Yeni günlük', coverV: 'jcover',
+      title: 'Yeni Günlük', coverV: 'jcover',
       sub: 'Her güne tarihli bir sayfa. Ruh halini ve suyu dokunarak işaretlersin.',
       map: o => buildJournal(Object.assign({}, o, { cover: true })),
       body: ({ seg, row, S }) => `
@@ -570,7 +570,7 @@
         <div class="h">Sayfa tarzı</div>${seg('style', [['q', 'Sorulu'], ['free', 'Serbest'], ['photo', 'Foto']])}
         <div class="h">Kâğıt</div>${seg('pa', PAPERS.map((p, i) => [i, p[0]]))}
         <div class="h">Sayfada olsun</div><div class="card">${S.style === 'q' ? row('q', 'Günün sorusu') : ''}${row('mood', 'Ruh hali')}${S.style === 'q' ? row('grat', 'Minnettarım…') + row('photo', 'Fotoğraf alanı') : ''}${row('water', 'Su takibi')}</div>
-        <div class="h">Ek sayfalar</div><div class="card">${row('cover', 'Kapak')}${row('mstart', 'Ay başı sayfası')}${row('moodPage', 'Yılın pikselleri', 'ruh hali')}${row('tabs', 'Yan sekmeler', 'aylar')}</div>`,
+        <div class="h">Ek sayfalar</div><div class="card">${row('cover', 'Kapak')}${row('mstart', 'Ay başı sayfası')}${row('moodPage', 'Yılın pikselleri')}${row('tabs', 'Yan sekmeler')}</div>`,
       foot: (S) => { const m = buildJournal(S); return m.pages.filter(e => e.v === 'jday').length + ' gün · ' + m.pages.length + ' sayfa'; }
     });
   }
