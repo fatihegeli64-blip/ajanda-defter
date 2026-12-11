@@ -459,6 +459,13 @@
   #ajPlan .bt span{flex:1;font:600 13px inherit;color:#8a7f90}
   #ajPlan .bt button{padding:12px 16px;border-radius:13px;border:0;font:700 14px inherit;cursor:pointer;background:transparent;color:#5a5066}
   #ajPlan .bt .pri{background:var(--pa,#7a2a52);color:#fff;padding:12px 26px}
+  #ajPlan,#ajPlan *{-webkit-tap-highlight-color:transparent}
+  html body #ajPlan .rw:active{background:#f3eff4!important;color:#2a2233!important;border-color:#f0eaf1!important}
+  html body #ajPlan .sg button:active{background:rgba(255,255,255,.55)!important;color:#2a2233!important;border-color:transparent!important}
+  html body #ajPlan .sg button.on:active{background:#fff!important}
+  html body #ajPlan .dt,html body #ajPlan .dt:active{background:var(--c)!important;border-color:transparent!important}
+  html body #ajPlan .bt button:active{background:#f3eff4!important;color:#5a5066!important;border-color:transparent!important}
+  html body #ajPlan .bt .pri:active{background:var(--pa,#7a2a52)!important;color:#fff!important;filter:brightness(.9)}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -496,7 +503,7 @@
         const body = o.body({ seg, row, S }), m = o.map(S);
         host.innerHTML = `<div class="pb" style="--pa:${A}">
           <div class="hd"><canvas id="pcv" width="192" height="${Math.round(192 * H / W)}"></canvas><div class="tx"><h2>${o.title}</h2><div class="sub">${o.sub}</div><input type="text" id="pn" value="${escA(S.name)}" placeholder="Ad (kapakta görünür)"></div></div>
-          <div class="h">Kapak rengi</div><div class="dots">${THEMES.map((t, i) => `<button class="dt ${S.th === i ? 'on' : ''}" title="${t[0]}" data-th="${i}" style="background:${t[1]}"></button>`).join('')}</div>
+          <div class="h">Kapak rengi</div><div class="dots">${THEMES.map((t, i) => `<button class="dt ${S.th === i ? 'on' : ''}" title="${t[0]}" data-th="${i}" style="--c:${t[1]}"></button>`).join('')}</div>
           ${body}
           <div class="bt"><span>${o.foot(S, m)}</span><button data-x>Vazgeç</button><button class="pri" data-ok>Oluştur</button></div></div>`;
         paintCover();
