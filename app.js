@@ -424,7 +424,8 @@ function targetPan(z,x,y){
 }
 function rubberPan(z,x,y){
   const t=targetPan(z,x,y),v=viewRect(),dw=(v.right-v.left)*0.5,dh=(v.bottom-v.top)*0.5;
-  return{x:t.x+rubber(x-t.x,dw),y:t.y+rubber(y-t.y,dh)};
+  // Kenarda sert durur (esneyip geri yaylanmaz): yazarken sayfa kenarda kıpırdamasın
+  return{x:t.x,y:t.y};
 }
 // Tek parmakla kaydırıp bırakınca sayfa biraz daha kayarak yavaşça durur (eylemsizlik); kenarda yumuşakça durur.
 let flinging=false;
@@ -443,8 +444,8 @@ function fling(g){
     panX+=vx*dt;panY+=vy*dt;
     const t=targetPan(zoom,panX,panY);
     // kenara çarpınca o yöndeki hız hızla söner
-    if(t.x!==panX){vx*=0.5;panX=t.x+(panX-t.x)*0.5;}
-    if(t.y!==panY){vy*=0.5;panY=t.y+(panY-t.y)*0.5;}
+    if(t.x!==panX){vx=0;panX=t.x;}
+    if(t.y!==panY){vy=0;panY=t.y;}
     const f=Math.pow(0.9955,dt);vx*=f;vy*=f;
     applyTransform(true);
     if(Math.hypot(vx,vy)>0.02)settleRaf=requestAnimationFrame(step);
