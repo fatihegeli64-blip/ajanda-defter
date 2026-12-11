@@ -1,5 +1,5 @@
 /* Efnotes — çevrimdışı çalışma için basit önbellek (önce ağ, olmazsa önbellek). */
-const CACHE = 'efnotes-shell-v187';
+const CACHE = 'efnotes-shell-v188';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('efnotes-shell-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));

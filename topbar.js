@@ -304,11 +304,9 @@
     ajStickerBtn: ['Sticker', '<path d="M20 13V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h6"/><path d="M20 13l-7 7"/><path d="M20 13h-4a3 3 0 0 0-3 3v4"/>'],
     stickerUploadBtn: ['Fotoğraf', '<rect x="3.5" y="4" width="17" height="16" rx="4"/><circle cx="15.3" cy="9.2" r="1.7"/><path d="M3.8 17.2l5.4-5.4 4.2 4.2 2.2-2.2 4.9 4.9"/>'],
     textAddBtn: ['Metin', '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],
-    shapeAddBtn: ['Şekil', '<circle cx="9.5" cy="9.5" r="6.5"/><circle cx="14.5" cy="14.5" r="6.5"/>'],
-    ajNoteBtn: ['Not', '<path d="M4 4h16v11l-5 5H4z"/><path d="M15 20v-5h5"/><path d="M8 9h8M8 13h5"/>']
+    shapeAddBtn: ['Şekil', '<circle cx="9.5" cy="9.5" r="6.5"/><circle cx="14.5" cy="14.5" r="6.5"/>']
   };
   function labelInsert() {
-    { const sh = $('shapeAddBtn'), nb = $('ajNoteBtn'); if (sh && nb && sh.nextElementSibling !== nb) sh.insertAdjacentElement('afterend', nb); }
     for (const [id, [t, ic]] of Object.entries(LBL)) {
       const b = $(id); if (!b || b.querySelector('.ajlb')) continue;
       b.innerHTML = SV(ic) + '<span class="ajlb">' + t + '</span>'; b.title = t + ' ekle'; b.setAttribute('aria-label', t + ' ekle');
