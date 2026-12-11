@@ -529,27 +529,33 @@ function paintRoundStroke(ctx,st,w,h){
   ctx.drawImage(tmpInk,0,0,bw,bh,Math.round(tr.e+x0*sx),Math.round(tr.f+y0*sx),bw,bh);
   ctx.restore();
 }
-// ===== Karo modunda canlı çizgi: ekran çözünürlüğünde, ekrana sabit bir tuvalde (yakınlaşmada da keskin) =====
-let tlLiveC=null;
+// ===== Karo modunda canlı çizgi: sayfanın içinde, karolarla aynı koordinat sisteminde (kalem kalkınca kayma olmaz) =====
+// Eskiden ekrana sabit ayrı bir tuvaldeydi; tablette katmanlar farklı piksel hizasına oturunca çizgi kalem kalkınca 1-2 px kayıyordu.
+let tlLiveC=null;const tlCs=[null,null];
 function tlOn(){return tilesOK()&&zoom>1.01;}
-function tlXf(ctx,index){
-  const vr=book.parentElement.getBoundingClientRect(),r=pages[index].getBoundingClientRect(),q=Math.min(window.devicePixelRatio||1,3),ps=pageSize(index);
-  ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.rect((r.left-vr.left)*q,(r.top-vr.top)*q,r.width*q,r.height*q);ctx.clip();
-  ctx.translate((r.left-vr.left)*q,(r.top-vr.top)*q);ctx.scale(r.width/Math.max(1,ps.width)*q,r.height/Math.max(1,ps.height)*q);
-}
 function tlLiveBegin(index,st){
-  const vp=book.parentElement,vr=vp.getBoundingClientRect(),q=Math.min(window.devicePixelRatio||1,3);
-  if(!tlLiveC){tlLiveC=document.createElement("canvas");tlLiveC.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:11;display:none";vp.appendChild(tlLiveC);}
-  const w=Math.max(1,Math.ceil(vr.width*q)),h=Math.max(1,Math.ceil(vr.height*q));
-  if(tlLiveC.width!==w||tlLiveC.height!==h){tlLiveC.width=w;tlLiveC.height=h;if(window.ajandaTiles)window.ajandaTiles.setLiveBytes(w*h*4);}
-  const x=tlLiveC.getContext("2d");if(x.reset)x.reset();else{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);}
-  tlXf(x,index);
-  tlLiveC.style.opacity=String(st.erase?1:(st.opacity??1));tlLiveC.style.display="block";
+  const pg=pages[index],vr=book.parentElement.getBoundingClientRect(),r=pg.getBoundingClientRect(),q=Math.min(window.devicePixelRatio||1,3),ps=pageSize(index);
+  const cs=getComputedStyle(pg),P={w:parseFloat(cs.width)||ps.width,h:parseFloat(cs.height)||ps.height};
+  const zs=r.width/Math.max(1,P.w),k=zs*q;
+  let c=tlCs[index];
+  if(!c||!c.isConnected){c=document.createElement("canvas");c.className="ink-live-tl";c.style.cssText="position:absolute;left:0;top:0;width:1px;height:1px;pointer-events:none;z-index:6;display:none";liveC[index].insertAdjacentElement("afterend",c);tlCs[index]=c;}
+  const o=tlCs[1-index];if(o&&o.width>1){o.width=o.height=1;o.style.display="none";}
+  tlLiveC=c;
+  // görünen bölge (sayfa CSS pikseli, tam sayıya yuvarlanır: karolar da tam sayı konumda)
+  const x0=Math.max(0,Math.floor((Math.max(r.left,vr.left)-r.left)/zs)),y0=Math.max(0,Math.floor((Math.max(r.top,vr.top)-r.top)/zs));
+  const x1=Math.min(P.w,Math.ceil((Math.min(r.right,vr.right)-r.left)/zs)),y1=Math.min(P.h,Math.ceil((Math.min(r.bottom,vr.bottom)-r.top)/zs));
+  const w=Math.max(1,Math.ceil(Math.max(1,x1-x0)*k)),h=Math.max(1,Math.ceil(Math.max(1,y1-y0)*k));
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+  if(window.ajandaTiles)window.ajandaTiles.setLiveBytes(w*h*4);
+  c.style.left=x0+"px";c.style.top=y0+"px";c.style.width=(w/k)+"px";c.style.height=(h/k)+"px";
+  const x=c.getContext("2d");if(x.reset)x.reset();else{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);}
+  x.setTransform(k*P.w/Math.max(1,ps.width),0,0,k*P.h/Math.max(1,ps.height),-x0*k,-y0*k);
+  c.style.opacity=String(st.erase?1:(st.opacity??1));c.style.display="block";
   liveCtx=x;liveIndex=index;st._s=newSegState();st._tl=true;
   if(st.points.length===1&&!st.erase){
     x.fillStyle=st.color||"#29202a";x.beginPath();
-    const f=(st.ps&&st.points[0].pr!=null)?pressF(st.points[0].pr,st.ps):1,sz=pageSize(index);
-    x.arc(st.points[0].x*sz.width,st.points[0].y*sz.height,Math.max(.5,st.width)*f/2,0,Math.PI*2);x.fill();
+    const f=(st.ps&&st.points[0].pr!=null)?pressF(st.points[0].pr,st.ps):1;
+    x.arc(st.points[0].x*ps.width,st.points[0].y*ps.height,Math.max(.5,st.width)*f/2,0,Math.PI*2);x.fill();
   }
 }
 function tlLiveClear(){if(tlLiveC){const x=tlLiveC.getContext("2d");if(x.reset)x.reset();else{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,tlLiveC.width,tlLiveC.height);}tlLiveC.style.display="none";}}
@@ -570,8 +576,26 @@ function tlSeg(index,from,to,stroke){
   if(stroke.tip==="square"){ctx.lineCap="square";ctx.lineJoin="miter";}
   ctx.beginPath();ctx.moveTo(from.x*s.width,from.y*s.height);ctx.lineTo(to.x*s.width,to.y*s.height);ctx.stroke();ctx.restore();
 }
+// Yakınlaşma yokken opak kalemde canlı çizgi, kalem kalkınca işleneceği sayfa tuvaline (pdfC) aynı dönüşümle doğrudan çizilir.
+// Ayrı bir katman olmadığı için kalem kalkınca çizgi bir piksel bile yer değiştirmez.
+function directOK(index,st){
+  return !tlOn()&&!st.erase&&!st.dash&&!st.straight&&(st.opacity??1)>=.999&&pages[index].classList.contains("baked")&&bakeOK(index)&&inkC[index].width>1;
+}
 function liveBegin(index,st){
   if(tlOn()){tlLiveBegin(index,st);return;}
+  if(st._direct){directLive=null;delete st._direct;composeNow(index);}   // yeniden başlatma (şekil düzeltme): sayfa çizgisiz hâline döner
+  if(directOK(index,st)){
+    liveC[index].style.display="none";
+    st._direct=true;st._xf=directXf(index);directLive={index,st};
+    liveCtx=pdfC[index].getContext("2d");liveCtx.setTransform(...st._xf);
+    liveIndex=index;st._s=newSegState();
+    if(st.points.length===1){
+      liveCtx.fillStyle=st.color||"#29202a";liveCtx.beginPath();
+      const f=(st.ps&&st.points[0].pr!=null)?pressF(st.points[0].pr,st.ps):1,sz=pageSize(index);
+      liveCtx.arc(st.points[0].x*sz.width,st.points[0].y*sz.height,Math.max(.5,st.width)*f/2,0,Math.PI*2);liveCtx.fill();
+    }
+    return;
+  }
   const c=inkC[index],l=liveC[index];
   if(l.width!==c.width||l.height!==c.height){l.width=c.width;l.height=c.height;}
   const ratio=c.width/Math.max(1,pageSize(index).width);
@@ -595,10 +619,22 @@ function liveStep(index,st){
   if(!liveCtx||liveIndex!==index)return;
   if(st.dash||st.straight){liveFull(index,st);return;}
   const sz=pageSize(index),segs=[];nextSegs(st,sz.width,sz.height,st._s,segs);
+  if(st._direct)liveCtx.setTransform(...st._xf);
   if(segs.length)drawSegs(liveCtx,segs,st.color||"#29202a");
 }
 function liveCommit(index,st){
   const c=inkC[index],l=liveC[index];
+  if(st._direct){
+    // çizgi yazı katmanına işlenir, sayfa tuvali aynı dönüşümle yeniden oluşturulur (canlı çizgi tam aynı yerde kalır)
+    directLive=null;liveCtx.setTransform(1,0,0,1,0,0);
+    delete st._direct;delete st._xf;
+    const s=pageSize(index),r=inkRatio(s),w=Math.max(1,Math.round(s.width*r)),h=Math.max(1,Math.round(s.height*r));
+    if(c.width!==w||c.height!==h)drawInk(index,current+index);
+    else{const o=inkCanvasSetup(index);paintStrokes(o.ctx,[st],o.width,o.height);}
+    composeNow(index);
+    liveCtx=null;liveIndex=-1;delete st._s;delete st._ratio;
+    return;
+  }
   if(liveCtx&&liveIndex===index){
     const sz=pageSize(index),segs=[];
     if(st.dash||st.straight)liveFull(index,st);
@@ -793,16 +829,28 @@ function snapBase(index){
   // PDF tuvalinin sayfadaki yeri (sayfa koordinatı). Tuval sayfanın tamamını kaplamıyorsa (kenar boşluklu PDF) işleme yapılmaz.
   b.__geo=f?{L:bl?-1:f.x,T:f.y,CW:bl?s.width+2:f.w,CH:f.h+(bl?1:0),full:(bl||(f.x<=.5&&f.w>=s.width-1))&&f.y<=.5&&f.h>=s.height-1}:null;
 }
-function bakeOK(index){const b=pdfBase[index];return !!(b&&b.__geo&&b.__geo.full&&!pages[index].hidden&&b.width===pdfC[index].width);}
-function composePage(index){
-  const pg=pages[index];
-  if(!bakeOK(index)){pg.classList.remove("baked");if(window.ajandaTiles)window.ajandaTiles.contentChanged(index);return false;}
-  const c=pdfC[index],b=pdfBase[index],g0=b.__geo,x=c.getContext("2d"),n=current+index,s0=pageSize(index);
+// Pişmiş sayfa tuvalinin (pdfC) geometrisi: sayfa CSS ölçüsü, tuvalin sayfadaki yeri ve piksel oranı
+function bakeGeo(index){
+  const c=pdfC[index],g0=pdfBase[index].__geo,s0=pageSize(index),pg=pages[index];
   // gerçek (kesirli) CSS sayfa ölçüsü: DOM'daki yüzde konumlarla birebir aynı yere çizmek için
   const cs=getComputedStyle(pg),s={width:parseFloat(cs.width)||s0.width,height:parseFloat(cs.height)||s0.height};
   const rx=s.width/Math.max(1,s0.width),ry=s.height/Math.max(1,s0.height),bl=g0.L===-1;
   const g={L:bl?-1:g0.L*rx,T:g0.T*ry,CW:bl?s.width+2:g0.CW*rx,CH:bl?(g0.CH-1)*ry+1:g0.CH*ry};
-  const kx=c.width/g.CW,ky=c.height/g.CH;
+  return{s,g,kx:c.width/g.CW,ky:c.height/g.CH};
+}
+// Sayfa koordinatından (pageSize birimi) pdfC pikseline dönüşüm: yazı katmanının pdfC'ye işlendiği dönüşümün aynısı
+function directXf(index){
+  const{s,g,kx,ky}=bakeGeo(index),ink=inkC[index],s0=pageSize(index),r=inkRatio(s0);
+  const iw=ink.width||Math.max(1,Math.round(s0.width*r)),ih=ink.height||Math.max(1,Math.round(s0.height*r));
+  return[r*s.width*kx/iw,0,0,r*s.height*ky/ih,-g.L*kx,-g.T*ky];
+}
+let directLive=null;
+function bakeOK(index){const b=pdfBase[index];return !!(b&&b.__geo&&b.__geo.full&&!pages[index].hidden&&b.width===pdfC[index].width);}
+function composePage(index){
+  const pg=pages[index];
+  if(!bakeOK(index)){pg.classList.remove("baked");if(window.ajandaTiles)window.ajandaTiles.contentChanged(index);return false;}
+  const c=pdfC[index],b=pdfBase[index],x=c.getContext("2d"),n=current+index;
+  const{s,g,kx,ky}=bakeGeo(index);
   x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation="source-over";
   x.drawImage(b,0,0);
   if(window.studioPaintObjects&&window.studioPageHasObjects&&window.studioPageHasObjects(n)){
@@ -825,6 +873,9 @@ function composePage(index){
   // yazı en üstte: stickerın üstüne yazılan kalem izi de görünür
   const ink=inkC[index];
   if(ink.width&&ink.height&&(strokes[n]||[]).length)x.drawImage(ink,0,0,ink.width,ink.height,-g.L*kx,-g.T*ky,s.width*kx,s.height*ky);
+  // kalem hâlâ yazıyorsa (doğrudan bu tuvale çizilen canlı çizgi) yeniden çizilir: yazarken başka bir sebeple sayfa yenilenirse çizgi kaybolmaz
+  const dl=directLive;
+  if(dl&&dl.index===index&&dl.st.points.length){dl.st._xf=directXf(index);x.setTransform(...dl.st._xf);paintRoundStroke(x,{...dl.st,opacity:1},pageSize(index).width,pageSize(index).height);x.setTransform(1,0,0,1,0,0);}
   pg.classList.add("baked");
   if(window.ajandaTiles)window.ajandaTiles.contentChanged(index);
   return true;
@@ -1018,7 +1069,7 @@ function scheduleTileRender(delay=320) {
       // karo belleğinin bırakılması (çok sayıda tuvalin silinmesi) zoomdan çıkışın hemen ardından değil, boşta yapılır
       if(tilesOK()){window.ajandaTiles.onTransform();if(!zoomed){const T=window.ajandaTiles,f=()=>{if(zoom<=1.01&&!T.disabled)T.idle();};if(window.requestIdleCallback)requestIdleCallback(f,{timeout:1500});else setTimeout(f,400);}}
       // yakınlaşma bitti: ekran boyutundaki canlı yazı tuvali bırakılır (yeniden yakınlaşınca tekrar açılır)
-      if(!zoomed&&tlLiveC&&!active&&tlLiveC.width>1){tlLiveC.width=tlLiveC.height=1;tlLiveC.style.display="none";if(window.ajandaTiles)window.ajandaTiles.setLiveBytes(0);}
+      if(!zoomed&&!active&&tlCs.some(c=>c&&c.width>1)){for(const c of tlCs)if(c){c.width=c.height=1;c.style.display="none";}if(window.ajandaTiles)window.ajandaTiles.setLiveBytes(0);}
       if(zoom>=TILE_FROM_ZOOM){
         for(let i=0;i<2;i++){
           if(pages[i].hidden)continue;

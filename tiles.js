@@ -417,7 +417,7 @@
       const s = window.ajandaTiles.stats(), mb = b => Math.round(b / 1048576);
       // Tuval belleği (tahmini, piksel × 4 bayt). Her tuval yalnızca bir kalemde sayılır:
       // karo parçaları ve canlı kalem tuvali karo satırında; diğer ekrandaki tuvaller "sayfa tuvalleri"nde.
-      let dom = 0, domN = 0; document.querySelectorAll('canvas').forEach(c => { if (c.closest('.aj-tiles') || (typeof tlLiveC !== 'undefined' && c === tlLiveC)) return; dom += cvBytes(c); domN++; });
+      let dom = 0, domN = 0; document.querySelectorAll('canvas').forEach(c => { if (c.closest('.aj-tiles') || c.classList.contains('ink-live-tl')) return; dom += cvBytes(c); domN++; });
       let app = 0; try { for (const c of [...(typeof pdfBase !== 'undefined' ? pdfBase : []), ...(typeof objLayer !== 'undefined' ? objLayer : [])]) app += cvBytes(c); } catch (_) {}
       const pc = (window.ajandaPcStats && window.ajandaPcStats()) || { pages: 0, mb: 0, maxMb: 0 };
       const t = window.ajandaTurnStats || {};
