@@ -381,7 +381,7 @@
       else { if (s[t]) delete s[t]; else s[t] = 1; }
       localStorage.setItem(MAPKEY, JSON.stringify(map));
       try { if (window.ajandaPageCacheClear) window.ajandaPageCacheClear(); } catch (_) {}
-      if (typeof spread === 'function') await spread();
+      if (window.ajandaPageRefresh) await window.ajandaPageRefresh(a.n); else if (typeof spread === 'function') await spread();
     } finally { busy = false; }
   }
 

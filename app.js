@@ -703,6 +703,25 @@ async function pageBitmap(n,size){
 }
 window.ajandaPageBitmap=pageBitmap;
 window.ajandaPageCacheClear=()=>{PC.forEach(pcFree);PC=new Map();pcPix=0;};
+// Tek sayfayı yeniden çizer (ajandada dokunarak doldurulan alanlar): yeni görüntü hazır olunca eskisinin üstüne bir kerede konur,
+// yakınlaşmışken keskin katman atılmaz. Böylece tüm sayfa yeniden yüklenmez, ekran titremez.
+window.ajandaPageRefresh=async n=>{
+  if(!pdf)return;
+  PC.forEach(pcFree);PC=new Map();pcPix=0;
+  const index=n===current?0:(n===current+1&&!pages[1].hidden?1:-1);
+  if(index<0)return;
+  const docRef=pdf,cur0=current,size=pageSize(index);
+  let r=null;try{r=await pageBitmap(n,size);}catch(_){}
+  if(!r||pdf!==docRef||current!==cur0){if(pdf===docRef&&current===cur0)await spread();return;}
+  const canvas=pdfC[index],{fx,fy,fw,fh}=r;
+  canvas.style.cssText=pdfCss(fx,fy,fw,fh,size);
+  const cs=getComputedStyle(canvas),DR=window.devicePixelRatio||1,W=Math.max(1,Math.round((parseFloat(cs.width)||0)*DR)),H=Math.max(1,Math.round((parseFloat(cs.height)||0)*DR));
+  const tw=W>1&&W<r.canvas.width?W:r.canvas.width,th=W>1&&W<r.canvas.width?H:r.canvas.height;
+  if(canvas.width!==tw||canvas.height!==th){canvas.width=tw;canvas.height=th;}
+  const cx=canvas.getContext("2d");cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality="high";cx.drawImage(r.canvas,0,0,tw,th);
+  pageFit[index]={x:fx,y:fy,w:fw,h:fh};sharpKey[index]=pcSharpKey(n,size);paintSeam(index);snapBase(index);composeNow(index);window.__ajRenderGen=(window.__ajRenderGen||0)+1;
+  if(hdState||zoom>1.01){hdGen++;scheduleTileRender(30);}
+};
 // Bellek: uygulama bir süre arka planda kalınca önbellekler küçültülür (sistem uygulamayı bellek için kapatmasın).
 // Yalnızca ekrandaki sayfalar tutulur; geri dönünce komşu sayfalar boşta yeniden hazırlanır.
 let bgTrimTimer=0;
