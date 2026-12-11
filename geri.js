@@ -9,7 +9,7 @@
   if (!G) return;
 
   // Üstte açılabilen pencereler, menüler ve paneller
-  const OVL = ['#ajMenu', '#ajMoodPick', '.aj-ie', '.aj-sh', '.aj-sm', '.aj-back', '#ajCP', '#ajModal', '#ajSet', '#ajExp', '#ajPO', '#ajAP', '#ajPg', '#ajPlan', '#ajStk', 'body > .aj-pages', '#ajMore', '#ajInsMenu', '#penPopover'];
+  const OVL = ['#ajMenu', '#ajMoodPick', '#ajNote', '.aj-ie', '.aj-sh', '.aj-sm', '.aj-back', '#ajCP', '#ajModal', '#ajSet', '#ajExp', '#ajPO', '#ajAP', '#ajPg', '#ajPlan', '#ajStk', 'body > .aj-pages', '#ajMore', '#ajInsMenu', '#penPopover'];
   const CLOSE_TXT = /^(kapat|vazgeç|iptal|geri|✕|×|x)$/i;
   const L = () => window.ajandaLib;
   const body = () => document.body;
