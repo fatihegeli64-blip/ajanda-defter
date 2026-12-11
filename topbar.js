@@ -190,6 +190,15 @@
   html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #textAddBtn,html body #toolNav #shapeAddBtn{background:transparent!important;color:var(--ink2)!important;border-color:transparent!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent}
   html body #toolNav #ajStickerBtn:active,html body #toolNav #stickerUploadBtn:active,html body #toolNav #textAddBtn:active,html body #toolNav #shapeAddBtn:active,html body #toolNav #ajStickerBtn.active,html body #toolNav #stickerUploadBtn.active,html body #toolNav #textAddBtn.active,html body #toolNav #shapeAddBtn.active{background:rgba(30,32,70,.07)!important;color:var(--ink2)!important}
   html body #toolNav .ajlb{display:block!important;font:600 10.5px/1.1 system-ui,-apple-system,sans-serif!important;color:var(--ink2);white-space:nowrap;letter-spacing:.1px}
+  /* Ekleme düğmeleri: yumuşak renkli kutucuklar (gerçekçi kalemlerin yanında düz çizgi simge sönük kalıyordu) */
+  html body #toolNav .ajtile{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto}
+  html body #toolNav #ajStickerBtn .ajtile svg,html body #toolNav #stickerUploadBtn .ajtile svg,html body #toolNav #textAddBtn .ajtile svg,html body #toolNav #shapeAddBtn .ajtile svg{width:20px!important;height:20px!important;stroke-width:2.1!important}
+  html body #toolNav #ajStickerBtn .ajtile{background:#f9d3de;color:#a83a5e}
+  html body #toolNav #stickerUploadBtn .ajtile{background:#d6e8f6;color:#2f6496}
+  html body #toolNav #textAddBtn .ajtile{background:#fbe7bf;color:#8a5a10}
+  html body #toolNav #shapeAddBtn .ajtile{background:#d9efd4;color:#3b7a36}
+  html body #toolNav #ajStickerBtn:active .ajtile,html body #toolNav #stickerUploadBtn:active .ajtile,html body #toolNav #textAddBtn:active .ajtile,html body #toolNav #shapeAddBtn:active .ajtile{filter:brightness(.94)}
+  html body.bar-dark #toolNav .ajtile{filter:saturate(.9) brightness(.92)}
   /* Çubuk genişliği içeriğe göre: geniş/yatay ekranda boş alan kalmaz, ortalanır */
   /* araç çubuğu görünümü (Ayarlar > Araç çubuğu) */
   html body.bar-tint #toolNav{background:color-mix(in srgb,var(--accent) 16%,rgba(255,255,255,.86))!important}
@@ -309,7 +318,7 @@
   function labelInsert() {
     for (const [id, [t, ic]] of Object.entries(LBL)) {
       const b = $(id); if (!b || b.querySelector('.ajlb')) continue;
-      b.innerHTML = SV(ic) + '<span class="ajlb">' + t + '</span>'; b.title = t + ' ekle'; b.setAttribute('aria-label', t + ' ekle');
+      b.innerHTML = '<span class="ajtile">' + SV(ic) + '</span><span class="ajlb">' + t + '</span>'; b.title = t + ' ekle'; b.setAttribute('aria-label', t + ' ekle');
     }
   }
   /* ---- Gerçekçi kalem görselleri (uç rengi o kalemin seçili rengi) ---- */
