@@ -291,12 +291,32 @@
   /* ---------------------------------------------------------------- sayfa haritası + sanal belge */
   const loadMap = () => { try { const m = JSON.parse(localStorage.getItem(MAPKEY) || 'null'); return m && Array.isArray(m.pages) ? m : null; } catch (_) { return null; } };
 
+  // Dışarıdan eklenen PDF (kitap vb.): sayfa kutusu PDF'in kendi oranını alır, kapakta/sayfalarda beyaz bant kalmaz.
+  // Yazı/nesne koordinatları sayfa kutusuna göre tutulduğu için oran yalnızca henüz not alınmamış defterlerde değiştirilir;
+  // karar defter başına saklanır (sonradan yazı eklenince oran değişmez, yazılar kaymaz).
+  async function realAspect(inner) {
+    let id = 'default'; try { id = localStorage.getItem('ajanda-active-doc') || 'default'; } catch (_) {}
+    const K = 'ajanda-ar-v1:' + id;
+    let ar = null; try { ar = localStorage.getItem(K); } catch (_) {}
+    if (ar == null) {
+      try { if (window.ajandaInkReady) await window.ajandaInkReady; } catch (_) {}
+      let used = false;
+      try { const ink = JSON.parse(localStorage.getItem('ajanda-ink-v1') || '{}'); used = Object.values(ink).some(a => Array.isArray(a) && a.length); } catch (_) {}
+      try { const ob = JSON.parse(localStorage.getItem('ajanda-studio-objects-v1') || '{}'); used = used || Object.values(ob).some(a => Array.isArray(a) && a.length); } catch (_) {}
+      if (used) ar = '0';
+      else { try { const v = (await inner.getPage(1)).getViewport({ scale: 1 }); const r = v.width / v.height; ar = (r > .3 && r < 3) ? r.toFixed(5) : '0'; } catch (_) { ar = '0'; } }
+      try { localStorage.setItem(K, ar); } catch (_) {}
+    }
+    const de = document.documentElement;
+    if (ar && ar !== '0') { de.style.setProperty('--pg-ar', ar); document.body.classList.add('aj-ar'); de.dataset.arBook = '1'; }
+    else if (de.dataset.arBook) { de.style.removeProperty('--pg-ar'); document.body.classList.remove('aj-ar'); delete de.dataset.arBook; }   // eski defter: başka kitabın oranı ona taşınmaz
+  }
   window.ajandaWrapPdf = async function (inner) {
-    const map = loadMap(); if (!map) { window.ajandaPageMap = null; return inner; }
+    const map = loadMap(); if (!map) { window.ajandaPageMap = null; await realAspect(inner); return inner; }
     let base = { width: 420, height: 595 };
     try { const p1 = await inner.getPage(1), v = p1.getViewport({ scale: 1 }); base = { width: v.width, height: v.height }; } catch (_) {}
     window.ajandaPageMap = map;
-    document.documentElement.style.setProperty('--pg-ar', (base.width / base.height).toFixed(5)); document.body.classList.add('aj-ar');
+    document.documentElement.style.setProperty('--pg-ar', (base.width / base.height).toFixed(5)); document.body.classList.add('aj-ar'); delete document.documentElement.dataset.arBook;
     const fake = e => ({
       getViewport: ({ scale = 1 } = {}) => ({ width: base.width * scale, height: base.height * scale, scale, rotation: 0, viewBox: [0, 0, base.width, base.height] }),
       getAnnotations: async () => [],
