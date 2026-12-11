@@ -762,12 +762,27 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         const page = await pdf.getPage(job.n), v0 = page.getViewport({ scale: 1 });
         const w = Math.round(190 * Math.min(2, window.devicePixelRatio || 1)), sc = w / v0.width, vp = page.getViewport({ scale: sc });
         const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+        const sig = thumbSig(job.n);
         await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        // sayfadaki yazı ve nesneler de küçük resme işlenir (dışa aktarmadaki yerleşimle aynı)
+        try {
+          const S = pageSize(0);
+          if (S.width > 0 && S.height > 0) {
+            const fit = Math.min(S.width / v0.width, S.height / v0.height), fw = v0.width * fit, fx = (S.width - fw) / 2, fy = (S.height - v0.height * fit) / 2, k = c.width / fw;
+            const x = c.getContext('2d'); x.save(); x.translate(-fx * k, -fy * k); x.scale(k, k);
+            if (window.studioPaintObjects && window.studioPageSig && window.studioPageSig(job.n)) { if (window.studioPrepare) await window.studioPrepare([job.n]); window.studioPaintObjects(x, job.n, S.width, S.height, null); }
+            const st = (strokes[job.n] || []).filter(s => s && !s.cut);
+            if (st.length) paintStrokes(x, st, S.width, S.height);
+            x.restore();
+          }
+        } catch (_) {}
+        job.cell._sig = sig;
         job.cell.querySelector('.th').replaceChildren(c);
       } catch (_) {}
     }
     thumbBusy = false;
   }
+  function thumbSig(n) { let a = ''; try { a = window.studioPageSig ? window.studioPageSig(n) : ''; } catch (_) {} const st = strokes[n] || []; return st.length + ':' + (st.length ? (st[st.length - 1].points || []).length : 0) + ':' + a.length + ':' + a.slice(-40); }
   function buildGrid() {
     gridDoc = pdf; const grid = gridEl.querySelector('.aj-grid'); grid.replaceChildren();
     io && io.disconnect();
@@ -784,14 +799,17 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
   function refreshGrid() {
     if (!gridEl) return;
     const cur = new Set(spreadNumbers());
-    let shown = 0;
+    let shown = 0, stale = false;
     gridEl.querySelectorAll('.aj-cell').forEach(c => {
       const n = Number(c.dataset.n), m = marks.has(n);
       c.hidden = filterMarks && !m; if (!c.hidden) shown++;
       c.classList.toggle('cur', cur.has(n));
       c.querySelector('.star').classList.toggle('on', m);
       c.querySelector('.penmark').textContent = (strokes[n] && strokes[n].length) ? '✎' : '';
+      // içeriği değişmiş sayfanın küçük resmi yenilenir
+      if (c._sig != null && c._sig !== thumbSig(n)) { c._sig = null; thumbQueue.push({ doc: pdf, n, cell: c }); stale = true; }
     });
+    if (stale) pumpThumbs();
     gridEl.querySelectorAll('.aj-empty').forEach(n => n.remove());
     if (!shown) gridEl.querySelector('.aj-grid').appendChild(el('div', 'aj-empty', 'Henüz yer imi yok. Sayfadaki ★ ile ekleyebilirsin.'));
     gridEl.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', (b.dataset.f === 'marks') === filterMarks));
@@ -818,5 +836,10 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
   function onSpread() { clearSel(); buildLinks(); syncStar(); if (gridEl && !gridEl.hidden) refreshGrid(); }
   if (label) new MutationObserver(() => { clearTimeout(relayTimer); relayTimer = setTimeout(onSpread, 30); }).observe(label, { childList: true, characterData: true, subtree: true });
   window.addEventListener('resize', () => { clearTimeout(relayTimer); relayTimer = setTimeout(buildLinks, 400); });
+  // panel açıkken yazınca/sticker ekleyince küçük resim kısa süre sonra güncellenir
+  let thumbRefT = 0;
+  const thumbRef = () => { clearTimeout(thumbRefT); thumbRefT = setTimeout(() => { if (gridEl && !gridEl.hidden && gridEl.offsetParent) refreshGrid(); }, 900); };
+  document.addEventListener('pointerup', thumbRef, true);
+  document.addEventListener('ajanda-objects-changed', thumbRef);
   if (pdf) onSpread();
 })();
