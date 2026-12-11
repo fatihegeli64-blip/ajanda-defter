@@ -480,7 +480,6 @@
     localStorage.setItem('ajanda-skip-lib', '1');
     location.reload();
   }
-  const baseSize = () => { try { const p = document.querySelector('.pdfPage'); return null; } catch (_) { return null; } };
 
   async function pickPaper(title, init) {
     const state = { t: init?.t || 'lined', bg: init?.bg || '#ffffff' };
@@ -733,7 +732,6 @@
   /* ---------------------------------------------------------------- yeni defter sihirbazı */
   const SIZES = [['std', 'Standart (A5)', 420, 595], ['a3', 'A3', 842, 1191], ['a4', 'A4', 595, 842], ['a5', 'A5', 420, 595], ['a6', 'A6', 298, 420], ['a7', 'A7 (iPhone)', 210, 298], ['letter', 'Mektup', 612, 792], ['tabloid', 'Tabloid', 792, 1224], ['custom', 'Özel', 0, 0]];
   const CNAMES = ['Bordo', 'Mavi', 'Yeşil', 'Kahve', 'Mor', 'Kırmızı', 'Gri', 'Altın', 'Pembe', 'Turkuaz'];
-  const PNAMES = ['Beyaz', 'Krem', 'Pembe', 'Yeşil', 'Mavi', 'Mor', 'Koyu gri', 'Siyah'];
   const wzcss = `
   #ajPg .sheet.wz{height:calc(100vh - 14px);max-height:calc(100vh - 14px);height:calc(100dvh - 14px);max-height:calc(100dvh - 14px);padding:0;background:#f4f4f6;color:#111;border-radius:26px 26px 0 0;display:flex;flex-direction:column;overflow:hidden}
   .wz .wh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
@@ -877,7 +875,6 @@
     rest.splice(keep, 0, ...moved);
     return commit(rest, keep + 1);
   }
-  const hasCover = async () => { const L = await currentList(); return !!(L[0] && L[0].e.k === 'c'); };
 
   async function searchSheet() {
     if (typeof pdf === 'undefined' || !pdf) return;
@@ -1029,15 +1026,6 @@
     // Pencere dışına dokunarak kapatınca da Kapat düğmesiyle aynısı yapılır: kayıt durur (kaydedilir), ses adresleri bırakılır
     if (rec) { try { rec.stop(); } catch (_) {} }
     urls.forEach(u => { try { URL.revokeObjectURL(u); } catch (_) {} });
-  }
-  function addAudioButton() {
-    const iv = setInterval(() => {
-      const box = document.getElementById('ajToolsBox'); if (!box) return;
-      clearInterval(iv); if (document.getElementById('ajAudioBtn')) return;
-      const b = document.createElement('button'); b.id = 'ajAudioBtn'; b.type = 'button'; b.innerHTML = PI('mic') + '<span>Ses kaydı</span>';
-      b.onclick = () => { const set = document.getElementById('ajSet'); if (set) set.classList.remove('open'); audioSheet(); };
-      box.appendChild(b);
-    }, 400); setTimeout(() => clearInterval(iv), 12000);
   }
   window.ajandaAudio = () => audioSheet();
 

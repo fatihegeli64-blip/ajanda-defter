@@ -9,16 +9,14 @@ const inkC = pages.map(p => p.querySelector(".ink"));
 const STORAGE_KEY = "ajanda-ink-v1";
 const MAX_ZOOM = 10;
 const MIN_ZOOM = 0.75;
-const TILE_SIZE = 640;
 const MAX_DPR = 2.5;
-const TILE_QUALITY = 1.3;          // kutular biraz fazla örneklenir; yakınlaştırmada kenarlar keskin kalır
+          // kutular biraz fazla örneklenir; yakınlaştırmada kenarlar keskin kalır
 const TILE_FROM_ZOOM = 1.12;      // bu yakınlaştırmadan sonra görünen bölge ayrıca keskin çizilir
 const INK_PIXEL_BUDGET = 10e6;   // tek bir el yazısı tuvali için en fazla piksel (bellek koruması)
 
 let pdf = null, current = 1, strokes = {}, undo = [], redoStack = [];
 let tool = "pen", active = null, activePage = null, turning = false;
 let zoom = 1, panX = 0, panY = 0, baseRect = null;
-let basePageRects = [];
 let pointers = new Map(), gesture = null;
 let pinchSession = false;
 let renderVersion = 0, renderTimer = null, tileTasks = [];
@@ -851,23 +849,7 @@ async function renderBase(number,index) {
 }
 
 let hintEl=null,hintTimer=0,tileFailed=false;
-function sharpHint(text,hideAfter) {
-  if(!hintEl){
-    hintEl=document.createElement("div");
-    hintEl.setAttribute("role","status");
-    hintEl.style.cssText="position:fixed;left:50%;bottom:62px;transform:translateX(-50%);z-index:50;background:rgba(73,61,52,.9);color:#fff;font:12px system-ui,sans-serif;padding:6px 14px;border-radius:99px;pointer-events:none;transition:opacity .2s;opacity:0;white-space:nowrap";
-    document.body.appendChild(hintEl);
-  }
-  clearTimeout(hintTimer);
-  if(text){hintEl.textContent=text;hintEl.style.opacity="1";if(hideAfter)hintTimer=setTimeout(()=>{hintEl.style.opacity="0";},hideAfter);}
-  else hintEl.style.opacity="0";
-}
 
-function tileLayer(index) {
-  let layer=pages[index].querySelector(".pdfTiles");
-  if(!layer){layer=document.createElement("div");layer.className="pdfTiles";pages[index].insertBefore(layer,inkC[index]);}
-  return layer;
-}
 
 async function renderVisibleTiles(index,pageNumber,version) {
   // Ekran çözünürlüğünde, ölçeklenmeyen tek katman: iOS'ta CSS ile büyütülen tuval bulanık kaldığı için

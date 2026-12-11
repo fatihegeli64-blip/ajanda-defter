@@ -19,11 +19,11 @@
   .appbar{background:var(--panel)!important;border-bottom:1px solid var(--line)!important;box-shadow:0 1px 0 rgba(0,0,0,.02)}
   .brandmark{background:linear-gradient(135deg,var(--accent),var(--accent2))!important;box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 40%,transparent)}
   .brand,.docname{color:var(--ink)!important}
-  .rail{background:var(--panel)!important;border-right:1px solid var(--line)!important}
+  
   .rail button{color:var(--muted)!important}
   .rail button.active{background:var(--soft)!important;color:var(--accent)!important}
   .toolbar,.notein-toolbar{background:var(--panel)!important;border-bottom:1px solid var(--line)!important}
-  .notein-toolbar .pen.active{background:var(--soft)!important}
+  
   .notein-toolbar .pen:active{background:var(--soft)!important}
   .notein-toolbar .tbtn,.hbtn{color:var(--ink2)!important}
   .notein-toolbar .tbtn:active,.hbtn:active,.notein-toolbar .tbtn.active{background:var(--soft)!important;color:var(--accent)!important}
@@ -45,16 +45,16 @@
   html[data-theme=dark] .book .page{box-shadow:0 0 0 1px rgba(255,255,255,.04)}
   /* kalem çizimleri */
   .notein-toolbar .pen svg{stroke:none!important;fill:none!important;overflow:visible}
-  .notein-toolbar .pen{border-radius:12px 12px 0 0}
+  
   .notein-toolbar .pen.active svg{filter:drop-shadow(0 -2px 3px rgba(0,0,0,.18))}
 
   /* üst çubuk yok: tüm düğmeler sol çubukta */
   .appbar{display:none!important}
   .workspace{height:100dvh!important}
   body.standalone .workspace{height:calc(100dvh - env(safe-area-inset-bottom))!important}
-  .rail{overflow-y:auto;overflow-x:hidden;gap:3px!important;padding:8px 4px!important;scrollbar-width:none}
-  .rail::-webkit-scrollbar{display:none}
-  .rail #ajTop{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
+  
+  
+  .rail #ajTop{width:100%}
   .rail #ajTop .hbtn,.rail #ajTop .fileButton{width:40px;height:40px;min-height:40px;padding:0!important;border:0!important;border-radius:12px;background:transparent!important;box-shadow:none!important;color:var(--ink2)!important;display:grid;place-items:center;flex:0 0 auto;cursor:pointer;font-size:0}
   .rail #ajTop .hbtn svg,.rail #ajTop .fileButton svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .rail #ajTop .hbtn:active,.rail #ajTop .fileButton:active{background:var(--soft)!important;color:var(--accent)!important}
@@ -101,7 +101,7 @@
 
   /* ===== yeni yerleşim: çekmece sol çubuk, araçlar ayarlarda ===== */
   .workspace{grid-template-columns:minmax(0,1fr)!important}
-  .rail{position:fixed!important;left:0;top:0;bottom:0;width:60px!important;z-index:90;transform:translateX(-104%);transition:transform .2s ease;display:flex!important;flex-direction:column;align-items:center;padding:12px 0 calc(12px + env(safe-area-inset-bottom))!important;gap:4px!important;overflow-y:auto;overflow-x:hidden;background:var(--panel)!important;border-right:1px solid var(--line)!important}
+  .rail{position:fixed!important;left:0;top:0;bottom:0;width:60px!important;z-index:90;transform:translateX(-104%);transition:transform .2s ease;display:flex!important;flex-direction:column;align-items:center;padding:12px 0 calc(12px + env(safe-area-inset-bottom))!important;gap:4px!important;overflow-x:hidden;background:var(--panel)!important;border-right:1px solid var(--line)!important}
   body.rail-open .rail{transform:none;box-shadow:8px 0 28px rgba(20,22,50,.2)}
   .rail hr{width:30px;border:0;border-top:1px solid var(--line);margin:6px 0;flex:0 0 auto}
   .rail .ajSpacer{flex:1 1 auto;min-height:8px}
@@ -152,44 +152,44 @@
 
   /* ===== v3: oval araç çubuğu, sol çubuk üstte ===== */
   .rail,#ajRailTab{z-index:2147483300!important}
-  .notein-toolbar{margin:8px 10px 6px!important;border-radius:34px!important;border:1px solid var(--line)!important;background:var(--panel)!important;box-shadow:0 6px 22px rgba(30,32,70,.14)!important;height:62px!important;min-height:62px!important;padding:0 14px!important;position:relative;z-index:5}
+  
   .notein-toolbar #ajStickerBtn,.notein-toolbar #stickerUploadBtn{width:40px;height:40px;padding:0;border:0;background:transparent;color:var(--ink2);display:grid;place-items:center;flex:0 0 auto;align-self:center;border-radius:12px;cursor:pointer}
   .notein-toolbar #stickerUploadBtn svg,.notein-toolbar #ajStickerBtn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .notein-toolbar #stickerUploadBtn span{display:none}
 
   /* ===== v4: cam gibi oval çubuk, aşağı bakan büyük kalemler ===== */
-  .notein-toolbar{height:84px!important;min-height:84px!important;margin:8px 10px 6px!important;padding:0 16px!important;align-items:flex-start!important;border-radius:42px!important;background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(246,247,252,.9))!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(255,255,255,.9)!important;box-shadow:0 10px 30px rgba(30,32,70,.16),0 1px 0 rgba(255,255,255,.9) inset!important}
-  html[data-theme=dark] .notein-toolbar{background:linear-gradient(180deg,rgba(44,46,64,.95),rgba(32,34,50,.92))!important;border-color:rgba(255,255,255,.08)!important}
-  .notein-toolbar .tg{height:84px!important;align-items:flex-start}
+  .notein-toolbar{align-items:flex-start!important;border-radius:42px!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 10px 30px rgba(30,32,70,.16),0 1px 0 rgba(255,255,255,.9) inset!important}
+  
+  
   .notein-toolbar .pens{align-items:flex-start!important;gap:2px!important}
-  .notein-toolbar .pen{width:42px!important;height:78px!important;border-radius:0 0 16px 16px!important;align-items:flex-start!important}
-  .notein-toolbar .pen svg{width:30px!important;height:60px!important;transform:scaleY(-1) translateY(14px)!important;transition:transform .16s ease!important;filter:drop-shadow(0 3px 3px rgba(0,0,0,.22))}
+  .notein-toolbar .pen{border-radius:0 0 16px 16px!important;align-items:flex-start!important}
+  .notein-toolbar .pen svg{transition:transform .16s ease!important;filter:drop-shadow(0 3px 3px rgba(0,0,0,.22))}
   .notein-toolbar .pen.active{background:transparent!important}
-  .notein-toolbar .pen.active svg{transform:scaleY(-1) translateY(-8px)!important}
+  
   .notein-toolbar .palette,.notein-toolbar .color-custom{align-self:center}
   .notein-toolbar #ajStickerBtn,.notein-toolbar #stickerUploadBtn,.notein-toolbar #shapeAddBtn{align-self:center}
 
   /* ===== v5 ===== */
   body.pg-details .book.hd-on{background:transparent!important;background-image:none!important;box-shadow:none!important}
   body.pg-details .book.hd-on .page{box-shadow:none!important;background:transparent!important}
-  .notein-toolbar{height:100px!important;min-height:100px!important}
-  .notein-toolbar .tg{height:100px!important;align-items:center!important}
+  
+  .notein-toolbar .tg{align-items:center!important}
   .notein-toolbar .tg.pens,.notein-toolbar .pens{align-items:flex-start!important;align-self:flex-start}
-  .notein-toolbar .pen{width:48px!important;height:94px!important}
-  .notein-toolbar .pen svg{width:44px!important;height:84px!important;transform:scaleY(-1) translateY(14px)!important}
+  
+  .notein-toolbar .pen svg{transform:scaleY(-1) translateY(14px)!important}
   .notein-toolbar .pen.active svg{transform:scaleY(-1) translateY(3px)!important}
 
   /* ===== v6 ===== */
-  .notein-toolbar{height:92px!important;min-height:92px!important}
-  .notein-toolbar .tg{height:92px!important}
-  .notein-toolbar .pen{height:86px!important}
-  .notein-toolbar .pen svg{height:78px!important;width:41px!important}
+  
+  
+  
+  
   .notein-toolbar .tbtn,.notein-toolbar #ajStickerBtn,.notein-toolbar #stickerUploadBtn,.notein-toolbar #shapeAddBtn{width:52px!important;height:52px!important;border-radius:15px!important}
   .notein-toolbar .tbtn svg,.notein-toolbar #ajStickerBtn svg,.notein-toolbar #stickerUploadBtn svg,.notein-toolbar #shapeAddBtn svg{width:32px!important;height:32px!important}
 
   /* ===== v7: renkler kalem penceresinde, modern simgeler ===== */
   .notein-toolbar .palette,.notein-toolbar .color-custom{display:none!important}
-  .pen-pop{top:106px!important}
+  
   .notein-toolbar .tbtn svg,.notein-toolbar #ajStickerBtn svg,.notein-toolbar #stickerUploadBtn svg{overflow:visible}
   .notein-toolbar .tbtn:active,.notein-toolbar #ajStickerBtn:active,.notein-toolbar #stickerUploadBtn:active{background:var(--soft)!important}
   .notein-toolbar .tbtn.active{background:var(--soft)!important;color:var(--accent)!important}
@@ -206,7 +206,7 @@
   .notein-toolbar .tg{height:86px!important}
   .notein-toolbar .pen{height:80px!important;width:46px!important}
   .notein-toolbar .pen svg{height:72px!important;width:38px!important}
-  .pen-pop{top:100px!important}
+  
 
   /* ===== v10: cam gibi yüzen oval çubuk (arkası görünür) ===== */
   .center{position:relative}
@@ -599,18 +599,6 @@
 
   /* ---------- modern araç simgeleri (çift tonlu) ---------- */
   const IC = (b) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${b}</svg>`;
-  const SOFT = 'fill="var(--accent)" fill-opacity=".2" stroke="none"';
-  const TOOL_ICONS = {
-    selectBtn: IC(`<ellipse cx="12" cy="10.5" rx="7.5" ry="5.8" ${SOFT}/><path d="M12 4.7c-4.1 0-7.5 2.6-7.5 5.8 0 2.2 1.6 4.1 4 5.1" stroke-dasharray="2.4 2.8"/><path d="M12 4.7c4.1 0 7.5 2.6 7.5 5.8s-3.4 5.8-7.5 5.8" stroke-dasharray="2.4 2.8"/><path d="M10 16.4c-.9 1.3-.7 3 .9 3.8"/>`),
-    handBtn: IC(`<circle cx="12" cy="12" r="3" ${SOFT}/><path d="M12 3.5v17M3.5 12h17"/><path d="M9.6 5.9 12 3.5l2.4 2.4M9.6 18.1 12 20.5l2.4-2.4M5.9 9.6 3.5 12l2.4 2.4M18.1 9.6 20.5 12l-2.4 2.4"/>`),
-    textAddBtn: IC(`<rect x="3.5" y="3.5" width="17" height="17" rx="5.5" ${SOFT}/><path d="M7.8 8.6V8h8.4v.6M12 8v8.2M10.2 16.2h3.6"/>`),
-    shapeAddBtn: IC(`<rect x="3.5" y="10" width="10.5" height="10.5" rx="3" ${SOFT}/><circle cx="14.5" cy="9.5" r="6"/><rect x="3.5" y="10" width="10.5" height="10.5" rx="3"/>`),
-    ajStickerBtn: IC(`<path d="M5.5 3.5h13A2 2 0 0 1 20.5 5.5v8.2L13.7 20.5H5.5A2 2 0 0 1 3.5 18.5v-13A2 2 0 0 1 5.5 3.5Z" ${SOFT}/><path d="M5.5 3.5h13A2 2 0 0 1 20.5 5.5v8.2L13.7 20.5H5.5A2 2 0 0 1 3.5 18.5v-13A2 2 0 0 1 5.5 3.5Z"/><path d="M20.4 13.7h-4.9a1.9 1.9 0 0 0-1.9 1.9v4.9"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="14" cy="10" r=".9" fill="currentColor"/><path d="M8.6 13.4c1.2 1.4 3 1.6 4.2.7"/>`),
-    stickerUploadBtn: IC(`<rect x="3.5" y="4.5" width="17" height="15" rx="4" ${SOFT}/><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.7"/><path d="m4.5 17.6 4.6-4.2 3.4 3 2.6-2.2 4.4 3.8"/>`)
-  };
-  function modernIcons() {
-    Object.entries(TOOL_ICONS).forEach(([id, svg]) => { const b = $(id); if (!b) return; const old = b.querySelector('svg'); if (old) old.outerHTML = svg; else b.insertAdjacentHTML('afterbegin', svg); });
-  }
 
   /* ---------- PWA ---------- */
   function pwa() {

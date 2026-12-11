@@ -27,7 +27,6 @@
   function lines(c, x, y, w, h, gap, col) { c.strokeStyle = col; c.lineWidth = .8; c.beginPath(); for (let yy = y + gap; yy <= y + h - 2; yy += gap) { c.moveTo(x, yy + .5); c.lineTo(x + w, yy + .5); } c.stroke(); }
   function heart(c, x, y, r) { c.beginPath(); c.moveTo(x, y + r * .9); c.bezierCurveTo(x - r * 1.6, y - r * .1, x - r * .7, y - r * 1.3, x, y - r * .35); c.bezierCurveTo(x + r * .7, y - r * 1.3, x + r * 1.6, y - r * .1, x, y + r * .9); c.closePath(); }
 
-  const getMap = () => window.ajandaPageMap || (() => { try { return JSON.parse(localStorage.getItem(MAPKEY) || 'null'); } catch (_) { return null; } })();
   const defYear = () => { const d = new Date(); return d.getMonth() >= 10 ? d.getFullYear() + 1 : d.getFullYear(); };
   const cfgOf = (map, e) => { const C = Object.assign({ y: defYear(), th: 0, pa: 0, ws: 1, tabs: true, name: '' }, (map && map.planner) || {}); if (!(map && map.planner)) C.tabs = false; if (e && e.y != null && e.v === 'mood') C.y = e.y; if (e && e.th != null) C.th = e.th; return C; };
   const PROMPTS = ['Bugün seni ne gülümsetti?', 'Bugün neyi farklı yapmak isterdin?', 'Bugün kime teşekkür etmek istersin?', 'Bugün öğrendiğin bir şey neydi?', 'Bugün kendinle gurur duyduğun bir an?', 'Bugün seni en çok ne yordu?', 'Yarın için tek bir hedefin ne?', 'Bugün hangi küçük şey iyi geldi?', 'Bugün kimi özledin?', 'Bugün seni ne şaşırttı?',

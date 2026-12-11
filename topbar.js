@@ -45,7 +45,7 @@
   #toolNav>.ajM>*{flex:0 0 auto}
   html body #toolNav .ajM .tg{height:70px!important;align-items:center!important}
   html body #toolNav .ajM .pens,html body #toolNav .ajM .tg.pens{flex:0 0 auto!important;min-width:0!important;justify-content:flex-start!important;gap:12px!important;padding:0 10px!important;align-items:flex-start!important;align-self:flex-start!important}
-  html body #toolNav .pen{width:32px!important;height:66px!important}
+  
   html body #toolNav .pen{width:23px!important;min-width:23px!important;height:68px!important;padding:0!important;margin:0!important}
   /* Kalemin arka ucu her zaman çubuğun üst kenarına değer (kesilmez, boşluk kalmaz); seçili kalem uzayarak aşağı iner */
   html body #toolNav .pen svg{width:23px!important;height:64px!important;transform:scaleY(-1)!important;filter:none!important;overflow:hidden!important}
@@ -76,7 +76,7 @@
   #ajMore{position:fixed;z-index:2147483100;width:min(300px,calc(100vw - 20px));max-height:calc(100dvh - 110px);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 40px rgba(30,32,70,.24);padding:10px 8px 8px;display:none;font:14px system-ui,sans-serif}
   #ajMore.open{display:block}
   /* küçük ⋯ menüsü ve sol panel */
-  html body #ajMore{width:min(252px,calc(100vw - 20px))!important;padding:8px!important;border-radius:18px!important}
+  
   html body #ajMore .qs{gap:6px!important}
   html body #ajMore .q{height:54px!important;border-radius:11px!important;font-size:10px!important;gap:3px!important;min-width:0!important;padding:0 1px!important}
   html body #ajMore .q span:not(.ci){white-space:nowrap!important;letter-spacing:-.2px;overflow:hidden;text-overflow:clip;max-width:100%}
@@ -92,7 +92,7 @@
   html body #ajMore .rw .sw::after{width:18px!important;height:18px!important}
   html body #ajMore .rw.on .sw::after{transform:translateX(14px)!important}
   html body #ajMore .fs{gap:6px!important;margin-top:8px!important}
-  html body #ajMore .fb{height:35px!important;border-radius:10px!important;font-size:12.5px!important;gap:6px!important}
+  html body #ajMore .fb{height:35px!important;font-size:12.5px!important;gap:6px!important}
   html body #ajMore .fb svg{width:17px!important;height:17px!important}
   html body #ajSide{width:min(216px,calc(100vw - 20px))!important;border-radius:18px!important}
   html body #ajSide .stabs{padding:6px!important;gap:2px!important}

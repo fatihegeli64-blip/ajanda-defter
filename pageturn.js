@@ -68,14 +68,6 @@
   }
 
   /* ================= Sayfa görüntüleri ================= */
-  function withPaper(source) {
-    const c = newCanvas(source.width, source.height);
-    const x = c.getContext("2d");
-    x.fillStyle = PAPER;
-    x.fillRect(0, 0, c.width, c.height);
-    x.drawImage(source, 0, 0, c.width, c.height);
-    return c;
-  }
 
   function paintObjects(canvas, number, cssW, cssH, onlyId) {
     const fn = window.studioPaintObjects;

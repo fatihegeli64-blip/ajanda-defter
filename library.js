@@ -290,7 +290,6 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && autoOn()) { clearTimeout(auto.timer); runAuto(); } });
   setTimeout(() => scheduleAuto(0), 20000);
   /* ---------- Günlük hatırlatma kaldırıldı: daha önce kurulmuş bildirimler bir kez iptal edilir ---------- */
-  function rescheduleSoon() {}
   setTimeout(async () => {
     const C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
     const LN = (C.Plugins || {}).LocalNotifications; if (!LN) return;
@@ -463,20 +462,19 @@
   const MIP = {"logout":"<path d=\"M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V11\"/><path d=\"M11 19H5.5a2 2 0 0 1-2-2V7\"/><path d=\"M15 15.5h6M18.5 13l2.5 2.5-2.5 2.5\"/>","lock":"<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/>","unlock":"<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 7.5-1.9\"/>","sort":"<path d=\"M4 7h16M7 12h10M10 17h4\"/>","check":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8.5 12.2l2.5 2.5 4.5-5\"/>","play": "<path d=\"M8 5.5l11 6.5-11 6.5z\"/>", "edit": "<path d=\"M4 20h4L19 9l-4-4L4 16z\"/><path d=\"M13.5 6.5l4 4\"/>", "folder": "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "star": "<path d=\"m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z\"/>", "sparkle": "<path d=\"M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z\"/><path d=\"M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z\"/>", "palette": "<path d=\"M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.2-1-1.5-1-2.7 0-.9.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z\"/><circle cx=\"7.5\" cy=\"11\" r=\"1\"/><circle cx=\"10\" cy=\"7.5\" r=\"1\"/><circle cx=\"14.5\" cy=\"7.5\" r=\"1\"/>", "image": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M4 17l5-4.5 4 3.5 3-2.5 4 3.5\"/>", "copy": "<rect x=\"8.5\" y=\"8.5\" width=\"11\" height=\"11\" rx=\"2.2\"/><path d=\"M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8\"/>", "upload": "<path d=\"M12 16V4M7 9l5-5 5 5\"/><path d=\"M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3\"/>", "download": "<path d=\"M12 4v12M7 11l5 5 5-5\"/><path d=\"M5 20h14\"/>", "trash": "<path d=\"M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13\"/><path d=\"M10 11v6M14 11v6\"/>", "down": "<path d=\"M12 5v14M6 13l6 6 6-6\"/>", "up": "<path d=\"M12 19V5M6 11l6-6 6 6\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "book": "<rect x=\"5\" y=\"3.5\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 3.5v17M12 8h4\"/>"};
   const MI = n => '<svg class="mi" viewBox="0 0 24 24">' + MIP[n] + '</svg>';
   const SORTS = [['modified', 'Son değiştirme'], ['created', 'Oluşturma tarihi'], ['name', 'Ad'], ['pages', 'Sayfa sayısı'], ['type', 'Tür']];
-  const VIEWS = [['grid', 'Izgara'], ['gallery', 'Galeri'], ['list', 'Liste'], ['column', 'Sütun'], ['time', 'Zaman çizelgesi']];
 
   const css = `
-  #ajLib{position:fixed;inset:0;z-index:99000;background:var(--bg);color:var(--ink);display:none;flex-direction:column;font-family:Inter,system-ui,-apple-system,sans-serif}
+  #ajLib{inset:0;z-index:99000;background:var(--bg);color:var(--ink);display:none;flex-direction:column;font-family:Inter,system-ui,-apple-system,sans-serif}
   #ajLib.open{display:flex}
   #ajLib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
   #ajLib button{font:inherit}
-  #ajLib .lb-top{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  #ajLib .lb-top{display:flex;flex-wrap:wrap}
   #ajLib .ib{width:40px;height:40px;padding:0;border-radius:12px;display:grid;place-items:center;border:0;background:transparent;color:var(--ink2)}
   #ajLib .ib.on{background:var(--soft);color:var(--accent)}
   #ajLib .lb-row{display:flex;flex:1;min-height:0}
   #ajLib .lb-col{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
-  #ajLib .lb-top{flex-direction:column;align-items:stretch;gap:6px;padding:10px 16px 8px;border-bottom:0;background:var(--bg)}
-  #ajLib .lb-bar{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+  #ajLib .lb-top{flex-direction:column;align-items:stretch;border-bottom:0;background:var(--bg)}
+  #ajLib .lb-bar{display:flex;align-items:center;gap:8px;}
   #ajLib .lb-bar .search{max-width:none;flex:1}
   #ajLib .lb-title{margin:6px 0 2px;font:800 34px/1.1 system-ui;letter-spacing:-.5px}
   #ajLib .lb-tools{display:flex;align-items:center;gap:6px}
@@ -489,7 +487,7 @@
   #ajLib .lb-tabs{flex:0 0 auto;display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
   #ajLib .lb-tabs button{flex:1;height:62px;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:500 12px Inter,system-ui,sans-serif;cursor:pointer;padding:0}
   #ajLib .lb-tabs button.on{color:var(--accent)}
-  #ajLib .lb-tabs svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #ajLib .lb-tabs svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #ajLib .lb-tabs button:active{background:var(--soft)}
   html body.aj-lib-open #ajNav,html body.aj-lib-open #ajZoomBadge{display:none!important}
   body:not(.aj-lib-open) #ajLibSet,body:not(.aj-lib-open) #ajLibSet2{display:none}
@@ -812,16 +810,11 @@
     if (id === DOC) { raw.set(ACTIVE, 'default'); location.reload(); return; }
     if (ui.sel === id) ui.sel = null; renderAll();
   }
-  async function exportOne(id) {
-    if (!(await unlockDoc(id))) return;
-    try { toast('Hazırlanıyor…'); const { payload } = await exportDoc(id); const d = docById(id); const r = await shareOrDownload(safeName(d.title) + '.ajanda', new Blob([JSON.stringify(payload)], { type: 'application/json' })); if (r !== 'cancel') toast(r === 'share' ? 'Paylaşım menüsü açıldı — “Dosyalara Kaydet” ile istediğin klasöre koy' : 'Dosya indirildi'); } catch (e) { toast('Dışa aktarılamadı: ' + e.message); }
-  }
   async function exportPdfDoc(id) {
     if (!(await unlockDoc(id))) return;
     if (id === DOC && window.ajandaExportPdf) { closeLib(); return window.ajandaExportPdf(); }
     toast('Önce defteri aç, sonra üstteki dışa aktar düğmesine bas'); openDoc(id);
   }
-  async function exportPdfOnly(id) { const b = await getPdf(id); if (!b) return toast('PDF bulunamadı'); await shareOrDownload(safeName(docById(id).title) + '.pdf', b); }
   async function newFolder() { const n = await askText('Yeni klasör adı'); if (!n) return; lib.folders.push({ id: uid(), name: n, parent: ui.cwd || null, color: COLORS[lib.folders.length % COLORS.length] }); saveLib(); scheduleSync(); renderAll(); }
   async function renameFolder(id) { const f = folderById(id), n = await askText('Klasör adı', f.name); if (n) { f.name = n; saveLib(); lib.docs.forEach(d => { delete d.syncedAt; }); scheduleSync(); renderAll(); } }
   async function deleteFolder(id) {
@@ -885,7 +878,6 @@
     const useColor = d.coverMode === 'color' || (P().cover === 'color' && d.coverMode !== 'preview') || !th;
     return `<div class="cover" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
   };
-  const dotsBtn = (kind, id) => `<button class="dots" data-menu="${kind}" data-id="${id}" aria-label="Seçenekler"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`;
   const folderCard = f => `<div class="card folder" data-folder="${f.id}"><div class="cover fa" style="--cv:${f.color || COLORS[0]}"><i class="tab"></i><i class="bk"></i><i class="p1"></i><i class="p2"></i><i class="fr"><em>${subCount(f.id)}</em></i></div><div class="meta"><b><span>${esc(f.name)}</span></b><small>${subCount(f.id)} öğe</small>${mdots('f', f.id)}</div></div>`;
   const mdots = (kind, id) => `<button class="mdots" data-menu="${kind}" data-id="${id}" aria-label="Seçenekler"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`;
   async function docCard(d) { const th = await thumbUrl(d.id); return `<div class="card" data-doc="${d.id}">${coverHtml(d, th)}<div class="meta"><b>${d.lock ? '<svg class="lk" viewBox="0 0 24 24" aria-label="Şifreli"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2"/><path d="M8.5 10.5V8.2a3.5 3.5 0 0 1 7 0v2.3"/></svg>' : ''}<span>${esc(d.title)}</span></b><small>${esc(detail(d))}</small>${mdots('d', d.id)}</div></div>`; }
@@ -1084,7 +1076,7 @@
   window.ajandaLibSettings = libSettings;
   const LIBCSS2 = `
   #ajLib .lb-top{padding:calc(10px + env(safe-area-inset-top,0px)) 18px 8px!important;gap:10px!important}
-  #ajLib .lb-head{display:flex;align-items:center;gap:10px}
+  #ajLib .lb-head{display:flex;align-items:center;}
   #ajLib .lb-head .lb-title{margin:6px auto 0 0!important;font:800 32px/1.1 system-ui!important}
   html body #ajLib .cb{width:40px!important;height:40px!important;border-radius:50%!important;background:var(--card)!important;border:0!important;box-shadow:0 1px 4px rgba(0,0,0,.08)!important;color:var(--ink2)!important;display:grid!important;place-items:center;padding:0!important}
   #ajLib .cb svg,#ajLib .cb .mi{width:21px!important;height:21px!important;margin:0!important}
@@ -1093,7 +1085,7 @@
   #ajLib .lb-head .lb-ht .lb-title{margin:0!important}
   html body #ajLib .lb-head .addb{width:44px!important;height:44px!important;border-radius:50%!important;border:0!important;background:linear-gradient(135deg,var(--accent),var(--accent2))!important;color:#fff!important;display:grid!important;place-items:center;padding:0!important;flex:0 0 auto;box-shadow:0 6px 14px color-mix(in srgb,var(--accent) 38%,transparent)!important}
   #ajLib .lb-head .addb svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round}
-  html body #ajLib .lb-head .cb{width:44px!important;height:44px!important}
+  
   #ajLib .lb-bar{position:relative;justify-content:stretch!important}#ajLib .lb-bar[hidden]{display:none!important}
   #ajLib .lb-bar .sic{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;pointer-events:none}
   html body #ajLib .lb-bar .search{height:42px!important;border-radius:12px!important;border:0!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;padding:0 12px 0 38px!important;font-size:16px!important;max-width:none!important}
@@ -1111,13 +1103,13 @@
   #ajLib .lb-sech{display:flex;align-items:center;gap:8px;margin:14px 0 12px}#ajLib .lb-sech b{font:700 18px system-ui;margin-right:auto}
   html body #ajLib .cb.sm{width:36px!important;height:36px!important}
   #ajLib .cb.sm svg,#ajLib .cb.sm .mi{width:18px!important;height:18px!important}
-  #ajLib .body{padding-bottom:110px!important}
-  html body #ajLib .lb-tabs{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:6px;padding:6px!important;border:0!important;border-radius:99px;background:color-mix(in srgb,var(--card) 92%,transparent)!important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 8px 26px rgba(0,0,0,.16);z-index:5}
+  
+  html body #ajLib .lb-tabs{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);gap:6px;padding:6px!important;border:0!important;border-radius:99px;background:color-mix(in srgb,var(--card) 92%,transparent)!important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 8px 26px rgba(0,0,0,.16);z-index:5}
   html body #ajLib .lb-tabs button{flex:0 0 auto!important;height:46px!important;flex-direction:row!important;gap:8px!important;padding:0 20px!important;border-radius:99px!important;font:600 15px system-ui!important;color:var(--muted)!important}
   html body #ajLib .lb-tabs button.on{background:var(--soft)!important;color:var(--accent)!important}
   #ajLib .lb-tabs svg{width:21px!important;height:21px!important}
   #ajLib{position:fixed}
-  html body #ajLib .lb-head .cb{width:46px!important;height:46px!important;box-shadow:0 1px 5px rgba(20,22,50,.08)!important}
+  html body #ajLib .lb-head .cb{box-shadow:0 1px 5px rgba(20,22,50,.08)!important}
   #ajLib .lb-head .cb svg{width:22px!important;height:22px!important;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   #ajLib .lb-bar{margin-top:6px}
   #ajLib .lb-chips{display:flex;align-items:center;gap:7px;margin-top:10px;padding:2px 0 4px;min-width:0}

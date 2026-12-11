@@ -84,15 +84,6 @@
   const frame = c => SVG(200, 200, `<rect x="8" y="8" width="184" height="184" rx="14" fill="none" stroke="${c}" stroke-width="5"/><rect x="20" y="20" width="160" height="160" rx="8" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="6 6"/>`);
   const doodleStar = c => SVG(90, 90, `<path d="M45 6l10 26 28 2-22 18 8 28-24-16-24 16 8-28L7 34l28-2z" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="1 8"/>`);
 
-  const EMOJI = {
-    'Yüzler': '😀😁😂🥹😊😍🥰😎🤩🤔😴🥳😇🙃😭😡🤗😬🫶👍👏🙌💪',
-    'Kalp & yıldız': '❤️🧡💛💚💙💜🖤🤍💖💝✨⭐🌟💫🔥💥🎉🎊🏆🥇🎯💎🔔',
-    'Doğa': '🌸🌷🌹🌻🌼🌿🍀🍃🌱🌵🌴🍂🍁🌈☀️🌙⭐☁️⛅🌧️❄️⚡🌊🦋🐝🐞',
-    'Yiyecek': '☕🍵🥐🍞🥞🍳🥗🍕🍔🍜🍣🍰🧁🍩🍪🍫🍎🍓🍌🍇🍉🥑🥕🍷',
-    'Aktivite': '📚📖✏️🖊️📝📌📍📎🗓️⏰💻📱🎧🎵🎬🎨🏃🚴🧘🏋️⚽🎮✈️🚗',
-    'Semboller': '✅❌⚠️❗❓💡🔒🔑📣💬💭➡️⬅️⬆️⬇️🔁➕➖💯🆕🔖🏷️💰📅'
-  };
-  const splitEmoji = s => (typeof Intl !== 'undefined' && Intl.Segmenter) ? [...new Intl.Segmenter('tr', { granularity: 'grapheme' }).segment(s)].map(x => x.segment) : [...s];
 
   /* ---- Yaptığım sticker'lar (IndexedDB) ---- */
   const MY = (() => {
@@ -249,11 +240,8 @@
     };
     const STAR_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z" fill="#e5a823" stroke="#c98a12" stroke-width="1.2" stroke-linejoin="round"/></svg>';
     const STAR_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
-    const TABS = [['create', 'Sticker oluştur'], ['fav', 'Favoriler'], ['mine', 'Benimkiler']];
     let cur = 'home'; const body = $('ajStkBody'), tabs = $('ajStkTabs');
     const close = () => w.classList.remove('open');
-    const urlOf = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    async function addSvg(item) { close(); try { await window.studioImages.addImageBlob(new Blob([item.svg], { type: 'image/svg+xml' }), { w: item.w }); } catch (e) { console.warn(e); } }
     // Benimkiler / Favoriler: her stickerda favori yıldızı ve silme işareti
     function stickerTile(it, grid) {
       const wrap = document.createElement('div'); wrap.className = 'st';

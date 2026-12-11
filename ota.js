@@ -15,7 +15,6 @@
 
   const REMOTES = ['https://fatihegeli64-blip.github.io/ajanda-defter/', 'https://fatihegeli64-blip.github.io/'];
   const DIR = 'DATA', ROOT = 'live';
-  const LAST = 'ajanda-ota-check';
   let local = null, remote = null, base = null, busy = false, lastCheck = 0;
 
   // APK derlemesinde yapılan değişikliklerin aynısı indirilen dosyalara da uygulanır (PDF.js yerel, servis çalışanı yok).
@@ -175,9 +174,12 @@
   }
   async function exists(path) { try { await FS.stat({ path: ROOT + '/' + path, directory: DIR }); return true; } catch (_) { return false; } }
   // PDF.js ve yapay zekâ dosyaları GitHub'da yok, APK'nın içinde: ilk güncellemede bir kez telefona kopyalanır.
+  // Uygulamaya gömülü yazı tipleri (fonts/): güncellenmiş dosyalar klasörüne bir kez kopyalanır.
+  async function fontList() { try { const m = await getJSON('fonts/manifest.json'); return (m.files || []).map(f => 'fonts/' + f).concat('fonts/manifest.json'); } catch (_) { return []; } }
   async function heavyList() {
     const list = ['pdf.min.js', 'pdf.worker.min.js'];
     try { const m = await getJSON('tjs/manifest.json'); (m.files || []).forEach(f => list.push('tjs/' + f)); list.push('tjs/manifest.json'); } catch (_) {}
+    list.push(...await fontList());
     ['config.json', 'preprocessor_config.json', 'onnx/model_quantized.onnx'].forEach(f => list.push('models/briaai/RMBG-1.4/' + f));
     return list;
   }
@@ -186,7 +188,7 @@
     try {
       const files = (remote.files || []).filter(f => typeof f === 'string' && !/\.\.|^\//.test(f));
       if (!files.includes('index.html')) throw new Error('liste');
-      const heavy = (await exists('pdf.min.js')) ? [] : await heavyList();
+      const heavy = (await exists('pdf.min.js')) ? ((await exists('fonts/fonts.css')) ? [] : await fontList()) : await heavyList();
       const total = files.length + heavy.length; let done = 0;
       for (const f of files) {
         progress('Yeni dosyalar indiriliyor (' + (done + 1) + '/' + total + ')', done / total);
