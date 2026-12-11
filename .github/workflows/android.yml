@@ -110,6 +110,8 @@ jobs:
                   registerPlugin(DriveAuthPlugin.class);
                   // "Şununla aç / Paylaş → Efnotes" ve simge kısayolları
                   registerPlugin(IncomingPlugin.class);
+                  // Defterleri seçilen klasöre dosya olarak yazma
+                  registerPlugin(KlasorPlugin.class);
                   // Android geri tuşu ve geri hareketi
                   registerPlugin(GeriPlugin.class);
                   super.onCreate(savedInstanceState);
@@ -182,6 +184,7 @@ jobs:
           cp DriveAuthPlugin.java android/app/src/main/java/com/efnotes/app/DriveAuthPlugin.java
           # Dosya açma / paylaşma eklentisi, simge kısayolları ve AndroidManifest kayıtları
           cp IncomingPlugin.java android/app/src/main/java/com/efnotes/app/IncomingPlugin.java
+          cp KlasorPlugin.java android/app/src/main/java/com/efnotes/app/KlasorPlugin.java
           # Geri tuşu / geri hareketi eklentisi: geri olayı uygulamaya iletilir; kütüphanenin en üstünde Android'in kendi geri animasyonu çalışır
           cat > android/app/src/main/java/com/efnotes/app/GeriPlugin.java <<'JAVA'
           package com.efnotes.app;
