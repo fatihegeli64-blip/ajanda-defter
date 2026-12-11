@@ -820,6 +820,8 @@
         box.querySelectorAll('[data-p] .pv').forEach(el => el.replaceWith(miniPaper({ t: el.parentNode.dataset.p, bg: S.bg }, 96)));
         box.querySelectorAll('[data-s] .cv').forEach(el => { const k = el.parentNode.dataset.s; if (k === 'image') { const c = thumb(96, 420, 595, () => { }); const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#e8e8ee'; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = '#8a8fa0'; x.lineWidth = 5; x.lineCap = 'round'; x.lineJoin = 'round'; const m = c.width / 2, n = c.height / 2; x.strokeRect(m - 36, n - 30, 72, 60); x.beginPath(); x.moveTo(m - 30, n + 22); x.lineTo(m - 8, n); x.lineTo(m + 6, n + 14); x.lineTo(m + 16, n + 6); x.lineTo(m + 32, n + 22); x.stroke(); x.beginPath(); x.arc(m + 14, n - 12, 6, 0, 7); x.stroke(); el.replaceWith(c); } else { const c = thumb(96, 420, 595, () => { }); const x = c.getContext('2d'); drawCover(x, 420, 595, { style: k, c1: S.c1, c2: S.c2, spiral: S.spiral, img: S.img, title: '', sub: '' }); el.replaceWith(c); } });
         if (prevTab === S.tab && S.tab === 'cover') box.querySelectorAll('.hs').forEach((e, i) => { e.scrollLeft = hsL[i] || 0; });
+        // önizlemeler yerleşince sayfa uzar: kaydırma yeri yeniden verilir (yoksa en üste atıyordu)
+        if (st) { nb.scrollTop = st; requestAnimationFrame(() => { if (nb.isConnected && nb.scrollTop !== st) nb.scrollTop = st; }); }
         // olaylar
         box.querySelector('[data-x]').onclick = () => done(null);
         box.querySelector('[data-o]').onclick = () => { grab(); S.title = S.title.trim() || (COV ? 'Defter' : 'Yeni defter'); S.pages = Math.max(1, Math.min(300, parseInt(S.pages, 10) || 1)); done(S); };
