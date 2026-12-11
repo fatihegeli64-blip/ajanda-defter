@@ -245,7 +245,26 @@
   function flipBook(change) {
     const bk = document.querySelector('#reader .book');
     let r0 = null;
-    try { if (typeof zoom !== 'undefined' && zoom !== 1 && typeof resetZoom === 'function') resetZoom(); } catch (_) {}
+    // yakınlaşmışken: zoom korunur, ekranın ortasındaki yer çubuk açılıp kapanınca da ortada kalır
+    let keep = null;
+    try {
+      if (typeof zoom !== 'undefined' && zoom > 1.01 && typeof screenToBook === 'function' && typeof baseRect !== 'undefined' && baseRect) {
+        const v = viewRect(), cx = (v.left + v.right) / 2, cy = (v.top + v.bottom) / 2, a = screenToBook(cx, cy);
+        keep = { z: zoom, cx, cy, ax: a.x / baseRect.width, ay: a.y / baseRect.height };
+      } else if (typeof zoom !== 'undefined' && zoom !== 1 && typeof resetZoom === 'function') resetZoom();
+    } catch (_) { keep = null; }
+    if (keep) {
+      change();
+      const fix = () => { try { captureBaseRect(); zoom = keep.z; panX = keep.cx - baseRect.left - keep.ax * baseRect.width * zoom; panY = keep.cy - baseRect.top - keep.ay * baseRect.height * zoom; applyTransform(); } catch (_) {} };
+      fix();
+      clearTimeout(flipBook.t);
+      flipBook.t = setTimeout(async () => {
+        fix();
+        try { if (typeof pdf !== 'undefined' && pdf && !turning && typeof spread === 'function') await spread(); } catch (_) {}
+        fix(); try { scheduleTileRender(60); } catch (_) {}
+      }, 320);
+      return;
+    }
     if (bk) r0 = bk.getBoundingClientRect();
     change();
     if (!bk || !r0 || !r0.width) return;
