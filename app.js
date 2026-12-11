@@ -1405,6 +1405,18 @@ function endDrag(){
   const prog=Math.max(0,(g.dir==="next"?-g.dx:g.dx))/((baseRect&&baseRect.width||800)*0.6);
   window.ajandaTurnDrag.end(prog>0.28||g.flick);
 }
+// %170'e kadar yakınlaşmışken: sayfanın kenarı zaten görünüyorken o yöne kaydırınca sayfa çevrilir
+const PAN_TURN_MAX_ZOOM=1.7;
+function panTurn(g,e){
+  if(zoom>PAN_TURN_MAX_ZOOM+0.005||g.startX==null||!baseRect)return false;
+  const p=pos(e),dx=p.x-g.startX,dy=p.y-g.startY;
+  if(Math.abs(dx)<75||Math.abs(dx)<Math.abs(dy)*1.25)return false;
+  const b=panBounds(zoom),dir=dx<0?"next":"prev";
+  const atEdge=dir==="next"?g.startPanX<=b.minX+3:g.startPanX>=b.maxX-3;
+  if(!atEdge)return false;
+  panX=g.startPanX;panY=g.startPanY;applyTransform();
+  animatePageTurn(dir);return true;
+}
 function finishTouch(e) {
   if(e.pointerType!=="touch")return;
   if(gesture&&gesture.type==="swipe"&&gesture.drag&&pointers.size===1){
@@ -1432,6 +1444,7 @@ function finishTouch(e) {
   if(pointers.size===0){
     gesture=null;
     if(pinchWasActive){pinchSession=false;settle();if(!settleRaf)scheduleTileRender(60);}
+    else if(oldGesture&&oldGesture.type==="pan"&&zoom>1.01&&panTurn(oldGesture,e)){}
     else if(oldGesture&&oldGesture.type==="pan"&&zoom>1.01){fling(oldGesture);}
     else if(swipe&&zoom<=1.01&&Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*1.25)animatePageTurn(dx<0?"next":"prev");
     else scheduleTileRender(140);
