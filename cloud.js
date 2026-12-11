@@ -1,7 +1,7 @@
 /* Efnotes bulut yedeği — Google Drive
    - Yalnızca Android uygulamasında çalışır (Google izni yerel DriveAuth eklentisiyle alınır).
    - İzin: drive.file — uygulama Drive'da yalnızca kendi oluşturduğu "Efnotes" klasörünü ve içindeki dosyaları görür.
-   - Her defter: <id>.json (yazılar, nesneler, sayfa düzeni) ve <id>.pdf (yalnızca PDF değişince yüklenir).
+   - Her defter: <id>.json.gz (yazılar, nesneler, sayfa düzeni; sıkıştırılmış) ve <id>.pdf (yalnızca PDF değişince yüklenir).
    - Fotoğraf ve stickerlar img-<kimlik> dosyaları olarak bir kez yüklenir (resimler değişmez, düzenlenen resim yeni kimlik alır).
    - Otomatik yedek günde bir kez çalışır; "Şimdi yedekle" her zaman.
    - efnotes-index.json: defter listesi. Başka cihazdan/kurulumdan gelen kayıtlar korunur; silinen defter 30 gün bulutta kalır.
@@ -75,7 +75,7 @@
     save(); return st.folder;
   }
   async function uploadOnce(name, blob, mime, id) {
-    const meta = id ? {} : { name, parents: [await folderId()] };
+    const meta = id ? { name } : { name, parents: [await folderId()] };
     const path = `${UP}/files${id ? '/' + id : ''}`, method = id ? 'PATCH' : 'POST';
     // Büyük dosyalar için "devam ettirilebilir" yükleme; oturum adresi okunamazsa tek parça (multipart) yükleme
     const init = await req(`${path}?uploadType=resumable&fields=id`, { method, headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify(meta) });
@@ -93,7 +93,20 @@
     try { return await uploadOnce(name, blob, mime, id); }
     catch (e) { if (id && e.status === 404) return uploadOnce(name, blob, mime, null); throw e; } // bulutta silinmişse yeniden oluştur
   }
-  const download = async (id, kind) => { const r = await req(`${API}/files/${id}?alt=media`); return kind === 'json' ? r.json() : r.blob(); };
+  // Defter dosyaları sıkıştırılarak (gzip) yüklenir; PDF ve görseller zaten sıkıştırılmış olduğundan olduğu gibi kalır.
+  // Sıkıştırma olmazsa dosya düz yüklenir. İndirirken ilk baytlara bakılır: eski düz yedekler de açılır.
+  async function gzip(blob) {
+    try { if (typeof CompressionStream === 'undefined') return null; const g = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob(); return g && g.size ? g : null; } catch (_) { return null; }
+  }
+  async function readJson(blob) {
+    const h = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+    if (h[0] === 0x1f && h[1] === 0x8b) {
+      if (typeof DecompressionStream === 'undefined') throw new Error('Bu cihaz sıkıştırılmış yedeği açamıyor');
+      return JSON.parse(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text());
+    }
+    return JSON.parse(await blob.text());
+  }
+  const download = async (id, kind) => { const r = await req(`${API}/files/${id}?alt=media`); return kind === 'json' ? readJson(await r.blob()) : r.blob(); };
   async function pdfSig(b) {
     const n = b.size, a = new Uint8Array(await b.slice(0, 65536).arrayBuffer()), z = new Uint8Array(await b.slice(Math.max(0, n - 65536)).arrayBuffer());
     let h = 2166136261; for (const x of [a, z]) for (let i = 0; i < x.length; i += 5) { h ^= x[i]; h = Math.imul(h, 16777619); }
@@ -152,8 +165,8 @@
           st.imgs[iid] = await upload('img-' + iid, b, b.type || 'image/png', null); save();
         }
         const f = st.files[d.id] = Object.assign({}, st.files[d.id] || {});
-        const jb = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-        f.json = await upload(d.id + '.json', jb, 'application/json', f.json);
+        const raw = new Blob([JSON.stringify(payload)], { type: 'application/json' }), gz = await gzip(raw), jb = gz || raw;
+        f.json = await upload(d.id + (gz ? '.json.gz' : '.json'), jb, gz ? 'application/gzip' : 'application/json', f.json);
         if (pdf) { const sig = await pdfSig(pdf); if (sig !== f.sig || !f.pdf) { f.pdf = await upload(d.id + '.pdf', pdf, 'application/pdf', f.pdf); f.sig = sig; } }
         f.at = stamp; f.imgs = (payload.imageIds || []).slice();
         let isz = 0; for (const iid of f.imgs) { const b = await L().imgGet(iid); if (b) isz += b.size; }
