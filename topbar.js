@@ -72,6 +72,8 @@
   #ajNav #prevBtn{order:-1}#ajNav #nextBtn{order:3}
   #ajNav .pagecount{order:1;min-width:46px;text-align:center;font-size:13px;color:var(--ink2);white-space:nowrap;padding:0 4px;cursor:pointer;margin:0!important}
   #ajNav button:disabled{opacity:.3}
+  /* Sayfa yalnızca parmakla çevrilir: alttaki sayfa çubuğu gizli */
+  html body #ajNav,html body.ajr-on #ajNav,html body.ajr-on.ajr-on #ajNav{display:none!important}
   /* ⋯ menüsü */
   #ajMore{position:fixed;z-index:2147483100;width:min(300px,calc(100vw - 20px));max-height:calc(100dvh - 110px);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 40px rgba(30,32,70,.24);padding:10px 8px 8px;display:none;font:14px system-ui,sans-serif}
   #ajMore.open{display:block}

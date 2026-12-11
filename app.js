@@ -348,12 +348,14 @@ function writeTransform() {
   book.classList.toggle("is-zoomed",zoom>1.01);
   try{updateZoomBadge();}catch(_){}
 }
-// Yakınlaştırma çubuğu (sayfa çubuğunun üstünde): yalnızca yakınlaştırma kilitliyken görünür; kilide dokununca kilit açılır.
-let zbEl=null,zbTimer=0;
+// Yakınlaştırma çubuğu (sayfa çubuğunun üstünde): yakınlaştırırken yüzde ve kilit görünür, durunca kaybolur.
+let zbEl=null,zbTimer=0,zbLast=1,zbFlash=false;
+function zbHide(){if(!zbEl)return;if(pinchSession){zbTimer=setTimeout(zbHide,400);return;}zbEl.classList.remove('on');}
+function zoomPillShow(){zbFlash=true;try{updateZoomBadge();}catch(_){}}
 const ZP_OPEN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>';
 const ZP_SHUT='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 function zoomLockSet(on){
-  window.__ajZoomLock=!!on;try{localStorage.setItem('efnotes-zoomlock',on?'1':'');}catch(_){}
+  zbFlash=true;window.__ajZoomLock=!!on;try{localStorage.setItem('efnotes-zoomlock',on?'1':'');}catch(_){}
   const sw=document.getElementById('ajZLock');if(sw)sw.classList.toggle('on',!!on);
   updateZoomBadge();
 }
@@ -361,7 +363,7 @@ window.ajandaZoomLock=zoomLockSet;
 function updateZoomBadge(){
   if(!zbEl){
     const st=document.createElement("style");st.id="ajZoomPillCss";
-    st.textContent="#ajZoomPill{position:fixed;left:50%;bottom:calc(58px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483050;display:flex;align-items:center;height:36px;padding:0 4px 0 14px;border-radius:18px;background:var(--panel,#fff);border:1px solid var(--line,#e2dbe6);box-shadow:0 4px 16px rgba(30,32,70,.16);font:600 14px system-ui,-apple-system,sans-serif;color:var(--ink,#2a2233);opacity:0;pointer-events:none;transition:opacity .18s;letter-spacing:.2px}"
+    st.textContent="#ajZoomPill{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483050;display:flex;align-items:center;height:36px;padding:0 4px 0 14px;border-radius:18px;background:var(--panel,#fff);border:1px solid var(--line,#e2dbe6);box-shadow:0 4px 16px rgba(30,32,70,.16);font:600 14px system-ui,-apple-system,sans-serif;color:var(--ink,#2a2233);opacity:0;pointer-events:none;transition:opacity .18s;letter-spacing:.2px}"
       +"#ajZoomPill.on{opacity:.96;pointer-events:auto}"
       +"#ajZoomPill .zp-v{min-width:46px;text-align:center;font-variant-numeric:tabular-nums}"
       +"#ajZoomPill .zp-d{width:1px;height:18px;background:var(--line,#e2dbe6);margin:0 4px 0 10px}"
@@ -373,15 +375,15 @@ function updateZoomBadge(){
     zbEl=document.createElement("div");zbEl.id="ajZoomPill";
     zbEl.innerHTML='<span class="zp-v"></span><span class="zp-d"></span><button type="button" class="zp-l" aria-label="Yakınlaştırmayı kilitle"></button>';
     zbEl.querySelector('.zp-l').addEventListener('click',e=>{e.stopPropagation();zoomLockSet(!window.__ajZoomLock);});
-    ["pointerdown","pointerup","touchstart"].forEach(t=>zbEl.addEventListener(t,e=>e.stopPropagation()));
+    ["pointerdown","pointerup","touchstart"].forEach(t=>zbEl.addEventListener(t,e=>{e.stopPropagation();clearTimeout(zbTimer);zbTimer=setTimeout(zbHide,2000);}));
     document.body.appendChild(zbEl);
   }
-  const off=Math.abs(zoom-1)>0.01,lk=!!window.__ajZoomLock;
+  const lk=!!window.__ajZoomLock;
   zbEl.querySelector('.zp-v').textContent='%'+Math.round(zoom*100);
   const b=zbEl.querySelector('.zp-l');b.classList.toggle('lk',lk);b.innerHTML=lk?ZP_SHUT:ZP_OPEN;b.setAttribute('aria-label',lk?'Yakınlaştırma kilidini aç':'Yakınlaştırmayı kilitle');
-  clearTimeout(zbTimer);
-  zbEl.classList.toggle('on',lk);   // yalnızca kilitliyken görünür (yüzde + kilit); kilit Ayarlar'dan açılır
-  zbEl.classList.toggle('ul',!lk);
+  // Yalnızca yakınlık değişirken (ya da iki parmak hareket ederken) görünür, durunca 2 sn sonra kaybolur
+  if(Math.abs(zoom-zbLast)>0.0005||zbFlash||pinchSession){zbLast=zoom;zbFlash=false;zbEl.classList.add('on');clearTimeout(zbTimer);zbTimer=setTimeout(zbHide,2000);}
+  zbEl.classList.remove('ul');
 }
 function animateZoomReset(){
   cancelAnimationFrame(settleRaf);settleRaf=0;
@@ -1427,7 +1429,7 @@ book.addEventListener("pointermove",e=>{
     if(gesture.type==="pinch-gate"){
       const distanceMoved=Math.abs(gap-gesture.startDistance),midpointMoved=dist(m,gesture.startMid);
       if(distanceMoved<12&&midpointMoved<12)return;
-      pinchSession=true;
+      pinchSession=true;zoomPillShow();
       gesture={type:"pinch",startDistance:Math.max(1,gap),startZoom:zoom,anchor:screenToBook(m.x,m.y)};
       return;
     }
@@ -1439,7 +1441,7 @@ book.addEventListener("pointermove",e=>{
     }
     return;
   }
-  if(pointers.size===1&&gesture.type==="swipe"&&zoom<=1.01&&window.ajandaTurnDrag&&performance.now()-(window.__ajPenSeen||0)>1500&&!(e.width>0&&e.width<4)&&!window.__ajNoDrag){
+  if(pointers.size===1&&gesture.type==="swipe"&&zoom<=1.01&&!window.__ajZoomLock&&window.ajandaTurnDrag&&performance.now()-(window.__ajPenSeen||0)>1500&&!(e.width>0&&e.width<4)&&!window.__ajNoDrag){
     const p=pos(e),dx=p.x-gesture.startX,dy=p.y-gesture.startY;
     if(!gesture.drag&&Math.abs(dx)>28&&Math.abs(dx)>Math.abs(dy)*1.5){
       gesture.drag="starting";gesture.dir=dx<0?"next":"prev";gesture.dx=dx;
@@ -1509,9 +1511,9 @@ function finishTouch(e) {
   if(pointers.size===0){
     gesture=null;
     if(pinchWasActive){pinchSession=false;settle();if(!settleRaf)scheduleTileRender(60);}
-    else if(oldGesture&&oldGesture.type==="pan"&&zoom>1.01&&panTurn(oldGesture,e)){}
+    else if(oldGesture&&oldGesture.type==="pan"&&zoom>1.01&&!window.__ajZoomLock&&panTurn(oldGesture,e)){}
     else if(oldGesture&&oldGesture.type==="pan"&&zoom>1.01){fling(oldGesture);}
-    else if(swipe&&zoom<=1.01&&Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*1.25)animatePageTurn(dx<0?"next":"prev");
+    else if(swipe&&zoom<=1.01&&!window.__ajZoomLock&&Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*1.25)animatePageTurn(dx<0?"next":"prev");   // kilitliyken parmakla sayfa çevrilmez
     else scheduleTileRender(140);
     return;
   }
