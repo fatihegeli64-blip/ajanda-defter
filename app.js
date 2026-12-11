@@ -1208,7 +1208,8 @@ inkC.forEach((canvas,index)=>{
     if(!pdf||turning||pages[index].hidden)return;
     canvas.setPointerCapture(e.pointerId);
     const number=current+index;
-    const viaHD=hdInkOK();
+    // silgi keskin katman yolunu kullanmaz: yarı saydam iz yerine çizgiler silerken anında kaybolur
+    const viaHD=tool!=="eraser"&&hdInkOK();
     if(viaHD){}
     // Keskin katman o an kullanılamıyorsa kaldırılır: altındaki sayfa görüntüsü tüm yazıyı içerir, canlı çizgi onun üstünde görünür.
     // (Eskiden el yazısı katmanı geçici olarak yarım bırakılıyordu; sayfa görüntüsü bundan etkilenince yazılar bir süre kayboluyordu.)
