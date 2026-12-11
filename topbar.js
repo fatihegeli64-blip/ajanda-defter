@@ -261,13 +261,18 @@
     try {
       if (typeof zoom !== 'undefined' && zoom > 1.01 && typeof screenToBook === 'function' && typeof baseRect !== 'undefined' && baseRect) {
         const v = viewRect(), cx = (v.left + v.right) / 2, cy = (v.top + v.bottom) / 2, a = screenToBook(cx, cy);
-        keep = { z: zoom, cx, cy, ax: a.x / baseRect.width, ay: a.y / baseRect.height };
+        keep = { L: baseRect.left + panX, T: baseRect.top + panY, W: baseRect.width * zoom };
       } else if (typeof zoom !== 'undefined' && zoom !== 1 && typeof resetZoom === 'function') resetZoom();
     } catch (_) { keep = null; }
     if (keep) {
       change();
-      const fix = () => { try { captureBaseRect(); zoom = keep.z; panX = keep.cx - baseRect.left - keep.ax * baseRect.width * zoom; panY = keep.cy - baseRect.top - keep.ay * baseRect.height * zoom; applyTransform(); } catch (_) {} };
+      // kitap ekranda olduğu yerde ve aynı büyüklükte kalır; yalnızca alttaki yerleşim değişir
+      const fix = () => { try { captureBaseRect(); if (!baseRect || !baseRect.width) return; const nz = Math.max(1, keep.W / baseRect.width), nx = keep.L - baseRect.left, ny = keep.T - baseRect.top; if (Math.abs(nz - zoom) < 1e-4 && Math.abs(nx - panX) < 0.5 && Math.abs(ny - panY) < 0.5) return; zoom = nz; panX = nx; panY = ny; try { zbLast = zoom; } catch (_) {} applyTransform(); } catch (_) {} };
       fix();
+      const t0 = performance.now();
+      cancelAnimationFrame(flipBook.raf);
+      const loop = () => { fix(); if (performance.now() - t0 < 300) flipBook.raf = requestAnimationFrame(loop); };
+      flipBook.raf = requestAnimationFrame(loop);
       clearTimeout(flipBook.t);
       flipBook.t = setTimeout(async () => {
         fix();
