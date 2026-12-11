@@ -86,8 +86,8 @@ jobs:
           npx cap add android
           npx @capacitor/assets generate --android --assetPath .
           # Büyük defterlerde Android'in uygulamaya ayırdığı bellek yetmiyordu (OutOfMemoryError): geniş bellek açılır
-          sed -i 's#<application#<application android:largeHeap="true" android:hardwareAccelerated="true"#' android/app/src/main/AndroidManifest.xml
-          sed -i 's#<application android:largeHeap="true" android:hardwareAccelerated="true"#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application android:largeHeap="true" android:hardwareAccelerated="true"#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<application android:largeHeap="true" android:hardwareAccelerated="true" android:enableOnBackInvokedCallback="true"#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application android:largeHeap="true" android:hardwareAccelerated="true" android:enableOnBackInvokedCallback="true"#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application android:largeHeap="true" android:hardwareAccelerated="true" android:enableOnBackInvokedCallback="true"#' android/app/src/main/AndroidManifest.xml
           cat > android/app/src/main/java/com/efnotes/app/MainActivity.java <<'JAVA'
           package com.efnotes.app;
 
@@ -110,6 +110,8 @@ jobs:
                   registerPlugin(DriveAuthPlugin.class);
                   // "Şununla aç / Paylaş → Efnotes" ve simge kısayolları
                   registerPlugin(IncomingPlugin.class);
+                  // Android geri tuşu ve geri hareketi
+                  registerPlugin(GeriPlugin.class);
                   super.onCreate(savedInstanceState);
                   tuneWebView();
                   highestRefreshRate();
@@ -180,6 +182,44 @@ jobs:
           cp DriveAuthPlugin.java android/app/src/main/java/com/efnotes/app/DriveAuthPlugin.java
           # Dosya açma / paylaşma eklentisi, simge kısayolları ve AndroidManifest kayıtları
           cp IncomingPlugin.java android/app/src/main/java/com/efnotes/app/IncomingPlugin.java
+          # Geri tuşu / geri hareketi eklentisi: geri olayı uygulamaya iletilir; kütüphanenin en üstünde Android'in kendi geri animasyonu çalışır
+          cat > android/app/src/main/java/com/efnotes/app/GeriPlugin.java <<'JAVA'
+          package com.efnotes.app;
+
+          import androidx.activity.OnBackPressedCallback;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "Geri")
+          public class GeriPlugin extends Plugin {
+              private OnBackPressedCallback cb;
+
+              @Override
+              public void load() {
+                  cb = new OnBackPressedCallback(true) {
+                      @Override
+                      public void handleOnBackPressed() { notifyListeners("geri", new JSObject(), false); }
+                  };
+                  getActivity().runOnUiThread(() -> getActivity().getOnBackPressedDispatcher().addCallback(getActivity(), cb));
+              }
+
+              // aktif=false: geri işini Android yapar (uygulama arka plana gider, sistem animasyonu görünür)
+              @PluginMethod
+              public void ayarla(PluginCall call) {
+                  final boolean aktif = call.getBoolean("aktif", true);
+                  getActivity().runOnUiThread(() -> { if (cb != null) cb.setEnabled(aktif); call.resolve(); });
+              }
+
+              // Uygulamayı kapatmadan arka plana al
+              @PluginMethod
+              public void arkaPlan(PluginCall call) {
+                  getActivity().runOnUiThread(() -> { getActivity().moveTaskToBack(true); call.resolve(); });
+              }
+          }
+          JAVA
           mkdir -p android/app/src/main/res/xml android/app/src/main/res/drawable android/app/src/main/res/values
           cp kisayollar.xml android/app/src/main/res/xml/shortcuts.xml
           cp kisayol_metinleri.xml android/app/src/main/res/values/kisayol_metinleri.xml
