@@ -689,8 +689,18 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   }
 
   /* ================= Sahne ================= */
+  // Sayfa çevrilirken araç çubuğunun buzlu cam bulanıklığı kapatılır: altındaki sayfa her karede değiştiği için
+  // bulanıklık her karede yeniden hesaplanıyordu (APK'da kare atlamasının sebebi). Çevirme bitince geri gelir.
+  let blurT = 0;
+  function turnBlurOff(on) {
+    if (!document.getElementById('ajTurnBlurCss')) { const st = document.createElement('style'); st.id = 'ajTurnBlurCss'; st.textContent = 'html body.aj-turning *:not(#ajx1):not(#ajx2):not(#ajx3):not(#ajx4){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}'; document.head.appendChild(st); }
+    clearTimeout(blurT);
+    if (on) { document.body.classList.add('aj-turning'); blurT = setTimeout(() => document.body.classList.remove('aj-turning'), 4000); }
+    else blurT = setTimeout(() => document.body.classList.remove('aj-turning'), 120);
+  }
   async function buildScene(direction, destination) {
     const __T = window.__ajTS = { t0: performance.now(), f: 0, gaps: [], work: 0, last: 0 };
+    turnBlurOff(true);
     if (FADING) { try { FADING.wrap.remove(); disposeScene(FADING); } catch (_) {} FADING = null; }
     const next = direction === "next";
     const cover = current === 1;
@@ -819,6 +829,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   }
 
   function disposeScene(S) {
+    turnBlurOff(false);
     try {
       const T = window.__ajTS;
       if (T && T.f > 3) {
