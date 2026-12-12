@@ -707,7 +707,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const underR = next ? rNew : rOld;     // sağ tarafta altta kalan sayfa
 
     const need = [front, back, underL, underR].filter(Boolean);
-    if (typeof window.studioPrepare === "function") { try { await window.studioPrepare(need); } catch (_) {} }
+    { const a = performance.now(); if (typeof window.studioPrepare === "function") { try { await window.studioPrepare(need); } catch (_) {} } __T.sp = performance.now() - a; }
 
     const existingIndex = n => {
       if (!n) return -1;
@@ -737,9 +737,11 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       return cachedPageImage(n, N.R.width, N.R.height, ratio, cssFor(n), side);
     };
 
+    const __ia = performance.now();
     const [frontImg, backImg, underLImg, underRImg] = (await Promise.all([
       getImage(front), getImage(back), getImage(underL), getImage(underR)
     ])).map((c, k) => coverFix(c, [front, back, underL, underR][k]));
+    __T.img = performance.now() - __ia;
 
     // Tuval alanı: eski ve yeni kitap kutusu + perspektif payı, kitabın bulunduğu alanla sınırlı
     const vw = window.innerWidth, vh = window.innerHeight;
@@ -808,7 +810,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         if (g.canvas.parentNode === wrap) wrap.removeChild(g.canvas);
       }
     }
-    try { __T.prep = performance.now() - __T.t0; __T.gl = !!S.useGL; __T.w = S.base.width; __T.h = S.base.height; } catch (_) {}
+    try { __T.tex = (S.gl ? (S.gl.ownF ? 1 : 0) + (S.gl.ownB ? 1 : 0) : 0); __T.prep = performance.now() - __T.t0; __T.gl = !!S.useGL; __T.w = S.base.width; __T.h = S.base.height; } catch (_) {}
     return S;
   }
 
@@ -817,7 +819,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       const T = window.__ajTS;
       if (T && T.f > 3) {
         const g = T.gaps.slice().sort((a, b) => a - b), med = g[Math.floor(g.length / 2)] || 16;
-        window.__ajTurnLast = { gl: T.gl, fps: Math.round(1000 / med), worst: Math.round(g[g.length - 1] || 0), slow: g.filter(x => x > 34).length, frames: T.f, prep: Math.round(T.prep || 0), work: Math.round(T.work / T.f * 10) / 10, w: T.w, h: T.h };
+        window.__ajTurnLast = { gl: T.gl, fps: Math.round(1000 / med), worst: Math.round(g[g.length - 1] || 0), slow: g.filter(x => x > 34).length, frames: T.f, prep: Math.round(T.prep || 0), sp: Math.round(T.sp || 0), img: Math.round(T.img || 0), tex: T.tex || 0, at: T.gaps.map((x, k) => x > 34 ? k : -1).filter(k => k >= 0).slice(0, 6).join(','), work: Math.round(T.work / T.f * 10) / 10, w: T.w, h: T.h };
       }
       window.__ajTS = null;
     } catch (_) {}
