@@ -535,7 +535,8 @@
   html body #ajPO .grab{display:none}
   html body #ajPO .hd{margin-bottom:10px!important}html body #ajPO .th{width:34px!important}html body #ajPO .th.cov{height:54px!important}
   html body #ajPO .hd b{font-size:15px!important}html body #ajPO .hd small{font-size:12px!important}
-  html body #ajPO .x{width:30px!important;height:30px!important}
+  html body #ajPO .x{width:30px!important;height:30px!important;padding:0!important;box-sizing:border-box!important;display:flex!important;align-items:center;justify-content:center;line-height:0;-webkit-appearance:none;appearance:none}
+#ajPO .x svg{display:block;margin:0!important;flex:0 0 auto}
   html body #ajPO .tiles{gap:6px!important}html body #ajPO .t{height:56px!important;font-size:10.5px!important;gap:4px!important;border-radius:13px!important}
   html body #ajPO .t svg{width:18px!important;height:18px!important}
 #ajPO .t svg{width:28px!important;height:28px!important;padding:3px;box-sizing:border-box;border-radius:8px;color:var(--c,#4a4458);background:color-mix(in srgb,var(--c,#4a4458) 15%,#fff)}
