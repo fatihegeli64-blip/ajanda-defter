@@ -47,7 +47,10 @@
   const st = { phase: 'idle', msg: '', frac: 0, at: 0 };
   try { st.at = Number(localStorage.getItem('ajanda-ota-at') || 0); } catch (_) {}
   const css2 = document.createElement('style');
-  css2.textContent = `#ajUpd .ucard{padding:4px 14px 14px}#ajUpd .uv{display:flex;align-items:center;gap:12px;padding:10px 0 6px}
+  css2.textContent = `#ajUpd .ucard{padding:4px 14px 14px}
+.ufoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 8px 6px;font:13px system-ui;color:var(--muted,#8a8ba6)}
+html body .ufoot button{border:0!important;background:none!important;color:var(--accent,#5b4ce0)!important;font:600 13.5px system-ui;padding:6px 0;min-height:0!important;box-shadow:none!important}
+html body .ufoot button:disabled{opacity:.5}#ajUpd .uv{display:flex;align-items:center;gap:12px;padding:10px 0 6px}
 #ajUpd .uv b{font-size:15px}#ajUpd .uv small{opacity:.65;font-size:12.5px}
 #ajUpd .pill{margin-left:auto;font:600 12px system-ui,sans-serif;padding:4px 10px;border-radius:99px;background:rgba(120,125,150,.14);color:inherit;white-space:nowrap}
 #ajUpd .pill.ok{background:rgba(46,160,90,.15);color:#23854a}#ajUpd .pill.new{background:rgba(176,87,127,.15);color:#b0577f}#ajUpd .pill.err{background:rgba(210,60,60,.13);color:#c03a3a}
@@ -86,6 +89,13 @@
       : st.phase === 'error' && remote && Number(remote.v) > Number((local || {}).v || 0)
       ? `<button type="button" class="act" data-u="check">Denetle</button><button type="button" class="act pri" data-u="go">Tekrar dene</button>`
       : `<button type="button" class="act" data-u="check"${busyNow ? ' disabled' : ''}>Güncellemeleri denetle</button>`;
+    // Sakin durumlarda yalnızca en altta tek satır; güncelleme varken / inerken / hata varken kart gösterilir
+    if (!['available', 'downloading', 'error', 'offline'].includes(st.phase)) {
+      const lbl = { idle: '', checking: 'denetleniyor…', latest: 'Güncel', done: 'Yüklendi' }[st.phase] || '';
+      sec.innerHTML = `<div class="ufoot"><span>Efnotes ${esc(cur)}${lbl ? ' · ' + lbl : ''}</span><button type="button" data-u="check"${busyNow ? ' disabled' : ''}>Güncellemeleri denetle</button></div>`;
+      sec.querySelectorAll('[data-u=check]').forEach(b => b.onclick = () => { if (!busy) check(true, true); });
+      return;
+    }
     sec.innerHTML = `<h6 class="sh6">Güncelleme</h6><div class="scard ucard">
       <div class="uv"><span class="ic" style="background:#b0577f"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"/></svg></span><div><b>Efnotes ${esc(cur)}</b><br><small>Son denetim: ${fmtAt(st.at)}</small></div><span class="pill ${P_[0]}">${P_[1]}</span></div>
       ${body}<div class="ubtns">${btns}</div></div>`;

@@ -348,7 +348,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     return pr;
   }
 
-  try { window.__ajTurn2D = localStorage.getItem('efnotes-turn2d') === '1'; } catch (_) {}
+  window.__ajTurn2D = false; try { localStorage.removeItem('efnotes-turn2d'); } catch (_) {}
   function initGL() {
     if (window.__ajTurn2D) return null;   // Ayarlar → Basit sayfa çevirme: yaprak ekran kartı (WebGL) olmadan çizilir
     if (GLS === false) return null;

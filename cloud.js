@@ -316,24 +316,36 @@
   }
   const CHV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
   const avatar = (u, cls) => { const nm = (u && u.displayName) || 'Google hesabı', ini = (nm.trim()[0] || 'G').toUpperCase(); return u && u.photoLink ? `<img class="${cls}" src="${esc(u.photoLink)}" alt="" referrerpolicy="no-referrer">` : `<i class="${cls}">${esc(ini)}</i>`; };
-  // Ayarlar → Hesap ve yedekleme: tek satır (ayrıntılar bulut penceresinde)
+  const CLOUDP = '<path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>';
+  // Ayarlar → Yedekleme: "Bulut yedeği" satırı (ayrıntılar bulut penceresinde)
   function render(el) {
     slot = el || slot; if (!slot) return;
     const IC = window.ajandaSetIcon || (() => '');
-    let h = '';
-    if (!NATIVE && !window.__ajDriveAuthMock) {
-      h = `<div class="srw ajc-note">${IC('#2f6fe0', '<path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>')}Bulut yedeği<span class="v">Android uygulamasında</span></div>`;
-    } else if (!st.on) {
-      h = HAS_PLUGIN() ? `<div class="ajc-inbox"><button type="button" class="ajc-g" id="ajcIn">${GLOGO}<span>Google ile giriş yap</span></button><small>Defterlerin kendi Google Drive'ına yedeklenir</small></div>`
-        : `<div class="srw ajc-note">Bulut yedeği için güncel APK gerekli</div>`;
-    } else {
-      const u = st.user || {};
-      h = `<button type="button" class="srw ajc-row" id="ajcOpen">${avatar(u, 'ajc-av')}<span class="ajc-t">${esc(u.displayName || 'Google hesabı')}<small id="ajcLast">${lastLine()}</small></span><span class="v">${CHV}</span></button>`;
-    }
+    let h;
+    if (!NATIVE && !window.__ajDriveAuthMock) h = `<div class="srw ajc-note">${IC('#3b82d6', CLOUDP)}Bulut yedeği<span class="v">Android uygulamasında</span></div>`;
+    else h = `<button type="button" class="srw ajc-row" id="ajcOpen">${IC('#3b82d6', CLOUDP)}<span class="ajc-t">Bulut yedeği<small id="ajcLast">${st.on ? lastLine() : 'Kapalı · Google ile giriş yapılmadı'}</small></span><span class="v">${CHV}</span></button>`;
     slot.innerHTML = h;
     const $ = s => slot.querySelector(s);
-    if ($('#ajcIn')) $('#ajcIn').onclick = signIn;
     if ($('#ajcOpen')) $('#ajcOpen').onclick = e => panel(e.currentTarget);
+  }
+  // Ayarlar en üstü: hesap kartı
+  let accSlot = null;
+  function renderAcc(el) {
+    accSlot = el || accSlot; if (!accSlot) return;
+    if (!NATIVE && !window.__ajDriveAuthMock) { accSlot.innerHTML = ''; return; }
+    if (!st.on) {
+      accSlot.innerHTML = HAS_PLUGIN() ? `<div class="scard ajc-accard"><div class="ajc-inbox"><button type="button" class="ajc-g" id="ajaIn">${GLOGO}<span>Google ile giriş yap</span></button><small>Defterlerin kendi Google Drive'ına yedeklenir</small></div></div>` : '';
+    } else {
+      const u = st.user || {};
+      let k = null; try { k = window.ajandaKlasor && window.ajandaKlasor.state(); } catch (_) {}
+      const cOk = !busy && !st.err && status !== 'consent' && !!st.last && !pending();
+      const kOk = !!(k && k.on && !k.err && !k.izin && window.ajandaKlasor.pending && !window.ajandaKlasor.pending());
+      const sub = cOk && kOk ? '<span class="ajc-ok">Bulut ve cihaz yedeği güncel</span>' : cOk ? '<span class="ajc-ok">Bulut yedeği güncel</span>' : esc(u.emailAddress || '');
+      accSlot.innerHTML = `<div class="scard ajc-accard"><button type="button" class="srw ajc-acc2" id="ajaOpen">${avatar(u, 'ajc-av2')}<span class="ajc-t"><b>${esc(u.displayName || 'Google hesabı')}</b><small>${sub}</small></span><span class="v">${CHV}</span></button></div>`;
+    }
+    const $ = s => accSlot.querySelector(s);
+    if ($('#ajaIn')) $('#ajaIn').onclick = signIn;
+    if ($('#ajaOpen')) $('#ajaOpen').onclick = e => panel(e.currentTarget);
   }
 
   /* ---------- Bulut penceresi: kütüphanedeki bulut düğmesinden ya da ayarlardaki hesap satırından açılır ---------- */
@@ -384,6 +396,7 @@
   }
   function paint() {
     if (slot && slot.isConnected) render(slot);
+    if (accSlot && accSlot.isConnected) renderAcc(accSlot);
     if (pop && pop.isConnected) { fillPanel(); placePanel(); }
     // Durum <html> sınıflarında tutulur: kütüphane üst çubuğu yeniden çizilse de düğme doğru görünür
     const h = document.documentElement.classList;
@@ -396,7 +409,17 @@
 
   const css = document.createElement('style'); css.id = 'ajCloudCss';
   css.textContent = `
-  #ajSlotCloud .ajc-inbox{padding:14px 14px 12px;text-align:center}
+  #ajSlotCloud .ajc-inbox,#ajSlotAcc .ajc-inbox{padding:14px 14px 12px;text-align:center}
+  #ajSlotAcc .ajc-accard{margin-bottom:4px}
+  html body #ajSlotAcc .ajc-g{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:48px;border-radius:24px!important;border:1px solid #dadce0!important;background:#fff!important;color:#1f1f1f!important;font:500 15.5px system-ui;box-shadow:0 1px 2px rgba(60,64,67,.12)!important;padding:0 16px}
+  #ajSlotAcc .ajc-g svg{width:20px;height:20px;flex:0 0 20px}
+  #ajSlotAcc .ajc-inbox small{display:block;margin-top:8px;font-size:12.5px;color:var(--muted,#8a8ba6)}
+  html body #ajSet #ajSlotAcc .ajc-acc2{min-height:64px}
+  #ajSlotAcc .ajc-av2{width:42px;height:42px;border-radius:50%;flex:0 0 42px;object-fit:cover;background:#3b82d6;color:#fff;display:grid;place-items:center;font:600 18px system-ui;font-style:normal}
+  #ajSlotAcc .ajc-t{flex:1;display:flex;flex-direction:column;min-width:0}#ajSlotAcc .ajc-t b{font:600 16px system-ui}
+  #ajSlotAcc .ajc-t small{font-size:12.5px;color:var(--muted,#8a8ba6);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ajSlotAcc .ajc-ok{color:#23985c;font-weight:600}
+  #ajSlotAcc .srw::before{display:none}
   html body #ajSlotCloud .ajc-g,html body :is(#ajCloudPop,#ajKlasorPop) .ajc-g{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:48px;border-radius:24px!important;border:1px solid #dadce0!important;background:#fff!important;color:#1f1f1f!important;font:500 15.5px system-ui;box-shadow:0 1px 2px rgba(60,64,67,.12)!important;padding:0 16px}
   #ajSlotCloud .ajc-g svg,:is(#ajCloudPop,#ajKlasorPop) .ajc-g svg{width:20px;height:20px;flex:0 0 20px}
   html body #ajSlotCloud .ajc-g:active,html body :is(#ajCloudPop,#ajKlasorPop) .ajc-g:active{background:#f3f4f6!important;color:#1f1f1f!important}
@@ -463,5 +486,5 @@
   setTimeout(() => { hook(); paint(); if (st.on && pending()) schedule(30000); }, 4000);
   setInterval(() => { const e = slot && slot.isConnected && slot.querySelector('#ajcLast'); if (e && !busy) e.innerHTML = lastLine(); const f = pop && pop.querySelector('#ajpLast'); if (f && !busy) f.innerHTML = lastLine(); }, 30000);
 
-  window.ajandaCloud = { render, panel, closePanel, run: () => run(true), restore, signIn, signOut, state: () => JSON.parse(JSON.stringify(st)), pending, paint };
+  window.ajandaCloud = { render, renderAcc, panel, closePanel, run: () => run(true), restore, signIn, signOut, state: () => JSON.parse(JSON.stringify(st)), pending, paint };
 })();

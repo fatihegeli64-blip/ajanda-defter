@@ -204,7 +204,7 @@ function flushSave(){
   } catch(e) {
     console.error("Notlar kaydedilemedi", e);
     // Eskiden her çizgide uyarı penceresi açılıyordu; artık en fazla dakikada bir uyarılır.
-    if(Date.now()-saveWarned>60000){saveWarned=Date.now();(window.ajandaInfo||alert)("Notlar kaydedilemedi","Depolama alanı dolmuş olabilir. Ayarlar → Tüm defterleri yedekle ile yedek al, kullanmadığın defterleri sil.");}
+    if(Date.now()-saveWarned>60000){saveWarned=Date.now();(window.ajandaInfo||alert)("Notlar kaydedilemedi","Depolama alanı dolmuş olabilir. Kullanmadığın defterleri sil.");}
   }
 }
 // Uygulama arka plana alınırken / kapanırken bekleyen kayıt hemen yazılır (son çizgi kaybolmasın).

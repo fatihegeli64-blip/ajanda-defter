@@ -924,7 +924,7 @@
   const subCount = id => lib.docs.filter(d => d.folder === id).length + lib.folders.filter(f => f.parent === id).length;
   const detail = d => [P().dates ? fmtDate(d.modified) : '', P().pages && d.pages ? d.pages + ' sf.' : '', P().where && d.folder ? '' + (folderById(d.folder)?.name || '') : ''].filter(Boolean).join(' · ');
   const coverHtml = (d, th) => {
-    const useColor = d.coverMode === 'color' || (P().cover === 'color' && d.coverMode !== 'preview') || !th;
+    const useColor = d.coverMode === 'color' || !th;   // kapaklarda hep sayfa önizlemesi
     return `<div class="cover" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
   };
   const folderCard = f => `<div class="card folder" data-folder="${f.id}"><div class="cover fa" style="--cv:${f.color || COLORS[0]}"><i class="tab"></i><i class="bk"></i><i class="p1"></i><i class="p2"></i><i class="fr"><em>${subCount(f.id)}</em></i></div><div class="meta"><b><span>${esc(f.name)}</span></b><small>${subCount(f.id)} öğe</small>${mdots('f', f.id)}</div></div>`;
@@ -1084,22 +1084,21 @@
         <div class="srw sm">Sayfa sayısı${swb(p.pages, 'data-k="pages"', 'Sayfa sayısı')}</div>
         <div class="srw sm">Klasör adı${swb(p.where, 'data-k="where"', 'Klasör adı')}</div>
       </div>
-      <div class="srw">${IC('#7c4dce', '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6"/>')}Kapaklarda sayfa önizlemesi${swb(p.cover !== 'color', 'data-cover', 'Kapaklarda sayfa önizlemesi')}</div>
     </div>`;
     slotD.innerHTML = `<button type="button" class="srw" id="ajLsPersist" hidden>${IC('#c48a2c', '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>')}Verileri kalıcı olarak koru<span class="v">${CH}</span></button>`;
     slotL.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const e = slotL.querySelector(`[data-p="${b.dataset.o}"]`); e.hidden = !e.hidden; b.classList.toggle('open', !e.hidden); });
     slotL.querySelectorAll('[data-sz]').forEach(b => b.onclick = () => { p.size = +b.dataset.sz; saveLib(); ui.root.style.setProperty('--cs', p.size + 'px'); renderAll(); slotL.querySelectorAll('[data-sz]').forEach(x => x.classList.toggle('on', x === b)); slotL.querySelector('[data-o=size] .v').innerHTML = szk()[1] + CH; });
     slotL.querySelectorAll('.sw[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; p[k] = !p[k]; b.classList.toggle('on', p[k]); saveLib(); renderAll(); slotL.querySelector('[data-o=under] .v').innerHTML = under() + CH; });
-    slotL.querySelector('[data-cover]').onclick = e => { p.cover = p.cover === 'color' ? 'auto' : 'color'; e.currentTarget.classList.toggle('on', p.cover !== 'color'); saveLib(); renderAll(); };
     const box = slotD;
     // Hesap ve yedekleme: bulut, tabletteki klasör ve depolama tek kartta
     let wrap = document.getElementById('ajAccWrap');
-    if (!wrap) { wrap = document.createElement('div'); wrap.id = 'ajAccWrap'; wrap.innerHTML = '<h6 class="sh6">Hesap ve yedekleme</h6><div class="scard" id="ajAccCard"></div>'; slotD.parentNode.insertBefore(wrap, slotD); }
+    if (!wrap) { wrap = document.createElement('div'); wrap.id = 'ajAccWrap'; wrap.innerHTML = '<h6 class="sh6">Yedekleme</h6><div class="scard" id="ajAccCard"></div>'; slotD.parentNode.insertBefore(wrap, slotD); }
     const card = wrap.querySelector('#ajAccCard');
     let slotC = document.getElementById('ajSlotCloud'); if (!slotC) { slotC = document.createElement('div'); slotC.id = 'ajSlotCloud'; }
     let slotK = document.getElementById('ajSlotFolder'); if (!slotK) { slotK = document.createElement('div'); slotK.id = 'ajSlotFolder'; }
     card.append(slotC, slotK, slotD);
     if (window.ajandaCloud) { try { window.ajandaCloud.render(slotC); } catch (e) { console.warn(e); slotC.innerHTML = ''; } } else slotC.innerHTML = '';
+    { const sa = document.getElementById('ajSlotAcc'); if (sa && window.ajandaCloud && window.ajandaCloud.renderAcc) { try { window.ajandaCloud.renderAcc(sa); } catch (e) { console.warn(e); } } }
     if (window.ajandaKlasor) { try { window.ajandaKlasor.render(slotK); } catch (e) { console.warn(e); slotK.innerHTML = ''; } } else slotK.innerHTML = '';
     (async () => {
       const el = box.querySelector('#ajLsStore'), pb = box.querySelector('#ajLsPersist');

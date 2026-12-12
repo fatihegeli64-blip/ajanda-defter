@@ -7,6 +7,8 @@
   const defaults = { theme: 'indigo', accent: '', mode: '', dark: false, desk: 'plain', ui: 'normal', bar: 'glass', pressure: 1, smooth: 0, focus: false, snap: true, details: true, tone: 'none' };
   let S = { ...defaults };
   try { S = { ...defaults, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; } catch (_) {}
+  // Defter görünümü (kapak ve kâğıt kenarları) hep açık; okuma tonu kaldırıldı
+  S.details = true; S.tone = 'none';
   S.focus = false;
   if (!S.mode) S.mode = S.dark ? 'dark' : 'light';
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {} };
@@ -403,6 +405,7 @@
     wrap.innerHTML = `<div class="sheet" role="dialog" aria-label="Ayarlar">
       <h3>Ayarlar <button type="button" id="ajSetClose" class="sx" aria-label="Kapat">${sv(SI.x)}</button></h3>
       <div id="ajToolsBox" hidden></div>
+      <div id="ajSlotAcc"></div>
       <h6 class="sh6">Görünüm</h6>
       <div class="scard" id="ajLook">
         <div class="prev" id="ajPrev"><div class="ptb"><i></i><i></i><i></i><i class="r"></i></div><div class="pbk"><span></span><span></span></div></div>
@@ -413,20 +416,15 @@
         <div class="seg in" id="ajUi" hidden></div>
         <button type="button" class="srw" data-x="bar">${window.ajandaSetIcon('#2f8f9d', SI.bar)}Araç çubuğu<span class="v" id="ajBarV"></span></button>
         <div class="seg in" id="ajBar" hidden></div>
-        <div class="srw">${window.ajandaSetIcon('#12996e', SI.details)}Sayfa detayları<button type="button" class="sw" id="ajDetails" aria-label="Sayfa detayları"></button></div>
       </div>
-      <div id="ajSlotLib"></div>
-      <h6 class="sh6">Kalem ve sayfa</h6>
+      <h6 class="sh6">Kalem</h6>
       <div class="scard">
         <div class="srw">${window.ajandaSetIcon('#e0457b', SI.pen)}Basılı tutunca şekli düzelt<button type="button" class="sw" id="ajSnap" aria-label="Şekil düzeltme"></button></div>
-        <div class="srw">${window.ajandaSetIcon('#5b4ce0', '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}Yakınlaştırmayı kilitle<button type="button" class="sw" id="ajZLock" aria-label="Yakınlaştırmayı kilitle"></button></div>
-        <div class="srw">${window.ajandaSetIcon('#b4541a', '<path d="M6 4h9l3 3v13H6z"/><path d="M15 4v3h3"/>')}Basit sayfa çevirme<button type="button" class="sw" id="ajT2D" aria-label="Basit sayfa çevirme"></button></div>
-        <div class="srw" style="align-items:flex-start">${window.ajandaSetIcon('#2f8f9d', '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/>')}<span style="flex:1;min-width:0">Sayfa çevirme ölçümü<small id="ajPerfV" style="display:block;font-size:12px;color:#8a7f90;margin-top:2px;white-space:normal;line-height:1.35">Bir sayfa çevir, sonra buraya bak</small><small id="ajPlugV" style="display:block;font-size:12px;color:#8a7f90;margin-top:2px;white-space:normal;word-break:break-all;line-height:1.35"></small></span></div>
-        <button type="button" class="srw" data-x="tone">${window.ajandaSetIcon('#c48a2c', SI.tone)}Okuma tonu<span class="v" id="ajToneV"></span></button>
-        <div class="seg in" id="ajTones" hidden></div>
         <button type="button" class="srw rd-only" id="ajFull">${window.ajandaSetIcon('#5c6075', SI.full)}Tam ekran<span class="v">${sv(SI.chev)}</span></button>
       </div>
+      <div id="ajSlotLib"></div>
       <div id="ajSlotData"></div>
+      <div hidden><button type="button" class="sw" id="ajDetails"></button><span id="ajToneV"></span><div id="ajTones"></div></div>
       <div class="rd-only" hidden><button type="button" id="ajFocus" hidden></button><p id="ajInstallTip" hidden></p></div>
       <button type="button" class="sw" id="ajDark" hidden></button><button type="button" class="sw" id="ajPin" hidden></button>
     </div>`;
@@ -461,7 +459,7 @@
     };
     $('ajDark').onclick = () => { S.mode = isDark() ? 'light' : 'dark'; store(); applyTheme(); sync(); };
     $('ajPin').onclick = () => { S.railPin = !S.railPin; store(); sync(); window.ajandaRail && window.ajandaRail(!!S.railPin); };
-    $('ajDetails').onclick = () => { S.details = !S.details; store(); applyTheme(); sync(); };
+    
     $('ajSnap').onclick = () => { S.snap = !S.snap; store(); applyInk(); sync(); };
     // Yakınlaştırma kilidi: açıkken iki parmak yalnızca kaydırır, büyütme değişmez (çift dokunuş da büyütmez)
     if ($('ajT2D')) $('ajT2D').onclick = () => { window.__ajTurn2D = !window.__ajTurn2D; try { localStorage.setItem('efnotes-turn2d', window.__ajTurn2D ? '1' : ''); } catch (_) {} try { window.__ajTurnLast = null; } catch (_) {} sync(); };

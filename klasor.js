@@ -311,7 +311,7 @@
     document.body.appendChild(pop); fillPanel(); placePanel();
     setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
   }
-  function paint() { if (slot && slot.isConnected) render(slot); if (pop && pop.isConnected) { fillPanel(); placePanel(); } }
+  function paint() { if (slot && slot.isConnected) render(slot); if (pop && pop.isConnected) { fillPanel(); placePanel(); } try { const sa = document.getElementById('ajSlotAcc'); if (sa && sa.isConnected && window.ajandaCloud && window.ajandaCloud.renderAcc) window.ajandaCloud.renderAcc(sa); } catch (_) {} }
 
   const css = document.createElement('style'); css.id = 'ajKlasorCss';
   css.textContent = `
