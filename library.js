@@ -937,7 +937,7 @@
   async function renderBody() {
     const body = ui.root.querySelector('.body'), { docs, folders } = items(), v = P().view;
     body.style.padding = (v === 'column' || v === 'gallery') ? '6px 16px 6px' : '';
-    if (!docs.length && !folders.length) { body.innerHTML = `<div class="empty">${ui.q ? 'Sonuç yok.' : ui.filter === 'fav' ? 'Henüz favori defter yok.<br>Defterin ⋯ menüsünden <b>Favori yap</b>.' : ui.filter === 'folders' ? 'Henüz klasör yok.<br><b>+</b> ile yeni klasör oluştur.' : 'Burada henüz bir şey yok.<br><b>+</b> ile defter oluştur ya da PDF ekle.'}</div>`; return; }
+    if (!docs.length && !folders.length) { body.innerHTML = `<div class="empty">${ui.q ? 'Sonuç yok.' : ui.filter === 'fav' ? 'Henüz favori defter yok.' : ui.filter === 'folders' ? 'Henüz klasör yok.' : 'Burada henüz bir şey yok.<br><b>+</b> ile defter oluştur ya da PDF ekle.'}</div>`; return; }
     let h = '';
     if (v === 'grid') {
       const cards = await Promise.all(docs.map(docCard));
