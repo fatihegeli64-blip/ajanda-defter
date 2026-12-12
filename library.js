@@ -322,7 +322,7 @@
   }
   async function importPayload(p, pdfBlob, { overwriteId = false } = {}) {
     try { await INK.ready; } catch (_) {}
-    if (!p || p.format !== 'ajanda-note') throw new Error('Bu dosya bir Ajanda defteri değil.');
+    if (!p || p.format !== 'ajanda-note') throw new Error('Bu dosya bir Ajanda defteri değil');
     let id = overwriteId && p.id && docById(p.id) ? p.id : (p.id && !docById(p.id) ? p.id : uid());
     if (id === 'default' && !overwriteId) id = uid();
     const d = docById(id) || { id, folder: null, created: p.created || Date.now() };
@@ -937,7 +937,7 @@
   async function renderBody() {
     const body = ui.root.querySelector('.body'), { docs, folders } = items(), v = P().view;
     body.style.padding = (v === 'column' || v === 'gallery') ? '6px 16px 6px' : '';
-    if (!docs.length && !folders.length) { body.innerHTML = `<div class="empty">${ui.q ? 'Sonuç yok.' : ui.filter === 'fav' ? 'Henüz favori defter yok.' : ui.filter === 'folders' ? 'Henüz klasör yok.' : 'Burada henüz bir şey yok.<br><b>+</b> ile defter oluştur ya da PDF ekle.'}</div>`; return; }
+    if (!docs.length && !folders.length) { body.innerHTML = `<div class="empty">${ui.q ? 'Sonuç yok' : ui.filter === 'fav' ? 'Henüz favori defter yok' : ui.filter === 'folders' ? 'Henüz klasör yok' : 'Burada henüz bir şey yok.<br><b>+</b> ile defter oluştur ya da PDF ekle.'}</div>`; return; }
     let h = '';
     if (v === 'grid') {
       const cards = await Promise.all(docs.map(docCard));

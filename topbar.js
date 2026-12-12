@@ -478,7 +478,7 @@
   async function renderOutline() {
     const box = $('ajOutline'); box.innerHTML = '<div class="empty">Yükleniyor…</div>';
     const doc = typeof pdf !== 'undefined' ? pdf : null;
-    if (!doc) { box.innerHTML = '<div class="empty">Açık belge yok.</div>'; return; }
+    if (!doc) { box.innerHTML = '<div class="empty">Açık belge yok</div>'; return; }
     let outline = null; try { outline = await doc.getOutline(); } catch (_) {}
     const rows = [];
     async function walk(items, depth, parent) {

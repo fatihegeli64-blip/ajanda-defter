@@ -146,7 +146,7 @@
       const data = sx.getImageData(0, 0, W, H).data;
 
       const root = document.createElement('div'); root.className = 'aj-sh';
-      root.innerHTML = `<header><button type="button" data-x>İptal</button><b>Sticker paketi</b><button type="button" class="go" data-ok disabled>Kaydet</button></header>
+      root.innerHTML = `<header><button type="button" data-x>Vazgeç</button><b>Sticker paketi</b><button type="button" class="go" data-ok disabled>Kaydet</button></header>
         <div class="top"><input type="text" data-name maxlength="40" placeholder="Paket adı">
           <div class="row"><span>Ayırma</span><small style="color:var(--muted,#8b90a6)">birleşik</small><input type="range" min="1" max="7" value="3" data-tol><small style="color:var(--muted,#8b90a6)">ayrık</small></div>
           <div class="row"><span class="info" data-info>Stickerlar aranıyor…</span><span style="flex:1"></span><button type="button" class="sel" data-all>Tümünü kaldır</button></div></div>

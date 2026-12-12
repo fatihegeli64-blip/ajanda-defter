@@ -28,7 +28,7 @@
       /* ------------------------------------------------------------ arayüz */
       const root = el('div', 'aj-sm');
       root.classList.add('v2');
-      root.innerHTML = '<header><button type="button" data-x>İptal</button><b>Sticker yap</b><button type="button" class="hb" data-prev title="Önizle" aria-label="Önizle"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button><button type="button" class="go" data-ok><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Bitti</button></header>' +
+      root.innerHTML = '<header><button type="button" data-x>Vazgeç</button><b>Sticker yap</b><button type="button" class="hb" data-prev title="Önizle" aria-label="Önizle"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button><button type="button" class="go" data-ok><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Bitti</button></header>' +
         '<div class="stage"><div class="cv"><canvas></canvas><svg class="ov" viewBox="0 0 1 1" preserveAspectRatio="none"><polyline points=""/></svg><img alt="" style="display:none;max-width:100%;max-height:calc(100dvh - 300px)"></div></div>' +
         '<div class="panel"><div class="hint"></div>' +
         '<div class="tools"><button type="button" data-ai class="ai"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg><span>Otomatik</span></button><button type="button" data-m="wand"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5l10-10"/><path d="M13 8l3 3"/><path d="M16 3.5v2.5M14.75 4.75h2.5M20 8v2.5M18.75 9.25h2.5M19.5 3.5l.01"/></svg><span>Değnek</span></button><button type="button" data-m="lasso"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="9.5" rx="7.5" ry="5" stroke-dasharray="2.6 2.6"/><path d="M8.2 13.9c-1.1 1.3-.9 3.1.8 3.8 1.3.5 2.6-.3 2.3-1.7"/></svg><span>Kement</span></button><button type="button" data-m="erase"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19.5h10.5"/><path d="M4.7 14.7l8.6-8.6a2 2 0 0 1 2.8 0l2.3 2.3a2 2 0 0 1 0 2.8L10 19.5H9.4z"/><path d="M9 10.4l5.1 5.1"/></svg><span>Sil</span></button><button type="button" data-m="restore"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.5 3.5l2 2-9.2 9.2-2-2z"/><path d="M9.3 12.7c-2.2-.3-3.8 1.2-3.8 3.3 0 1.3-.7 2.2-2 2.5 3.3 2 7.8.8 7.8-3.4"/></svg><span>Geri getir</span></button></div>' +
@@ -55,10 +55,10 @@
 
       let mode = 'wand', previewUrl = null, finished = false;
       const HINTS = {
-        wand: 'Silmek istediğin arka plana dokun.',
-        lasso: 'Nesnenin etrafını parmağınla çiz, dışı silinir.',
-        erase: 'Silmek istediğin yerleri boya.',
-        restore: 'Yanlışlıkla silinen yerleri boyayarak geri getir.'
+        wand: 'Silmek istediğin arka plana dokun',
+        lasso: 'Nesnenin etrafını parmağınla çiz, dışı silinir',
+        erase: 'Silmek istediğin yerleri boya',
+        restore: 'Yanlışlıkla silinen yerleri boyayarak geri getir'
       };
       function setMode(m) {
         mode = m; showCanvas();
@@ -197,7 +197,7 @@
 
       q('[data-prev]').addEventListener('click', async () => {
         if (previewUrl) { showCanvas(); return; }
-        const res = build(); if (!res) { hint.textContent = 'Önizlenecek bir şey kalmadı.'; return; }
+        const res = build(); if (!res) { hint.textContent = 'Önizlenecek bir şey kalmadı'; return; }
         const b = await toBlob(res.canvas); previewUrl = URL.createObjectURL(b);
         pimg.src = previewUrl; pimg.style.display = 'block'; canvas.style.visibility = 'hidden'; prevBtn.classList.add('on');
         hint.textContent = 'Önizleme: sticker böyle görünecek. Düzenlemeye dönmek için tekrar dokun.';
@@ -218,7 +218,7 @@
       /* yapay zekâ ile otomatik ayırma */
       const aiBtn = q('[data-ai]');
       async function runAI() {
-        if (!window.ajandaAICut) { hint.textContent = 'Yapay zekâ modülü yüklenmedi.'; return; }
+        if (!window.ajandaAICut) { hint.textContent = 'Yapay zekâ modülü yüklenmedi'; return; }
         showCanvas(); aiBtn.disabled = true; root.classList.add('busy');
         hint.textContent = 'Yapay zekâ hazırlanıyor…';
         try {

@@ -79,9 +79,9 @@ html body .ufoot button:disabled{opacity:.5}#ajUpd .uv{display:flex;align-items:
       error: ['err', 'Hata'], offline: ['err', 'İnternet yok']
     }[st.phase] || ['', ''];
     let body = '';
-    if (st.phase === 'available' && remote) body = `<div class="unote"><b>Yeni sürüm ${esc(remote.name || remote.v)}</b><br>${esc(remote.note || 'Yeni özellikler ve düzeltmeler var.')}</div>`;
+    if (st.phase === 'available' && remote) body = `<div class="unote"><b>Yeni sürüm ${esc(remote.name || remote.v)}</b><br>${esc(remote.note || 'Yeni özellikler ve düzeltmeler var')}</div>`;
     if (st.phase === 'downloading') body = `<div class="ubar"><i style="width:${Math.round(st.frac * 100)}%"></i></div><p class="tip" style="margin:2px 0 6px">${esc(st.msg)} · %${Math.round(st.frac * 100)}</p>`;
-    if (st.phase === 'done') body = `<p class="tip">${esc(st.msg || 'Güncelleme yüklendi.')}</p>`;
+    if (st.phase === 'done') body = `<p class="tip">${esc(st.msg || 'Güncelleme yüklendi')}</p>`;
     if (st.phase === 'error' || st.phase === 'offline') body = `<p class="tip">${esc(st.msg)}</p>`;
     const busyNow = st.phase === 'checking' || st.phase === 'downloading';
     const btns = st.phase === 'available'
@@ -112,7 +112,7 @@ html body .ufoot button:disabled{opacity:.5}#ajUpd .uv{display:flex;align-items:
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();
 
   function offer() {
-    const note = remote.note ? String(remote.note).replace(/[<>&]/g, '') : 'Yeni özellikler ve düzeltmeler var.';
+    const note = remote.note ? String(remote.note).replace(/[<>&]/g, '') : 'Yeni özellikler ve düzeltmeler var';
     show(`<div class="t">${ICON}<span>Güncelleme hazır${remote.name ? ' · ' + String(remote.name).replace(/[<>&]/g, '') : ''}</span></div><div class="s">${note}</div><div class="b"><button class="no" type="button">Sonra</button><button class="ok" type="button">Güncelle</button></div>`);
     box.querySelector('.no').onclick = () => { hide(); try { localStorage.setItem('ajanda-ota-later', String(remote.v)); } catch (_) {} };
     box.querySelector('.ok').onclick = () => update();
@@ -145,7 +145,7 @@ html body .ufoot button:disabled{opacity:.5}#ajUpd .uv{display:flex;align-items:
   }
   async function check(force, manual) {
     if (busy || st.phase === 'checking') return;
-    if (!navigator.onLine) { if (manual) setSt('offline', 'Güncellemeyi denetlemek için internete bağlan.'); return; }
+    if (!navigator.onLine) { if (manual) setSt('offline', 'Güncellemeyi denetlemek için internete bağlan'); return; }
     const now = Date.now(); if (!force && now - lastCheck < 20 * 60 * 1000) return; lastCheck = now;
     try {
       if (!local) local = await getJSON('version.json?t=' + now);
@@ -232,7 +232,7 @@ html body .ufoot button:disabled{opacity:.5}#ajUpd .uv{display:flex;align-items:
     if (d && Number(d.v) === Number(local.v)) {
       try { localStorage.removeItem('ajanda-ota-done'); } catch (_) {}
       setSt('done', 'Sürüm ' + (d.name || d.v) + ' yüklendi ve kullanılıyor.');
-      if (NATIVE) { show(`<div class="t">${ICON}<span>Güncelleme yüklendi · ${esc(d.name || d.v)}</span></div><div class="s" style="margin-bottom:0">Yeni sürüm kullanımda.</div>`); setTimeout(hide, 3500); }
+      if (NATIVE) { show(`<div class="t">${ICON}<span>Güncelleme yüklendi · ${esc(d.name || d.v)}</span></div><div class="s" style="margin-bottom:0">Yeni sürüm kullanımda</div>`); setTimeout(hide, 3500); }
     } else paint();
   })();
   if (!NATIVE) return;

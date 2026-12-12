@@ -130,7 +130,7 @@
     deselect();
     persist();
     refresh();
-    status('Seçili sticker/nesne silindi.');
+    status('Seçili sticker/nesne silindi');
   }
   // Android'de sistem yazı boyutu (ör. %130) uygulama içindeki yazıları büyütür; tuvale çizilen metin (sayfa çevirme,
   // dışa aktarma) ise büyümez. Bu yüzden metin bir an büyük bir an küçük görünüyordu. Oran ölçülüp metin geri küçültülür.
@@ -345,7 +345,7 @@
               const moved=list0.splice(idx,1)[0]; moved.x=nx; moved.y=ny;
               const l1=getItems(n1); l1.push(moved);
               pushHist({t:'add',n:n1,item:clone(moved),index:l1.length-1});
-              persist(); refresh(); selectById(moved.id); status('Sticker diğer sayfaya taşındı.');
+              persist(); refresh(); selectById(moved.id); status('Sticker diğer sayfaya taşındı');
               return;
             }
           }
@@ -415,7 +415,7 @@
         const blob=await fileToBlob(file,2400);
         if(makeSticker){ const res=await window.ajandaStickerMaker.open(blob,{ai:typeof aiMode!=='undefined'&&aiMode}); if(!res)continue; await addImageBlob(res.blob); }
         else notePhoto(await addImageBlob(blob));
-      }catch(err){ console.warn(err); status('Görsel eklenemedi.'); }
+      }catch(err){ console.warn(err); status('Görsel eklenemedi'); }
     }
   }
   $('stickerFileInput')?.addEventListener('change',async e=>{ const f=[...e.target.files||[]]; e.target.value=''; await addPhotoFiles(f,!!window.__ajPhotoDirect); window.__ajPhotoDirect=false; });
@@ -444,7 +444,7 @@
   function download(name,blob){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
   $('projectSaveBtn')?.addEventListener('click',async()=>{ const exp=clone(objects); for(const list of Object.values(exp)) for(const it of list) if(it.imgId){ try{ const b=await imgBlob(it.imgId); if(b){ it.src=await blobToDataURL(b); } }catch(_){} delete it.imgId; } const payload={format:'ajanda-defter-project',version:PROJECT_VERSION,createdAt:new Date().toISOString(),notes:localStorage.getItem('ajanda-ink-v1')||'{}',studioObjects:exp}; download('ajanda-projem.json',new Blob([JSON.stringify(payload)],{type:'application/json'}));status('Proje dosyası indirildi. PDF dosyanı ayrıca sakla.'); });
   $('projectOpenBtn')?.addEventListener('click',()=>$('projectFileInput').click());
-  $('projectFileInput')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{const p=JSON.parse(await file.text());if(p.format!=='ajanda-defter-project')throw new Error('Bu dosya Ajanda proje dosyası değil.');if(p.notes)localStorage.setItem('ajanda-ink-v1',p.notes);objects=p.studioObjects||{};hist.undo.length=0;hist.redo.length=0;localStorage.setItem(STORE,JSON.stringify(objects));status('Proje açıldı. Notları yenilemek için sayfayı yenile.');refresh();}catch(err){alert('Proje açılamadı: '+err.message);}e.target.value='';});
+  $('projectFileInput')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{const p=JSON.parse(await file.text());if(p.format!=='ajanda-defter-project')throw new Error('Bu dosya Ajanda proje dosyası değil');if(p.notes)localStorage.setItem('ajanda-ink-v1',p.notes);objects=p.studioObjects||{};hist.undo.length=0;hist.redo.length=0;localStorage.setItem(STORE,JSON.stringify(objects));status('Proje açıldı. Notları yenilemek için sayfayı yenile.');refresh();}catch(err){alert('Proje açılamadı: '+err.message);}e.target.value='';});
   $('deleteObjectBtn')?.addEventListener('click',deleteSelected);
   document.addEventListener('keydown',e=>{
     if(!selected)return;
@@ -481,10 +481,10 @@
     const t=e.target&&e.target.closest?e.target:null; if(!t)return;
     if(t.closest('#undoBtn')){
       const top=hist.undo[hist.undo.length-1];
-      if(top&&top.mark>=strokeCount()){ e.stopImmediatePropagation(); e.preventDefault(); hist.undo.pop(); applyAction(top,false); hist.redo.push(top); status('Geri alındı.'); }
+      if(top&&top.mark>=strokeCount()){ e.stopImmediatePropagation(); e.preventDefault(); hist.undo.pop(); applyAction(top,false); hist.redo.push(top); status('Geri alındı'); }
     } else if(t.closest('#redoBtn')){
       const top=hist.redo[hist.redo.length-1];
-      if(top&&top.mark===strokeCount()){ e.stopImmediatePropagation(); e.preventDefault(); hist.redo.pop(); applyAction(top,true); hist.undo.push(top); status('İleri alındı.'); }
+      if(top&&top.mark===strokeCount()){ e.stopImmediatePropagation(); e.preventDefault(); hist.redo.pop(); applyAction(top,true); hist.undo.push(top); status('İleri alındı'); }
     }
   },true);
   // Yeni bir çizgi çizilince ileri alınacak nesne işlemleri geçersiz olur.

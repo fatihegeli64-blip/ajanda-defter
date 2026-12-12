@@ -98,7 +98,7 @@
     let note = '';
     if (i < 0) {
       const days = map.pages.map((q, k) => [q, k]).filter(([q]) => q.k === 'pl' && (q.v === 'day' || q.v === 'jday'));
-      if (!days.length) { toast('Bu defterde tarihli sayfa yok.', 3000); return; }
+      if (!days.length) { toast('Bu defterde tarihli sayfa yok', 3000); return; }
       const key = ([q]) => ((q.y != null ? q.y : py) * 400 + q.m * 32 + q.d), t = y * 400 + m * 32 + d;
       const after = days.find(x => key(x) > t); i = (after || days[days.length - 1])[1];
       note = 'Bugün bu ajandada yok, en yakın gün açıldı';
@@ -116,7 +116,7 @@
     try { building = buildIndex((p, n) => toast('Ajandada tarihler aranıyor… %' + Math.round(p / n * 100), 60000)); map = await building; }
     finally { building = null; clearTimeout(slow); }
     const keys = Object.keys(map).filter(x => x.length === 10).sort();
-    if (!keys.length && !Object.keys(map).length) { toast('Bu defterde tarihli sayfa bulunamadı.', 3500); return; }
+    if (!keys.length && !Object.keys(map).length) { toast('Bu defterde tarihli sayfa bulunamadı', 3500); return; }
     const now = new Date(), today = iso(now.getFullYear(), now.getMonth() + 1, now.getDate());
     let k = today, note = '';
     if (!(today in map)) {

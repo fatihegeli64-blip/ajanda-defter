@@ -347,7 +347,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         const r2 = el('div', 'aj-row'); r2.appendChild(el('span', null, 'Boyut'));
         const rg = el('input'); rg.type = 'range'; rg.min = 12; rg.max = 72; rg.value = size; rg.addEventListener('input', () => { size = Number(rg.value); upd(); });
         r2.appendChild(rg); card.appendChild(r2);
-        const c1 = el('button', 'cx', 'İptal'), c2 = el('button', 'ok', o.okText || 'Tamam');
+        const c1 = el('button', 'cx', 'Vazgeç'), c2 = el('button', 'ok', o.okText || 'Tamam');
         c1.type = c2.type = 'button'; c1.onclick = () => close(null); c2.onclick = () => close({ text: ta.value.trim() ? ta.value : '', color, size, font });
         hdr.append(el('h3', null, o.title || 'Metin'));
         const bb = el('div', 'aj-btns aj-txb'); bb.append(c1, c2); card.appendChild(bb); upd();
@@ -392,7 +392,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         const rg = el('input'); rg.type = 'range'; rg.min = 1; rg.max = 12; rg.step = 1; rg.value = sw;
         const syncR = () => { kh.querySelector('b').textContent = sw; rg.style.setProperty('--f', ((sw - 1) / 11 * 100) + '%'); };
         rg.addEventListener('input', () => { sw = Number(rg.value); syncR(); paint(); }); stSec.appendChild(rg); card.appendChild(stSec); syncR();
-        const b = el('div', 'aj-btns'); const c1 = el('button', null, 'İptal'), c2 = el('button', 'ok', 'Ekle');
+        const b = el('div', 'aj-btns'); const c1 = el('button', null, 'Vazgeç'), c2 = el('button', 'ok', 'Ekle');
         c1.type = c2.type = 'button'; c1.onclick = () => close(null);
         c2.onclick = () => { const r = { shape, fill: shape === 'line' ? 'none' : fill, stroke, sw }; try { localStorage.setItem('ajanda-shape-last', JSON.stringify({ shape, fill, stroke, sw })); } catch (_) {} close(r); };
         b.append(c1, c2); card.appendChild(b); paint();

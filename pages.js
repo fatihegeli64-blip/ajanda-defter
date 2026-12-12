@@ -599,7 +599,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
           <button type="button" class="b" data-a="add" style="--c:#3b7a36">${svg(PO.add)}Sayfa ekle</button>
           ${isCover ? `<button type="button" class="b" data-a="cover" style="--c:#3d4aa8;grid-column:1/-1;order:-1">${svg(PI_P.palette)}Kapağı düzenle</button>` : `<button type="button" class="b" data-a="dup" style="--c:#1f6f80">${svg(PI_P.copy)}Çoğalt</button>`}
           <button type="button" class="b" data-a="exp" style="--c:#8a2a52">${svg(PO.share)}Dışa aktar</button>
-          ${isCover ? '' : `<button type="button" class="b" data-a="clean" style="--c:#8a5a10">${svg(PO.clean)}Notları sil</button>`}
+          ${isCover ? '' : `<button type="button" class="b" data-a="clean" style="--c:#8a5a10">${svg(PO.clean)}Notları temizle</button>`}
           ${isPaper ? `<button type="button" class="b" data-a="paper" style="--c:#2f5fb0">${svg(PO.tpl)}Kağıt türü</button><button type="button" class="b${openCol ? ' on' : ''}" data-a="col" style="--c:#5e4590">${svg(PI_P.palette)}Kağıt rengi<i class="dot" style="background:${e.bg || '#ffffff'}"></i></button>` : ''}
         </div>
         ${openCol ? `<div class="card"><div class="cols">${PCOLORS.map(c => `<button type="button" data-c="${c}" style="background:${c}" class="${(e.bg || '#ffffff') === c ? 'on' : ''}" aria-label="${c}"></button>`).join('')}</div></div>` : ''}
@@ -827,12 +827,12 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
           tpl = `<h4>Kapak şablonları</h4><div class="card"><div class="rw"><span>Renk</span><span class="val" data-ci><i class="dot" style="background:linear-gradient(135deg,${S.c1},${S.c2})"></i>${CNAMES[S.ci] || ''}${WI.dn}</span></div>${U.ci ? `<div class="sw2">${CCOLORS.map((c, i) => `<i class="${S.ci === i ? 'on' : ''}" data-cc="${i}" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></i>`).join('')}</div>` : ''}
           <div class="rw"><span>Alt başlık</span><input type="text" id="ws" value="${esc(S.sub)}" placeholder="örn. 2027"></div>
           <div class="rw"><span>Başlık yaz</span><i class="tg ${S.showTitle ? 'on' : ''}" id="wst"></i></div></div>
-          <div class="tpl"><h2>Kapak Şablonları</h2>${CCATS.map(([cat, keys]) => `<div class="ch2">${cat}</div><div class="hs" data-cs>${keys.map(k => `<div class="it2 ${S.cstyle === k ? 'on' : ''}" data-s="${k}"><span class="cv"></span>${(CSTYLES.find(c => c[0] === k) || [0, k])[1]}</div>`).join('')}</div>`).join('')}</div><input type="file" id="wfile" accept="image/*" hidden>`;
+          <div class="tpl"><h2>Kapak şablonları</h2>${CCATS.map(([cat, keys]) => `<div class="ch2">${cat}</div><div class="hs" data-cs>${keys.map(k => `<div class="it2 ${S.cstyle === k ? 'on' : ''}" data-s="${k}"><span class="cv"></span>${(CSTYLES.find(c => c[0] === k) || [0, k])[1]}</div>`).join('')}</div>`).join('')}</div><input type="file" id="wfile" accept="image/*" hidden>`;
         } else {
           tpl = `<h4>Kağıt şablonları</h4><div class="card">${sizeRow}<div class="rw"><span>Sayfa</span><input type="text" inputmode="numeric" id="wp" value="${S.pages}" style="text-align:right"></div></div>
-          <div class="tpl"><h2>Kağıt Şablonları</h2><div id="wpk"></div></div>`;
+          <div class="tpl"><h2>Kağıt şablonları</h2><div id="wpk"></div></div>`;
         }
-        box.innerHTML = `<div class="wh"><button class="rb" data-x>${WI.x}</button><b>${COV ? 'Kapağı Düzenle' : 'Yeni Not Defteri'}</b><button class="rb pri" data-o>${WI.ok}</button></div>
+        box.innerHTML = `<div class="wh"><button class="rb" data-x>${WI.x}</button><b>${COV ? 'Kapağı düzenle' : 'Yeni not defteri'}</b><button class="rb pri" data-o>${WI.ok}</button></div>
         <div class="wbody">${ps.length ? `<div class="chips2">${ps.map((p, i) => `<button data-ps="${i}">${esc(p.name)}</button>`).join('')}</div>` : ''}<div class="tabs">${tabs}</div>
         <div class="card"><div class="rw"><span>Ad</span><input type="text" id="wt" value="${esc(S.title)}" placeholder="Adsız Not Defteri"></div></div>
         ${tpl}${COV ? '' : `<div class="chips2" style="margin-top:14px"><button id="wsave">Şablon olarak kaydet</button></div>`}</div>`;
@@ -1019,7 +1019,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
         const mine = pages.sort((a, b) => (a === target ? -1 : b === target ? 1 : a - b));
         box.innerHTML = `<h3>Ses kaydı</h3>
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><button class="chip ${rec ? 'on' : ''}" id="arec" style="padding:12px 16px;font-size:15px;${rec ? 'background:#d1344f' : ''}">${rec ? '■ Durdur' : '● Kaydet'}</button><span id="atime" style="font:700 15px system-ui;opacity:.8">${rec ? '0:00' : 'Sayfa ' + target + ' için'}</span></div>
-        <div id="alist">${mine.length ? '' : '<p style="opacity:.6;margin:14px 0">Henüz kayıt yok.</p>'}</div><div class="btns"><button data-x>Kapat</button></div>`;
+        <div id="alist">${mine.length ? '' : '<p style="opacity:.6;margin:14px 0">Henüz kayıt yok</p>'}</div><div class="btns"><button data-x>Kapat</button></div>`;
         const list = box.querySelector('#alist');
         for (const n of mine) for (const r of all[n]) {
           const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line,#ddd)';

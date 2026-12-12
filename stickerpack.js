@@ -261,10 +261,10 @@
         const grid0 = () => { const g = document.createElement('div'); g.className = 'sg'; body.appendChild(g); return g; };
         if (favOnly) {
           const favs = list.filter(x => x.fav);
-          if (!favs.length) { emptyMsg('Henüz favori sticker yok.'); return; }
+          if (!favs.length) { emptyMsg('Henüz favori sticker yok'); return; }
           const g = grid0(); favs.forEach(it => stickerTile(it, g)); return;
         }
-        if (!list.length) { emptyMsg('Henüz sticker yok.'); return; }
+        if (!list.length) { emptyMsg('Henüz sticker yok'); return; }
         const groups = new Map(); list.forEach(it => { const k = it.pack || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); });
         if (openPack !== null && groups.has(openPack)) {
           // paket klasörünün içi

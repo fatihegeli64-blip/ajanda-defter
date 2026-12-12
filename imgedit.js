@@ -111,7 +111,7 @@
       const S = { rot: 0, flip: false, crop: { x: 0, y: 0, w: 1, h: 1 }, ratio: 0, adj: { b: 0, c: 0, s: 0, w: 0 }, filter: 'none', radius: 0, border: 0 };
 
       const root = el('div', 'aj-ie');
-      root.innerHTML = `<header><button type="button" data-x>İptal</button><b>Resmi düzenle</b><button type="button" class="go" data-ok>Bitti ✓</button></header>
+      root.innerHTML = `<header><button type="button" data-x>Vazgeç</button><b>Resmi düzenle</b><button type="button" class="go" data-ok>Bitti ✓</button></header>
         <div class="stage"><div class="wrap"><canvas></canvas><div class="crop"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div></div>
         <div class="iepanel"><div class="tabs"><button type="button" data-t="crop" class="on">Kırp</button><button type="button" data-t="adj">Ayarla</button><button type="button" data-t="fx">Filtre</button><button type="button" data-t="frame">Köşe</button></div>
           <div class="pane on" data-p="crop"><div class="chips">${[['Serbest', 0], ['Kare', 1], ['4:3', 4 / 3], ['3:4', 3 / 4], ['16:9', 16 / 9], ['9:16', 9 / 16]].map(([n, r], i) => `<button type="button" data-r="${r}" class="${i ? '' : 'on'}">${n}</button>`).join('')}</div>
