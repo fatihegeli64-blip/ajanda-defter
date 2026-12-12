@@ -116,21 +116,19 @@ jobs:
                   registerPlugin(GeriPlugin.class);
                   super.onCreate(savedInstanceState);
                   tuneWebView();
-                  highestRefreshRate();
                   hideNavigation();
               }
 
               @Override
               public void onResume() {
                   super.onResume();
-                  highestRefreshRate();
                   hideNavigation();
               }
 
               @Override
               public void onWindowFocusChanged(boolean hasFocus) {
                   super.onWindowFocusChanged(hasFocus);
-                  if (hasFocus) { highestRefreshRate(); hideNavigation(); }
+                  if (hasFocus) { hideNavigation(); }
               }
 
               private void tuneWebView() {
@@ -139,8 +137,8 @@ jobs:
                       WebSettings s = wv.getSettings();
                       // Sistem yazı boyutu uygulama içindeki yazıları büyütmesin
                       s.setTextZoom(100);
-                      // Ekran dışındaki kısımlar da önceden hazırlanır: kaydırma, zoom ve sayfa çevirmede boş/takılan kare olmaz
-                      if (Build.VERSION.SDK_INT >= 23) s.setOffscreenPreRaster(true);
+                      // Not: setOffscreenPreRaster kapalı. Ekran dışını da önceden çizmek büyük tuvallerde
+                      // sayfa çevirirken kare atlamasına yol açıyordu (tarayıcıda bu ayar yok, orada akıcıydı).
                       // Uygulama öndeyken WebView en yüksek öncelikle çalışır
                       if (Build.VERSION.SDK_INT >= 26) wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
                       // Kenarda esneme efekti kapalı (zoom/kaydırmayı uygulama kendisi yönetiyor)
@@ -150,7 +148,7 @@ jobs:
                   } catch (Exception e) {}
               }
 
-              // Ekranın desteklediği en yüksek yenileme hızı istenir (ör. 90/120 Hz): kalem ve zoom daha akıcı
+              // Kullanılmıyor: en yüksek yenileme hızını zorlamak sayfa çevirmede kare atlatıyordu; ekran hızı sisteme bırakıldı (tarayıcıdaki gibi)
               private void highestRefreshRate() {
                   try {
                       if (Build.VERSION.SDK_INT < 23) return;
