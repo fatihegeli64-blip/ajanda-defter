@@ -166,7 +166,7 @@
       });
       el.appendChild(lk);
       if(item.type==='image'&&window.ajandaImageEditor){
-        const ed=document.createElement('button'); ed.type='button'; ed.className='edit-handle'; ed.title='Resmi düzenle (kırp, döndür, filtre)'; ed.setAttribute('aria-label','Resmi düzenle');
+        const ed=document.createElement('button'); ed.type='button'; ed.className='edit-handle'; ed.title='Fotoğrafı düzenle (kırp, döndür, filtre)'; ed.setAttribute('aria-label','Resmi düzenle');
         ed.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5v15.5h15.5"/><path d="M2.5 6H18v15.5"/></svg>';
         ed.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();});
         ed.addEventListener('click',e=>{e.stopPropagation();editImageWith(window.ajandaImageEditor,item,i);});
@@ -407,7 +407,7 @@
     if(!files.length)return;
     let makeSticker=false;
     if(!direct&&files.length===1&&dlg()&&window.ajandaStickerMaker){
-      const v=await dlg().choice({title:'Görsel nasıl eklensin?',options:[{icon:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>',label:'Otomatik sticker',sub:'Yapay zekâ nesneyi kendisi ayırır',value:'ai'},{icon:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><circle cx="9" cy="10.5" r="1.6"/><path d="M4.5 16.5l4.5-4 3.5 3 2.5-2 4.5 3.5"/></svg>',label:'Fotoğraf olarak ekle',sub:'Olduğu gibi sayfaya koyar',value:'photo'},{icon:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4L19.5 17.5M8.6 15.6L19.5 6.5"/></svg>',label:'Elle sticker yap',sub:'Değnek, kement ve fırçayla',value:'sticker'}]});
+      const v=await dlg().choice({title:'Fotoğraf nasıl eklensin?',options:[{icon:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>',label:'Otomatik sticker',sub:'Yapay zekâ nesneyi kendisi ayırır',value:'ai'},{icon:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><circle cx="9" cy="10.5" r="1.6"/><path d="M4.5 16.5l4.5-4 3.5 3 2.5-2 4.5 3.5"/></svg>',label:'Fotoğraf olarak ekle',sub:'Olduğu gibi sayfaya koyar',value:'photo'},{icon:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4L19.5 17.5M8.6 15.6L19.5 6.5"/></svg>',label:'Elle sticker yap',sub:'Değnek, kement ve fırçayla',value:'sticker'}]});
       if(!v)return; makeSticker=v==='sticker'||v==='ai'; var aiMode=v==='ai';
     }
     for(const file of files){
@@ -415,7 +415,7 @@
         const blob=await fileToBlob(file,2400);
         if(makeSticker){ const res=await window.ajandaStickerMaker.open(blob,{ai:typeof aiMode!=='undefined'&&aiMode}); if(!res)continue; await addImageBlob(res.blob); }
         else notePhoto(await addImageBlob(blob));
-      }catch(err){ console.warn(err); status('Görsel eklenemedi'); }
+      }catch(err){ console.warn(err); status('Fotoğraf eklenemedi'); }
     }
   }
   $('stickerFileInput')?.addEventListener('change',async e=>{ const f=[...e.target.files||[]]; e.target.value=''; await addPhotoFiles(f,!!window.__ajPhotoDirect); window.__ajPhotoDirect=false; });

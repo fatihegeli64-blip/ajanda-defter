@@ -29,12 +29,12 @@
   css.textContent = `#ajOta{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:2147483200;width:min(420px,calc(100vw - 24px));box-sizing:border-box;background:rgba(255,255,255,.96);color:#1d2033;border-radius:18px;box-shadow:0 12px 36px rgba(30,32,70,.25);padding:14px 14px 12px;font:14px/1.35 system-ui,-apple-system,sans-serif;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 #ajOta.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #ajOta .t{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
-#ajOta .t svg{width:22px;height:22px;flex:0 0 auto;color:#b0577f}
+#ajOta .t svg{width:22px;height:22px;flex:0 0 auto;color:var(--accent,#b0577f)}
 #ajOta .s{margin:4px 0 10px 32px;color:#5c6075;font-size:13px}
 #ajOta .b{display:flex;gap:8px;justify-content:flex-end}
 #ajOta button{border:0;border-radius:12px;padding:9px 16px;font:600 14px system-ui,sans-serif;cursor:pointer}
-#ajOta .no{background:#f1f2f8;color:#1d2033}#ajOta .ok{background:#b0577f;color:#fff}
-#ajOta .bar{height:6px;border-radius:3px;background:#eceef5;overflow:hidden;margin:2px 0 4px 32px}#ajOta .bar i{display:block;height:100%;width:0;background:#b0577f;transition:width .2s}`;
+#ajOta .no{background:#f1f2f8;color:#1d2033}#ajOta .ok{background:var(--accent,#b0577f);color:#fff}
+#ajOta .bar{height:6px;border-radius:3px;background:#eceef5;overflow:hidden;margin:2px 0 4px 32px}#ajOta .bar i{display:block;height:100%;width:0;background:var(--accent,#b0577f);transition:width .2s}`;
   document.head.appendChild(css);
   const box = document.createElement('div'); box.id = 'ajOta'; document.body.appendChild(box);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>';
@@ -53,12 +53,12 @@ html body .ufoot button{border:0!important;background:none!important;color:var(-
 html body .ufoot button:disabled{opacity:.5}#ajUpd .uv{display:flex;align-items:center;gap:12px;padding:10px 0 6px}
 #ajUpd .uv b{font-size:15px}#ajUpd .uv small{opacity:.65;font-size:12.5px}
 #ajUpd .pill{margin-left:auto;font:600 12px system-ui,sans-serif;padding:4px 10px;border-radius:99px;background:rgba(120,125,150,.14);color:inherit;white-space:nowrap}
-#ajUpd .pill.ok{background:rgba(46,160,90,.15);color:#23854a}#ajUpd .pill.new{background:rgba(176,87,127,.15);color:#b0577f}#ajUpd .pill.err{background:rgba(210,60,60,.13);color:#c03a3a}
+#ajUpd .pill.ok{background:rgba(46,160,90,.15);color:#23854a}#ajUpd .pill.new{background:color-mix(in srgb,var(--accent,#b0577f) 15%,transparent);color:var(--accent,#b0577f)}#ajUpd .pill.err{background:rgba(210,60,60,.13);color:#c03a3a}
 #ajUpd .pill.run{background:rgba(70,110,220,.13);color:#3d63c9}
-#ajUpd .ubar{height:6px;border-radius:3px;background:rgba(120,125,150,.18);overflow:hidden;margin:6px 0 2px}#ajUpd .ubar i{display:block;height:100%;width:0;background:#b0577f;transition:width .2s}
+#ajUpd .ubar{height:6px;border-radius:3px;background:rgba(120,125,150,.18);overflow:hidden;margin:6px 0 2px}#ajUpd .ubar i{display:block;height:100%;width:0;background:var(--accent,#b0577f);transition:width .2s}
 #ajUpd .unote{margin:4px 0 8px;padding:9px 11px;border-radius:12px;background:rgba(176,87,127,.08);font-size:13px}
 #ajUpd .ubtns{display:flex;gap:8px;margin-top:6px}#ajUpd .ubtns .act{flex:1;margin:0;text-align:center;border-radius:12px;padding:11px;background:color-mix(in srgb,var(--ink) 6%,transparent)!important;border:0!important;color:var(--ink)!important;font:600 14.5px system-ui}
-#ajUpd .act.pri{background:#b0577f!important;color:#fff!important;border-color:transparent!important}
+#ajUpd .act.pri{background:var(--accent,#b0577f)!important;color:#fff!important;border-color:transparent!important}
 #ajUpd .act[disabled]{opacity:.55}
 #ajUpd .spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;vertical-align:-2px;margin-right:6px;animation:ajspin .8s linear infinite}@keyframes ajspin{to{transform:rotate(360deg)}}`;
   document.head.appendChild(css2);
@@ -97,7 +97,7 @@ html body .ufoot button:disabled{opacity:.5}#ajUpd .uv{display:flex;align-items:
       return;
     }
     sec.innerHTML = `<h6 class="sh6">Güncelleme</h6><div class="scard ucard">
-      <div class="uv"><span class="ic" style="background:#b0577f"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"/></svg></span><div><b>Efnotes ${esc(cur)}</b><br><small>Son denetim: ${fmtAt(st.at)}</small></div><span class="pill ${P_[0]}">${P_[1]}</span></div>
+      <div class="uv"><span class="ic" style="background:var(--accent,#b0577f)"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"/></svg></span><div><b>Efnotes ${esc(cur)}</b><br><small>Son denetim: ${fmtAt(st.at)}</small></div><span class="pill ${P_[0]}">${P_[1]}</span></div>
       ${body}<div class="ubtns">${btns}</div></div>`;
     sec.querySelectorAll('[data-u=check]').forEach(b => b.onclick = () => { if (!busy) check(true, true); });
     sec.querySelectorAll('[data-u=go]').forEach(b => b.onclick = () => { if (NATIVE) update(); else location.reload(); });

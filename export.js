@@ -131,7 +131,7 @@
       const rg = host.querySelector('#exR'); if (rg) O.custom = rg.value;
       const sw = (k, t) => `<div class="rw" data-t="${k}"><span>${t}</span><i class="sw${O[k] ? ' on' : ''}"></i></div>`;
       host.innerHTML = `<div class="sh" role="dialog" aria-label="Dışa aktar">
-        <div class="hd"><button type="button" data-x>Vazgeç</button><b>Dışa aktar</b><button type="button" class="go" data-go>Dışa aktar</button></div>
+        <div class="hd"><button type="button" data-x>Vazgeç</button><b>Dışa aktar</b><button type="button" class="go" data-go>Aktar</button></div>
         <h6>Biçim</h6><div class="card"><div class="rw" data-f><span>${FMT[O.fmt][0]}</span><span class="v">${CH}</span></div>
         ${O.openF ? Object.keys(FMT).map(k => `<div class="rw sub" data-fk="${k}"><span>${FMT[k][0]}</span>${O.fmt === k ? CK : ''}</div>`).join('') : ''}</div>
         <h6>Dosya adı</h6><div class="card"><div class="rw"><input type="text" id="exN" value="${O.name.replace(/"/g, '&quot;')}" aria-label="Dosya adı"></div></div>

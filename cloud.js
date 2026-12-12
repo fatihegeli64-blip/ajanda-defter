@@ -306,7 +306,7 @@
     if (status === 'consent') return '<span class="ajc-err">Google izni sona ermiş · yeniden giriş yap</span>';
     if (st.err) return `<span class="ajc-err">${esc(st.err)}</span>`;
     if (status === 'offline') return 'İnternet bekleniyor';
-    if (status === 'wifi' && pending()) return 'Wi-Fi bekleniyor · ' + pending() + ' defter';
+    if (status === 'wifi' && pending()) return 'Wi‑Fi bekleniyor · ' + pending() + ' defter';
     const lib = L() && L().lib, n = lib ? lib.docs.filter(d => d.id !== 'default').length : 0;
     const size = Object.values(st.files).reduce((s, f) => s + (f.size || 0), 0);
     if (!st.last) return 'Henüz yedek alınmadı';
@@ -434,7 +434,7 @@
   :is(#ajCloudPop,#ajKlasorPop) .ajp-av{width:40px;height:40px;border-radius:50%;flex:0 0 40px;object-fit:cover;background:#3b82d6;color:#fff;display:grid;place-items:center;font:600 17px system-ui;font-style:normal}
   :is(#ajCloudPop,#ajKlasorPop) .ajp-rw{display:flex;align-items:center;gap:11px;padding:8px 0;border-top:1px solid var(--line,#f0eaf1)}
   :is(#ajCloudPop,#ajKlasorPop) .ajp-ti{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:0 0 28px}
-  :is(#ajCloudPop,#ajKlasorPop) .ajp-ti svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
+  :is(#ajCloudPop,#ajKlasorPop) .ajp-ti svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
   :is(#ajCloudPop,#ajKlasorPop) .ajp-t{flex:1;min-width:0}:is(#ajCloudPop,#ajKlasorPop) .ajp-t small{display:block;font-size:12px;color:var(--muted,#8a8ba6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   :is(#ajCloudPop,#ajKlasorPop) .ajc-ok{color:#23985c;font-weight:600}:is(#ajCloudPop,#ajKlasorPop) .ajc-err,:is(#ajCloudPop,#ajKlasorPop) .ajp-err{color:#d0424f}:is(#ajCloudPop,#ajKlasorPop) .ajc-wait{color:#b7791f;font-weight:600}:is(#ajCloudPop,#ajKlasorPop) .ajc-busy{color:#5b4ce0;font-weight:600}
   html body :is(#ajCloudPop,#ajKlasorPop) .ajp-sw{position:relative;width:40px;height:24px;border-radius:12px;background:#d9d2dd!important;border:0!important;padding:0!important;flex:0 0 40px;min-height:0!important}

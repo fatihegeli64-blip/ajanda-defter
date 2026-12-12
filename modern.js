@@ -131,7 +131,7 @@
   body.rail-open #ajRailTab{left:60px}
   /* geri al: renk paletinin solunda */
   .notein-toolbar #undoBtn{width:40px;height:40px;padding:0;border:0;background:transparent;color:var(--ink2);display:grid;place-items:center;flex:0 0 auto;align-self:center;margin:0 2px 0 6px;border-radius:12px}
-  .notein-toolbar #undoBtn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .notein-toolbar #undoBtn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .notein-toolbar #undoBtn span{display:none}
   /* ayarlar > araçlar */
   #ajToolsBox{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}

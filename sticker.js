@@ -209,7 +209,7 @@
       q('[data-x]').addEventListener('click', () => done(null));
       q('[data-ok]').addEventListener('click', async () => {
         const res = build();
-        if (!res) { hint.textContent = 'Görselin tamamı silinmiş. "Geri al" veya "Sıfırla" ile düzelt.'; return; }
+        if (!res) { hint.textContent = 'Fotoğrafın tamamı silinmiş. "Geri al" veya "Sıfırla" ile düzelt.'; return; }
         const b = await toBlob(res.canvas);
         try { window.ajandaSaveSticker && window.ajandaSaveSticker(b); } catch (_) {}
         done({ blob: b, aspect: res.canvas.width / res.canvas.height });

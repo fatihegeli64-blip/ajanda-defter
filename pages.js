@@ -359,7 +359,7 @@
   #ajPg .it:active,#ajPg .it:hover{background:rgba(120,110,160,.12)}
   #ajPg .it.bad{color:#d1344f}
   #ajPg .it[disabled]{opacity:.35;pointer-events:none}
-  .pgw label{display:block;margin:14px 0 6px;font:700 12px inherit;letter-spacing:.04em;text-transform:uppercase;opacity:.65}
+  .pgw label{display:block;margin:14px 0 6px;font:600 13px inherit;opacity:.65}
   .pgw .row{display:flex;flex-wrap:wrap;gap:8px}
   .pgw .pv{display:flex;gap:12px;align-items:flex-start}
   .pgw canvas.pvc{border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.25);background:#fff}
@@ -375,7 +375,7 @@
   .pgw .btns .pri{background:var(--accent,#5b4be0);color:#fff}
   .aj-cell .pgm{position:absolute;bottom:22px;right:2px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,253,249,.92);font-size:17px;line-height:30px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25);color:#333}
   `;
-  const arcss = '#reader .bookViewport{box-sizing:border-box;min-height:0!important;padding-top:var(--uit,92px);padding-bottom:var(--uib,58px)}body{--uit:92px;--uib:58px;--uih:174px}body.bar-min:not(.reading){--uit:52px;--uih:134px}body.reading{--uit:18px;--uih:100px}@media (max-height:560px){.workspace{min-height:0!important}}.book.cover .pdfPage{transform:scale(1.007)}.book.cover{width:fit-content!important;max-width:100%}.book.cover .page:first-child{height:min(calc(100dvh - var(--uih,206px)),calc((100vw - 24px) / var(--pg-ar,.625)),1100px)!important}.book:not(.cover){width:min(100%,calc(2 * (100dvh - var(--uih,206px)) * var(--pg-ar,.625) + 10px))!important}.book:not(.cover) .page{width:min(50%,calc((100dvh - var(--uih,206px)) * var(--pg-ar,.625)))!important;max-height:calc(100dvh - var(--uih,206px))!important}body.aj-ar .page{aspect-ratio:var(--pg-ar)!important}body.aj-ar .book.cover .page:first-child{aspect-ratio:var(--pg-ar)!important}.aj-cell .th{aspect-ratio:var(--pg-ar,800/1280)!important}.pgw .mi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;vertical-align:-4px}.pgw .it .mi{margin-right:2px}.aj-selbar .mi{width:16px;height:16px;vertical-align:-3px;margin-right:4px}';
+  const arcss = '#reader .bookViewport{box-sizing:border-box;min-height:0!important;padding-top:var(--uit,92px);padding-bottom:var(--uib,58px)}body{--uit:92px;--uib:58px;--uih:174px}body.bar-min:not(.reading){--uit:52px;--uih:134px}body.reading{--uit:18px;--uih:100px}@media (max-height:560px){.workspace{min-height:0!important}}.book.cover .pdfPage{transform:scale(1.007)}.book.cover{width:fit-content!important;max-width:100%}.book.cover .page:first-child{height:min(calc(100dvh - var(--uih,206px)),calc((100vw - 24px) / var(--pg-ar,.625)),1100px)!important}.book:not(.cover){width:min(100%,calc(2 * (100dvh - var(--uih,206px)) * var(--pg-ar,.625) + 10px))!important}.book:not(.cover) .page{width:min(50%,calc((100dvh - var(--uih,206px)) * var(--pg-ar,.625)))!important;max-height:calc(100dvh - var(--uih,206px))!important}body.aj-ar .page{aspect-ratio:var(--pg-ar)!important}body.aj-ar .book.cover .page:first-child{aspect-ratio:var(--pg-ar)!important}.aj-cell .th{aspect-ratio:var(--pg-ar,800/1280)!important}.pgw .mi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;vertical-align:-4px}.pgw .it .mi{margin-right:2px}.aj-selbar .mi{width:16px;height:16px;vertical-align:-3px;margin-right:4px}';
   const st = document.createElement('style'); st.textContent = css + arcss; document.head.appendChild(st);
 
   const PI_P = {
@@ -761,7 +761,9 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
   .wz .wh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
   .wz .wh b{font:700 18px system-ui}
   .wz .rb{width:44px;height:44px;border-radius:50%;border:1px solid rgba(0,0,0,.1);background:#fff;display:grid;place-items:center;color:#111;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;padding:0}
-  .wz .rb.pri{background:#3b7bc6;color:#fff;border:0}.wz .rb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .wz .rb.pri{background:var(--accent,#b0577f);color:#fff;border:0}
+  html body .wz .rb{width:auto!important;min-width:74px;height:38px!important;border-radius:12px!important;padding:0 14px!important;font:600 14px system-ui!important;box-shadow:none!important}
+  html body .wz .rb:active{background:#f0f0f4!important;color:#111!important}html body .wz .rb.pri:active{background:var(--accent,#b0577f)!important;color:#fff!important;filter:brightness(.92)}.wz .rb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .wz .wbody{flex:1;overflow:auto;padding:0 16px 24px;-webkit-overflow-scrolling:touch}
   .wz .tabs{display:flex;justify-content:center;gap:26px;padding:6px 0 14px}
   .wz .tab{width:132px;border-radius:24px;padding:12px 0 10px;text-align:center;cursor:pointer;position:relative;font:600 12px system-ui;color:#777;letter-spacing:.04em}
@@ -777,8 +779,8 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
   .wz .rw .val svg{width:18px;height:18px;fill:none;stroke:#999;stroke-width:2}
   .wz .rw .dot{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
   .wz .sw2{display:flex;gap:10px;flex-wrap:wrap;padding:4px 0 14px}.wz .sw2 i{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);cursor:pointer;border:3px solid #fff;outline:2px solid transparent}.wz .sw2 i.on{outline-color:#3b7bc6}
-  .wz .tg{margin-left:auto;width:52px;height:32px;border-radius:16px;background:#d6d6db;position:relative;cursor:pointer;flex:0 0 auto}.wz .tg::after{content:"";position:absolute;top:2px;left:2px;width:28px;height:28px;border-radius:50%;background:#fff;transition:left .15s}.wz .tg.on{background:#34c759}.wz .tg.on::after{left:22px}
-  .wz h4{margin:22px 4px 8px;font:700 13px system-ui;letter-spacing:.05em;color:#777;text-transform:uppercase}
+  .wz .tg{margin-left:auto;width:52px;height:32px;border-radius:16px;background:#d6d6db;position:relative;cursor:pointer;flex:0 0 auto}.wz .tg::after{content:"";position:absolute;top:2px;left:2px;width:28px;height:28px;border-radius:50%;background:#fff;transition:left .15s}.wz .tg.on{background:var(--accent,#b0577f)}.wz .tg.on::after{left:22px}
+  .wz h4{margin:22px 4px 8px;font:600 13px system-ui;color:#777}
   .wz .tpl{background:#fff;margin:14px -16px 0;padding:16px 16px 20px;border-radius:24px 24px 0 0}
   .wz .tpl h2{margin:0 0 12px;font:800 24px system-ui}
   .wz .hs{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 8px;-webkit-overflow-scrolling:touch}
@@ -820,7 +822,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
       const draw = () => {
         const sc = box.querySelector('.wbody'), st = sc ? sc.scrollTop : 0, hsL = box.querySelectorAll('.hs').length ? [...box.querySelectorAll('.hs')].map(e => e.scrollLeft) : [], prevTab = box.dataset.tab; box.dataset.tab = S.tab;
         const [bw, bh] = dimsOf(), ps = COV ? [] : presets();
-        const tabs = `${S.cover ? `<div class="tab ${S.tab === 'cover' ? 'on' : ''}" data-tab="cover">KAPAK<span class="tc"></span><small>${(CSTYLES.find(c => c[0] === S.cstyle) || [0, ''])[1]}</small></div>` : ''}${COV ? '' : `<div class="tab ${S.tab === 'paper' ? 'on' : ''}" data-tab="paper">KAĞIT<span class="tp"></span><small>${(PAPERS.find(p => p[0] === S.t) || [0, ''])[1]}</small></div>`}`;
+        const tabs = `${S.cover ? `<div class="tab ${S.tab === 'cover' ? 'on' : ''}" data-tab="cover">Kapak<span class="tc"></span><small>${(CSTYLES.find(c => c[0] === S.cstyle) || [0, ''])[1]}</small></div>` : ''}${COV ? '' : `<div class="tab ${S.tab === 'paper' ? 'on' : ''}" data-tab="paper">Kağıt<span class="tp"></span><small>${(PAPERS.find(p => p[0] === S.t) || [0, ''])[1]}</small></div>`}`;
         const sizeRow = COV ? '' : `<div class="rw"><span>Boyut</span><span class="val" data-szrow>${esc(sizeName())}${WI.dn}</span></div>`;
         let tpl = '';
         if (S.tab === 'cover') {
@@ -832,7 +834,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
           tpl = `<h4>Kağıt şablonları</h4><div class="card">${sizeRow}<div class="rw"><span>Sayfa</span><input type="text" inputmode="numeric" id="wp" value="${S.pages}" style="text-align:right"></div></div>
           <div class="tpl"><h2>Kağıt şablonları</h2><div id="wpk"></div></div>`;
         }
-        box.innerHTML = `<div class="wh"><button class="rb" data-x>${WI.x}</button><b>${COV ? 'Kapağı düzenle' : 'Yeni not defteri'}</b><button class="rb pri" data-o>${WI.ok}</button></div>
+        box.innerHTML = `<div class="wh"><button class="rb" data-x>Vazgeç</button><b>${COV ? 'Kapağı düzenle' : 'Yeni not defteri'}</b><button class="rb pri" data-o>${COV ? 'Kaydet' : 'Oluştur'}</button></div>
         <div class="wbody">${ps.length ? `<div class="chips2">${ps.map((p, i) => `<button data-ps="${i}">${esc(p.name)}</button>`).join('')}</div>` : ''}<div class="tabs">${tabs}</div>
         <div class="card"><div class="rw"><span>Ad</span><input type="text" id="wt" value="${esc(S.title)}" placeholder="Adsız Not Defteri"></div></div>
         ${tpl}${COV ? '' : `<div class="chips2" style="margin-top:14px"><button id="wsave">Şablon olarak kaydet</button></div>`}</div>`;

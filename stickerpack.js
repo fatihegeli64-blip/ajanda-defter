@@ -214,7 +214,7 @@
   #ajStk .tabs button{flex:0 0 auto;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px}
   #ajStk .tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
   #ajStk .body{flex:1;overflow:auto;padding:6px 14px 20px;-webkit-overflow-scrolling:touch}
-  #ajStk .body h4{margin:14px 0 6px;font:600 12px system-ui;letter-spacing:.7px;text-transform:uppercase;color:var(--muted)}
+  #ajStk .body h4{margin:14px 0 6px;font:600 13px system-ui;color:var(--muted)}
   #ajStk .eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:4px}
   #ajStk .eg button{height:50px;font-size:30px;padding:0;border:0;background:transparent;border-radius:12px;line-height:1}
   #ajStk .eg button:active{background:var(--soft)}

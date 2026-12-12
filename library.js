@@ -612,12 +612,12 @@
   html body #ajLib .menu svg.mi{width:26px;height:26px;padding:5px;box-sizing:border-box;border-radius:7px;background:color-mix(in srgb,currentColor 11%,transparent);opacity:1;margin:-4px 11px -4px 0}
   html body #ajLib .menu span.mi{width:26px;height:1px;margin:0 11px 0 0}
   #ajLib .ajti{display:inline-flex;align-items:center;justify-content:center;padding:0;box-sizing:border-box;width:34px;height:34px;border-radius:10px;flex:0 0 34px;margin-right:13px;vertical-align:middle}#ajLib .ajti svg{display:block;flex:0 0 19px;width:19px;height:19px;margin:0!important;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#ajLib .ajti.sm{width:26px;height:26px;flex:0 0 26px;border-radius:7px;margin:-4px 11px -4px 0}#ajLib .ajti.sm svg{width:15px;height:15px;flex-basis:15px}
-  #ajLib .mi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;margin-right:11px;vertical-align:-4px;opacity:.85}
+  #ajLib .mi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;margin-right:11px;vertical-align:-4px;opacity:.85}
   #ajLib .menu button span{display:flex;align-items:center}
   #ajLib .menu button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:var(--ink);font-size:15px}
   #ajLib .menu button:active{background:var(--soft)}
   #ajLib .menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
-  #ajLib .menu .lbl{padding:8px 12px 3px;font:600 11.5px system-ui;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  #ajLib .menu .lbl{padding:8px 12px 3px;font:600 12.5px system-ui;color:var(--muted)}
   #ajLib .menu .sw{display:flex;gap:7px;padding:6px 12px 8px;flex-wrap:wrap}#ajLib .menu .sw i{width:26px;height:26px;border-radius:50%;background:var(--c);cursor:pointer;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
   #ajLib .menu .rg{padding:6px 12px 8px;display:flex;align-items:center;gap:8px;font-size:14px}#ajLib .menu .rg input{flex:1;accent-color:var(--accent)}
   #ajLib .menu .chk::after{content:"✓";margin-left:auto;color:var(--accent);opacity:0}#ajLib .menu .chk.on::after{opacity:1}
@@ -1140,7 +1140,7 @@
   #ajLib .hdots{display:flex;justify-content:center;gap:6px;margin:0 0 10px}#ajLib .hdots i{width:6px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 16%,transparent);transition:width .2s}#ajLib .hdots i.on{width:18px;background:var(--accent)}
   #ajLib .hinfo b{display:block;font:700 21px system-ui;color:var(--ink)}#ajLib .hinfo small{color:var(--muted);font-size:13.5px}
   html body #ajLib .hgo{margin:14px auto 8px;display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 26px;border-radius:14px!important;border:0!important;background:linear-gradient(135deg,var(--accent),var(--accent2))!important;color:#fff!important;font:600 15.5px system-ui;box-shadow:0 8px 18px color-mix(in srgb,var(--accent) 35%,transparent)!important}
-  #ajLib .hgo svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  #ajLib .hgo svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #ajLib .lb-sech{display:flex;align-items:center;gap:8px;margin:14px 0 12px}#ajLib .lb-sech b{font:700 18px system-ui;margin-right:auto}
   html body #ajLib .cb.sm{width:36px!important;height:36px!important}
   #ajLib .cb.sm svg,#ajLib .cb.sm .mi{width:18px!important;height:18px!important}
@@ -1151,12 +1151,12 @@
   #ajLib .lb-tabs svg{width:21px!important;height:21px!important}
   #ajLib{position:fixed}
   html body #ajLib .lb-head .cb{box-shadow:0 1px 5px rgba(20,22,50,.08)!important}
-  #ajLib .lb-head .cb svg{width:22px!important;height:22px!important;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  #ajLib .lb-head .cb svg{width:22px!important;height:22px!important;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #ajLib .lb-bar{margin-top:6px}
   #ajLib .lb-chips{display:flex;align-items:center;gap:7px;margin-top:10px;padding:2px 0 4px;min-width:0}
   html body #ajLib .lb-chips button[data-filter]{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;height:38px;padding:0 13px!important;border-radius:99px!important;border:0!important;background:var(--card)!important;color:var(--ink)!important;font:600 14.5px system-ui!important;white-space:nowrap;box-shadow:0 1px 3px rgba(20,22,50,.07)!important}
   html body #ajLib .lb-chips button[data-filter].on{background:var(--ink)!important;color:var(--card)!important;box-shadow:none!important}
-  #ajLib .lb-chips button[data-filter] svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+  #ajLib .lb-chips button[data-filter] svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
   html body #ajLib .lb-chips .addb{margin-left:auto;width:42px!important;height:42px!important;border-radius:50%!important;border:0!important;background:linear-gradient(135deg,var(--accent),var(--accent2))!important;color:#fff!important;display:grid!important;place-items:center;padding:0!important;flex:0 0 auto;box-shadow:none!important;outline:none}
   #ajLib .lb-chips .addb svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round}
   #ajLib .body{padding-top:8px!important}
