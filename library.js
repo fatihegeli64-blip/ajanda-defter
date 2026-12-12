@@ -1076,7 +1076,7 @@
     const under = () => [p.dates && 'Tarih', p.pages && 'Sayfa', p.where && 'Klasör'].filter(Boolean).join(', ') || 'Hiçbiri';
     const swb = (on, attr, lbl) => `<button type="button" class="sw${on ? ' on' : ''}" ${attr} aria-label="${lbl}"></button>`;
     slotL.innerHTML = `<h6 class="sh6">Kütüphane</h6><div class="scard">
-      <button type="button" class="srw" data-o="size">${IC('#0b7fd6', '<rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="9" rx="1.5"/>')}Kapak boyutu<span class="v">${szk()[1]}${CH}</span></button>
+      <button type="button" class="srw" data-o="size">${IC('#0b7fd6', '<rect x="4" y="6" width="7" height="12" rx="1.6"/><rect x="13" y="6" width="7" height="12" rx="1.6"/>')}Kapak boyutu<span class="v">${szk()[1]}${CH}</span></button>
       <div class="seg in" data-p="size" hidden>${SZ.map(([v, n]) => `<button type="button" data-sz="${v}" class="${szk()[0] === v ? 'on' : ''}">${n}</button>`).join('')}</div>
       <button type="button" class="srw" data-o="under">${IC('#e07b2e', '<path d="M4 7h16M7 12h10M10 17h4"/>')}Kapakların altında<span class="v">${under()}${CH}</span></button>
       <div data-p="under" hidden class="subl">
