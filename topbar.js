@@ -51,6 +51,9 @@
   html body #toolNav .pen svg{width:23px!important;height:64px!important;transform:scaleY(-1)!important;filter:none!important;overflow:hidden!important}
   html body #toolNav .pen,html body #toolNav .pen:active,html body #toolNav .pen.active{background:transparent!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent}
   html body #toolNav .pen svg .pm{transform:translateY(10px);transition:transform .2s cubic-bezier(.3,.7,.3,1)}
+  html body #toolNav .pen .pw{display:block;position:relative;height:64px;overflow:hidden;pointer-events:none}
+  html body #toolNav .pen .pw img{position:absolute;left:50%;top:0;display:block;max-width:none;transform:translateX(-50%) translateY(-8px) scaleY(-1);transition:transform .2s cubic-bezier(.3,.7,.3,1);-webkit-user-drag:none;user-select:none}
+  html body #toolNav .pen.active .pw img{transform:translateX(-50%) translateY(0) scaleY(-1)}
   html body #toolNav .pen.active svg .pm{transform:translateY(0)}
   html body #toolNav .tbtn,html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #shapeAddBtn{width:34px!important;height:34px!important;border-radius:10px!important;align-self:center}
   html body #toolNav .tbtn svg,html body #toolNav #ajStickerBtn svg,html body #toolNav #stickerUploadBtn svg,html body #toolNav #shapeAddBtn svg{width:22px!important;height:22px!important}
@@ -364,6 +367,14 @@
       svg.setAttribute('viewBox', `${(15 - vw / 2).toFixed(2)} 0 ${vw.toFixed(2)} 80`);
       svg.style.setProperty('width', px, 'important'); b.style.setProperty('width', px, 'important'); b.style.setProperty('min-width', px, 'important');
       if (INK_DEF[k]) b.style.setProperty('--ink', INK_DEF[k]);
+      // Kalem resmi SVG içinde değil düz <img> olarak gösterilir: iPhone'da SVG içindeki resim ara ara bozuk (mavi) çiziliyordu
+      const IM = { fountain: ['kalem-dolma.png', 55, 240], ballpoint: ['kalem-tukenmez.png', 48, 240], pencil: ['kalem-kursun.png', 39, 240], fine: ['kalem-inceuc.png', 47, 240], highlighter: ['kalem-fosforlu.png', 60, 240], marker: ['kalem-keceli.png', 57, 240], eraser: ['kalem-silgi.png', 67, 238] }[k];
+      if (IM) {
+        let w = b.querySelector('.pw'); if (!w) { w = document.createElement('span'); w.className = 'pw'; svg.after(w); }
+        const iwPx = (IM[1] * 80 / 240 * 64 / 80).toFixed(2), ihPx = (IM[2] * 80 / 240 * 64 / 80).toFixed(2);
+        w.style.width = px; w.innerHTML = `<img src="${IM[0]}" alt="" draggable="false" style="width:${iwPx}px;height:${ihPx}px">`;
+        svg.style.setProperty('display', 'none', 'important');
+      }
     });
     syncPenInk();
     const pc = $('penColor'); if (pc) pc.addEventListener('input', () => setTimeout(syncPenInk, 30));
