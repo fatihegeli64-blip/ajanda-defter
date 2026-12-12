@@ -339,8 +339,8 @@
         const m = document.createElement('div'); m.className = 'mm';
         m.innerHTML = `<button type="button" data-ph="lib"><span class="ic" style="color:#e0457b">${SV('<rect x="3.5" y="4" width="17" height="16" rx="4"/><circle cx="15.3" cy="9.2" r="1.7"/><path d="M3.8 17.2l5.4-5.4 4.2 4.2 2.2-2.2 4.9 4.9"/>')}</span>Fotoğraflar</button>
           <button type="button" data-ph="cam"><span class="ic" style="color:#12996e">${SV('<path d="M4 8.5a2 2 0 0 1 2-2h2l1.5-2h5L16 6.5h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/>')}</span>Fotoğraf çek</button>
-          <button type="button" data-ph="clip"><span class="ic" style="color:#7a5af0">${SV('<rect x="6" y="4.5" width="12" height="16" rx="2.5"/><path d="M9.5 4.5V3.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v.7M9.5 10h5M9.5 13.5h5"/>')}</span>Panodan yapıştır</button>
-          <button type="button" data-ph="ai"><span class="ic" style="color:#0b7fd6">${SV('<path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>')}</span>Fotoğraftan sticker yap</button>`;
+          <button type="button" data-ph="clip"><span class="ic" style="color:#c97a12">${SV('<rect x="6" y="4.5" width="12" height="16" rx="2.5"/><path d="M9.5 4.5V3.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v.7M9.5 10h5M9.5 13.5h5"/>')}</span>Panodan yapıştır</button>
+          <button type="button" data-ph="ai"><span class="ic" style="color:#6d45c6">${SV('<path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>')}</span>Fotoğraftan sticker yap</button>`;
         body.appendChild(m);
         m.querySelectorAll('[data-ph]').forEach(b => b.onclick = async () => {
           const k = b.dataset.ph; close();

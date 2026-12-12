@@ -541,6 +541,25 @@
 #ajPO .t svg{width:28px!important;height:28px!important;padding:3px;box-sizing:border-box;border-radius:8px;color:var(--c,#4a4458);background:color-mix(in srgb,var(--c,#4a4458) 15%,#fff)}
 #ajPO .t[data-a=add]{--c:#3b7a36}#ajPO .t[data-a=cover]{--c:#3d4aa8}#ajPO .t[data-a=dup]{--c:#1f6f80}#ajPO .t[data-a=exp]{--c:#8a2a52}#ajPO .t[data-a=del]{--c:#b3261e}
 #ajPO .th.cov{background:color-mix(in srgb,var(--accent,#b0577f) 16%,#fff)!important;color:var(--accent,#b0577f)!important;box-shadow:none!important}
+#ajPO .bx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:6px}
+#ajPO .bx .b{display:flex;align-items:center;gap:9px;white-space:nowrap;height:46px;padding:0 10px;border:0;border-radius:13px;background:#fff;color:#1d2033;font:500 13.5px system-ui;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+html body #ajPO .bx .b:active,html body #ajPO .bx .b.on{background:color-mix(in srgb,var(--c) 8%,#fff)!important;color:#1d2033!important}
+#ajPO .bx .b svg{width:28px!important;height:28px!important;padding:5px;box-sizing:border-box;border-radius:8px;flex:0 0 auto;color:var(--c);background:color-mix(in srgb,var(--c) 15%,#fff)}
+#ajPO .bx .b .dot{margin-left:auto;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+#ajPO .bx+.card{margin-bottom:6px}#ajPO .bx+.card .cols{padding:10px!important;justify-content:center}
+#ajPO .pos{padding:10px 10px 4px}
+#ajPO .pr{display:flex;align-items:center;gap:10px}
+#ajPO .pr .st{width:30px;height:30px;border-radius:9px;border:0;background:#f1eef3;color:#4a4458;display:grid;place-items:center;flex:0 0 auto;padding:0;cursor:pointer}
+html body #ajPO .pr .st:active{background:#e4e0e8!important;color:#4a4458!important}
+#ajPO .pr .st svg{width:16px!important;height:16px!important;stroke-width:2.2}
+#ajPO .pr input{flex:1;min-width:0;accent-color:var(--accent,#b0577f);margin:0}
+#ajPO .pl{display:block;width:100%;border:0;background:transparent;font:12.5px system-ui;color:#6b6f82;padding:7px 0 5px;cursor:pointer}
+html body #ajPO .pl:active{background:transparent!important;color:#1d2033!important}
+#ajPO .pl b{color:#1d2033}
+#ajPO .pos .num{padding:8px 0 6px!important;justify-content:center}
+#ajPO .dl{display:block;width:100%;height:42px;border:0;background:#fff;color:#b3261e;font:500 14px system-ui;cursor:pointer}
+html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
+#ajPO .card+.card,#ajPO .pos+.card{margin-top:6px}
   html body #ajPO h6{margin:9px 4px 5px!important;font-size:12px!important}
   html body #ajPO .rw{min-height:38px!important;font-size:13.5px!important;gap:9px!important;padding:0 12px!important}
   html body #ajPO .rw svg{width:17px!important;height:17px!important}
@@ -572,32 +591,28 @@
     const paint = () => {
       poHost.innerHTML = `<div class="sh" role="dialog" aria-label="Sayfa işlemleri"><div class="grab"></div>
         <div class="hd"><div class="th${isCover ? ' cov' : ''}">${isCover ? svg(PI_P.palette) : ''}</div><div><b>${isCover ? 'Kapak' : 'Sayfa ' + n}</b><small>${last} sayfa${isCover ? '' : ' · ' + pname}</small></div><button type="button" class="x" data-a="x" aria-label="Kapat">${svg(PI_P.close)}</button></div>
-        <div class="tiles">
-          <button type="button" class="t" data-a="add">${svg(PO.add)}Sayfa ekle</button>
-          ${isCover ? `<button type="button" class="t" data-a="cover">${svg(PI_P.palette)}Kapağı düzenle</button>` : `<button type="button" class="t" data-a="dup">${svg(PI_P.copy)}Çoğalt</button>`}
-          <button type="button" class="t" data-a="exp">${svg(PO.share)}Dışa aktar</button>
-          <button type="button" class="t r" data-a="del" ${isCover || last <= 1 ? 'disabled' : ''}>${svg(PI_P.trash)}Sil</button>
+        <div class="bx">
+          <button type="button" class="b" data-a="add" style="--c:#3b7a36">${svg(PO.add)}Sayfa ekle</button>
+          ${isCover ? `<button type="button" class="b" data-a="cover" style="--c:#3d4aa8">${svg(PI_P.palette)}Kapağı düzenle</button>` : `<button type="button" class="b" data-a="dup" style="--c:#1f6f80">${svg(PI_P.copy)}Çoğalt</button>`}
+          <button type="button" class="b" data-a="exp" style="--c:#8a2a52">${svg(PO.share)}Dışa aktar</button>
+          ${isCover ? '' : `<button type="button" class="b" data-a="clean" style="--c:#8a5a10">${svg(PO.clean)}Notları sil</button>`}
+          ${isPaper ? `<button type="button" class="b" data-a="paper" style="--c:#2f5fb0">${svg(PO.tpl)}Kağıt türü</button><button type="button" class="b${openCol ? ' on' : ''}" data-a="col" style="--c:#5e4590">${svg(PI_P.palette)}Kağıt rengi<i class="dot" style="background:${e.bg || '#ffffff'}"></i></button>` : ''}
         </div>
-        ${isCover ? '' : `<h6>Taşı</h6><div class="card"><div class="mv">
-          <button type="button" data-a="start" ${n <= first ? 'disabled' : ''}>${svg(PI_P.tostart)}Başa</button>
-          <button type="button" data-a="left" ${n <= first ? 'disabled' : ''}>${svg(PI_P.left)}Öne</button>
-          <button type="button" data-a="right" ${n >= last ? 'disabled' : ''}>${svg(PI_P.right)}Arkaya</button>
-          <button type="button" data-a="end" ${n >= last ? 'disabled' : ''}>${svg(PI_P.toend)}Sona</button></div>
-          <button type="button" class="rw" data-a="num">${svg(PI_P.moveto)}Sayfa numarasına taşı<span class="v">${n}${svg(PO.chev)}</span></button>
-          ${openNum ? `<div class="num"><input id="poNum" type="number" inputmode="numeric" min="${first}" max="${last}" value="${n}"><button type="button" data-a="numgo">Taşı</button></div>` : ''}
-        </div>
-        <h6>Düzenle</h6><div class="card">
-          <button type="button" class="rw" data-a="paper" ${isPaper ? '' : 'disabled'}>${svg(PO.tpl)}Kağıt türü<span class="v">${isPaper ? pname : ''}${svg(PO.chev)}</span></button>
-          <button type="button" class="rw" data-a="col" ${isPaper ? '' : 'disabled'}>${svg(PI_P.palette)}Kağıt rengi<span class="v"><i class="dot" style="background:${isPaper ? (e.bg || '#ffffff') : '#fff'}"></i>${svg(PO.chev)}</span></button>
-          ${openCol ? `<div class="cols">${PCOLORS.map(c => `<button type="button" data-c="${c}" style="background:${c}" class="${(e.bg || '#ffffff') === c ? 'on' : ''}" aria-label="${c}"></button>`).join('')}</div>` : ''}
-          <button type="button" class="rw" data-a="clean">${svg(PO.clean)}Notları temizle</button>
+        ${openCol ? `<div class="card"><div class="cols">${PCOLORS.map(c => `<button type="button" data-c="${c}" style="background:${c}" class="${(e.bg || '#ffffff') === c ? 'on' : ''}" aria-label="${c}"></button>`).join('')}</div></div>` : ''}
+        ${isCover || last - first < 1 ? '' : `<h6>Konum</h6><div class="card pos">
+          <div class="pr"><button type="button" class="st" data-a="left" ${n <= first ? 'disabled' : ''} aria-label="Öne">${svg(PI_P.left)}</button>
+          <input type="range" id="poRng" min="${first}" max="${last}" step="1" value="${n}" aria-label="Sayfa konumu">
+          <button type="button" class="st" data-a="right" ${n >= last ? 'disabled' : ''} aria-label="Arkaya">${svg(PI_P.right)}</button></div>
+          ${openNum ? `<div class="num"><input id="poNum" type="number" inputmode="numeric" min="${first}" max="${last}" value="${n}"><button type="button" data-a="numgo">Taşı</button></div>` : `<button type="button" class="pl" data-a="num">Sayfa <b id="poLbl">${n}</b> / ${last}</button>`}
         </div>`}
+        ${isCover || last <= 1 ? '' : `<div class="card"><button type="button" class="dl" data-a="del">Sayfayı sil</button></div>`}
       </div>`;
       // küçük resim
       const th = poHost.querySelector('.th');
       if (isPaper) th.appendChild(miniPaper(e, 54));
       else if (e.k === 'p') (async () => { try { const pg = await pdf.getPage(e.n), v = pg.getViewport({ scale: 1 }), k = 108 / v.width, c = document.createElement('canvas'); c.width = 108; c.height = Math.round(v.height * k); await pg.render({ canvasContext: c.getContext('2d'), viewport: pg.getViewport({ scale: k }) }).promise; if (window.ajandaReleasePdfPage) window.ajandaReleasePdfPage(pg, null); th.appendChild(c); } catch (_) {} })();
       poHost.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a));
+      const rg = poHost.querySelector('#poRng'); if (rg) { const lb = () => poHost.querySelector('#poLbl'); rg.oninput = () => { const l = lb(); if (l) l.textContent = rg.value; }; rg.onchange = () => move(+rg.value); }
       poHost.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { close(); const L = L0(); L[n - 1] = { from: L[n - 1].from, e: { ...e, bg: b.dataset.c } }; commit(L, n); });
       if (poHost.classList.contains('open') && window.ajandaAnchorPop) window.ajandaAnchorPop(poHost.querySelector('.sh'), anchor, 320);
       const ni = poHost.querySelector('#poNum'); if (ni) { ni.focus(); ni.select(); ni.onkeydown = ev => { if (ev.key === 'Enter') act('numgo'); }; }

@@ -377,7 +377,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
           b.type = 'button'; b.dataset.s = k; b.setAttribute('aria-label', NAMES[k]); b.onclick = () => { shape = k; paint(); fillSec.style.opacity = k === 'line' ? '.4' : ''; fillSec.style.pointerEvents = k === 'line' ? 'none' : ''; }; cells.push(b); grid.appendChild(b);
         });
         card.appendChild(grid);
-        const FILLS = ['#f3d8df', '#fbe3b8', '#d8ecd2', '#cfe3f3', '#e3d6f0', '#ffffff', '#f6b8c4', '#fff3a8'];
+        const FILLS = ['#f3d8df', '#fbe3b8', '#d8ecd2', '#cfe3f3', '#e3d6f0', '#ffffff', '#fff3a8'];
         const fillSec = el('div', 'sec'); fillSec.appendChild(el('div', 'h', 'Dolgu'));
         const w1 = el('div', 'aj-row'); w1.style.margin = '0'; const fbs = [];
         const markF = () => fbs.forEach(b => b.classList.toggle('on', b.dataset.c === fill));
