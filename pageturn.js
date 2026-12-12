@@ -115,7 +115,9 @@
     let ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
     if (ratio > 2 && window.innerWidth * window.innerHeight * ratio * ratio > 4.2e6) ratio = 2;
     // Tablet gibi büyük ekranlarda animasyon tuvali en çok ~3,6 milyon piksel olur (iki tam ekran tuval GPU'yu kasıyordu)
-    { const px = window.innerWidth * window.innerHeight; if (px * ratio * ratio > 3.6e6) ratio = Math.max(1, Math.sqrt(3.6e6 / px)); }
+    // APK'da ekran 90 Hz'de çalışıyor (tarayıcı 60 Hz): her karede daha az piksel çizilir ki kare atlanmasın
+    const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()), CAP = Number(window.AJ_TURNPX) || (NATIVE ? 2.5e6 : 3.6e6);
+    { const px = window.innerWidth * window.innerHeight; if (px * ratio * ratio > CAP) ratio = Math.max(1, Math.sqrt(CAP / px)); }
     return ratio;
   }
 
@@ -346,7 +348,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     return pr;
   }
 
+  try { window.__ajTurn2D = localStorage.getItem('efnotes-turn2d') === '1'; } catch (_) {}
   function initGL() {
+    if (window.__ajTurn2D) return null;   // Ayarlar → Basit sayfa çevirme: yaprak ekran kartı (WebGL) olmadan çizilir
     if (GLS === false) return null;
     if (GLS && GLS.gl && !GLS.gl.isContextLost()) return GLS;
     try {
