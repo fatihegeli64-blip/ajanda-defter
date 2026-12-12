@@ -186,7 +186,7 @@
   @keyframes ajDotIn{from{transform:translateX(-50%) scale(.3);opacity:0}to{transform:translateX(-50%);opacity:1}}
   body.ajr-on.bar-min:not(.reading) #ajDot{display:grid}
   html body.reading #toolNav,html body.reading #ajSide,html body.reading #ajMore,html body.reading .pen-pop{display:none!important}
-  html body.reading #ajReadExit{opacity:.35}
+  html body.reading #ajReadExit{opacity:.35;top:calc(env(safe-area-inset-top,0px) + 24px)!important;right:calc(env(safe-area-inset-right,0px) + 24px)!important}
   html body.aj-lib-open #ajSide,html body.aj-lib-open #ajMore,html body.aj-lib-open #ajInsMenu{display:none!important}
   /* Üst çubuk temadan bağımsız: her temada beyaz, yarı saydam buzlu cam; ikonlar sabit koyu */
   html body #toolNav{--ink:#1d2033;--ink2:#4a5068;--line:rgba(30,32,70,.1);--soft:rgba(255,255,255,.6);background:rgba(255,255,255,.8)!important;background-image:none!important;-webkit-backdrop-filter:blur(22px) saturate(1.7)!important;backdrop-filter:blur(22px) saturate(1.7)!important;border:0!important;box-shadow:0 10px 30px rgba(30,32,70,.16)!important;color:#1d2033!important}
