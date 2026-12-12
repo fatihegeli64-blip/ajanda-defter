@@ -416,7 +416,7 @@
       <button type="button" data-t="grid" title="Sayfalar">${SV(IC.grid)}</button>
       <button type="button" data-t="outline" title="İçindekiler">${SV(IC.list)}</button>
       <button type="button" data-t="marks" title="Yer imleri">${SV(IC.mark)}</button>
-      <button type="button" data-t="att" title="Ses kayıtları">${SV(IC.clip)}</button></div>
+</div>
       <div id="ajSideBody"><div id="ajOutline"></div><div id="ajAtt"></div></div>`;
     document.body.appendChild(side);
     side.querySelectorAll('.stabs [data-t]').forEach(b => b.onclick = () => setTab(b.dataset.t));
@@ -428,6 +428,7 @@
     return g;
   }
   function setTab(t) {
+    if (t === 'att') t = 'grid';   // ses kayıtları sekmesi kaldırıldı
     sideTab = t; side.dataset.tab = t;
     side.querySelectorAll('.stabs [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
     if (t === 'grid' || t === 'marks') {
