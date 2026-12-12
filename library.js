@@ -1192,6 +1192,12 @@
   #ajLib .folder .fi,#ajLib .folder .count{display:none}
   #ajLib .body{padding-bottom:40px!important}
   html body #ajLib .lb-head .cb{width:42px!important;height:42px!important}
+  #ajLib .lb-chips{gap:10px!important}
+  #ajLib .lb-seg{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:3px;border-radius:13px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+  html body #ajLib .lb-seg button[data-filter]{height:36px!important;justify-content:center;border-radius:10px!important;background:transparent!important;color:color-mix(in srgb,var(--ink) 65%,transparent)!important;font:500 14px system-ui!important;padding:0 4px!important;box-shadow:none!important;min-width:0;overflow:hidden}
+  html body #ajLib .lb-seg button[data-filter].on{background:var(--card)!important;color:var(--ink)!important;font-weight:600!important;box-shadow:0 1px 3px rgba(0,0,0,.08)!important}
+  html body #ajLib .lb-seg button[data-filter]:active{background:color-mix(in srgb,var(--ink) 5%,transparent)!important;color:var(--ink)!important}
+  #ajLib .lb-seg button[data-filter] svg{display:none}
   #ajLib .lb-head{gap:8px!important}
   `;
   function build() {
@@ -1207,6 +1213,7 @@
       <nav class="lb-tabs"><button type="button" class="on" data-tab="lib"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Kütüphane</span></button><button type="button" data-tab="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Ayarlar</span></button></nav>
       <input type="file" id="ajImp" accept="application/pdf,.pdf" multiple hidden>`;
     document.body.appendChild(r); ui.root = r;
+    { const ch = r.querySelector('.lb-chips'), sg = document.createElement('div'); sg.className = 'lb-seg'; ch.querySelectorAll('[data-filter]').forEach(b => sg.appendChild(b)); ch.insertBefore(sg, ch.firstChild); }
     r.querySelector('.lb-tabs [data-tab=lib]').onclick = () => { const b = r.querySelector('.body'); if (b) b.scrollTo({ top: 0, behavior: 'smooth' }); };
     r.querySelector('.lb-tabs [data-tab=set]').onclick = () => { const g = document.getElementById('ajSetBtn'); if (g) g.click(); libSettings(); };
     r.addEventListener('click', async e => {
