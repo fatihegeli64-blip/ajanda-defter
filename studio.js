@@ -505,8 +505,8 @@
   window.studioPrepare=async numbers=>{
     const jobs=[];
     for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='image'){ if(it.imgId&&!imgUrls.has(it.imgId)) await ensureUrl(it.imgId); const im=getImg(itemSrc(it)||''); if(!im.complete||!im.naturalWidth) jobs.push((im.decode?im.decode():Promise.resolve()).catch(()=>{})); }
-    try{ if(document.fonts&&window.ajandaFonts) for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='text'&&it.font){ const F=window.ajandaFonts.get(it.font); if(F.f) jobs.push(document.fonts.load(F.w+' 32px '+F.f).catch(()=>{})); } }catch(_){}
-    await Promise.all(jobs);
+    try{ if(document.fonts&&window.ajandaFonts) for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='text'&&it.font){ const F=window.ajandaFonts.get(it.font); if(F.f){ const sp=F.w+' 32px '+F.f; let ok=false; try{ ok=document.fonts.check(sp); }catch(_){} if(!ok) jobs.push(document.fonts.load(sp).catch(()=>{})); } } }catch(_){}
+    if(jobs.length) await Promise.all(jobs);   // hazırsa beklemeden döner (sayfa çevirme hemen başlar)
   };
   window.studioSelectedId=()=>selected;
   // Sayfaya işlenecek resimlerden henüz yüklenmemiş olanlar (yüklenince sayfa yeniden birleştirilir)
