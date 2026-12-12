@@ -260,39 +260,73 @@
     const p = pending();
     return (p ? `<span class="ajk-wait">${p} defter birazdan yazılacak</span>` : '<span class="ajk-ok">Güncel</span>') + ' · ' + ago(st.last);
   }
+  const TAB = '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M11 17.5h2"/>';
+  // Ayarlar → Hesap ve yedekleme: tek satır; basınca küçük pencere açılır
   function render(el) {
     slot = el || slot; if (!slot) return;
     const IC = window.ajandaSetIcon || (() => '');
-    const FOLD = '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
-    let h = '<h6 class="sh6">Tabletteki klasör</h6>';
-    if (!NATIVE && !window.__ajKlasorMock && !window.__ajFsMock) h += `<div class="scard"><div class="srw ajk-note">Klasöre kaydetme Android uygulamasında kullanılabilir.</div></div>`;
-    else if (!st.on) {
-      h += `<div class="scard"><p class="ajk-p">Defterlerin tabletinde <b>Belgeler/Efnotes/Defterler</b> klasörüne dosya olarak da kaydedilsin. Uygulamayı silsen bile dosyalar klasörde kalır, yeniden kurunca defterlerin geri gelir.</p>
-        <button type="button" class="ajk-pick" id="ajkOn">${IC('#c48a2c', FOLD)}Klasöre kaydetmeyi aç</button></div>`;
-    } else {
-      const sub = st.mode === 'agac' ? 'Seçtiğin klasör · değişen defterler 2 dakika içinde yazılır' : 'Otomatik · değişen defterler 2 dakika içinde yazılır';
-      h += `<div class="scard">
-          <div class="srw">${IC('#c48a2c', FOLD)}<span class="ajk-t">${esc(st.ad || 'Klasör')}<small>${sub}</small></span></div>
-          <div class="srw">${IC('#12996e', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>')}<span class="ajk-t">Son kayıt<small id="ajkLast">${lastLine()}</small></span></div>
-        </div>
-        ${st.izin && HASK() ? `<button type="button" class="ajk-pick" id="ajkPerm" style="margin-bottom:10px">${IC('#c48a2c', FOLD)}Klasöre izin ver</button>` : ''}
-        <div class="ajk-btns"><button type="button" class="ajk-b pri" id="ajkNow"${busy ? ' disabled' : ''}>Şimdi yaz</button>${HASK() ? `<button type="button" class="ajk-b" id="ajkRes"${busy ? ' disabled' : ''}>Klasörden geri yükle</button>` : ''}</div>
-        <div class="ajk-btns">${HASK() ? `<button type="button" class="ajk-b" id="ajkPick"${busy ? ' disabled' : ''}>Başka klasör seç</button>` : ''}<button type="button" class="ajk-b ajk-stop" id="ajkStop"${busy ? ' disabled' : ''}>Durdur</button></div>`;
-    }
+    const CHV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+    let h = '';
+    if (!NATIVE && !window.__ajKlasorMock && !window.__ajFsMock) h = `<div class="srw ajk-note">${IC('#c48a2c', TAB)}Cihaz yedeği<span class="v">Android uygulamasında</span></div>`;
+    else if (!st.on) h = `<div class="srw">${IC('#c48a2c', TAB)}<span class="ajk-t">Cihaz yedeği<small>Defterler tabletteki klasöre kaydedilsin</small></span><button type="button" class="ajk-mini" id="ajkOn">Aç</button></div>`;
+    else h = `<button type="button" class="srw ajk-row" id="ajkOpen">${IC('#c48a2c', TAB)}<span class="ajk-t">Cihaz yedeği<small id="ajkLast">${lastLine()}</small></span><span class="v">${CHV}</span></button>`;
     slot.innerHTML = h;
     const $ = s => slot.querySelector(s);
     if ($('#ajkOn')) $('#ajkOn').onclick = enable;
-    if ($('#ajkPerm')) $('#ajkPerm').onclick = () => pick();
-    if ($('#ajkPick')) $('#ajkPick').onclick = () => pick(true);
-    if ($('#ajkNow')) $('#ajkNow').onclick = () => run(true);
-    if ($('#ajkRes')) $('#ajkRes').onclick = () => restore();
-    if ($('#ajkStop')) $('#ajkStop').onclick = stop;
+    if ($('#ajkOpen')) $('#ajkOpen').onclick = e => panel(e.currentTarget);
   }
-  function paint() { if (slot && slot.isConnected) render(slot); }
+
+  /* ---------- Cihaz yedeği penceresi ---------- */
+  let pop = null, popAnchor = null;
+  function closePanel() { if (pop) { pop.remove(); pop = null; popAnchor = null; document.removeEventListener('pointerdown', outside, true); } }
+  function outside(e) { if (pop && !pop.contains(e.target) && !(popAnchor && popAnchor.contains(e.target))) closePanel(); }
+  function fillPanel() {
+    if (!pop) return;
+    const ti = (bg, fg, p) => `<span class="ajp-ti" style="background:${bg};color:${fg}"><svg viewBox="0 0 24 24">${p}</svg></span>`;
+    const FOLD = '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
+    pop.innerHTML = `<div class="ajp-hd">${ti('#fbe7bf', '#8a5a10', TAB)}<div><b>Cihaz yedeği</b><small>Defterler tabletteki klasöre dosya olarak kaydedilir</small></div></div>
+      ${st.izin && HASK() ? `<button type="button" class="ajp-b pri ajp-wide" id="ajqPerm">Klasöre izin ver</button>` : ''}
+      <div class="ajp-rw">${ti('#fbe7bf', '#8a5a10', FOLD)}<span class="ajp-t">Klasör<small>${esc(st.ad || 'Klasör')} · değişenler 2 dk içinde yazılır</small></span></div>
+      <div class="ajp-rw">${ti('#d9efd4', '#3b7a36', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>')}<span class="ajp-t">Son kayıt<small id="ajqLast">${lastLine()}</small></span></div>
+      <div class="ajp-btns"><button type="button" class="ajp-b pri" id="ajqNow"${busy ? ' disabled' : ''}>Şimdi yedekle</button>${HASK() ? `<button type="button" class="ajp-b" id="ajqRes"${busy ? ' disabled' : ''}>Geri yükle</button>` : ''}</div>
+      <div class="ajp-foot">${HASK() ? `<button type="button" id="ajqPick"${busy ? ' disabled' : ''}>Başka klasör seç</button>` : '<span></span>'}<button type="button" class="red" id="ajqStop"${busy ? ' disabled' : ''}>Durdur</button></div>`;
+    const $ = s => pop.querySelector(s);
+    if ($('#ajqPerm')) $('#ajqPerm').onclick = () => { closePanel(); pick(); };
+    if ($('#ajqPick')) $('#ajqPick').onclick = () => { closePanel(); pick(true); };
+    if ($('#ajqNow')) $('#ajqNow').onclick = () => run(true);
+    if ($('#ajqRes')) $('#ajqRes').onclick = () => { closePanel(); restore(); };
+    if ($('#ajqStop')) $('#ajqStop').onclick = () => { closePanel(); stop(); };
+  }
+  function placePanel() {
+    if (!pop || !popAnchor) return;
+    const r = popAnchor.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight;
+    let x = Math.min(innerWidth - w - 10, Math.max(10, r.right - w)), y = r.bottom + 6;
+    if (y + hh > innerHeight - 10) y = Math.max(10, r.top - hh - 6);
+    pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  }
+  function panel(anchor) {
+    if (pop && popAnchor === anchor) { closePanel(); return; }
+    closePanel(); try { window.ajandaCloud && window.ajandaCloud.closePanel && window.ajandaCloud.closePanel(); } catch (_) {}
+    pop = document.createElement('div'); pop.id = 'ajKlasorPop'; popAnchor = anchor || null;
+    document.body.appendChild(pop); fillPanel(); placePanel();
+    setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
+  }
+  function paint() { if (slot && slot.isConnected) render(slot); if (pop && pop.isConnected) { fillPanel(); placePanel(); } }
 
   const css = document.createElement('style'); css.id = 'ajKlasorCss';
   css.textContent = `
   #ajSlotFolder .scard{margin-bottom:10px}
+  #ajKlasorPop .ajk-ok{color:#23985c;font-weight:600}#ajKlasorPop .ajk-err{color:#d0424f}#ajKlasorPop .ajk-wait{color:#b7791f;font-weight:600}#ajKlasorPop .ajk-busy{color:#5b4ce0;font-weight:600}
+  html body #ajKlasorPop .ajp-wide{display:block;width:100%;flex:none;margin:2px 0 8px}
+  #ajKlasorPop .ajp-foot{display:flex;justify-content:space-between;margin-top:6px}
+  html body #ajKlasorPop .ajp-foot button{border:0!important;background:none!important;color:var(--ink2,#4a4458)!important;font:600 13px system-ui;padding:8px 4px;min-height:0!important}
+  html body #ajKlasorPop .ajp-foot button.red{color:#d0424f!important}html body #ajKlasorPop .ajp-foot button:disabled{opacity:.5}
+  #ajSlotFolder .ajk-det{padding:2px 14px 12px}
+  #ajSlotFolder .ajk-info{font-size:12.5px;color:var(--muted,#8a8ba6);margin:0 0 10px 40px;line-height:1.4}
+  #ajSlotFolder .ajk-pick{margin-bottom:10px}
+  #ajSlotFolder .ajk-btns{margin:0 0 8px}
+  #ajSlotFolder .ajk-t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  html body #ajSlotFolder .ajk-mini{margin-left:auto;height:32px;padding:0 16px;border-radius:16px;border:0!important;background:var(--accent,#5b4ce0)!important;color:#fff!important;font:600 13.5px system-ui;min-height:0!important;flex:0 0 auto}
   #ajSlotFolder .ajk-p{margin:4px 2px 12px;font-size:14px;line-height:1.45;color:var(--ink2,#5d5f7a)}
   #ajSlotFolder .ajk-note{color:var(--ink2,#5d5f7a);font-size:14px}
   #ajSlotFolder .ajk-pick{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:50px;border-radius:14px;border:1.5px solid #e6dcc6;background:#fffaf0;color:#5a3f10;font:600 16px system-ui}
@@ -314,7 +348,7 @@
   if (!hook()) document.addEventListener('DOMContentLoaded', hook);
   document.addEventListener('visibilitychange', () => { if (document.hidden && st.on && (pending() || deletedPending())) { clearTimeout(timer); timer = 0; run(false); } });
   setTimeout(() => { hook(); check(); if (st.on && (pending() || deletedPending())) schedule(45000); }, 5000);
-  setInterval(() => { const e = slot && slot.isConnected && slot.querySelector('#ajkLast'); if (e && !busy) e.innerHTML = lastLine(); }, 30000);
+  setInterval(() => { const e = slot && slot.isConnected && slot.querySelector('#ajkLast'); if (e && !busy) e.innerHTML = lastLine(); const f = pop && pop.querySelector('#ajqLast'); if (f && !busy) f.innerHTML = lastLine(); }, 30000);
 
-  window.ajandaKlasor = { render, run: () => run(true), restore: () => restore(), pick, stop, enable, state: () => JSON.parse(JSON.stringify(st)), pending };
+  window.ajandaKlasor = { render, panel, closePanel, run: () => run(true), restore: () => restore(), pick, stop, enable, state: () => JSON.parse(JSON.stringify(st)), pending };
 })();

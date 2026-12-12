@@ -314,40 +314,77 @@
     const nextTxt = st.auto ? ' · sonraki yedek ' + (due() ? 'birazdan' : (today ? 'bugün ' : 'yarın ') + nx.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })) : '';
     return (p ? `<span class="ajc-wait">${p} defter bekliyor</span>${nextTxt}` : '<span class="ajc-ok">Güncel</span>') + ' · ' + ago(st.last) + ' · ' + n + ' defter · ' + mb(size);
   }
+  const CHV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  const avatar = (u, cls) => { const nm = (u && u.displayName) || 'Google hesabı', ini = (nm.trim()[0] || 'G').toUpperCase(); return u && u.photoLink ? `<img class="${cls}" src="${esc(u.photoLink)}" alt="" referrerpolicy="no-referrer">` : `<i class="${cls}">${esc(ini)}</i>`; };
+  // Ayarlar → Hesap ve yedekleme: tek satır (ayrıntılar bulut penceresinde)
   function render(el) {
     slot = el || slot; if (!slot) return;
-    const IC = window.ajandaSetIcon || (() => ''), sw = (on, id, lbl) => `<button type="button" class="sw${on ? ' on' : ''}" id="${id}" aria-label="${lbl}"></button>`;
-    let h = '<h6 class="sh6">Hesap ve bulut</h6>';
+    const IC = window.ajandaSetIcon || (() => '');
+    let h = '';
     if (!NATIVE && !window.__ajDriveAuthMock) {
-      h += `<div class="scard"><div class="srw ajc-note">Bulut yedeği Android uygulamasında kullanılabilir.</div></div>`;
+      h = `<div class="srw ajc-note">${IC('#2f6fe0', '<path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>')}Bulut yedeği<span class="v">Android uygulamasında</span></div>`;
     } else if (!st.on) {
-      h += `<div class="scard"><p class="ajc-p">Google hesabınla giriş yap; defterlerin Google Drive'ındaki <b>Efnotes</b> klasörüne otomatik yedeklensin. Tablet değişirse giriş yapıp hepsini geri yükleyebilirsin.</p>
-        ${HAS_PLUGIN() ? `<button type="button" class="ajc-g" id="ajcIn">${GLOGO}Google ile giriş yap</button>` : '<p class="ajc-p ajc-err">Bulut yedeği için güncel APK\'yı kurman gerekiyor.</p>'}</div>`;
+      h = HAS_PLUGIN() ? `<div class="ajc-inbox"><button type="button" class="ajc-g" id="ajcIn">${GLOGO}<span>Google ile giriş yap</span></button><small>Defterlerin kendi Google Drive'ına yedeklenir</small></div>`
+        : `<div class="srw ajc-note">Bulut yedeği için güncel APK gerekli</div>`;
     } else {
-      const u = st.user || {}, q = st.quota, nm = u.displayName || 'Google hesabı', ini = (nm.trim()[0] || 'G').toUpperCase();
-      const used = q && +q.usage, lim = q && +q.limit;
-      h += `<div class="scard"><div class="ajc-acc">${u.photoLink ? `<img src="${esc(u.photoLink)}" alt="" referrerpolicy="no-referrer">` : `<i>${esc(ini)}</i>`}<div><b>${esc(nm)}</b><span>${esc(u.emailAddress || '')}</span></div></div></div>
-        <div class="scard">
-          <div class="srw">${IC('#2f6fe0', '<path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>')}<span class="ajc-t">Otomatik bulut yedeği<small>Değişen defterler günde bir kez yüklenir</small></span>${sw(st.auto, 'ajcAuto', 'Otomatik bulut yedeği')}</div>
-          <div class="srw">${IC('#12996e', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>')}<span class="ajc-t">Son yedek<small id="ajcLast">${lastLine()}</small></span></div>
-          <div class="srw">${IC('#7c4dce', '<path d="M5 10a10 10 0 0 1 14 0M8 13.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="17" r="1.2"/>')}<span class="ajc-t">Sadece Wi-Fi ile yükle</span>${sw(st.wifi, 'ajcWifi', 'Sadece Wi-Fi ile yükle')}</div>
-          ${lim ? `<div class="srw">${IC('#c48a2c', '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16"/>')}<span class="ajc-t">Drive alanı<span class="ajc-bar"><i style="width:${Math.min(100, used / lim * 100).toFixed(1)}%"></i></span><small>${mb(used)} / ${mb(lim)} kullanılıyor</small></span></div>` : ''}
-        </div>
-        <div class="ajc-btns"><button type="button" class="ajc-b pri" id="ajcNow"${busy ? ' disabled' : ''}>Şimdi yedekle</button><button type="button" class="ajc-b" id="ajcRes"${busy ? ' disabled' : ''}>Buluttan geri yükle</button></div>
-        ${status === 'consent' ? '<button type="button" class="ajc-g" id="ajcIn">' + GLOGO + 'Yeniden giriş yap</button>' : ''}
-        <button type="button" class="ajc-out" id="ajcOut">Çıkış yap</button>`;
+      const u = st.user || {};
+      h = `<button type="button" class="srw ajc-row" id="ajcOpen">${avatar(u, 'ajc-av')}<span class="ajc-t">${esc(u.displayName || 'Google hesabı')}<small id="ajcLast">${lastLine()}</small></span><span class="v">${CHV}</span></button>`;
     }
     slot.innerHTML = h;
     const $ = s => slot.querySelector(s);
     if ($('#ajcIn')) $('#ajcIn').onclick = signIn;
-    if ($('#ajcOut')) $('#ajcOut').onclick = signOut;
-    if ($('#ajcNow')) $('#ajcNow').onclick = () => run(true);
-    if ($('#ajcRes')) $('#ajcRes').onclick = restore;
-    if ($('#ajcAuto')) $('#ajcAuto').onclick = () => { st.auto = !st.auto; save(); if (st.auto) schedule(3000); else { clearTimeout(timer); timer = 0; timerAt = 0; } paint(); };
-    if ($('#ajcWifi')) $('#ajcWifi').onclick = () => { st.wifi = !st.wifi; save(); if (!st.wifi) schedule(3000); paint(); };
+    if ($('#ajcOpen')) $('#ajcOpen').onclick = e => panel(e.currentTarget);
+  }
+
+  /* ---------- Bulut penceresi: kütüphanedeki bulut düğmesinden ya da ayarlardaki hesap satırından açılır ---------- */
+  let pop = null, popAnchor = null;
+  function closePanel() { if (pop) { pop.remove(); pop = null; popAnchor = null; document.removeEventListener('pointerdown', outside, true); } }
+  function outside(e) { if (pop && !pop.contains(e.target) && !(popAnchor && popAnchor.contains(e.target))) closePanel(); }
+  function panelHtml() {
+    const sw = (on, id, lbl) => `<button type="button" class="ajp-sw${on ? ' on' : ''}" id="${id}" aria-label="${lbl}"></button>`;
+    const ti = (bg, fg, p) => `<span class="ajp-ti" style="background:${bg};color:${fg}"><svg viewBox="0 0 24 24">${p}</svg></span>`;
+    if (!NATIVE && !window.__ajDriveAuthMock) return `<div class="ajp-hd">${ti('#e3edfb', '#2f5fb0', '<path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>')}<div><b>Bulut yedeği</b><small>Android uygulamasında kullanılabilir</small></div></div>`;
+    if (!st.on) return `<div class="ajp-hd">${ti('#e3edfb', '#2f5fb0', '<path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>')}<div><b>Bulut yedeği</b><small>Defterlerin kendi Google Drive'ına yedeklenir</small></div></div>
+      ${HAS_PLUGIN() ? `<button type="button" class="ajc-g" id="ajpIn">${GLOGO}<span>Google ile devam et</span></button>` : '<small class="ajp-err">Bulut yedeği için güncel APK gerekli</small>'}`;
+    const u = st.user || {}, q = st.quota, used = q && +q.usage, lim = q && +q.limit;
+    return `<div class="ajp-hd">${avatar(u, 'ajp-av')}<div><b>${esc(u.displayName || 'Google hesabı')}</b><small>${esc(u.emailAddress || '')}</small></div></div>
+      <div class="ajp-rw">${ti('#d9efd4', '#3b7a36', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>')}<span class="ajp-t">Son yedek<small id="ajpLast">${lastLine()}</small></span></div>
+      <div class="ajp-rw">${ti('#e3edfb', '#2f5fb0', '<path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4"/>')}<span class="ajp-t">Otomatik yedek<small>Günde bir kez</small></span>${sw(st.auto, 'ajpAuto', 'Otomatik yedek')}</div>
+      <div class="ajp-rw">${ti('#ebe6f5', '#5e4590', '<path d="M5 10a10 10 0 0 1 14 0M8 13.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="17" r="1.2"/>')}<span class="ajp-t">Sadece Wi‑Fi ile</span>${sw(st.wifi, 'ajpWifi', 'Sadece Wi-Fi ile')}</div>
+      ${lim ? `<div class="ajp-rw">${ti('#fdf0c4', '#9a6a00', '<ellipse cx="12" cy="6.5" rx="7" ry="2.5"/><path d="M5 6.5v11c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-11"/>')}<span class="ajp-t">Drive alanı<small>${mb(used)} / ${mb(lim)}</small></span></div>` : ''}
+      ${status === 'consent' ? `<button type="button" class="ajc-g" id="ajpIn">${GLOGO}<span>Yeniden giriş yap</span></button>` : ''}
+      <div class="ajp-btns"><button type="button" class="ajp-b pri" id="ajpNow"${busy ? ' disabled' : ''}>Şimdi yedekle</button><button type="button" class="ajp-b" id="ajpRes"${busy ? ' disabled' : ''}>Geri yükle</button></div>
+      <button type="button" class="ajp-out" id="ajpOut">Çıkış yap</button>`;
+  }
+  function fillPanel() {
+    if (!pop) return;
+    pop.innerHTML = panelHtml();
+    const $ = s => pop.querySelector(s);
+    if ($('#ajpIn')) $('#ajpIn').onclick = () => signIn();
+    if ($('#ajpOut')) $('#ajpOut').onclick = () => { closePanel(); signOut(); };
+    if ($('#ajpNow')) $('#ajpNow').onclick = () => run(true);
+    if ($('#ajpRes')) $('#ajpRes').onclick = () => { closePanel(); restore(); };
+    if ($('#ajpAuto')) $('#ajpAuto').onclick = () => { st.auto = !st.auto; save(); if (st.auto) schedule(3000); else { clearTimeout(timer); timer = 0; timerAt = 0; } paint(); };
+    if ($('#ajpWifi')) $('#ajpWifi').onclick = () => { st.wifi = !st.wifi; save(); if (!st.wifi) schedule(3000); paint(); };
+  }
+  function placePanel() {
+    if (!pop || !popAnchor) return;
+    const r = popAnchor.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight;
+    let x = Math.min(innerWidth - w - 10, Math.max(10, r.right - w)), y = r.bottom + 8;
+    if (y + hh > innerHeight - 10) y = Math.max(10, r.top - hh - 8);
+    pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  }
+  function panel(anchor) {
+    if (pop && popAnchor === anchor) { closePanel(); return; }
+    closePanel(); try { window.ajandaKlasor && window.ajandaKlasor.closePanel && window.ajandaKlasor.closePanel(); } catch (_) {}
+    pop = document.createElement('div'); pop.id = 'ajCloudPop'; popAnchor = anchor || null;
+    document.body.appendChild(pop); fillPanel();
+    if (!popAnchor) { pop.style.left = Math.max(10, (innerWidth - pop.offsetWidth) / 2) + 'px'; pop.style.top = '80px'; } else placePanel();
+    setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
   }
   function paint() {
     if (slot && slot.isConnected) render(slot);
+    if (pop && pop.isConnected) { fillPanel(); placePanel(); }
     // Durum <html> sınıflarında tutulur: kütüphane üst çubuğu yeniden çizilse de düğme doğru görünür
     const h = document.documentElement.classList;
     h.toggle('ajc-app', !!(NATIVE || window.__ajDriveAuthMock));
@@ -359,6 +396,32 @@
 
   const css = document.createElement('style'); css.id = 'ajCloudCss';
   css.textContent = `
+  #ajSlotCloud .ajc-inbox{padding:14px 14px 12px;text-align:center}
+  html body #ajSlotCloud .ajc-g,html body :is(#ajCloudPop,#ajKlasorPop) .ajc-g{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:48px;border-radius:24px!important;border:1px solid #dadce0!important;background:#fff!important;color:#1f1f1f!important;font:500 15.5px system-ui;box-shadow:0 1px 2px rgba(60,64,67,.12)!important;padding:0 16px}
+  #ajSlotCloud .ajc-g svg,:is(#ajCloudPop,#ajKlasorPop) .ajc-g svg{width:20px;height:20px;flex:0 0 20px}
+  html body #ajSlotCloud .ajc-g:active,html body :is(#ajCloudPop,#ajKlasorPop) .ajc-g:active{background:#f3f4f6!important;color:#1f1f1f!important}
+  #ajSlotCloud .ajc-inbox small{display:block;margin-top:8px;font-size:12.5px;color:var(--muted,#8a8ba6)}
+  #ajSlotCloud .ajc-av{width:30px;height:30px;border-radius:50%;flex:0 0 30px;object-fit:cover;background:#3b82d6;color:#fff;display:grid;place-items:center;font:600 14px system-ui;font-style:normal}
+  #ajSlotCloud .ajc-t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  :is(#ajCloudPop,#ajKlasorPop){position:fixed;z-index:2147483600;width:min(320px,calc(100vw - 20px));box-sizing:border-box;background:var(--card,#fff);color:var(--ink,#2a2233);border-radius:18px;padding:14px;box-shadow:0 12px 36px rgba(30,32,70,.22),0 0 0 1px rgba(30,32,70,.06);font:14px system-ui;-webkit-tap-highlight-color:transparent}
+  :is(#ajCloudPop,#ajKlasorPop) .ajp-hd{display:flex;align-items:center;gap:11px;margin-bottom:8px}
+  :is(#ajCloudPop,#ajKlasorPop) .ajp-hd b{display:block;font:600 15px system-ui}:is(#ajCloudPop,#ajKlasorPop) .ajp-hd small{display:block;font-size:12.5px;color:var(--muted,#8a8ba6);overflow:hidden;text-overflow:ellipsis}
+  :is(#ajCloudPop,#ajKlasorPop) .ajp-hd>div{min-width:0}
+  :is(#ajCloudPop,#ajKlasorPop) .ajp-hd .ajp-ti{width:40px;height:40px;flex-basis:40px;border-radius:12px}:is(#ajCloudPop,#ajKlasorPop) .ajp-hd .ajp-ti svg{width:22px;height:22px}
+  :is(#ajCloudPop,#ajKlasorPop) .ajp-av{width:40px;height:40px;border-radius:50%;flex:0 0 40px;object-fit:cover;background:#3b82d6;color:#fff;display:grid;place-items:center;font:600 17px system-ui;font-style:normal}
+  :is(#ajCloudPop,#ajKlasorPop) .ajp-rw{display:flex;align-items:center;gap:11px;padding:8px 0;border-top:1px solid var(--line,#f0eaf1)}
+  :is(#ajCloudPop,#ajKlasorPop) .ajp-ti{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:0 0 28px}
+  :is(#ajCloudPop,#ajKlasorPop) .ajp-ti svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
+  :is(#ajCloudPop,#ajKlasorPop) .ajp-t{flex:1;min-width:0}:is(#ajCloudPop,#ajKlasorPop) .ajp-t small{display:block;font-size:12px;color:var(--muted,#8a8ba6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  :is(#ajCloudPop,#ajKlasorPop) .ajc-ok{color:#23985c;font-weight:600}:is(#ajCloudPop,#ajKlasorPop) .ajc-err,:is(#ajCloudPop,#ajKlasorPop) .ajp-err{color:#d0424f}:is(#ajCloudPop,#ajKlasorPop) .ajc-wait{color:#b7791f;font-weight:600}:is(#ajCloudPop,#ajKlasorPop) .ajc-busy{color:#5b4ce0;font-weight:600}
+  html body :is(#ajCloudPop,#ajKlasorPop) .ajp-sw{position:relative;width:40px;height:24px;border-radius:12px;background:#d9d2dd!important;border:0!important;padding:0!important;flex:0 0 40px;min-height:0!important}
+  :is(#ajCloudPop,#ajKlasorPop) .ajp-sw::after{content:"";position:absolute;left:2px;top:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+  html body :is(#ajCloudPop,#ajKlasorPop) .ajp-sw.on{background:var(--accent,#5b4ce0)!important}:is(#ajCloudPop,#ajKlasorPop) .ajp-sw.on::after{transform:translateX(16px)}
+  :is(#ajCloudPop,#ajKlasorPop) .ajp-btns{display:flex;gap:8px;margin-top:10px}
+  html body :is(#ajCloudPop,#ajKlasorPop) .ajp-b{flex:1;height:42px;border-radius:12px;border:0!important;background:#f1eef3!important;color:#2a2233!important;font:600 14px system-ui;min-height:0!important}
+  html body :is(#ajCloudPop,#ajKlasorPop) .ajp-b.pri{background:var(--accent,#5b4ce0)!important;color:#fff!important}html body :is(#ajCloudPop,#ajKlasorPop) .ajp-b:disabled{opacity:.5}
+  html body :is(#ajCloudPop,#ajKlasorPop) .ajp-out{display:block;width:100%;height:36px;margin-top:6px;border:0!important;background:none!important;color:#d0424f!important;font:600 13.5px system-ui;min-height:0!important}
+  :is(#ajCloudPop,#ajKlasorPop) .ajc-g{margin-top:6px}
   html body #ajLib .lb-head .ajcloud{display:none!important;position:relative}
   html.ajc-app body #ajLib .lb-head .ajcloud{display:grid!important}
   #ajLib .lb-head .ajcloud .off{display:inline}html.ajc-on #ajLib .lb-head .ajcloud .off{display:none}
@@ -398,7 +461,7 @@
   if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', () => { if (st.on && wifiOk()) schedule(5000); });
   paint();
   setTimeout(() => { hook(); paint(); if (st.on && pending()) schedule(30000); }, 4000);
-  setInterval(() => { const e = slot && slot.isConnected && slot.querySelector('#ajcLast'); if (e && !busy) e.innerHTML = lastLine(); }, 30000);
+  setInterval(() => { const e = slot && slot.isConnected && slot.querySelector('#ajcLast'); if (e && !busy) e.innerHTML = lastLine(); const f = pop && pop.querySelector('#ajpLast'); if (f && !busy) f.innerHTML = lastLine(); }, 30000);
 
-  window.ajandaCloud = { render, run: () => run(true), restore, signIn, signOut, state: () => JSON.parse(JSON.stringify(st)), pending, paint };
+  window.ajandaCloud = { render, panel, closePanel, run: () => run(true), restore, signIn, signOut, state: () => JSON.parse(JSON.stringify(st)), pending, paint };
 })();

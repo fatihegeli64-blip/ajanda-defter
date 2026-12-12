@@ -33,7 +33,7 @@
     const activeKey = () => docKey(DOC, 'ajanda-ink-v1');
     const warn = () => {
       if (Date.now() - warned < 60000) return; warned = Date.now();
-      const t = 'Notlar kaydedilemedi', m = 'Cihazın depolama alanı dolmuş olabilir. Ayarlar → Tüm defterleri yedekle ile yedek al, kullanmadığın defterleri sil.';
+      const t = 'Notlar kaydedilemedi', m = 'Cihazın depolama alanı dolmuş olabilir. Kullanmadığın defterleri sil.';
       try { window.ajandaInfo ? window.ajandaInfo(t, m) : alert(t + ': ' + m); } catch (_) {}
     };
     const dbP = !on ? Promise.reject(new Error('IndexedDB yok')) : new Promise((res, rej) => {
@@ -243,7 +243,7 @@
   const AUTOKEY = 'ajanda-autobk-v1', auto = { timer: 0, busy: false, err: '' };
   function nativeFS() { const C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null; return (C.Plugins || {}).Filesystem || null; }
   function autoState() { try { return JSON.parse(raw.get(AUTOKEY) || '{}'); } catch (_) { return {}; } }
-  function autoOn() { return false; } // otomatik yedek kapalı: yedek Ayarlar > "Tüm defterleri yedekle" ile elle alınır
+  function autoOn() { return false; } // eski otomatik dosya yedeği kapalı: yedek klasöre ve Google Drive'a kendiliğinden alınır
   function scheduleAuto(delay) { if (!autoOn()) return; clearTimeout(auto.timer); auto.timer = setTimeout(runAuto, delay == null ? 60000 : delay); }
   // Büyük defter (gömülü PDF + fotoğraflar) tek parça yazılınca Android köprüsü yüzlerce MB bellek isteyip uygulamayı
   // çökertiyordu (OutOfMemoryError). Dosya küçük parçalar hâlinde, PDF de dilim dilim base64'e çevrilerek yazılır.
@@ -608,6 +608,7 @@
   #ajLib .tl .ev .t{flex:1;min-width:0}#ajLib .tl .ev b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #ajLib .tl .ev small{color:var(--muted)}
   #ajLib .menu{position:fixed;z-index:99500;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;max-height:80vh;overflow:auto}
+  #ajSet #ajAccCard>div:first-child>.srw:first-child::before{display:none}
   #ajLib .ajti{display:inline-flex;align-items:center;justify-content:center;padding:0;box-sizing:border-box;width:34px;height:34px;border-radius:10px;flex:0 0 34px;margin-right:13px;vertical-align:middle}#ajLib .ajti svg{display:block;flex:0 0 19px;width:19px;height:19px;margin:0!important;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#ajLib .ajti.sm{width:26px;height:26px;flex:0 0 26px;border-radius:7px;margin:-4px 11px -4px 0}#ajLib .ajti.sm svg{width:15px;height:15px;flex-basis:15px}
   #ajLib .mi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;margin-right:11px;vertical-align:-4px;opacity:.85}
   #ajLib .menu button span{display:flex;align-items:center}
@@ -701,6 +702,7 @@
   const agoText = t => { const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'bugün' : d === 1 ? 'dün' : d + ' gün önce'; };
   // Otomatik yedek kapalı: uzun süredir yedek alınmadıysa kütüphanede günde en fazla bir kez hatırlatılır
   function backupNudge() {
+    return; // yedek artık klasöre ve Drive'a kendiliğinden alınıyor: hatırlatma gerekmez
     try {
       if (!lib.docs.length) return;
       const lb = +(raw.get('ajanda-last-backup') || 0), last = +(raw.get('ajanda-backup-nudge') || 0), now = Date.now();
@@ -1084,35 +1086,21 @@
       </div>
       <div class="srw">${IC('#7c4dce', '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6"/>')}Kapaklarda sayfa önizlemesi${swb(p.cover !== 'color', 'data-cover', 'Kapaklarda sayfa önizlemesi')}</div>
     </div>`;
-    slotD.innerHTML = `<h6 class="sh6">Veri</h6><div class="scard">
-      <button type="button" class="srw" id="ajLsBackup">${IC('#2f8f9d', '<path d="M12 4v11M7 10l5 5 5-5M5 19h14"/>')}Tüm defterleri yedekle<span class="v">${CH}</span></button>
-      <button type="button" class="srw" id="ajLsRestore">${IC('#12996e', '<path d="M12 20V9M7 14l5-5 5 5M5 5h14"/>')}Yedekten geri yükle<span class="v">${CH}</span></button>
-      <div class="srw">${IC('#8b8fa0', '<ellipse cx="12" cy="6.5" rx="7" ry="2.5"/><path d="M5 6.5v11c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-11M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>')}Depolama<span class="v" id="ajLsStore">…</span></div>
-      <button type="button" class="srw" id="ajLsPersist" hidden>${IC('#c48a2c', '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>')}Verileri kalıcı olarak koru<span class="v">${CH}</span></button>
-    </div>`;
+    slotD.innerHTML = `<button type="button" class="srw" id="ajLsPersist" hidden>${IC('#c48a2c', '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>')}Verileri kalıcı olarak koru<span class="v">${CH}</span></button>`;
     slotL.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const e = slotL.querySelector(`[data-p="${b.dataset.o}"]`); e.hidden = !e.hidden; b.classList.toggle('open', !e.hidden); });
     slotL.querySelectorAll('[data-sz]').forEach(b => b.onclick = () => { p.size = +b.dataset.sz; saveLib(); ui.root.style.setProperty('--cs', p.size + 'px'); renderAll(); slotL.querySelectorAll('[data-sz]').forEach(x => x.classList.toggle('on', x === b)); slotL.querySelector('[data-o=size] .v').innerHTML = szk()[1] + CH; });
     slotL.querySelectorAll('.sw[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; p[k] = !p[k]; b.classList.toggle('on', p[k]); saveLib(); renderAll(); slotL.querySelector('[data-o=under] .v').innerHTML = under() + CH; });
     slotL.querySelector('[data-cover]').onclick = e => { p.cover = p.cover === 'color' ? 'auto' : 'color'; e.currentTarget.classList.toggle('on', p.cover !== 'color'); saveLib(); renderAll(); };
     const box = slotD;
-    let slotC = document.getElementById('ajSlotCloud');
-    if (!slotC) { slotC = document.createElement('div'); slotC.id = 'ajSlotCloud'; slotD.parentNode.insertBefore(slotC, slotD); }
+    // Hesap ve yedekleme: bulut, tabletteki klasör ve depolama tek kartta
+    let wrap = document.getElementById('ajAccWrap');
+    if (!wrap) { wrap = document.createElement('div'); wrap.id = 'ajAccWrap'; wrap.innerHTML = '<h6 class="sh6">Hesap ve yedekleme</h6><div class="scard" id="ajAccCard"></div>'; slotD.parentNode.insertBefore(wrap, slotD); }
+    const card = wrap.querySelector('#ajAccCard');
+    let slotC = document.getElementById('ajSlotCloud'); if (!slotC) { slotC = document.createElement('div'); slotC.id = 'ajSlotCloud'; }
+    let slotK = document.getElementById('ajSlotFolder'); if (!slotK) { slotK = document.createElement('div'); slotK.id = 'ajSlotFolder'; }
+    card.append(slotC, slotK, slotD);
     if (window.ajandaCloud) { try { window.ajandaCloud.render(slotC); } catch (e) { console.warn(e); slotC.innerHTML = ''; } } else slotC.innerHTML = '';
-    let slotK = document.getElementById('ajSlotFolder');
-    if (!slotK) { slotK = document.createElement('div'); slotK.id = 'ajSlotFolder'; slotC.parentNode.insertBefore(slotK, slotC); }
     if (window.ajandaKlasor) { try { window.ajandaKlasor.render(slotK); } catch (e) { console.warn(e); slotK.innerHTML = ''; } } else slotK.innerHTML = '';
-    box.querySelector('#ajLsBackup').onclick = async () => {
-      if (!lib.docs.length) return toast('Yedeklenecek defter yok');
-      try {
-        toast('Yedek hazırlanıyor…'); const docs = [];
-        for (const d of lib.docs) { try { docs.push((await exportDoc(d.id)).payload); } catch (e) { console.warn(e); } }
-        const day = new Date().toISOString().slice(0, 10);
-        const r = await shareOrDownload('Efnotes-yedek-' + day + '.ajanda', new Blob([JSON.stringify({ format: 'efnotes-backup', created: Date.now(), docs })], { type: 'application/json' }));
-        if (r !== 'cancel') { toast(docs.length + ' defter yedeklendi'); raw.set('ajanda-last-backup', String(Date.now())); const v = box.querySelector('#ajLsBackup .v'); if (v) v.innerHTML = '<small style="opacity:.7;margin-right:4px">bugün</small>' + CH; }
-      } catch (e) { toast('Yedek alınamadı: ' + (e && e.message || e)); }
-    };
-    { const lb = +(raw.get('ajanda-last-backup') || 0), v = box.querySelector('#ajLsBackup .v'); if (v) v.innerHTML = '<small style="opacity:.7;margin-right:4px">' + (lb ? agoText(lb) : 'hiç alınmadı') + '</small>' + CH; }
-    box.querySelector('#ajLsRestore').onclick = () => { const i = ui.root.querySelector('#ajImp'); const a = i.accept; i.accept = ''; /* Android .ajanda uzantısını tanımıyor ve dosyayı gizliyordu: tüm dosyalar gösterilir, tür içeriğinden anlaşılır */ i.click(); setTimeout(() => { i.accept = a; }, 1500); };
     (async () => {
       const el = box.querySelector('#ajLsStore'), pb = box.querySelector('#ajLsPersist');
       const mb = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(0.1, n / 1e6).toFixed(1) + ' MB';
@@ -1120,10 +1108,10 @@
         const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
         const per = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null;
         const app = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-        el.textContent = (est ? mb(est.usage || 0) + ' · ' : '') + lib.docs.length + ' defter';
+        if (el) el.textContent = (est ? mb(est.usage || 0) + ' · ' : '') + lib.docs.length + ' defter';
         // APK'da veriler uygulamanın kendi alanında, silinmez: koruma düğmesine gerek yok (Android WebView bu izni hep reddeder).
         if (!app && per === false && navigator.storage.persist) { pb.hidden = false; pb.onclick = async () => { const ok = await navigator.storage.persist(); if (ok) { pb.hidden = true; toast('Veriler artık korunuyor'); } else toast(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'Safari bu izni yalnızca Ana Ekrana eklenen uygulamaya veriyor' : 'Tarayıcı izin vermedi'); }; }
-      } catch (_) { el.textContent = lib.docs.length + ' defter.'; }
+      } catch (_) { if (el) el.textContent = lib.docs.length + ' defter.'; }
     })();
   }
   window.ajandaLibSettings = libSettings;
@@ -1229,6 +1217,7 @@
       const a = q('[data-act]');
       if (a) {
         const k = a.dataset.act;
+        if (k === 'cloud' && window.ajandaCloud && window.ajandaCloud.panel) { window.ajandaCloud.panel(a); return; }
         if (k === 'settings' || k === 'cloud') { const g = document.getElementById('ajSetBtn'); if (g) g.click(); libSettings(); if (k === 'cloud') setTimeout(() => { const c = document.getElementById('ajSlotCloud'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 250); return; }
         if (k === 'srch') { const bar = r.querySelector('.lb-bar'), i = bar.querySelector('input'); bar.hidden = !bar.hidden; if (!bar.hidden) setTimeout(() => i.focus(), 30); else if (ui.q) { i.value = ''; ui.q = ''; renderBody(); } return; }
         if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: TI('ajanda', '#f6d7e2', '#8a2a52') + 'Ajanda', fn: newPlanner }, { label: TI('gunluk', '#d9e5f6', '#2f4f86') + 'Günlük', fn: newJournal }, { label: TI('defter', '#fbe7bf', '#8a5a10') + 'Yeni defter', fn: newNotebook }, '-', { label: TI('klasor', '#d9efd4', '#3b7a36') + 'Yeni klasör', fn: newFolder }, { label: TI('pdf', '#ebe6f5', '#5e4590') + 'PDF içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
