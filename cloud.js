@@ -11,8 +11,10 @@
   const C = window.Capacitor;
   const NATIVE = !!(C && C.isNativePlatform && C.isNativePlatform());
   const HAS_PLUGIN = () => !!(window.__ajDriveAuthMock || (NATIVE && C.isPluginAvailable && C.isPluginAvailable('DriveAuth')));
-  let DA = window.__ajDriveAuthMock || null;
-  try { if (!DA && NATIVE && C.registerPlugin) DA = C.registerPlugin('DriveAuth'); } catch (_) {}
+  // eklenti açılışta değil kullanılırken bulunur (bazı açılışlarda köprü henüz hazır olmuyordu)
+  const plug = name => { const C = window.Capacitor; if (!C) return null; try { if (C.Plugins && C.Plugins[name] && C.isPluginAvailable && C.isPluginAvailable(name)) return C.Plugins[name]; } catch (_) {} try { if (C.registerPlugin && C.isPluginAvailable && C.isPluginAvailable(name)) return C.registerPlugin(name); } catch (e) { window.__ajRegErr = name + ': ' + (e && e.message || e); } return null; };
+  let DA0 = window.__ajDriveAuthMock || null;
+  const getDA = () => DA0 || (DA0 = plug('DriveAuth'));
 
   const KEY = 'efnotes-cloud-v1', API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
   const FOLDER = 'Efnotes', INDEX = 'efnotes-index.json', KEEP_DELETED = 30 * 864e5, DAY = 864e5, DELAY = 60000;
@@ -42,7 +44,8 @@
   let token = null, tokenAt = 0;
   async function getToken(interactive) {
     if (token && Date.now() - tokenAt < 40 * 60e3) return token;
-    if (!DA || !HAS_PLUGIN()) { const e = new Error('Bulut yedeği için güncel APK gerekli'); e.code = 'NO_PLUGIN'; throw e; }
+    const DA = getDA();
+    if (!DA || !HAS_PLUGIN()) { const e = new Error('Bulut yedeği için güncel APK gerekli' + (window.__ajRegErr ? ' (' + window.__ajRegErr + ')' : '')); e.code = 'NO_PLUGIN'; throw e; }
     const r = await DA.authorize({ interactive: !!interactive });
     token = r && r.accessToken; tokenAt = Date.now();
     if (!token) { const e = new Error('Google erişim anahtarı alınamadı'); e.code = 'NO_TOKEN'; throw e; }

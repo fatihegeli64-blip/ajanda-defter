@@ -16,8 +16,9 @@
   const NATIVE = !!(C && C.isNativePlatform && C.isNativePlatform());
   const HASK = () => !!(window.__ajKlasorMock || (NATIVE && C.isPluginAvailable && C.isPluginAvailable('Klasor')));
   const HAS = () => (st.mode === 'agac' ? HASK() : !!FS());
-  let K = window.__ajKlasorMock || null;
-  try { if (!K && NATIVE && C.registerPlugin && C.isPluginAvailable && C.isPluginAvailable('Klasor')) K = C.registerPlugin('Klasor'); } catch (_) {}
+  const plug = name => { const C = window.Capacitor; if (!C) return null; try { if (C.Plugins && C.Plugins[name] && C.isPluginAvailable && C.isPluginAvailable(name)) return C.Plugins[name]; } catch (_) {} try { if (C.registerPlugin && C.isPluginAvailable && C.isPluginAvailable(name)) return C.registerPlugin(name); } catch (e) { window.__ajRegErr = name + ': ' + (e && e.message || e); } return null; };
+  let K0 = window.__ajKlasorMock || null;
+  const getK = () => K0 || (K0 = plug('Klasor'));
 
   const FS = () => (NATIVE && C.Plugins && C.Plugins.Filesystem) || window.__ajFsMock || null;
   const ODIR = 'Efnotes/Defterler', OAD = 'Belgeler/Efnotes/Defterler';
@@ -49,7 +50,7 @@
     async liste() { try { const r = await FS().readdir({ path: ODIR, directory: 'DOCUMENTS' }); return { dosyalar: (r.files || []).map(x => ({ ad: typeof x === 'string' ? x : x.name })) }; } catch (_) { return { dosyalar: [] }; } },
     async oku() { const e = new Error('Klasör izni gerekli'); e.code = 'IZIN'; throw e; }
   };
-  const B = () => (st.mode === 'agac' ? K : OTO);
+  const B = () => (st.mode === 'agac' ? getK() : OTO);
   const sliceB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { const u = String(r.result); res(u.slice(u.indexOf(',') + 1)); }; r.onerror = rej; r.readAsDataURL(b); });
   async function writeText(name, text) {
     const tmp = name + '.yaziliyor';
@@ -211,7 +212,7 @@
   async function pick(other) {
     if (!HASK()) return toast('Bu özellik için güncel APK gerekli');
     let r;
-    try { r = await K.sec({ baslangic: INIT_URI }); } catch (e) { if (e && e.code === 'CANCELED') return; return toast('Klasör seçilemedi: ' + msg(e)); }
+    try { r = await getK().sec({ baslangic: INIT_URI }); } catch (e) { if (e && e.code === 'CANCELED') return; return toast('Klasör seçilemedi: ' + msg(e) + (window.__ajRegErr ? ' (' + window.__ajRegErr + ')' : '')); }
     const was = st.mode, prevAd = st.ad, ad = (r && r.ad) || 'Klasör';
     st.on = true; st.stopped = false; st.mode = 'agac'; st.ad = ad; st.err = ''; st.izin = false;
     // Başka bir klasöre geçilince her şey baştan yazılır (resimler dahil); aynı Defterler klasörüne izin verilince yazılanlar korunur
@@ -238,7 +239,7 @@
     const ok = await L().confirm('Klasöre yazma durdurulsun mu?', 'Klasördeki dosyalar silinmez; yalnızca bundan sonraki değişiklikler yazılmaz.', 'Durdur', true);
     if (!ok) return;
     clearTimeout(timer); timer = 0;
-    if (st.mode === 'agac') { try { await K.birak(); } catch (_) {} }
+    if (st.mode === 'agac') { try { await getK().birak(); } catch (_) {} }
     Object.assign(st, { on: false, mode: null, stopped: true, ad: '', files: {}, imgs: {}, deleted: {}, last: 0, err: '', izin: false }); save(); paint();
     toast('Klasöre yazma durduruldu');
   }
@@ -246,7 +247,7 @@
   // Uygulama açılırken izin hâlâ duruyor mu (klasör silinmiş ya da izin geri alınmış olabilir)
   async function check() {
     if (!st.on || st.mode !== 'agac' || !HASK()) return;
-    try { const d = await K.durum(); if (!d || !d.var) { st.err = 'Klasöre erişilemiyor · klasörü yeniden seç'; save(); paint(); } else if (d.ad && d.ad !== st.ad) { st.ad = d.ad; save(); paint(); } } catch (_) {}
+    try { const d = await getK().durum(); if (!d || !d.var) { st.err = 'Klasöre erişilemiyor · klasörü yeniden seç'; save(); paint(); } else if (d.ad && d.ad !== st.ad) { st.ad = d.ad; save(); paint(); } } catch (_) {}
   }
 
   /* ---------- Arayüz ---------- */

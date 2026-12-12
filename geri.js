@@ -6,7 +6,8 @@
   'use strict';
   const C = window.Capacitor;
   const G = (C && C.isNativePlatform && C.isNativePlatform() && C.isPluginAvailable && C.isPluginAvailable('Geri') && C.registerPlugin) ? C.registerPlugin('Geri') : (window.__ajGeriMock || null);
-  if (!G) return;
+  // köprü açılışta hazır değilse bir kez daha denenir
+  if (!G) { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && !window.__ajGeriRetry) { window.__ajGeriRetry = 1; setTimeout(() => { const s = document.createElement('script'); s.src = 'geri.js?r=' + Date.now(); document.head.appendChild(s); }, 1200); } return; }
 
   // Üstte açılabilen pencereler, menüler ve paneller
   const OVL = ['#ajMenu', '#ajMoodPick', '.aj-ie', '.aj-sh', '.aj-sm', '.aj-back', '#ajCP', '#ajModal', '#ajSet', '#ajExp', '#ajPO', '#ajAP', '#ajPg', '#ajPlan', '#ajStk', 'body > .aj-pages', '#ajMore', '#ajInsMenu', '#penPopover'];
