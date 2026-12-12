@@ -686,6 +686,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
 
   /* ================= Sahne ================= */
   async function buildScene(direction, destination) {
+    const __T = window.__ajTS = { t0: performance.now(), f: 0, gaps: [], work: 0, last: 0 };
     if (FADING) { try { FADING.wrap.remove(); disposeScene(FADING); } catch (_) {} FADING = null; }
     const next = direction === "next";
     const cover = current === 1;
@@ -807,10 +808,19 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         if (g.canvas.parentNode === wrap) wrap.removeChild(g.canvas);
       }
     }
+    try { __T.prep = performance.now() - __T.t0; __T.gl = !!S.useGL; __T.w = S.base.width; __T.h = S.base.height; } catch (_) {}
     return S;
   }
 
   function disposeScene(S) {
+    try {
+      const T = window.__ajTS;
+      if (T && T.f > 3) {
+        const g = T.gaps.slice().sort((a, b) => a - b), med = g[Math.floor(g.length / 2)] || 16;
+        window.__ajTurnLast = { gl: T.gl, fps: Math.round(1000 / med), worst: Math.round(g[g.length - 1] || 0), slow: g.filter(x => x > 34).length, frames: T.f, prep: Math.round(T.prep || 0), work: Math.round(T.work / T.f * 10) / 10, w: T.w, h: T.h };
+      }
+      window.__ajTS = null;
+    } catch (_) {}
     try {
       if (S.gl && GLS && GLS.gl && !GLS.gl.isContextLost()) {
         if (S.gl.ownF !== false) GLS.gl.deleteTexture(S.gl.front);
@@ -824,7 +834,13 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     const k = clamp((tau - 0.5) / 0.35, 0, 1); return 1 - k * k * (3 - 2 * k);
   }
   /* tau: 0..1 doğrusal zaman. */
+  // ölçüm: son sayfa çevirmenin kare aralıkları (Ayarlar → Sayfa çevirme ölçümü)
   function renderFrame(S, tau) {
+    const T = window.__ajTS, n = performance.now();
+    if (T) { if (T.last) T.gaps.push(n - T.last); T.last = n; }
+    try { return renderFrame0(S, tau); } finally { if (T) { T.work += performance.now() - n; T.f++; } }
+  }
+  function renderFrame0(S, tau) {
     S.tau = tau;
     // Son %10'da yaprak yavaşça kaybolur ve altındaki gerçek sayfa (zaten yeni sayfa) görünür:
     // tuval ile tarayıcının sayfa kenarını piksele oturtması arasındaki yarım piksellik fark bitişte sıçrama yapmaz.
