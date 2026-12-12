@@ -305,9 +305,9 @@ function panBounds(z) {
   const sw = baseRect.width*z, sh = baseRect.height*z;
   let minX,maxX,minY,maxY;
   if(sw>=vw){minX=v.right-baseRect.left-sw;maxX=v.left-baseRect.left;}
-  else{minX=v.left-baseRect.left;maxX=v.right-baseRect.left-sw;}
+  else{const lo=v.left-baseRect.left,hi=v.right-baseRect.left-sw;minX=maxX=Math.max(lo,Math.min(hi,baseRect.width*(1-z)/2));}   // ekrandan dar: yatayda kıpırdamaz, yerinde ortalı kalır
   if(sh>=vh){minY=v.bottom-baseRect.top-sh;maxY=v.top-baseRect.top;}
-  else{minY=v.top-baseRect.top;maxY=v.bottom-baseRect.top-sh;}
+  else{const lo=v.top-baseRect.top,hi=v.bottom-baseRect.top-sh;minY=maxY=Math.max(lo,Math.min(hi,baseRect.height*(1-z)/2));}   // ekrandan kısa: dikeyde kıpırdamaz
   return {minX,maxX,minY,maxY};
 }
 
