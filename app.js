@@ -368,7 +368,7 @@ function updateZoomBadge(){
       +"#ajZoomPill .zp-v{min-width:46px;text-align:center;font-variant-numeric:tabular-nums}"
       +"#ajZoomPill .zp-d{width:1px;height:18px;background:var(--line,#e2dbe6);margin:0 4px 0 10px}"
       +"#ajZoomPill .zp-l{width:34px;height:30px;border:0;border-radius:15px;background:transparent;color:var(--ink2,#5a5066);display:grid;place-items:center;padding:0;margin:0;min-height:0;box-shadow:none;cursor:pointer}"
-      +"#ajZoomPill .zp-l.lk{background:#eeedfe;color:#5b4ce0}"
+      +"#ajZoomPill .zp-l.lk{background:color-mix(in srgb,var(--ink,#2a2233) 9%,transparent);color:var(--ink,#2a2233)}html body #ajZoomPill .zp-l:active{background:color-mix(in srgb,var(--ink,#2a2233) 14%,transparent)!important;color:var(--ink,#2a2233)!important;border-color:transparent!important}"
       +"#ajZoomPill.ul{padding:0 2px}#ajZoomPill.ul .zp-v,#ajZoomPill.ul .zp-d{display:none}"
       +"body.aj-lib-open #ajZoomPill,body:has(#ajExp.open) #ajZoomPill,body:has(#ajPg.open) #ajZoomPill,body:has(#ajPO.open) #ajZoomPill,body:has(.aj-back) #ajZoomPill,body:has(#ajSet.open) #ajZoomPill{display:none}";
     document.head.appendChild(st);
