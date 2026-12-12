@@ -88,6 +88,8 @@
   html body #ajMore .q .ci{width:26px!important;height:26px!important;border-radius:8px!important}
   html body #ajMore .ci{width:22px!important;height:22px!important;border-radius:7px!important}
   html body #ajMore .ci svg{width:15px!important;height:15px!important}
+  html body #ajMore .ci{background:color-mix(in srgb,var(--c) 18%,var(--card,#fff))!important}
+  html body #ajMore .ci svg{stroke:color-mix(in srgb,var(--c) 82%,#000)!important}
   html body #ajMore h5{margin:10px 4px 5px!important;font-size:11.5px!important}
   html body #ajMore .cd{border-radius:12px!important}
   html body #ajMore .rw{min-height:35px!important;padding:0 9px!important;gap:8px!important;font-size:13px!important}
@@ -391,7 +393,7 @@
     const star = legacy('[aria-label="Yer imi"]'), lock = legacy('[aria-label="Kilitli nesneleri düzenle"]');
     const starOn = star && star.textContent.trim() === '★', lockOn = lock && lock.classList.contains('lockon');
     const fsOk = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
-    const CI = (bg, ic) => `<span class="ci" style="background:${bg}">${SV(ic)}</span>`;
+    const CI = (bg, ic) => `<span class="ci" style="--c:${bg}">${SV(ic)}</span>`;
     const CH = SV('<path d="M9 6l6 6-6 6"/>');
     const Q = [];
     Q.push({ c: '#7c4dce', ic: IC.read, t: 'Okuma', fn: () => clickLegacy('ajReadBtn') });

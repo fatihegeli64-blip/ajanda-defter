@@ -501,7 +501,7 @@
   #ajPO .hd{display:flex;align-items:center;gap:14px;margin-bottom:14px}
   #ajPO .th{width:54px;flex:0 0 auto;border-radius:8px;overflow:hidden;box-shadow:0 1px 5px rgba(0,0,0,.2);background:#fff}
   #ajPO .th canvas{display:block;width:100%!important;height:auto!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
-  #ajPO .th.cov{height:74px;display:grid;place-items:center;background:#b0577f;color:#fff}
+  #ajPO .th.cov{height:74px;display:grid;place-items:center;background:var(--accent,#b0577f);color:#fff}
   #ajPO .hd b{font:700 19px system-ui;display:block}#ajPO .hd small{color:#6b6f82;font-size:13.5px}
   #ajPO .x{margin-left:auto;width:34px;height:34px;border-radius:50%;background:#e3e3ea;border:0;display:grid;place-items:center;cursor:pointer;color:#1d2033;flex:0 0 auto}
   #ajPO svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -523,10 +523,10 @@
   #ajPO .mv svg{width:20px;height:20px}
   #ajPO .cols{display:flex;flex-wrap:wrap;gap:10px;padding:6px 14px 14px 50px;position:relative}
   #ajPO .cols button{width:32px;height:32px;border-radius:50%;border:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);cursor:pointer;padding:0}
-  #ajPO .cols button.on{box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px #b0577f}
+  #ajPO .cols button.on{box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px var(--accent,#b0577f)}
   #ajPO .num{display:flex;gap:10px;align-items:center;padding:0 14px 12px 50px}
   #ajPO .num input{width:80px;border:0;background:#f2f2f6;border-radius:10px;padding:9px 10px;font:16px system-ui;color:#1d2033;outline:0}
-  #ajPO .num button{border:0;background:#b0577f;color:#fff;border-radius:10px;padding:9px 16px;font:600 14px system-ui;cursor:pointer}
+  #ajPO .num button{border:0;background:var(--accent,#b0577f);color:#fff;border-radius:10px;padding:9px 16px;font:600 14px system-ui;cursor:pointer}
   `;
   const pocss2 = `
   html body #ajPO{background:transparent!important;display:none}
@@ -538,6 +538,9 @@
   html body #ajPO .x{width:30px!important;height:30px!important}
   html body #ajPO .tiles{gap:6px!important}html body #ajPO .t{height:56px!important;font-size:10.5px!important;gap:4px!important;border-radius:13px!important}
   html body #ajPO .t svg{width:18px!important;height:18px!important}
+#ajPO .t svg{width:28px!important;height:28px!important;padding:3px;box-sizing:border-box;border-radius:8px;color:var(--c,#4a4458);background:color-mix(in srgb,var(--c,#4a4458) 15%,#fff)}
+#ajPO .t[data-a=add]{--c:#3b7a36}#ajPO .t[data-a=cover]{--c:#3d4aa8}#ajPO .t[data-a=dup]{--c:#1f6f80}#ajPO .t[data-a=exp]{--c:#8a2a52}#ajPO .t[data-a=del]{--c:#b3261e}
+#ajPO .th.cov{background:color-mix(in srgb,var(--accent,#b0577f) 16%,#fff)!important;color:var(--accent,#b0577f)!important;box-shadow:none!important}
   html body #ajPO h6{margin:9px 4px 5px!important;font-size:12px!important}
   html body #ajPO .rw{min-height:38px!important;font-size:13.5px!important;gap:9px!important;padding:0 12px!important}
   html body #ajPO .rw svg{width:17px!important;height:17px!important}
@@ -654,6 +657,8 @@
   html body #ajAP .lst button{min-height:40px!important;font-size:14px!important;gap:10px!important;padding:0 12px!important}
   html body #ajAP .lst button+button::before{left:42px!important}
   html body #ajAP .lst svg{width:18px!important;height:18px!important}
+#ajAP .lst svg:not(.chev){width:26px!important;height:26px!important;padding:5px;box-sizing:border-box;border-radius:7px;color:var(--c,#4a4458);background:color-mix(in srgb,var(--c,#4a4458) 15%,#fff);margin:-3px 0}
+#ajAP .lst button+button::before{left:48px!important}
   html body #ajAP .lst .chev{width:14px!important;height:14px!important}
   `;
   const apst = document.createElement('style'); apst.textContent = apcss; document.head.appendChild(apst);
@@ -680,10 +685,10 @@
       <div class="seg"><button type="button" data-w="before">Öncesine</button><button type="button" data-w="after" class="on">Sonrasına</button></div>
       <div class="hs">${sameLbl ? `<button type="button" class="tp" data-same><span class="th"></span>${sameLbl}</button>` : ''}${window.ajandaPlanner ? `<button type="button" class="tp" data-mood><span class="th"></span>Ruh hali</button>` : ''}${quick.map(k => `<button type="button" class="tp" data-k="${k}"><span class="th"></span>${esc((PAPERS.find(p => p[0] === k) || [0, k])[1])}</button>`).join('')}</div>
       <div class="lst">
-        <button type="button" data-a="more"><svg viewBox="0 0 24 24">${AI.tpl}</svg>Daha fazla şablon<svg class="chev" viewBox="0 0 24 24">${AI.chev}</svg></button>
-        <button type="button" data-a="img"><svg viewBox="0 0 24 24">${AI.img}</svg>Görüntüden sayfa</button>
-        ${e.k !== 'c' ? `<button type="button" data-a="dup"><svg viewBox="0 0 24 24">${AI.copy}</svg>Bu sayfayı çoğalt</button>` : ''}
-        <button type="button" data-a="ops"><svg viewBox="0 0 24 24">${AI.more}</svg>Sayfa işlemleri<svg class="chev" viewBox="0 0 24 24">${AI.chev}</svg></button>
+        <button type="button" data-a="more"><svg viewBox="0 0 24 24" style="--c:#2f5fb0">${AI.tpl}</svg>Daha fazla şablon<svg class="chev" viewBox="0 0 24 24">${AI.chev}</svg></button>
+        <button type="button" data-a="img"><svg viewBox="0 0 24 24" style="--c:#8a5a10">${AI.img}</svg>Görüntüden sayfa</button>
+        ${e.k !== 'c' ? `<button type="button" data-a="dup"><svg viewBox="0 0 24 24" style="--c:#1f6f80">${AI.copy}</svg>Bu sayfayı çoğalt</button>` : ''}
+        <button type="button" data-a="ops"><svg viewBox="0 0 24 24" style="--c:#5e4590">${AI.more}</svg>Sayfa işlemleri<svg class="chev" viewBox="0 0 24 24">${AI.chev}</svg></button>
       </div></div>`;
     const card = apHost.querySelector('.card');
     apHost.querySelectorAll('.tp[data-k]').forEach(b => b.querySelector('.th').replaceWith(miniPaper({ t: b.dataset.k, bg }, 104)));

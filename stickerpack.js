@@ -168,9 +168,9 @@
   #ajStk .rec img{width:100%;height:100%;object-fit:contain;display:block}
   #ajStk .mm{display:flex;flex-direction:column}
   html body #ajStk .mm button{display:flex;align-items:center;gap:12px;height:46px;border:0!important;background:transparent!important;color:#1d2033!important;font:500 15px system-ui;padding:0 4px!important;text-align:left;position:relative;border-radius:10px!important}
-  #ajStk .mm button+button::before{content:"";position:absolute;left:40px;right:0;top:0;height:1px;background:rgba(0,0,0,.06)}
+  #ajStk .mm button+button::before{content:"";position:absolute;left:42px;right:0;top:0;height:1px;background:rgba(0,0,0,.06)}
   #ajStk .mm button:active{background:#f6f4f7!important}
-  #ajStk .mm .ic{width:24px;height:24px;display:grid;place-items:center;flex:0 0 auto}#ajStk .mm .ic svg{width:22px;height:22px}
+  #ajStk .mm .ic{width:26px;height:26px;display:grid;place-items:center;flex:0 0 auto;border-radius:7px;background:color-mix(in srgb,currentColor 16%,var(--card,#fff))}#ajStk .mm .ic svg{width:16px;height:16px}
   #ajStk .mm button>svg{margin-left:auto;width:15px;height:15px;color:#a0a3b1}
   #ajStk .bk{display:flex;align-items:center;gap:6px;margin:-2px 0 10px}#ajStk .bk b{font:700 15.5px system-ui}
   html body #ajStk .bk button{width:32px;height:32px;border-radius:50%!important;border:0!important;background:#f3f2f5!important;display:grid;place-items:center;padding:0!important;color:#1d2033!important}
@@ -204,7 +204,7 @@
   #ajStk .tabs{display:flex;gap:6px;margin:6px 14px 4px;padding:5px;border-radius:16px;background:var(--soft,#f3f1f5)}
   #ajStk .tabs button{flex:1 1 0!important;height:46px;padding:0!important;border:0!important;border-radius:12px!important;background:transparent!important;color:var(--ink2,var(--ink))!important;display:grid;place-items:center}
   #ajStk .tabs button svg{width:27px;height:27px;pointer-events:none}
-  #ajStk .tabs button.on{background:var(--card,#fff)!important;color:#b0577f!important;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+  #ajStk .tabs button.on{background:var(--card,#fff)!important;color:var(--accent,#b0577f)!important;box-shadow:0 2px 8px rgba(0,0,0,.1)}
   #ajStk .st{position:relative}
   #ajStk .st>button{width:100%}
   #ajStk .st .fv,#ajStk .st .dx{position:absolute;top:-6px;width:26px;height:26px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;color:var(--muted)}
@@ -373,9 +373,9 @@
           r.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Sticker ekle'); const im = document.createElement('img'); im.alt = ''; thumb(it).then(u => { if (u) im.src = u; }); b.appendChild(im); b.onclick = async () => { close(); try { await window.studioImages.addImageBlob(it.blob, { w: .3 }); } catch (e) { console.warn(e); } MY.touch(it.id).catch(() => {}); }; g.appendChild(b); });
         });
         const m = document.createElement('div'); m.className = 'mm';
-        m.innerHTML = `<button type="button" data-go="fav"><span class="ic" style="color:#e0457b">${ICO.fav}</span>Favoriler${CH}</button>
-          <button type="button" data-go="mine"><span class="ic">${ICO.mine}</span>Benimkiler${CH}</button>
-          <button type="button" data-go="ai"><span class="ic" style="color:#0b7fd6">${SV('<path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>')}</span>Fotoğraftan sticker yap</button>
+        m.innerHTML = `<button type="button" data-go="fav"><span class="ic" style="color:#b07d00">${ICO.fav}</span>Favoriler${CH}</button>
+          <button type="button" data-go="mine"><span class="ic" style="color:#c2456f">${ICO.mine}</span>Benimkiler${CH}</button>
+          <button type="button" data-go="ai"><span class="ic" style="color:#6d45c6">${SV('<path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>')}</span>Fotoğraftan sticker yap</button>
           <button type="button" data-go="pack"><span class="ic" style="color:#0b7fd6">${SV('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 14v6M13.75 17h6"/>')}</span>Sticker sayfasından paket</button>`;
         body.appendChild(m);
         m.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {

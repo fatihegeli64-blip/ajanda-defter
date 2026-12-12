@@ -100,21 +100,21 @@
   #ajExp .hd{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin-bottom:8px}
   #ajExp .hd b{text-align:center;font:700 18px system-ui}
   #ajExp .hd button{border:1px solid rgba(29,32,51,.1);background:#fff;border-radius:99px;padding:10px 18px;font:600 15px system-ui;color:#1d2033;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-  #ajExp .hd .go{background:#b0577f;color:#fff;border-color:transparent}
+  #ajExp .hd .go{background:var(--accent,#b0577f);color:#fff;border-color:transparent}
   #ajExp h6{margin:18px 6px 8px;font:500 14px system-ui;color:#6b6f82}
   #ajExp .card{background:#fff;border-radius:18px;overflow:hidden}
   #ajExp .rw{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 16px;position:relative;cursor:pointer}
   #ajExp .rw+.rw::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:rgba(29,32,51,.08)}
   #ajExp .rw .v{margin-left:auto;color:#6b6f82;display:flex;align-items:center;gap:6px}
   #ajExp .rw svg{width:16px;height:16px;fill:none;stroke:#a0a3b1;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-  #ajExp .rw .ck{width:20px;height:20px;stroke:#b0577f;stroke-width:2.6;margin-left:auto}
+  #ajExp .rw .ck{width:20px;height:20px;stroke:var(--accent,#b0577f);stroke-width:2.6;margin-left:auto}
   #ajExp .rw.sub{padding-left:28px;min-height:48px;font-size:15px}
   #ajExp input[type=text]{flex:1;border:0;outline:0;background:transparent;font:16px system-ui;color:#1d2033;padding:16px 0;min-width:0}
   #ajExp .rng{flex:1;text-align:right;border:0;outline:0;background:#f2f2f6;border-radius:10px;padding:8px 10px;font:15px system-ui;max-width:150px}
   #ajExp .tip{margin:8px 6px 0;font:13px system-ui;color:#8a5370}
   #ajExp .sw{margin-left:auto;width:50px;height:30px;border-radius:15px;background:#d6d6dc;position:relative;flex:0 0 auto;transition:background .15s}
   #ajExp .sw::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
-  #ajExp .sw.on{background:#b0577f}#ajExp .sw.on::after{left:22px}`;
+  #ajExp .sw.on{background:var(--accent,#b0577f)}#ajExp .sw.on::after{left:22px}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const CH = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>', CK = '<svg class="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
   const FMT = { pdf: ['PDF', 'Notlar, stickerlar ve sayfalar tek PDF dosyasında.'], png: ['Görüntü (PNG)', 'Her sayfa ayrı bir resim dosyası olur.'] };

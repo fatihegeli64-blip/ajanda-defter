@@ -609,6 +609,8 @@
   #ajLib .tl .ev small{color:var(--muted)}
   #ajLib .menu{position:fixed;z-index:99500;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;max-height:80vh;overflow:auto}
   #ajSet #ajAccCard>div:first-child>.srw:first-child::before{display:none}
+  html body #ajLib .menu svg.mi{width:26px;height:26px;padding:5px;box-sizing:border-box;border-radius:7px;background:color-mix(in srgb,currentColor 11%,transparent);opacity:1;margin:-4px 11px -4px 0}
+  html body #ajLib .menu span.mi{width:26px;height:1px;margin:0 11px 0 0}
   #ajLib .ajti{display:inline-flex;align-items:center;justify-content:center;padding:0;box-sizing:border-box;width:34px;height:34px;border-radius:10px;flex:0 0 34px;margin-right:13px;vertical-align:middle}#ajLib .ajti svg{display:block;flex:0 0 19px;width:19px;height:19px;margin:0!important;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#ajLib .ajti.sm{width:26px;height:26px;flex:0 0 26px;border-radius:7px;margin:-4px 11px -4px 0}#ajLib .ajti.sm svg{width:15px;height:15px;flex-basis:15px}
   #ajLib .mi{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;margin-right:11px;vertical-align:-4px;opacity:.85}
   #ajLib .menu button span{display:flex;align-items:center}
@@ -1051,7 +1053,7 @@
   function mainMenu(btn) {
     const p = P(), vi = s => s.replace('<svg ', '<svg class="mi" '), set = (k, v) => { p[k] = v; saveLib(); renderAll(); };
     if (p.view !== 'grid' && p.view !== 'list') p.view = 'grid';
-    showMenu(btn, [{ label: vi(ICON.check) + (ui.selMode ? 'Seçimi bitir' : 'Ögeleri seç'), fn: () => { ui.selMode = !ui.selMode; ui.picked = new Set(); renderAll(); } }, '-',
+    showMenu(btn, [{ label: vi(ICON.check).replace('class="mi"', 'class="mi" style="color:#2f5fb0"') + (ui.selMode ? 'Seçimi bitir' : 'Ögeleri seç'), fn: () => { ui.selMode = !ui.selMode; ui.picked = new Set(); renderAll(); } }, '-',
       ...['grid', 'list'].map(k => ({ label: vi(ICON[k]) + (k === 'grid' ? 'Izgara' : 'Liste'), chk: p.view === k, fn: () => set('view', k) })), '-',
       ...SORTS.filter(s => s[0] !== 'pages').map(([k, n]) => ({ label: (p.sort === k ? (p.dir < 0 ? MI('down') : MI('up')) : '<span class="mi" style="margin-right:11px"></span>') + n, chk: p.sort === k, fn: () => { if (p.sort === k) set('dir', -p.dir); else { p.sort = k; p.dir = k === 'name' ? 1 : -1; saveLib(); renderAll(); } } }))]);
   }
@@ -1062,9 +1064,8 @@
       { label: 'Kart boyutu', html: `<div class="rg">küçük<input type="range" min="110" max="280" step="10" value="${p.size}">büyük</div>`, bind: d => d.querySelector('input').oninput = e => { p.size = +e.target.value; saveLib(); ui.root.style.setProperty('--cs', p.size + 'px'); const c = ui.root.querySelector('.cards'); if (c) c.style.setProperty('--cs', p.size + 'px'); } },
       { label: 'Tarihi göster', chk: p.dates, keep: true, fn: () => { set('dates', !p.dates); optionsMenu(btn); } }, { label: 'Sayfa sayısını göster', chk: p.pages, keep: true, fn: () => { set('pages', !p.pages); optionsMenu(btn); } },
       { label: 'Klasör adını göster', chk: p.where, keep: true, fn: () => { set('where', !p.where); optionsMenu(btn); } }, { label: 'Sıkışık liste', chk: p.dense, keep: true, fn: () => { set('dense', !p.dense); optionsMenu(btn); } },
-      { label: p.cover === 'color' ? 'Kapaklar: renkli' : 'Kapaklar: sayfa önizlemesi', fn: () => set('cover', p.cover === 'color' ? 'auto' : 'color') },
       { label: 'Açılışta kütüphane göster', chk: p.startLib, keep: true, fn: () => { set('startLib', !p.startLib); optionsMenu(btn); } }, '-',
-      { label: MI('plus') + 'Klasör oluştur', fn: newFolder }, { label: MI('download') + 'PDF içe aktar', fn: () => ui.root.querySelector('#ajImp').click() }]);
+      { label: TI('klasor', '#d9efd4', '#3b7a36') + 'Klasör oluştur', fn: newFolder }, { label: TI('pdf', '#ebe6f5', '#5e4590') + 'PDF içe aktar', fn: () => ui.root.querySelector('#ajImp').click() }]);
   }
   /* ---------- Ayarlar: kütüphane bölümü ---------- */
   function libSettings() {
