@@ -546,7 +546,10 @@
 html body #ajPO .bx .b:active,html body #ajPO .bx .b.on{background:color-mix(in srgb,var(--c) 8%,#fff)!important;color:#1d2033!important}
 #ajPO .bx .b svg{width:28px!important;height:28px!important;padding:5px;box-sizing:border-box;border-radius:8px;flex:0 0 auto;color:var(--c);background:color-mix(in srgb,var(--c) 15%,#fff)}
 #ajPO .bx .b .dot{margin-left:auto;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
-#ajPO .bx+.card{margin-bottom:6px}#ajPO .bx+.card .cols{padding:10px!important;justify-content:center}
+#ajPO .bx+.card{margin-bottom:6px}#ajPO .bx+.card .cols{padding:10px 12px!important;justify-content:space-between;flex-wrap:nowrap!important;gap:4px!important}
+#ajPO .bx+.card .cols button{width:28px!important;height:28px!important;flex:0 0 auto}
+#ajPO .bx .b{gap:8px!important;padding:0 8px!important;font-size:13px!important;overflow:hidden;min-width:0}
+#ajPO .bx .b svg{width:26px!important;height:26px!important}
 #ajPO .pos{padding:10px 10px 4px}
 #ajPO .pr{display:flex;align-items:center;gap:10px}
 #ajPO .pr .st{width:30px;height:30px;border-radius:9px;border:0;background:#f1eef3;color:#4a4458;display:grid;place-items:center;flex:0 0 auto;padding:0;cursor:pointer}
@@ -593,7 +596,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
         <div class="hd"><div class="th${isCover ? ' cov' : ''}">${isCover ? svg(PI_P.palette) : ''}</div><div><b>${isCover ? 'Kapak' : 'Sayfa ' + n}</b><small>${last} sayfa${isCover ? '' : ' · ' + pname}</small></div><button type="button" class="x" data-a="x" aria-label="Kapat">${svg(PI_P.close)}</button></div>
         <div class="bx">
           <button type="button" class="b" data-a="add" style="--c:#3b7a36">${svg(PO.add)}Sayfa ekle</button>
-          ${isCover ? `<button type="button" class="b" data-a="cover" style="--c:#3d4aa8">${svg(PI_P.palette)}Kapağı düzenle</button>` : `<button type="button" class="b" data-a="dup" style="--c:#1f6f80">${svg(PI_P.copy)}Çoğalt</button>`}
+          ${isCover ? `<button type="button" class="b" data-a="cover" style="--c:#3d4aa8;grid-column:1/-1;order:-1">${svg(PI_P.palette)}Kapağı düzenle</button>` : `<button type="button" class="b" data-a="dup" style="--c:#1f6f80">${svg(PI_P.copy)}Çoğalt</button>`}
           <button type="button" class="b" data-a="exp" style="--c:#8a2a52">${svg(PO.share)}Dışa aktar</button>
           ${isCover ? '' : `<button type="button" class="b" data-a="clean" style="--c:#8a5a10">${svg(PO.clean)}Notları sil</button>`}
           ${isPaper ? `<button type="button" class="b" data-a="paper" style="--c:#2f5fb0">${svg(PO.tpl)}Kağıt türü</button><button type="button" class="b${openCol ? ' on' : ''}" data-a="col" style="--c:#5e4590">${svg(PI_P.palette)}Kağıt rengi<i class="dot" style="background:${e.bg || '#ffffff'}"></i></button>` : ''}
