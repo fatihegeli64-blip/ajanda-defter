@@ -490,6 +490,23 @@
   const MI = n => '<svg class="mi" viewBox="0 0 24 24">' + MIP[n] + '</svg>';
   const TIP = { ajanda: '<rect x="4" y="5" width="16" height="16" rx="2.5"/><path d="M16 3v4M8 3v4M4 11h16"/><rect x="8" y="14.5" width="3" height="3" rx=".6"/>', gunluk: '<path d="M19 4v16H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M19 16H7a2 2 0 0 0-2 2M9 8h6"/>', defter: '<rect x="6" y="3" width="13" height="18" rx="2"/><path d="M9.5 3v18M13 8h3M13 12h3"/>', klasor: '<path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M12 10v6M9 13h6"/>', pdf: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M12 11v6M9.5 14.5 12 17l2.5-2.5"/>' };
   const TI = (n, bg, fg) => `<span class="ajti" style="background:${bg};color:${fg}"><svg viewBox="0 0 24 24">${TIP[n]}</svg></span>`;
+  Object.assign(TIP, {
+    ac: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v14a1.5 1.5 0 0 0-1.5-1.5h-5A1.5 1.5 0 0 1 4 17z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H14a2 2 0 0 0-2 2v14a1.5 1.5 0 0 1 1.5-1.5h5A1.5 1.5 0 0 0 20 17z"/>',
+    ad: '<path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+    tasi: '<path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M10 13h6M13.5 10.5 16 13l-2.5 2.5"/>',
+    cikar: '<path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><path d="M14 12h7M18 8.5l3.5 3.5-3.5 3.5"/>',
+    fav: '<path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/>',
+    kapak: '<path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+    kilit: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+    kilitac: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7"/>',
+    kopya: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    pdfout: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M11 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v4"/><path d="M15 18h6M18.5 15.5 21 18l-2.5 2.5"/>',
+    sil: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+    renk: '<path d="M12 21a9 9 0 1 1 9-9c0 2-1.5 3-3 3h-2a2 2 0 0 0-1.5 3.3A1.6 1.6 0 0 1 12 21z"/><path d="M7.5 11h.01M10 7.5h.01M14.5 7.5h.01"/>'
+  });
+  const TIC = { ac: ['#d9e5f6', '#2f4f86'], ad: ['#fde0cf', '#b4541a'], tasi: ['#d9efd4', '#3b7a36'], cikar: ['#d9efd4', '#3b7a36'], fav: ['#fdf0c4', '#9a6a00'], kapak: ['#dfe3fb', '#3d4aa8'], kilit: ['#ebe6f5', '#5e4590'], kilitac: ['#ebe6f5', '#5e4590'], kopya: ['#d6eef2', '#1f6f80'], pdfout: ['#f6d7e2', '#8a2a52'], sil: ['#fbe0dd', '#b3261e'], renk: ['#f6d7e2', '#8a2a52'], klasor: ['#d9efd4', '#3b7a36'] };
+  const TJ = n => TI(n, TIC[n][0], TIC[n][1]);
+  const RED = t => '<span style="color:#b3261e">' + t + '</span>';
   const SORTS = [['modified', 'Son değiştirme'], ['created', 'Oluşturma tarihi'], ['name', 'Ad'], ['pages', 'Sayfa sayısı'], ['type', 'Tür']];
 
   const css = `
@@ -875,15 +892,15 @@
   const outside = e => { const m = document.getElementById('ajMenu'); if (m && !m.contains(e.target)) closeMenu(); };
   function closeMenu() { document.getElementById('ajMenu')?.remove(); document.removeEventListener('pointerdown', outside, true); }
   const docMenu = (btn, id) => { const d = docById(id); showMenu(btn, [
-    { label: MI('play') + 'Aç', fn: () => openDoc(id) }, { label: MI('edit') + 'Yeniden adlandır', fn: () => renameDoc(id) }, { label: MI('folder') + (d.folder ? 'Başka klasöre taşı' : 'Klasöre taşı'), fn: () => moveDoc(id) },
-    ...(d.folder ? [{ label: MI('logout') + 'Klasörden çıkar', fn: () => { const f = folderById(d.folder); d.folder = (f && f.parent) || null; saveLib(); scheduleSync(); renderAll(); toast((f ? '“' + f.name + '” klasöründen ' : '') + 'çıkarıldı'); } }] : []),
-    { label: MI('star') + (d.fav ? 'Favoriden çıkar' : 'Favori yap'), fn: () => { d.fav = !d.fav; saveLib(); renderAll(); } },
-    ...(raw.get(docKey(id, 'ajanda-pagemap-v1')) && String(raw.get(docKey(id, 'ajanda-pagemap-v1'))).includes('"cover":{') ? [{ label: MI('sparkle') + 'Kapağı düzenle', fn: () => window.ajandaEditCover && window.ajandaEditCover(id) }] : []),
-    ...(d.lock ? [{ label: MI('lock') + 'Şifreyi değiştir', fn: () => setPin(id) }, { label: MI('unlock') + 'Şifreyi kaldır', fn: () => removePin(id) }] : [{ label: MI('lock') + 'Şifre koy', fn: () => setPin(id) }]),
-    '-', { label: MI('copy') + 'Kopyala', fn: () => dupDoc(id) }, { label: MI('upload') + 'PDF olarak dışa aktar', fn: () => exportPdfDoc(id) },
-    '-', { label: MI('trash') + 'Sil', fn: () => deleteDoc(id) }]); };
-  const folderMenu = (btn, id) => { showMenu(btn, [{ label: MI('folder') + 'Aç', fn: () => { ui.cwd = id; ui.sel = null; renderAll(); } }, { label: MI('edit') + 'Yeniden adlandır', fn: () => renameFolder(id) },
-    { label: MI('palette') + 'Renk', fn: () => pickColor(id, true) }, '-', { label: MI('trash') + 'Sil', fn: () => deleteFolder(id) }]); };
+    { label: TJ('ac') + 'Aç', fn: () => openDoc(id) }, { label: TJ('ad') + 'Yeniden adlandır', fn: () => renameDoc(id) }, { label: TJ('tasi') + (d.folder ? 'Başka klasöre taşı' : 'Klasöre taşı'), fn: () => moveDoc(id) },
+    ...(d.folder ? [{ label: TJ('cikar') + 'Klasörden çıkar', fn: () => { const f = folderById(d.folder); d.folder = (f && f.parent) || null; saveLib(); scheduleSync(); renderAll(); toast((f ? '“' + f.name + '” klasöründen ' : '') + 'çıkarıldı'); } }] : []),
+    { label: TJ('fav') + (d.fav ? 'Favoriden çıkar' : 'Favori yap'), fn: () => { d.fav = !d.fav; saveLib(); renderAll(); } },
+    ...(raw.get(docKey(id, 'ajanda-pagemap-v1')) && String(raw.get(docKey(id, 'ajanda-pagemap-v1'))).includes('"cover":{') ? [{ label: TJ('kapak') + 'Kapağı düzenle', fn: () => window.ajandaEditCover && window.ajandaEditCover(id) }] : []),
+    ...(d.lock ? [{ label: TJ('kilit') + 'Şifreyi değiştir', fn: () => setPin(id) }, { label: TJ('kilitac') + 'Şifreyi kaldır', fn: () => removePin(id) }] : [{ label: TJ('kilit') + 'Şifre koy', fn: () => setPin(id) }]),
+    '-', { label: TJ('kopya') + 'Kopyala', fn: () => dupDoc(id) }, { label: TJ('pdfout') + 'PDF olarak dışa aktar', fn: () => exportPdfDoc(id) },
+    '-', { label: TJ('sil') + RED('Sil'), fn: () => deleteDoc(id) }]); };
+  const folderMenu = (btn, id) => { showMenu(btn, [{ label: TJ('ac') + 'Aç', fn: () => { ui.cwd = id; ui.sel = null; renderAll(); } }, { label: TJ('ad') + 'Yeniden adlandır', fn: () => renameFolder(id) },
+    { label: TJ('renk') + 'Renk', fn: () => pickColor(id, true) }, '-', { label: TJ('sil') + RED('Sil'), fn: () => deleteFolder(id) }]); };
   function pickColor(id, isFolder) {
     modal((box, done) => { box.innerHTML = `<h3>Renk seç</h3><div class="chips">${COLORS.map(c => `<i data-c="${c}" style="--c:${c}"></i>`).join('')}</div><div class="btns"><button data-x>Kapat</button></div>`;
       box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { (isFolder ? folderById(id) : docById(id)).color = b.dataset.c; saveLib(); renderAll(); done(1); }); box.querySelector('[data-x]').onclick = () => done(null); });
