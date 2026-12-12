@@ -9,6 +9,8 @@
   try { S = { ...defaults, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; } catch (_) {}
   // Defter görünümü (kapak ve kâğıt kenarları) hep açık; okuma tonu kaldırıldı
   S.details = true; S.tone = 'none';
+  // eski masa seçenekleri yenilerine taşınır
+  if (!['plain', 'glow', 'aurora', 'night'].includes(S.desk)) S.desk = S.desk === 'soft' ? 'glow' : 'plain';
   S.focus = false;
   if (!S.mode) S.mode = S.dark ? 'dark' : 'light';
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {} };
@@ -250,12 +252,16 @@
   html body #ajSet .seg button{flex:1;border:0!important;background:transparent!important;color:var(--muted)!important;border-radius:9px;padding:8px 0;font:600 13.5px system-ui;box-shadow:none!important}
   html body #ajSet .seg button.on{background:var(--card)!important;color:var(--ink)!important;box-shadow:0 1px 4px rgba(0,0,0,.12)!important}
   #ajSet .seg.in{margin:0 14px 12px 54px}
-  #ajSet .desks{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:6px 14px 14px}
+  #ajSet .desks{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:6px 14px 14px}
   html body #ajSet .desks button{border:0!important;background:transparent!important;padding:0;font:500 11.5px system-ui;color:var(--muted)!important;display:flex;flex-direction:column;align-items:stretch;gap:5px;box-shadow:none!important}
   #ajSet .desks b{display:block;height:46px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
   html body #ajSet .desks button.on{color:var(--ink)!important}
   #ajSet .desks button.on b{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--accent)}
   .dk-plain,.pv-plain{background:var(--stage)!important}
+  .dk-glow,.pv-glow{background:radial-gradient(circle at 18% 22%,color-mix(in srgb,var(--accent) 24%,var(--stage)) 0,transparent 42%),radial-gradient(circle at 82% 78%,color-mix(in srgb,var(--accent) 20%,var(--stage)) 0,transparent 48%),var(--stage)!important}
+  .dk-aurora,.pv-aurora{background:radial-gradient(ellipse at 15% 20%,color-mix(in srgb,var(--accent) 26%,var(--stage)) 0,transparent 55%),radial-gradient(ellipse at 85% 30%,color-mix(in srgb,var(--accent) 12%,#fde3ea) 0,transparent 55%),radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent) 20%,var(--stage)) 0,transparent 60%),var(--stage)!important}
+  html[data-theme=dark] .dk-aurora,html[data-theme=dark] .pv-aurora{background:radial-gradient(ellipse at 15% 20%,color-mix(in srgb,var(--accent) 30%,var(--stage)) 0,transparent 55%),radial-gradient(ellipse at 85% 30%,color-mix(in srgb,var(--accent) 18%,var(--stage)) 0,transparent 55%),radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent) 22%,var(--stage)) 0,transparent 60%),var(--stage)!important}
+  .dk-night,.pv-night{background:color-mix(in srgb,var(--accent) 30%,#14141c)!important}
   .dk-soft,.pv-soft{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 16%,var(--stage)),var(--stage) 70%)!important}
   .dk-linen,.pv-linen{background:repeating-linear-gradient(45deg,rgba(120,100,70,.07) 0 2px,transparent 2px 5px),repeating-linear-gradient(-45deg,rgba(255,255,255,.18) 0 2px,transparent 2px 5px),color-mix(in srgb,#e8dfcf 70%,var(--stage))!important}
   .dk-wood,.pv-wood{background:repeating-linear-gradient(90deg,rgba(90,55,25,.10) 0 2px,transparent 2px 13px,rgba(255,235,200,.12) 13px 15px,transparent 15px 31px),linear-gradient(90deg,#c69a6d,#cfa67a 40%,#bf9163)!important}
@@ -272,6 +278,12 @@
   #ajSet .tip{font-size:12.5px;color:var(--muted);line-height:1.5;margin:6px 0}
   body.aj-lib-open #ajSet .rd-only{display:none!important}
   /* masa arka planı */
+  html body.desk-glow .bookViewport,html body.desk-aurora .bookViewport,html body.desk-night .bookViewport,html body.desk-glow .reader,html body.desk-aurora .reader,html body.desk-night .reader{background:transparent!important}
+  html body.desk-glow .center{background:radial-gradient(circle at 18% 22%,color-mix(in srgb,var(--accent) 24%,var(--stage)) 0,transparent 42%),radial-gradient(circle at 82% 78%,color-mix(in srgb,var(--accent) 20%,var(--stage)) 0,transparent 48%),var(--stage)!important}
+  html body.desk-aurora .center{background:radial-gradient(ellipse at 15% 20%,color-mix(in srgb,var(--accent) 26%,var(--stage)) 0,transparent 55%),radial-gradient(ellipse at 85% 30%,color-mix(in srgb,var(--accent) 12%,#fde3ea) 0,transparent 55%),radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent) 20%,var(--stage)) 0,transparent 60%),var(--stage)!important}
+  html[data-theme=dark] body.desk-aurora .center{background:radial-gradient(ellipse at 15% 20%,color-mix(in srgb,var(--accent) 30%,var(--stage)) 0,transparent 55%),radial-gradient(ellipse at 85% 30%,color-mix(in srgb,var(--accent) 18%,var(--stage)) 0,transparent 55%),radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent) 22%,var(--stage)) 0,transparent 60%),var(--stage)!important}
+  html body.desk-night.pg-details .book:not(.hd-on){box-shadow:0 0 0 7px var(--cover),0 0 0 8px rgba(255,255,255,.14),0 14px 34px rgba(0,0,0,.45)!important}
+  html body.desk-night .center{background:color-mix(in srgb,var(--accent) 30%,#14141c)!important}
   html body.desk-soft .center,html body.desk-linen .center,html body.desk-wood .center,html body.desk-dots .center{background-attachment:fixed!important}
   html body.desk-soft .bookViewport,html body.desk-linen .bookViewport,html body.desk-wood .bookViewport,html body.desk-dots .bookViewport,html body.desk-soft .reader,html body.desk-linen .reader,html body.desk-wood .reader,html body.desk-dots .reader{background:transparent!important}
   html body.desk-soft .center{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 16%,var(--stage)),var(--stage) 70%)!important}
@@ -298,7 +310,7 @@
     ['rose', 'Gül', '#e0457b'], ['classic', 'Klasik', '#876b55'], ['plum', 'Mürdüm', '#b0577f'],
     ['peach', 'Şeftali', '#e07b2e'], ['lavender', 'Lavanta', '#7c4dce'], ['teal', 'Deniz', '#2f8f9d']
   ];
-  const DESKS = [['plain', 'Düz'], ['soft', 'Yumuşak'], ['linen', 'Keten'], ['wood', 'Ahşap'], ['dots', 'Noktalı']];
+  const DESKS = [['plain', 'Düz'], ['glow', 'Işık'], ['aurora', 'Aurora'], ['night', 'Koyu']];
   const BARS = [['glass', 'Beyaz cam'], ['tint', 'Tema renginde'], ['dark', 'Koyu']];
   const UIS = [['small', 'Küçük'], ['normal', 'Normal'], ['large', 'Büyük']];
   const hex2 = h => { h = String(h || '').replace('#', ''); if (h.length === 3) h = h.replace(/./g, c => c + c); const n = parseInt(h, 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
