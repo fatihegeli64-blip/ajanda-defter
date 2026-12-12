@@ -84,7 +84,8 @@
 
   /* ---------- Klasöre yazma ---------- */
   let busy = false, timer = 0, prog = null, asked = false;
-  const busyNow = () => { try { return (typeof turning !== 'undefined' && turning) || (typeof pointers !== 'undefined' && pointers.size > 0); } catch (_) { return false; } };
+  // defter açıkken (yazarken) otomatik yazma yapılmaz: kütüphaneye dönünce ya da uygulama arka plana geçince yapılır
+  const busyNow = () => { try { return (typeof turning !== 'undefined' && turning) || (typeof pointers !== 'undefined' && pointers.size > 0) || (!document.hidden && !document.body.classList.contains('aj-lib-open')); } catch (_) { return false; } };
   const docs = () => { const l = L(); return l ? l.lib.docs.filter(d => d.id !== 'default') : []; };
   const pending = () => docs().filter(d => !st.files[d.id] || (st.files[d.id].at || 0) < (d.modified || 0)).length;
   function schedule(ms) {

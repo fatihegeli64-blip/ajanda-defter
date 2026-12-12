@@ -94,7 +94,12 @@
   }
 
   G.addListener('geri', onBack);
-  new MutationObserver(sync).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+  // 'style' izlenmez: yazarken ve kaydırırken her karede değişir, APK'da gereksiz yük oluyordu.
+  // Pencereler çoğunlukla dokunuşla açıldığı için dokunuştan sonra da bir kez bakılır.
+  new MutationObserver(sync).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  const later = () => { setTimeout(sync, 80); setTimeout(sync, 450); };
+  document.addEventListener('click', later, true);
+  document.addEventListener('pointerup', e => { if (e.pointerType !== 'pen') later(); }, true);
   document.addEventListener('visibilitychange', sync);
   sync();
   window.ajandaGeri = { back: onBack, atRoot, topOverlay, closeButton };

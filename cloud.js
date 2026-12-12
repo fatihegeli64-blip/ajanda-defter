@@ -132,7 +132,8 @@
   /* ---------- Yedekleme ---------- */
   let busy = false, timer = 0, timerAt = 0, prog = null, status = '';
   const wifiOk = () => { if (!st.wifi) return true; const c = navigator.connection; if (!c || !c.type || c.type === 'unknown' || c.type === 'none') return true; return c.type === 'wifi' || c.type === 'ethernet'; };
-  const busyNow = () => { try { return (typeof turning !== 'undefined' && turning) || (typeof pointers !== 'undefined' && pointers.size > 0); } catch (_) { return false; } };
+  // defter açıkken (yazarken) otomatik yazma yapılmaz: kütüphaneye dönünce ya da uygulama arka plana geçince yapılır
+  const busyNow = () => { try { return (typeof turning !== 'undefined' && turning) || (typeof pointers !== 'undefined' && pointers.size > 0) || (!document.hidden && !document.body.classList.contains('aj-lib-open')); } catch (_) { return false; } };
   const due = () => !st.last || Date.now() - st.last >= DAY;
   const nextAt = () => (st.last || 0) + DAY;
   // Otomatik yedek günde bir: son yedekten 24 saat geçmeden çalışmaz; geçtiyse değişiklikten 1 dk sonra çalışır
