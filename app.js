@@ -532,6 +532,7 @@ const liveC=inkC.map(c=>{
   c.insertAdjacentElement("afterend",l);return l;
 });
 let liveCtx=null,liveIndex=-1;
+const rawPenPoint=new WeakMap();
 function isRoundPen(st){return!st.erase&&(!st.tip||st.tip==="round");}
 function pressF(pr,ps){return(1-ps)+ps*Math.max(.25,Math.min(1.9,.3+1.4*pr));}
 function newSegState(){return{k:1,ema:null,mx:null,my:null};}
@@ -1296,6 +1297,7 @@ inkC.forEach((canvas,index)=>{
     if(po){active.ps=po.ps;active._sm=po.smooth;if(po.dash&&po.dash!=="solid"){active.dash=po.dash;active.ps=0;}if(po.straight){active.straight=true;active.ps=0;}}
     activePage={index,number};
     const p=inkPoint(e,index,active.tip==="brush"||active.ps>0);active.points.push(p);
+    rawPenPoint.set(active,{x:p.x,y:p.y});
     if(!strokes[number])strokes[number]=[];
     strokes[number].push(active);undo.push(number);redoStack=[];
     if(viaHD){hdLiveBegin(index,active);if(active.erase)hdEraseTrail(index,active);}
@@ -1309,9 +1311,11 @@ inkC.forEach((canvas,index)=>{
     clearTimeout(holdTimer);if(isRoundPen(active)&&!active.straight&&!active.dash)holdTimer=setTimeout(()=>trySnap(index),560);
     let samples=e.getCoalescedEvents?e.getCoalescedEvents():[e];if(!samples||!samples.length)samples=[e];
     for(const sample of samples){
-      const p=inkPoint(sample,index,active.tip==="brush"||active.ps>0),previous=active.points[active.points.length-1];
+      const raw=inkPoint(sample,index,active.tip==="brush"||active.ps>0),p={...raw},previous=active.points[active.straight?0:active.points.length-1];
       const sm=active._sm!=null?active._sm:window.ajandaInk.smooth;
-      if(sm>0&&previous&&!active.straight){p.x=r5(previous.x+(p.x-previous.x)*(1-sm));p.y=r5(previous.y+(p.y-previous.y)*(1-sm));}
+      const rawPrevious=rawPenPoint.get(active)||previous;
+      if(sm>0&&rawPrevious&&!active.straight){p.x=r5(rawPrevious.x+(raw.x-rawPrevious.x)*(1-sm));p.y=r5(rawPrevious.y+(raw.y-rawPrevious.y)*(1-sm));}
+      rawPenPoint.set(active,{x:raw.x,y:raw.y});
       if(active.straight){active.points.length=1;}
       active.points.push(p);
       if(!isRoundPen(active)&&!active._hd)drawLiveSegment(index,previous,p,active);
@@ -1326,7 +1330,20 @@ inkC.forEach((canvas,index)=>{
     if(e.pointerType!=="pen"||!active||activePage?.index!==index)return;
     e.stopPropagation();
     clearTimeout(holdTimer);
-    const done=active,doneNumber=activePage.number;delete done._sm;delete done.straight;
+    const done=active,doneNumber=activePage.number;
+    if(!done._snapped){
+      const p=inkPoint(e,index,done.tip==="brush"||done.ps>0);
+      if(done.straight)done.points.length=1;
+      const prev=done.points[done.points.length-1];
+      if(!prev||Math.hypot(p.x-prev.x,p.y-prev.y)>1e-5){
+        done.points.push(p);
+        if(done._hd&&done.erase)hdEraseTrail(index,done);
+        else if(!done._hd&&isRoundPen(done))liveStep(index,done);
+        else if(!done._hd&&prev)drawLiveSegment(index,prev,p,done);
+      }
+    }
+    rawPenPoint.delete(done);
+    delete done._sm;delete done.straight;
     if(done._hd){
       // keskin katman yolu: çizgi doğrudan katmana işlenir, yeniden çizim beklenmez
       const idx=activePage.index;

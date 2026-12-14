@@ -214,10 +214,35 @@ public class KlasorPlugin extends Plugin {
             Uri s = cocuk(k, false);
             if (s == null) { call.reject("Dosya bulunamadı", "YOK"); return; }
             Uri d = cocuk(h, false);
-            if (d != null) { DocumentsContract.deleteDocument(cr(), d); ids.remove(h); }
+            Uri yedek = null;
+            String yedekAd = null;
+            if (d != null) {
+                yedekAd = h + ".yedek-" + System.currentTimeMillis();
+                yedek = DocumentsContract.renameDocument(cr(), d, yedekAd);
+                if (yedek == null) {
+                    call.reject("Hedef dosya güvenli biçimde taşınamadı", "TASI");
+                    return;
+                }
+                ids.remove(h);
+                ids.put(yedekAd, DocumentsContract.getDocumentId(yedek));
+            }
             Uri r = DocumentsContract.renameDocument(cr(), s, h);
+            if (r == null) {
+                if (yedek != null) {
+                    Uri geri = DocumentsContract.renameDocument(cr(), yedek, h);
+                    if (geri != null) { ids.remove(h); ids.put(h, DocumentsContract.getDocumentId(geri)); }
+                }
+                ids.remove(k);
+                ids.clear();
+                call.reject("Dosya taşınamadı", "TASI");
+                return;
+            }
             ids.remove(k);
-            if (r != null) ids.put(h, DocumentsContract.getDocumentId(r)); else ids.clear();
+            ids.put(h, DocumentsContract.getDocumentId(r));
+            if (yedek != null) {
+                try { DocumentsContract.deleteDocument(cr(), yedek); } catch (Exception ignored) {}
+                ids.remove(yedekAd);
+            }
             call.resolve();
         } catch (Exception e) {
             ids.clear();

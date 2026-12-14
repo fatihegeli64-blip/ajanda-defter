@@ -455,8 +455,10 @@
     return Array.from({ length: n }, (_, i) => ({ from: i + 1, e: { k: 'p', n: i + 1 } }));
   }
   async function commit(list, goto) {
-    // bekleyen otomatik kayıtlar bitsin
-    await new Promise(r => setTimeout(r, 1000));
+    // Sayfa düzeni değişmeden önce bekleyen çizgi ve nesne kayıtlarını tamamla.
+    try { if (window.ajandaFlushSave) window.ajandaFlushSave(); } catch (_) {}
+    try { if (window.ajandaStudioFlush) await window.ajandaStudioFlush(); } catch (_) {}
+    try { if (window.ajandaInkFlush) await Promise.race([window.ajandaInkFlush(), new Promise(r => setTimeout(r, 3000))]); } catch (_) {}
     const J = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (_) { return d; } };
     const aud = J(AUDIOKEY, {}), na = {};
     const ink = J('ajanda-ink-v1', {}), objs = J('ajanda-studio-objects-v1', {}), marks = J('ajanda-bookmarks-v1', []);

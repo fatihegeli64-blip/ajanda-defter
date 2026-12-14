@@ -365,6 +365,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
       const sh = program(gl, VS_SH, FS_SH);
       const vbo = gl.createBuffer();
       const ibo = gl.createBuffer();
+      const verts = new Float32Array((COLS + 1) * (ROWS + 1) * 7);
       const idx = new Uint16Array(COLS * ROWS * 6);
       let k = 0;
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
@@ -372,11 +373,13 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
         idx[k++] = a; idx[k++] = b; idx[k++] = d;
         idx[k++] = b; idx[k++] = e; idx[k++] = d;
       }
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, verts.byteLength, gl.DYNAMIC_DRAW);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
       GLS = {
         canvas, gl, v2, leaf, sh, vbo, ibo,
-        verts: new Float32Array((COLS + 1) * (ROWS + 1) * 7),
+        verts,
         loc: {
           leaf: { aPos: gl.getAttribLocation(leaf, "aPos"), aST: gl.getAttribLocation(leaf, "aST"), aN: gl.getAttribLocation(leaf, "aN"),
                   uArea: gl.getUniformLocation(leaf, "uArea"), uFront: gl.getUniformLocation(leaf, "uFront"), uBack: gl.getUniformLocation(leaf, "uBack"),
@@ -457,7 +460,7 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
 
     const V = fillMesh(S, tau, geo);
     gl.bindBuffer(gl.ARRAY_BUFFER, g.vbo);
-    gl.bufferData(gl.ARRAY_BUFFER, V, gl.DYNAMIC_DRAW);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, V);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.ibo);
     const A = S.area, area = [A.left, A.top, A.width, A.height];
     const stride = 28, count = COLS * ROWS * 6;
