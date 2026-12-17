@@ -1517,16 +1517,6 @@ book.addEventListener("pointerdown",e=>{
   if(pointers.size===1){
     const p=pos(e);
     gesture={type:zoom>1.01?"pan":"swipe",startX:p.x,startY:p.y,startPanX:panX,startPanY:panY,t0:performance.now()};
-    // Parmakla uzun basma: basılan yerde hızlı menü (sticker/fotoğraf üstünde değil)
-    // Avuç içi koruması: kalem yakındaysa / az önce kullanıldıysa ya da temas alanı büyükse (avuç) menü açılmaz
-    const palm=()=>performance.now()-(window.__ajPenSeen||0)<2500;
-    if(window.ajandaTouchMenu&&!palm()&&!(e.width>40||e.height>40)&&!(e.target.closest&&e.target.closest(".studio-object"))){const g=gesture;touchHoldT=setTimeout(()=>{
-      if(gesture!==g||pointers.size!==1||g.drag||g.palm||pinchSession||turning||active||palm())return;
-      const q=[...pointers.values()][0];if(Math.hypot(q.x-g.startX,q.y-g.startY)>10)return;
-      if(g.type==="pan"){panX=g.startPanX;panY=g.startPanY;applyTransform();}
-      g.held=true;try{navigator.vibrate&&navigator.vibrate(12);}catch(_){}
-      window.ajandaTouchMenu(g.startX,g.startY);
-    },520);}
   }else if(pointers.size===2){
     const a=[...pointers.values()],m=mid(a[0],a[1]);
     gesture={type:"pinch-gate",startDistance:dist(a[0],a[1]),startMid:m,startZoom:zoom,anchor:null,t0:performance.now()};
