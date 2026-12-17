@@ -142,13 +142,15 @@
   /* ---------- Veri ---------- */
   const COLORS = ['#4f46e5', '#0b7fd6', '#0f9d74', '#e0457b', '#f08a24', '#8b5cf6', '#475569', '#b45309'];
   const uid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const PREF0 = { view: 'grid', sort: 'modified', dir: -1, size: 170, dates: true, pages: true, where: true, dense: false, cover: 'auto', startLib: true };
+  const PREF0 = { view: 'grid', sort: 'modified', dir: -1, size: 170, dates: false, pages: false, where: false, dense: false, cover: 'auto', startLib: true };
   let lib;
   function loadLib() {
     try { lib = JSON.parse(raw.get(LIBKEY)) || {}; } catch (_) { lib = {}; }
     try { window.__ajNoCover = !!((lib.docs || []).find(d => d.id === DOC) || {}).nocover; } catch (_) {}
     lib.docs = lib.docs || []; lib.folders = lib.folders || []; lib.prefs = { ...PREF0, ...(lib.prefs || {}) }; if (!lib.prefs.homeSet) { lib.prefs.startLib = true; lib.prefs.homeSet = 1; }
     if (!lib.prefs._v2) { lib.prefs.startLib = true; lib.prefs._v2 = true; }
+    // 2.9.19: kartlarda yalnızca ad görünür (tarih, sayfa ve klasör ayarlardan yeniden açılabilir)
+    if (!lib.prefs._nameOnly) { lib.prefs.dates = false; lib.prefs.pages = false; lib.prefs.where = false; lib.prefs._nameOnly = 1; }
     lib.docs = lib.docs.filter(d => d.id !== 'default');
     if (false) lib.docs.unshift({ id: 'default', title: 'Ajanda', folder: null, created: Date.now() - 1, modified: Date.now() - 1, pages: 0, color: COLORS[0], type: 'pdf', fav: true });
   }
@@ -743,8 +745,7 @@
   /* hızlı not: soru sormadan kapaksız kareli not açılır, bulunulan klasöre kaydedilir */
   async function newQuickNote() {
     if (!window.ajandaBuildMap) return newNotebook();
-    const d = new Date(), AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
-    const title = 'Hızlı not · ' + d.getDate() + ' ' + AY[d.getMonth()];
+    const title = 'Hızlı not';
     const map = window.ajandaBuildMap({ cover: false, pages: 2, t: 'grid', bg: '#fbf6ea' });
     const id = uid();
     lib.docs.push({ id, title, folder: ui.cwd || null, created: Date.now(), modified: Date.now(), pages: map.pages.length, color: '#7a2b4f', type: 'blank', coverMode: 'preview', nocover: true });
@@ -953,9 +954,9 @@
     // kapaksız defter: ilk kağıt sayfası + solda defter renginde ince şerit
     return `<div class="cover${d.nocover ? ' nocv' : ''}" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
   };
-  const folderCard = f => `<div class="card folder" data-folder="${f.id}"><div class="cover fa" style="--cv:${f.color || COLORS[0]}"><i class="tab"></i><i class="bk"></i><i class="p1"></i><i class="p2"></i><i class="fr"><em>${subCount(f.id)}</em></i></div><div class="meta"><b><span>${esc(f.name)}</span></b><small>${subCount(f.id)} öğe</small>${mdots('f', f.id)}</div></div>`;
+  const folderCard = f => `<div class="card folder" data-folder="${f.id}"><div class="cover fa" style="--cv:${f.color || COLORS[0]}"><i class="tab"></i><i class="bk"></i><i class="p1"></i><i class="p2"></i><i class="fr"><em>${subCount(f.id)}</em></i></div><div class="meta${P().pages ? '' : ' one'}"><b><span>${esc(f.name)}</span></b>${P().pages ? `<small>${subCount(f.id)} öğe</small>` : ''}${mdots('f', f.id)}</div></div>`;
   const mdots = (kind, id) => `<button class="mdots" data-menu="${kind}" data-id="${id}" aria-label="Seçenekler"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`;
-  async function docCard(d) { const th = await thumbUrl(d.id); return `<div class="card" data-doc="${d.id}">${coverHtml(d, th)}<div class="meta"><b>${d.lock ? '<svg class="lk" viewBox="0 0 24 24" aria-label="Şifreli"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2"/><path d="M8.5 10.5V8.2a3.5 3.5 0 0 1 7 0v2.3"/></svg>' : ''}<span>${esc(d.title)}</span></b><small>${esc(detail(d))}</small>${mdots('d', d.id)}</div></div>`; }
+  async function docCard(d) { const th = await thumbUrl(d.id); return `<div class="card" data-doc="${d.id}">${coverHtml(d, th)}<div class="meta${detail(d) ? '' : ' one'}"><b>${d.lock ? '<svg class="lk" viewBox="0 0 24 24" aria-label="Şifreli"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2"/><path d="M8.5 10.5V8.2a3.5 3.5 0 0 1 7 0v2.3"/></svg>' : ''}<span>${esc(d.title)}</span></b>${detail(d) ? `<small>${esc(detail(d))}</small>` : ''}${mdots('d', d.id)}</div></div>`; }
   async function miniOf(d) { const th = await thumbUrl(d.id); return `<span class="mini" style="--cv:${d.color}">${th && d.coverMode !== 'color' ? `<img src="${th}" alt="">` : ''}</span>`; }
 
   async function renderBody() {
@@ -1282,6 +1283,7 @@
   #ajLib .card .meta{grid-template-columns:30px minmax(0,1fr) 30px!important;text-align:center;padding-top:2px!important}
   #ajLib .card .meta b{grid-column:2;justify-content:center;font-size:15px!important}
   #ajLib .card .meta small{grid-column:2!important;font-size:12.5px!important}
+  #ajLib .card .meta.one .mdots{grid-row:1!important}
   #ajLib .card .meta .mdots{grid-column:3!important;margin-right:-4px!important;width:30px!important;color:var(--muted)!important}
   `;
   function build() {
