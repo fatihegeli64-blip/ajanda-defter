@@ -437,6 +437,7 @@
   #ajPlan .pb{position:relative;width:100%;max-width:560px;height:calc(100dvh - 44px - env(safe-area-inset-top,0px));max-height:920px;background:var(--pb);color:var(--pt);border-radius:28px 28px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.2);box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;animation:ajPlUp .28s cubic-bezier(.2,.8,.2,1);transition:transform .2s}
   @media (min-width:700px) and (min-height:700px){#ajPlan{align-items:center}#ajPlan .pb{border-radius:28px;height:min(880px,calc(100dvh - 48px))}}
   @keyframes ajPlUp{from{transform:translateY(60px);opacity:.3}to{transform:none;opacity:1}}
+  #ajPlan .bd{display:contents}
   #ajPlan .grab{position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--pt);opacity:.18}
   #ajPlan .top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;height:58px;padding:10px 10px 0;touch-action:none}
   #ajPlan .top b{font:700 17px Inter,system-ui,-apple-system,sans-serif}
@@ -524,26 +525,18 @@
       const li = (t, html) => `<div class="li"><span>${t}</span>${html}</div>`;
       const paper = () => `<div class="pp">${PAPERS.map((p, i) => `<button type="button" class="${S.pa === i ? 'on' : ''}" data-k="pa" data-v="${i}"><em style="background:${p[1]}"></em>${p[0]}</button>`).join('')}</div>`;
       const tile = (k, t, sub) => { const c = WC[k] || WC.tabs; return `<button type="button" class="tile ${S[k] ? 'on' : ''}" data-c="${k}"><span class="ti" style="background:${c[0]};color:${c[1]}"><svg viewBox="0 0 24 24">${WI[k] || ''}</svg></span><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="ck"></span></button>`; };
-      const draw = () => {
-        const sc0 = host.querySelector('.sc'), st0 = sc0 ? sc0.scrollTop : 0;
-        const A = THEMES[S.th][1];
-        const body = o.body({ seg, li, paper, tile, S }), m = o.map(S);
-        host.innerHTML = `<div class="pb" style="--pa:${A}"><span class="grab"></span>
+      const shell = () => {
+        host.innerHTML = `<div class="pb"><span class="grab"></span>
           <div class="top"><button type="button" class="tx" data-x>Vazgeç</button><b>${o.title}</b><span></span></div>
           <div class="sc"><div class="hero"><canvas id="pcv" width="300" height="${Math.round(300 * H / W)}"></canvas>
-            <div class="dots">${THEMES.map((t, i) => `<button type="button" class="dt ${S.th === i ? 'on' : ''}" title="${t[0]}" aria-label="${t[0]}" data-th="${i}" style="--c:${t[1]}"></button>`).join('')}</div>
+            <div class="dots">${THEMES.map((t, i) => `<button type="button" class="dt" title="${t[0]}" aria-label="${t[0]}" data-th="${i}" style="--c:${t[1]}"></button>`).join('')}</div>
             <input type="text" id="pn" value="${escA(S.name)}" placeholder="${o.ph}" aria-label="Ad (kapakta görünür)" autocomplete="off"></div>
-          ${body}</div>
-          <div class="bt"><button type="button" class="pri" data-ok>Oluştur <small>· ${o.foot(S, m)}</small></button></div></div>`;
-        paintCover();
-        if (o.after) o.after(host, S);
+          <div class="bd"></div></div>
+          <div class="bt"><button type="button" class="pri" data-ok></button></div></div>`;
         host.querySelector('#pn').oninput = () => { grab(); paintCover(); };
-        host.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { grab(); const k = b.dataset.k, v = b.dataset.v; S[k] = v === 'true' ? true : v === 'false' ? false : (isNaN(+v) ? v : +v); draw(); });
         host.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { grab(); S.th = +b.dataset.th; draw(); });
-        host.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { grab(); S[b.dataset.c] = !S[b.dataset.c]; draw(); });
         host.querySelector('[data-x]').onclick = () => done(null);
         host.querySelector('[data-ok]').onclick = () => { grab(); done(Object.assign({}, S)); };
-        { const sc = host.querySelector('.sc'); if (sc && st0) sc.scrollTop = st0; }
         // üst kısımdan aşağı çekince kapanır
         const pb = host.querySelector('.pb'), tp = host.querySelector('.top'); let y0 = null, dy = 0;
         tp.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; y0 = e.clientY; dy = 0; pb.style.transition = 'none'; try { tp.setPointerCapture(e.pointerId); } catch (_) {} });
@@ -551,6 +544,20 @@
         const up = () => { if (y0 == null) return; y0 = null; pb.style.transition = ''; if (dy > 110) { grab(); done(null); } else pb.style.transform = ''; };
         tp.addEventListener('pointerup', up); tp.addEventListener('pointercancel', up);
       };
+      // yalnız değişen kısımlar yenilenir: pencere yeniden kurulmaz, göz kırpmaz
+      const draw = () => {
+        const m = o.map(S);
+        host.querySelector('.pb').style.setProperty('--pa', THEMES[S.th][1]);
+        host.querySelectorAll('[data-th]').forEach(b => b.classList.toggle('on', +b.dataset.th === S.th));
+        const bd = host.querySelector('.bd');
+        bd.innerHTML = o.body({ seg, li, paper, tile, S });
+        host.querySelector('[data-ok]').innerHTML = `Oluştur <small>· ${o.foot(S, m)}</small>`;
+        paintCover();
+        if (o.after) o.after(host, S);
+        bd.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { grab(); const k = b.dataset.k, v = b.dataset.v; S[k] = v === 'true' ? true : v === 'false' ? false : (isNaN(+v) ? v : +v); draw(); });
+        bd.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { grab(); S[b.dataset.c] = !S[b.dataset.c]; draw(); });
+      };
+      shell();
       draw(); host.classList.add('open');
     });
   }
