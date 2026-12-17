@@ -225,47 +225,30 @@
     return L;
   }
   function cover(c, C, th, jmap) {
-    // deri cilt: tema renginde deri, dikiş, sırt, lastik bant, yaldızlı yazı
-    const base = th[1], dk = th[3], spine = 34, band = W - 66, cx = (spine + band) / 2;
-    c.fillStyle = base; c.fillRect(0, 0, W, H);
-    let g = c.createRadialGradient(W * .42, H * .3, 10, W * .42, H * .3, H * .75);
-    g.addColorStop(0, rgba(mix(base, '#ffffff', .22), .55)); g.addColorStop(.55, rgba(base, 0)); g.addColorStop(1, rgba(dk, .55));
+    // modern yazı: tema renginde geçiş, üstte tür ve ad, altta büyük kalın yıl (ya da ay aralığı)
+    const base = th[1], lt = th[2], dk = th[3], X = 56;
+    let g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, mix(base, lt, .15)); g.addColorStop(1, mix(base, dk, .35));
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    // deri dokusu (her seferinde aynı)
-    let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    for (let k = 0; k < 5200; k++) { const x = rnd() * W, y = rnd() * H, r = .5 + rnd() * 1.1; c.fillStyle = rnd() < .5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.08)'; c.fillRect(x, y, r, r); }
-    // sırt
-    g = c.createLinearGradient(0, 0, spine + 8, 0); g.addColorStop(0, rgba(dk, .85)); g.addColorStop(.75, rgba(dk, .25)); g.addColorStop(1, rgba(dk, 0));
-    c.fillStyle = g; c.fillRect(0, 0, spine + 8, H);
-    c.fillStyle = 'rgba(255,255,255,.10)'; c.fillRect(spine, 0, 1.2, H);
-    c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(spine + 1.2, 0, 1, H);
-    // dikiş
-    c.save(); c.setLineDash([8, 6]); c.lineWidth = 1.6; c.strokeStyle = 'rgba(244,226,196,.55)'; rr(c, spine + 22, 26, W - spine - 22 - 24, H - 52, 14); c.stroke(); c.restore();
-    // lastik bant
-    c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 6; c.shadowOffsetX = -2;
-    g = c.createLinearGradient(band, 0, band + 16, 0); g.addColorStop(0, mix(dk, '#000000', .35)); g.addColorStop(.5, mix(dk, '#000000', .15)); g.addColorStop(1, mix(dk, '#000000', .4));
-    c.fillStyle = g; c.fillRect(band, 0, 16, H); c.restore();
-    // yaldız
-    const gold = (y0, y1) => { const q = c.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, '#f6dc96'); q.addColorStop(.5, '#d6ac58'); q.addColorStop(1, '#a97c2c'); return q; };
-    const ty = H * .40;
-    c.textAlign = 'center'; c.fillStyle = '#e9c67a'; c.globalAlpha = .95; c.font = F(700, 15);
-    const t = jmap ? 'G Ü N L Ü K' : 'A J A N D A'; c.fillText(t, cx, ty);
-    c.globalAlpha = 1;
-    const gt = (txt, x, y, g) => { c.fillStyle = 'rgba(0,0,0,.28)'; c.fillText(txt, x, y + 3); c.fillStyle = g; c.fillText(txt, x, y); };
+    g = c.createLinearGradient(0, 0, 30, 0); g.addColorStop(0, rgba(dk, .7)); g.addColorStop(1, rgba(dk, 0));
+    c.fillStyle = g; c.fillRect(0, 0, 30, H);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.fillStyle = 'rgba(255,255,255,.9)'; c.font = F(700, 15); c.fillText((jmap ? 'GÜNLÜK' : 'AJANDA').split('').join(' '), X, 78); c.fillRect(X, 94, 36, 3);
+    if (C.name) { c.font = F(500, 20); c.fillStyle = 'rgba(255,255,255,.82)'; let t = C.name; while (c.measureText(t).width > W - X - 40 && t.length > 1) t = t.slice(0, -1); c.fillText(t === C.name ? t : t.trimEnd() + '…', X, 128); }
+    // büyük yazı: iki satır, genişliğe sığacak boyutta
+    const big = (l1, l2, max, small) => {
+      let z = max; c.font = F(900, z); while ((c.measureText(l1).width > W - X - 34 || c.measureText(l2).width > W - X - 34) && z > 30) { z -= 4; c.font = F(900, z); }
+      const yb = small ? H - 110 : H - 70; c.fillStyle = 'rgba(255,255,255,.95)';
+      if (l1) c.fillText(l1, X - 12, yb - Math.round(z * .92)); c.fillText(l2, X - 12, yb);
+      if (small) { c.font = F(600, 30); c.fillStyle = 'rgba(255,255,255,.75)'; c.fillText(small, X, H - 62); }
+    };
     const days = jmap ? jmap.pages.filter(q => q.v === 'jday') : null;
-    let oy;
     if (days && days.length && (days[0].y !== days[days.length - 1].y || days[0].m !== 0 || days[days.length - 1].m !== 11)) {
       const a = days[0], b = days[days.length - 1];
-      c.font = F(900, 60); gt(AYLAR[a.m] + (a.y !== b.y ? ' ' + a.y : ''), cx, ty + 84, gold(ty + 30, ty + 90));
-      gt('– ' + AYLAR[b.m], cx, ty + 154, gold(ty + 100, ty + 160));
-      c.font = F(700, 22); c.fillStyle = '#e9c67a'; c.fillText(String(b.y), cx, ty + 190); oy = ty + 214;
+      if (a.y === b.y && a.m === b.m) big('', AYLAR[a.m], 110, String(a.y));
+      else big(AYLAR[a.m] + ' –', AYLAR[b.m], 104, a.y === b.y ? String(a.y) : a.y + ' – ' + b.y);
     } else {
-      c.font = F(900, 108); gt(String(days && days.length ? days[0].y : C.y), cx, ty + 118, gold(ty + 30, ty + 118)); oy = ty + 150;
+      const y = String(days && days.length ? days[0].y : C.y); big(y.slice(0, 2), y.slice(2), 190);
     }
-    c.strokeStyle = '#d9b466'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(cx - 44, oy); c.lineTo(cx + 44, oy); c.stroke();
-    c.fillStyle = '#e9c67a'; c.beginPath(); c.arc(cx, oy, 3, 0, Math.PI * 2); c.fill();
-    if (C.name) { c.globalAlpha = .9; c.fillStyle = '#ecd29a'; c.font = 'italic 17px Georgia, serif'; c.fillText(C.name, cx, oy + 36); }
-    c.globalAlpha = 1; c.textAlign = 'left';
   }
 
   /* ---------------------------------------------------------------- günlük (journal) sayfaları */
