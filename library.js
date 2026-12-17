@@ -1450,7 +1450,7 @@
   }
   /* ===== Kütüphane parmak hareketleri =====
      Uzun bas: menü · uzun bas + sürükle: klasöre taşı · seçim modunda parmakla tara · yana kaydır: sekme değiştir
-     iki parmakla sıkıştır: kart boyutu · en üstte aşağı çek: eşitle · klasörde sol kenardan sağa: üst klasöre dön */
+     iki parmakla sıkıştır: kart boyutu · klasörde sol kenardan sağa: üst klasöre dön */
   function initGestures(r) {
     const css = document.createElement('style');
     css.textContent = `
@@ -1564,7 +1564,7 @@
         clearLong();
         if (G.edge && dx > 0 && ad > av) G.mode = 'edge';
         else if (ui.selMode && G.it && G.it.kind === 'd' && ad > av) { G.mode = 'scrub'; G.val = !ui.picked.has(G.it.id); G.seen = new Set(); scrubAt(G.x0, G.y0); }
-        else if (G.top && G.inBody && dy > 0 && av > ad) G.mode = 'pull';
+        // en üstte aşağı çekince yedekleme kapatıldı: normal kaydırma gibi davranır
         else if (G.inBody && !G.hscroll && ad > av * 1.5) G.mode = 'swipe';
         else { G.mode = 'scroll'; return; }
       }
