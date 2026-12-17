@@ -959,7 +959,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
           else { S.cstyle = k; draw(); } });
         const sv = sc.querySelector('#wsave'); if (sv) sv.onclick = async () => { grab(); const name = ((window.ajandaAsk ? await window.ajandaAsk({ title: 'Şablon adı', value: 'Şablonum', okText: 'Kaydet' }) : prompt('Şablon adı', 'Şablonum')) || '').trim(); if (!name) return; const { title, sub, ...rest } = S; const list = presets(); list.push({ name, s: rest }); localStorage.setItem(PK, JSON.stringify(list.slice(-8))); draw(); };
         ['#wt', '#ws'].forEach(q => { const el = sc.querySelector(q); if (el) el.oninput = () => { grab(); paintHero(); }; });
-        const wp = sc.querySelector('#wp'); if (wp) { wp.oninput = () => { wp.value = wp.value.replace(/\D/g, '').slice(0, 4); grab(); foot(); }; wp.onblur = () => { wp.value = clampPages(wp.value); grab(); foot(); }; wp.onfocus = () => setTimeout(() => wp.select(), 0); }
+        const wp = sc.querySelector('#wp'); if (wp) { wp.oninput = () => { wp.value = wp.value.replace(/\D/g, '').slice(0, 4); grab(); foot(); }; wp.onblur = () => { wp.value = clampPages(wp.value); grab(); foot(); }; wp.onfocus = () => { const v = wp.value; setTimeout(() => { if (document.activeElement === wp && wp.value === v) wp.select(); }, 0); }; }
       };
       draw();
     }).then(r => r && Object.assign(r, { dims: (() => { const S2 = r; let w, h; if (S2.size === 'custom') { w = 595; h = Math.max(240, Math.min(1500, Math.round(595 * Math.max(40, S2.ch) / Math.max(40, S2.cw)))); } else { const z = SIZES.find(x => x[0] === S2.size) || SIZES[0]; w = z[2]; h = z[3]; } return S2.land ? [h, w] : [w, h]; })() }));
