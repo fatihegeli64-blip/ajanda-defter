@@ -1291,7 +1291,6 @@
     const at = (x, y) => document.elementFromPoint(x, y);
     const buzz = () => { try { navigator.vibrate && navigator.vibrate(12); } catch (_) {} };
     const body = () => r.querySelector('.body');
-    const ptAnchor = (x, y) => ({ getBoundingClientRect: () => ({ left: x, right: x, top: y, bottom: y, width: 0, height: 0 }) });
     const isAncestor = (a, f) => { for (let x = folderById(f), n = 0; x && n < 50; x = folderById(x.parent), n++) if (x.id === a) return true; return false; };
     let G = null, swallow = 0, ptr = null;
     // dokunma sonrası gelen tıklama (menü/sürükleme/tarama bitince kart açılmasın)
@@ -1401,7 +1400,8 @@
       if (G.mode === 'pinch') { if (e.touches.length) return; if (G.changed) saveLib(); G = null; return; }
       clearLong();
       const g = G; G = null;
-      if (g.mode === 'held') { g.it.el.classList.remove('g-lift'); swallow = Date.now() + 500; if (!cancel) { const t = (e.changedTouches || [])[0]; const anchor = t ? ptAnchor(t.clientX, t.clientY) : g.it.el; g.it.kind === 'f' ? folderMenu(anchor, g.it.id) : docMenu(anchor, g.it.id); } return; }
+      // Basılı tutup bırakınca menü açılmaz (menü ••• butonunda); bırakış defteri de açmaz. Basılı tutup sürüklemek klasöre taşır.
+      if (g.mode === 'held') { g.it.el.classList.remove('g-lift'); swallow = Date.now() + 500; return; }
       if (g.mode === 'drag') { G = g; if (cancel) endDragCancel(); else endDrag(); G = null; swallow = Date.now() + 500; return; }
       if (g.mode === 'scrub') { stopAuto(); swallow = Date.now() + 500; return; }
       if (g.mode === 'pull') { if (!cancel && g.pd > 80) pullSync(); else pullHide(); return; }
