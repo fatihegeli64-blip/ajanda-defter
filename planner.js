@@ -430,42 +430,67 @@
   function count(o) { let n = 2 + (o.mood ? 1 : 0) + (o.read ? 1 : 0) + (o.notes ? 10 : 0); for (let m = 0; m < 12; m++) n += 1 + (o.habit !== false ? 1 : 0) + (o.budget ? 1 : 0) + dim(o.y, m); return n; }
 
   const css = `
-  #ajPlan{position:fixed;inset:0;z-index:100003;background:rgba(30,24,34,.46);display:none;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif}
+  #ajPlan{position:fixed;inset:0;z-index:100003;background:rgba(20,18,26,.45);display:none;align-items:flex-end;justify-content:center;font-family:Inter,system-ui,-apple-system,sans-serif;
+    --pb:color-mix(in srgb,var(--ink,#14202b) 3%,var(--panel,#fff));--pc:var(--panel,#fff);--pt:var(--ink,#14202b);--pm:var(--muted,#7d8790);--pl:color-mix(in srgb,var(--ink,#14202b) 8%,transparent);--ps:color-mix(in srgb,var(--ink,#14202b) 6%,transparent)}
+  [data-theme=dark] #ajPlan{--pb:var(--panel,#1b1d27);--pc:color-mix(in srgb,var(--ink,#fff) 6%,var(--panel,#1b1d27))}
   #ajPlan.open{display:flex}
-  #ajPlan .pb{position:relative;width:min(460px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--panel,#fff);color:var(--ink,#2a2233);border-radius:24px;padding:20px 20px 0;box-shadow:0 14px 40px rgba(0,0,0,.25);box-sizing:border-box}
-  #ajPlan .hd{display:flex;gap:16px;align-items:center}
-  #ajPlan .hd canvas{width:96px;height:auto;flex:0 0 96px;border-radius:4px 9px 9px 4px;box-shadow:0 6px 16px rgba(60,30,50,.28)}
-  #ajPlan .hd .tx{flex:1;min-width:0}
-  #ajPlan h2{margin:0;font:800 20px inherit}#ajPlan .sub{color:#8b8fa0;font-size:12px;line-height:1.35;margin:4px 0 10px}
-  #ajPlan input[type=text]{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:11px;border:1px solid #e2dbe6;font:600 14px inherit;background:#fff;color:inherit}
-  #ajPlan .h{font:600 12px inherit;color:#8a7f90;margin:16px 0 7px}
-  #ajPlan .dots{display:flex;gap:10px;flex-wrap:wrap}
-  #ajPlan .dt{width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;padding:0}
-  #ajPlan .dt.on{box-shadow:0 0 0 2px #fff,0 0 0 4px #2a2233}
-  #ajPlan .two{display:flex;gap:10px}#ajPlan .two>div{flex:1;min-width:0}
-  #ajPlan .sg{display:flex;background:#f3eff4;border-radius:11px;padding:3px;gap:2px}
-  #ajPlan .sg button{flex:1;min-width:0;border:0;background:transparent;padding:8px 4px;border-radius:9px;font:600 13px inherit;color:#5a5066;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #ajPlan .sg button.on{background:#fff;color:#2a2233;box-shadow:0 1px 3px rgba(40,20,40,.14)}
-  #ajPlan .card{background:#faf7fa;border-radius:14px;padding:2px 12px}
-  #ajPlan .rw{display:flex;align-items:center;gap:11px;width:100%;padding:9px 0;border:0;border-bottom:1px solid #f0eaf1;background:transparent;font:500 14px inherit;color:#2a2233;cursor:pointer;text-align:left}
-  #ajPlan .rw:last-child{border-bottom:0}
-  #ajPlan .ti{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 30px}
-  #ajPlan .ti svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
-  #ajPlan .rw .lb{flex:1;min-width:0}#ajPlan .rw small{display:block;color:#9a90a0;font-size:11px;font-weight:500}
-  #ajPlan .sw{width:38px;height:22px;border-radius:11px;background:#d9d2dd;position:relative;flex:0 0 38px;transition:background .15s}
-  #ajPlan .sw:after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
-  #ajPlan .rw.on .sw{background:var(--pa,#7a2a52)}#ajPlan .rw.on .sw:after{left:18px}
-  #ajPlan .bt{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;margin:16px -20px 0;padding:12px 20px calc(14px + env(safe-area-inset-bottom));background:var(--panel,#fff);border-top:1px solid #f0eaf1}
-  #ajPlan .bt span{flex:1;font:600 13px inherit;color:#8a7f90}
-  #ajPlan .bt button{padding:12px 16px;border-radius:13px;border:0;font:700 14px inherit;cursor:pointer;background:transparent;color:#5a5066}
-  #ajPlan .bt .pri{background:var(--pa,#7a2a52);color:#fff;padding:12px 26px}
+  #ajPlan .pb{position:relative;width:100%;max-width:560px;height:calc(100dvh - 44px - env(safe-area-inset-top,0px));max-height:920px;background:var(--pb);color:var(--pt);border-radius:28px 28px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.2);box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;animation:ajPlUp .28s cubic-bezier(.2,.8,.2,1);transition:transform .2s}
+  @media (min-width:700px) and (min-height:700px){#ajPlan{align-items:center}#ajPlan .pb{border-radius:28px;height:min(880px,calc(100dvh - 48px))}}
+  @keyframes ajPlUp{from{transform:translateY(60px);opacity:.3}to{transform:none;opacity:1}}
+  #ajPlan .grab{position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--pt);opacity:.18}
+  #ajPlan .top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;height:58px;padding:10px 10px 0;touch-action:none}
+  #ajPlan .top b{font:700 17px Inter,system-ui,-apple-system,sans-serif}
+  #ajPlan .top .tx{width:84px;border:0;background:transparent;color:var(--pm);font:500 16px Inter,system-ui,-apple-system,sans-serif;text-align:left;padding:8px 10px;border-radius:10px;cursor:pointer}
+  #ajPlan .top span{width:84px}
+  #ajPlan .sc{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 16px 130px;overscroll-behavior:contain}
+  #ajPlan .hero{border-radius:24px;padding:20px 16px 16px;display:flex;flex-direction:column;align-items:center;background:color-mix(in srgb,var(--pa) 11%,var(--pc))}
+  [data-theme=dark] #ajPlan .hero{background:color-mix(in srgb,var(--pa) 24%,var(--pc))}
+  #ajPlan .hero canvas{width:132px;height:auto;display:block;border-radius:5px 12px 12px 5px;box-shadow:0 14px 28px color-mix(in srgb,var(--pa) 42%,transparent),0 2px 6px rgba(0,0,0,.2);transform:perspective(600px) rotateY(-8deg)}
+  #ajPlan .dots{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;justify-content:center}
+  #ajPlan .dt{width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;padding:0;background:var(--c)}
+  #ajPlan .dt.on{box-shadow:0 0 0 2.5px var(--pc),0 0 0 4.5px var(--pt)}
+  #ajPlan input#pn{margin-top:14px;width:100%;box-sizing:border-box;border:0;border-bottom:1.5px dashed color-mix(in srgb,var(--pt) 24%,transparent);background:transparent;color:var(--pt);font:700 20px Inter,system-ui,-apple-system,sans-serif;text-align:center;padding:6px 0 8px;border-radius:0;outline:none}
+  #ajPlan input#pn::placeholder{color:color-mix(in srgb,var(--pt) 38%,transparent)}
+  #ajPlan .sec{font:700 12.5px Inter,system-ui,-apple-system,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--pm);margin:20px 6px 8px}
+  #ajPlan .card{background:var(--pc);border-radius:20px;padding:2px 14px}
+  #ajPlan .li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;border-bottom:1px solid var(--pl)}
+  #ajPlan .li:last-child{border-bottom:0}
+  #ajPlan .li>span{font:600 15.5px Inter,system-ui,-apple-system,sans-serif;white-space:nowrap}
+  #ajPlan .sg{display:flex;background:var(--ps);border-radius:12px;padding:3px;gap:1px;min-width:0}
+  #ajPlan .sg button{border:0;background:transparent;padding:7px 12px;border-radius:9px;font:600 14px Inter,system-ui,-apple-system,sans-serif;color:var(--pm);cursor:pointer;white-space:nowrap}
+  #ajPlan .sg button.on{background:var(--pc);color:var(--pt);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+  [data-theme=dark] #ajPlan .sg button.on{background:color-mix(in srgb,var(--ink,#fff) 16%,var(--panel,#1b1d27))}
+  #ajPlan .pp{display:flex;gap:8px}
+  #ajPlan .pp button{display:flex;align-items:center;gap:7px;border:0;background:var(--ps);color:var(--pm);font:600 14px Inter,system-ui,-apple-system,sans-serif;padding:6px 11px 6px 7px;border-radius:12px;cursor:pointer}
+  #ajPlan .pp button em{width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+  #ajPlan .pp button.on{color:var(--pt);box-shadow:inset 0 0 0 2px var(--pa)}
+  #ajPlan .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  #ajPlan .tile{position:relative;border:0;background:var(--pc);color:var(--pt);border-radius:18px;padding:14px 12px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:9px;text-align:left;cursor:pointer;box-shadow:inset 0 0 0 1.5px transparent;font-family:inherit}
+  #ajPlan .tile.on{box-shadow:inset 0 0 0 2px var(--pa)}
+  #ajPlan .ti{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center}
+  [data-theme=dark] #ajPlan .ti{filter:saturate(.9) brightness(.92)}
+  #ajPlan .ti svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
+  #ajPlan .tile b{display:block;font:650 14.5px Inter,system-ui,-apple-system,sans-serif}
+  #ajPlan .tile small{display:block;font:500 12px Inter,system-ui,-apple-system,sans-serif;color:var(--pm);margin-top:1px}
+  #ajPlan .tile .ck{position:absolute;right:10px;top:10px;width:22px;height:22px;border-radius:50%;box-sizing:border-box;border:2px solid color-mix(in srgb,var(--pt) 18%,transparent)}
+  #ajPlan .tile.on .ck{border:0;background:var(--pa)}
+  #ajPlan .tile.on .ck:after{content:"";position:absolute;left:7.5px;top:4px;width:5px;height:10px;border:solid #fff;border-width:0 2.2px 2.2px 0;transform:rotate(45deg)}
+  #ajPlan .sty{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  #ajPlan .sty button{border:0;background:var(--pc);color:var(--pt);border-radius:18px;padding:10px;cursor:pointer;box-shadow:inset 0 0 0 1.5px transparent;font:600 13.5px Inter,system-ui,-apple-system,sans-serif}
+  #ajPlan .sty button.on{box-shadow:inset 0 0 0 2px var(--pa)}
+  #ajPlan .sty canvas{width:100%;height:auto;display:block;border-radius:8px;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+  #ajPlan .sty b{display:block;margin-top:8px;font-weight:650}
+  #ajPlan .bt{position:absolute;left:0;right:0;bottom:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,transparent,var(--pb) 26%)}
+  #ajPlan .bt .pri{width:100%;height:56px;border:0;border-radius:18px;background:var(--pa);color:#fff;font:700 17px Inter,system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 10px 22px color-mix(in srgb,var(--pa) 35%,transparent)}
+  #ajPlan .bt .pri small{font:600 13.5px Inter,system-ui,-apple-system,sans-serif;opacity:.82}
   #ajPlan,#ajPlan *{-webkit-tap-highlight-color:transparent}
-  html body #ajPlan .rw:active{background:#f3eff4!important;color:#2a2233!important;border-color:#f0eaf1!important}
-  html body #ajPlan .sg button:active{background:rgba(255,255,255,.55)!important;color:#2a2233!important;border-color:transparent!important}
-  html body #ajPlan .sg button.on:active{background:#fff!important}
+  html body #ajPlan .tile:active,html body #ajPlan .sty button:active{background:var(--pc)!important;color:var(--pt)!important;filter:brightness(.96)}
+  html body #ajPlan .sg button:active{background:transparent!important;color:var(--pt)!important;border-color:transparent!important}
+  html body #ajPlan .sg button.on:active{background:var(--pc)!important}
+  html body #ajPlan .pp button:active{background:var(--ps)!important;color:var(--pt)!important}
   html body #ajPlan .dt,html body #ajPlan .dt:active{background:var(--c)!important;border-color:transparent!important}
-  html body #ajPlan .bt button:active{background:#f3eff4!important;color:#5a5066!important;border-color:transparent!important}
-  html body #ajPlan .bt .pri:active{background:var(--pa,#7a2a52)!important;color:#fff!important;filter:brightness(.9)}
+  html body #ajPlan .top .tx:active{background:var(--ps)!important;color:var(--pt)!important}
+  html body #ajPlan .bt .pri:active{background:var(--pa)!important;color:#fff!important;filter:brightness(.9)}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -487,7 +512,7 @@
   const WC = { habit: ['#f6d7e2', '#8a2a52'], mood: ['#ebe6f5', '#5e4590'], budget: ['#d9efd4', '#3b7a36'], read: ['#d9e5f6', '#2f4f86'], notes: ['#fbe7bf', '#8a5a10'], q: ['#d9e5f6', '#2f4f86'], grat: ['#f6d7e2', '#8a2a52'], photo: ['#fbe7bf', '#8a5a10'], water: ['#d6eef2', '#1f6f80'], cover: ['#f6d7e2', '#8a2a52'], mstart: ['#d9efd4', '#3b7a36'], moodPage: ['#ebe6f5', '#5e4590'], tabs: ['#eceaf0', '#4a4458'] };
   const escA = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-  // ortak kurulum penceresi: üstte canlı kapak, altta sade ayarlar, en altta sabit oluştur çubuğu
+  // ortak kurulum penceresi: alttan açılan tam boy pencere; üstte büyük canlı kapak, kartlar, dokunarak seçilen kutucuklar, altta tek düğme
   function sheet(S, o) {
     return new Promise(resolve => {
       let host = document.getElementById('ajPlan'); if (!host) { host = document.createElement('div'); host.id = 'ajPlan'; document.body.appendChild(host); }
@@ -495,25 +520,36 @@
       host.onclick = ev => { if (ev.target === host) done(null); };
       const grab = () => { const i = host.querySelector('#pn'); if (i) S.name = i.value.trim().slice(0, 40); };
       const paintCover = () => { const cv = host.querySelector('#pcv'); if (!cv) return; const m = o.map(S), e = m.pages.find(q => q.v === 'cover' || q.v === 'jcover') || { k: 'pl', v: o.coverV }; const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.scale(cv.width / W, cv.width / W); draw2(x, e, m); };
-      const seg = (key, list) => `<div class="sg">${list.map(([v, t]) => `<button class="${S[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}">${t}</button>`).join('')}</div>`;
-      const row = (k, t, sub) => { const c = WC[k] || WC.tabs; return `<button class="rw ${S[k] ? 'on' : ''}" data-c="${k}"><span class="ti" style="background:${c[0]};color:${c[1]}"><svg viewBox="0 0 24 24">${WI[k] || ''}</svg></span><span class="lb">${t}${sub ? `<small>${sub}</small>` : ''}</span><span class="sw"></span></button>`; };
+      const seg = (key, list) => `<div class="sg">${list.map(([v, t]) => `<button type="button" class="${S[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}">${t}</button>`).join('')}</div>`;
+      const li = (t, html) => `<div class="li"><span>${t}</span>${html}</div>`;
+      const paper = () => `<div class="pp">${PAPERS.map((p, i) => `<button type="button" class="${S.pa === i ? 'on' : ''}" data-k="pa" data-v="${i}"><em style="background:${p[1]}"></em>${p[0]}</button>`).join('')}</div>`;
+      const tile = (k, t, sub) => { const c = WC[k] || WC.tabs; return `<button type="button" class="tile ${S[k] ? 'on' : ''}" data-c="${k}"><span class="ti" style="background:${c[0]};color:${c[1]}"><svg viewBox="0 0 24 24">${WI[k] || ''}</svg></span><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="ck"></span></button>`; };
       const draw = () => {
-        const pb0 = host.querySelector('.pb'), st0 = pb0 ? pb0.scrollTop : 0;
+        const sc0 = host.querySelector('.sc'), st0 = sc0 ? sc0.scrollTop : 0;
         const A = THEMES[S.th][1];
-        const body = o.body({ seg, row, S }), m = o.map(S);
-        host.innerHTML = `<div class="pb" style="--pa:${A}">
-          <div class="hd"><canvas id="pcv" width="192" height="${Math.round(192 * H / W)}"></canvas><div class="tx"><h2>${o.title}</h2><div class="sub">${o.sub}</div><input type="text" id="pn" value="${escA(S.name)}" placeholder="Ad (kapakta görünür)"></div></div>
-          <div class="h">Kapak rengi</div><div class="dots">${THEMES.map((t, i) => `<button class="dt ${S.th === i ? 'on' : ''}" title="${t[0]}" data-th="${i}" style="--c:${t[1]}"></button>`).join('')}</div>
-          ${body}
-          <div class="bt"><span>${o.foot(S, m)}</span><button data-x>Vazgeç</button><button class="pri" data-ok>Oluştur</button></div></div>`;
+        const body = o.body({ seg, li, paper, tile, S }), m = o.map(S);
+        host.innerHTML = `<div class="pb" style="--pa:${A}"><span class="grab"></span>
+          <div class="top"><button type="button" class="tx" data-x>Vazgeç</button><b>${o.title}</b><span></span></div>
+          <div class="sc"><div class="hero"><canvas id="pcv" width="300" height="${Math.round(300 * H / W)}"></canvas>
+            <div class="dots">${THEMES.map((t, i) => `<button type="button" class="dt ${S.th === i ? 'on' : ''}" title="${t[0]}" aria-label="${t[0]}" data-th="${i}" style="--c:${t[1]}"></button>`).join('')}</div>
+            <input type="text" id="pn" value="${escA(S.name)}" placeholder="${o.ph}" aria-label="Ad (kapakta görünür)" autocomplete="off"></div>
+          ${body}</div>
+          <div class="bt"><button type="button" class="pri" data-ok>Oluştur <small>· ${o.foot(S, m)}</small></button></div></div>`;
         paintCover();
+        if (o.after) o.after(host, S);
         host.querySelector('#pn').oninput = () => { grab(); paintCover(); };
         host.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { grab(); const k = b.dataset.k, v = b.dataset.v; S[k] = v === 'true' ? true : v === 'false' ? false : (isNaN(+v) ? v : +v); draw(); });
         host.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { grab(); S.th = +b.dataset.th; draw(); });
         host.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { grab(); S[b.dataset.c] = !S[b.dataset.c]; draw(); });
         host.querySelector('[data-x]').onclick = () => done(null);
         host.querySelector('[data-ok]').onclick = () => { grab(); done(Object.assign({}, S)); };
-        { const pb = host.querySelector('.pb'); if (pb && st0) pb.scrollTop = st0; }
+        { const sc = host.querySelector('.sc'); if (sc && st0) sc.scrollTop = st0; }
+        // üst kısımdan aşağı çekince kapanır
+        const pb = host.querySelector('.pb'), tp = host.querySelector('.top'); let y0 = null, dy = 0;
+        tp.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; y0 = e.clientY; dy = 0; pb.style.transition = 'none'; try { tp.setPointerCapture(e.pointerId); } catch (_) {} });
+        tp.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); pb.style.transform = `translateY(${dy}px)`; });
+        const up = () => { if (y0 == null) return; y0 = null; pb.style.transition = ''; if (dy > 110) { grab(); done(null); } else pb.style.transform = ''; };
+        tp.addEventListener('pointerup', up); tp.addEventListener('pointercancel', up);
       };
       draw(); host.classList.add('open');
     });
@@ -526,10 +562,10 @@
       title: 'Yeni Ajanda', coverV: 'cover',
       sub: 'Kapak, yıllık bakış, 12 ay ve her gün hazır gelir.',
       map: buildMap,
-      body: ({ seg, row }) => `
-        <div class="h">Yıl</div>${seg('y', [0, 1, 2].map(k => [defYear() + k, defYear() + k]))}
-        <div class="two"><div><div class="h">Hafta başı</div>${seg('ws', [[1, 'Pzt'], [0, 'Paz']])}</div><div><div class="h">Kâğıt</div>${seg('pa', PAPERS.map((p, i) => [i, p[0]]))}</div></div>
-        <div class="h">Ek sayfalar</div><div class="card">${row('habit', 'Alışkanlık')}${row('mood', 'Yılın pikselleri')}${row('budget', 'Bütçe')}${row('read', 'Okuma listesi')}${row('notes', 'Not sayfaları')}${row('tabs', 'Yan sekmeler')}</div>`,
+      ph: 'Ajandana bir ad ver',
+      body: ({ seg, li, paper, tile }) => `
+        <div class="sec">Takvim</div><div class="card">${li('Yıl', seg('y', [0, 1, 2].map(k => [defYear() + k, defYear() + k])))}${li('Hafta başı', seg('ws', [[1, 'Pzt'], [0, 'Paz']]))}${li('Kâğıt', paper())}</div>
+        <div class="sec">Ek sayfalar</div><div class="tiles">${tile('habit', 'Alışkanlık', 'Her ay 1 sayfa')}${tile('mood', 'Yılın pikselleri', '1 sayfa')}${tile('budget', 'Bütçe', 'Her ay 1 sayfa')}${tile('read', 'Okuma listesi', '1 sayfa')}${tile('notes', 'Not sayfaları', '10 sayfa')}${tile('tabs', 'Yan sekmeler', 'Aylara hızlı geçiş')}</div>`,
       foot: S => count(S) + ' sayfa'
     });
   }
@@ -564,14 +600,15 @@
       title: 'Yeni Günlük', coverV: 'jcover',
       sub: 'Her güne tarihli bir sayfa. Ruh halini ve suyu dokunarak işaretlersin.',
       map: o => buildJournal(Object.assign({}, o, { cover: true })),
-      body: ({ seg, row, S }) => `
-        <div class="h">Tarih aralığı</div>${seg('range', [['year', 'Tam yıl'], ['month', 'Bu ay'], ['3m', '3 ay']])}
-        ${S.range === 'year' ? `<div class="h">Yıl</div>${seg('y', [0, 1, 2].map(k => [defYear() + k, defYear() + k]))}` : ''}
-        <div class="h">Sayfa tarzı</div>${seg('style', [['q', 'Sorulu'], ['free', 'Serbest'], ['photo', 'Foto']])}
-        <div class="h">Kâğıt</div>${seg('pa', PAPERS.map((p, i) => [i, p[0]]))}
-        <div class="h">Sayfada olsun</div><div class="card">${S.style === 'q' ? row('q', 'Günün sorusu') : ''}${row('mood', 'Ruh hali')}${S.style === 'q' ? row('grat', 'Minnettarım…') + row('photo', 'Fotoğraf alanı') : ''}${row('water', 'Su takibi')}</div>
-        <div class="h">Ek sayfalar</div><div class="card">${row('cover', 'Kapak')}${row('mstart', 'Ay başı sayfası')}${row('moodPage', 'Yılın pikselleri')}${row('tabs', 'Yan sekmeler')}</div>`,
-      foot: (S) => { const m = buildJournal(S); return m.pages.filter(e => e.v === 'jday').length + ' gün · ' + m.pages.length + ' sayfa'; }
+      ph: 'Günlüğüne bir ad ver',
+      body: ({ seg, li, paper, tile, S }) => `
+        <div class="sec">Tarih</div><div class="card">${li('Aralık', seg('range', [['year', 'Tam yıl'], ['month', 'Bu ay'], ['3m', '3 ay']]))}${S.range === 'year' ? li('Yıl', seg('y', [0, 1, 2].map(k => [defYear() + k, defYear() + k]))) : ''}${li('Kâğıt', paper())}</div>
+        <div class="sec">Sayfa tarzı</div><div class="sty">${[['q', 'Sorulu'], ['free', 'Serbest'], ['photo', 'Foto']].map(([v, t]) => `<button type="button" class="${S.style === v ? 'on' : ''}" data-k="style" data-v="${v}"><canvas data-sty="${v}" width="180" height="${Math.round(180 * H / W)}"></canvas><b>${t}</b></button>`).join('')}</div>
+        <div class="sec">Sayfada olsun</div><div class="tiles">${S.style === 'q' ? tile('q', 'Günün sorusu', 'Her gün yeni soru') : ''}${tile('mood', 'Ruh hali', 'Dokunarak seç')}${S.style === 'q' ? tile('grat', 'Minnettarım…', '3 satır') + tile('photo', 'Fotoğraf alanı', 'Bir kare') : ''}${tile('water', 'Su takibi', '8 bardak')}</div>
+        <div class="sec">Ek sayfalar</div><div class="tiles">${tile('cover', 'Kapak', '1 sayfa')}${tile('mstart', 'Ay başı sayfası', 'Her ay 1 sayfa')}${tile('moodPage', 'Yılın pikselleri', '1 sayfa')}${tile('tabs', 'Yan sekmeler', 'Aylara hızlı geçiş')}</div>`,
+      // sayfa tarzı önizlemeleri: gerçek günlük sayfasından küçük resim
+      after: (host, S) => host.querySelectorAll('canvas[data-sty]').forEach(cv => { try { const m = buildJournal(Object.assign({}, S, { style: cv.dataset.sty, range: 'month', cover: false, mstart: false, moodPage: false })), e = m.pages.find(q => q.v === 'jday'); if (!e) return; const x = cv.getContext('2d'); x.scale(cv.width / W, cv.width / W); draw2(x, e, m); } catch (_) {} }),
+      foot: (S) => { const m = buildJournal(S); return m.pages.length + ' sayfa · ' + m.pages.filter(e => e.v === 'jday').length + ' gün'; }
     });
   }
   // Herhangi bir deftere tek sayfa ruh hali (yıl pikselleri)
