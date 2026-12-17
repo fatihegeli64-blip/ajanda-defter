@@ -312,7 +312,7 @@
     const addImg = async iid => { if (!iid || images[iid] || imageIds.includes(iid)) return; const b = await imgGet(iid); if (!b) return; if (embedImages) images[iid] = await blobToDataURL(b); else imageIds.push(iid); };
     for (const list of Object.values(objects)) for (const it of list) await addImg(it.imgId);
     const payload = {
-      format: 'ajanda-note', version: 1, id: d.id, title: d.title, created: d.created, modified: d.modified, color: d.color, type: d.type, pages: d.pages, coverMode: d.coverMode || null, lock: d.lock || null,
+      format: 'ajanda-note', version: 1, id: d.id, title: d.title, created: d.created, modified: d.modified, color: d.color, type: d.type, pages: d.pages, coverMode: d.coverMode || null, nocover: d.nocover || undefined, lock: d.lock || null,
       ink: raw.get(docKey(id, 'ajanda-ink-v1')) || '{}', objects, images, imageIds, bookmarks: raw.get(docKey(id, 'ajanda-bookmarks-v1')) || '[]', pagemap: raw.get(docKey(id, 'ajanda-pagemap-v1')) || null
     };
     try { const pm = JSON.parse(payload.pagemap || 'null'); const ci = pm && pm.cover && pm.cover.img; if (ci) await addImg(ci); } catch (_) {}
@@ -326,7 +326,7 @@
     let id = overwriteId && p.id && docById(p.id) ? p.id : (p.id && !docById(p.id) ? p.id : uid());
     if (id === 'default' && !overwriteId) id = uid();
     const d = docById(id) || { id, folder: null, created: p.created || Date.now() };
-    Object.assign(d, { title: p.title || 'İçe aktarılan defter', modified: p.modified || Date.now(), color: p.color || COLORS[0], type: p.type || 'pdf', pages: p.pages || 0, coverMode: p.coverMode || null }); if (p.lock && p.lock.h) d.lock = p.lock;
+    Object.assign(d, { title: p.title || 'İçe aktarılan defter', modified: p.modified || Date.now(), color: p.color || COLORS[0], type: p.type || 'pdf', pages: p.pages || 0, coverMode: p.coverMode || null }); if (p.nocover) d.nocover = true; else delete d.nocover; if (p.lock && p.lock.h) d.lock = p.lock;
     if (!docById(id)) lib.docs.push(d);
     raw.set(docKey(id, 'ajanda-ink-v1'), p.ink || '{}');
     raw.set(docKey(id, 'ajanda-studio-objects-v1'), JSON.stringify(p.objects || {}));
@@ -561,6 +561,7 @@
   #ajLib .card:active .cover{transform:scale(.97)}
   #ajLib .cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#fff}
   #ajLib .cover .spine{position:absolute;left:0;top:0;bottom:0;width:9px;background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(255,255,255,.12),transparent)}
+  #ajLib .cover.nocv{background:#fbf7ea}#ajLib .cover.nocv .spine{width:8px;background:var(--cv);z-index:1}
   #ajLib .cover .ct{position:relative;padding:12px 12px 14px;color:#fff;font:700 16px/1.2 Georgia,serif;text-shadow:0 1px 3px rgba(0,0,0,.35);word-break:break-word}
   #ajLib .fav{position:absolute;top:7px;left:12px;color:#ffd24a}
   #ajLib .fav svg{width:18px;height:18px;fill:#ffd24a;stroke:#b8860b;stroke-width:1.2}
@@ -742,7 +743,7 @@
       const w = await window.ajandaWizard({ title: 'Yeni defter' });
       if (!w) return;
       const id = uid(), map = window.ajandaBuildMap(w);
-      lib.docs.push({ id, title: w.title, folder: ui.cwd || null, created: Date.now(), modified: Date.now(), pages: map.pages.length, color: w.c1, type: 'blank', coverMode: 'preview' });
+      lib.docs.push({ id, title: w.title, folder: ui.cwd || null, created: Date.now(), modified: Date.now(), pages: map.pages.length, color: w.c1, type: 'blank', coverMode: 'preview', ...(w.cover === false ? { nocover: true } : {}) });
       raw.set(docKey(id, 'ajanda-pagemap-v1'), JSON.stringify(map));
       await putPdf(id, makePdf(w.dims[0], w.dims[1], 1, 'blank')); saveLib(); scheduleSync();
       openDoc(id); return;
@@ -927,7 +928,8 @@
   const detail = d => [P().dates ? fmtDate(d.modified) : '', P().pages && d.pages ? d.pages + ' sf.' : '', P().where && d.folder ? '' + (folderById(d.folder)?.name || '') : ''].filter(Boolean).join(' · ');
   const coverHtml = (d, th) => {
     const useColor = d.coverMode === 'color' || !th;   // kapaklarda hep sayfa önizlemesi
-    return `<div class="cover" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
+    // kapaksız defter: ilk kağıt sayfası + solda defter renginde ince şerit
+    return `<div class="cover${d.nocover ? ' nocv' : ''}" style="--cv:${d.color || COLORS[0]}">${useColor ? '' : `<img src="${th}" alt="">`}<span class="spine"></span>${d.fav ? '<span class="fav"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>' : ''}</div>`;
   };
   const folderCard = f => `<div class="card folder" data-folder="${f.id}"><div class="cover fa" style="--cv:${f.color || COLORS[0]}"><i class="tab"></i><i class="bk"></i><i class="p1"></i><i class="p2"></i><i class="fr"><em>${subCount(f.id)}</em></i></div><div class="meta"><b><span>${esc(f.name)}</span></b><small>${subCount(f.id)} öğe</small>${mdots('f', f.id)}</div></div>`;
   const mdots = (kind, id) => `<button class="mdots" data-menu="${kind}" data-id="${id}" aria-label="Seçenekler"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`;

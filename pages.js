@@ -780,6 +780,8 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
   .wz .rw .dot{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
   .wz .sw2{display:flex;gap:10px;flex-wrap:wrap;padding:4px 0 14px}.wz .sw2 i{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);cursor:pointer;border:3px solid #fff;outline:2px solid transparent}.wz .sw2 i.on{outline-color:#3b7bc6}
   .wz .tg{margin-left:auto;width:52px;height:32px;border-radius:16px;background:#d6d6db;position:relative;cursor:pointer;flex:0 0 auto}.wz .tg::after{content:"";position:absolute;top:2px;left:2px;width:28px;height:28px;border-radius:50%;background:#fff;transition:left .15s}.wz .tg.on{background:var(--accent,#b0577f)}.wz .tg.on::after{left:22px}
+  .wz .nocv{display:flex;align-items:center;justify-content:center;width:96px;aspect-ratio:420/595;box-sizing:border-box;border:2px dashed #a3a3ad;border-radius:8px;background:#fff;color:#8a8a96;margin-bottom:6px}.wz .nocv svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+  .wz .tab .nocv{width:84px;margin:10px auto 8px;border-radius:6px}.wz .it2.on .nocv{border:2px solid #3b7bc6}
   .wz h4{margin:22px 4px 8px;font:600 13px system-ui;color:#777}
   .wz .tpl{background:#fff;margin:14px -16px 0;padding:16px 16px 20px;border-radius:24px 24px 0 0}
   .wz .tpl h2{margin:0 0 12px;font:800 24px system-ui}
@@ -799,7 +801,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
   window.ajandaWizard = function (defaults) {
     const S = Object.assign({ title: '', sub: '', cstyle: 'gradient', ci: 0, c1: CCOLORS[0][0], c2: CCOLORS[0][1], spiral: false, img: null, t: 'lined', bg: '#fbf6ea', size: 'std', land: false, cw: 148, ch: 210, pages: 40, showTitle: false, cover: true, tab: 'cover' }, defaults || {});
     const COV = !!S.coverOnly, PK = 'ajanda-wiz-presets', U = { ci: false, bg: false };
-    S.cover = true; if (COV) S.tab = 'cover';
+    if (COV) { S.cover = true; S.tab = 'cover'; }
     const presets = () => { try { return JSON.parse(localStorage.getItem(PK) || '[]'); } catch (_) { return []; } };
     const dimsOf = () => { let w, h; if (S.size === 'custom') { w = 595; h = Math.round(595 * Math.max(40, S.ch) / Math.max(40, S.cw)); h = Math.max(240, Math.min(1500, h)); } else { const z = SIZES.find(x => x[0] === S.size) || SIZES[0]; w = z[2]; h = z[3]; } return S.land ? [h, w] : [w, h]; };
     const sizeName = () => { const z = SIZES.find(x => x[0] === S.size) || SIZES[0]; return (S.size === 'custom' ? `Özel ${S.cw}×${S.ch} mm` : z[1]) + ', ' + (S.land ? 'Yatay' : 'Portre'); };
@@ -822,14 +824,15 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
       const draw = () => {
         const sc = box.querySelector('.wbody'), st = sc ? sc.scrollTop : 0, hsL = box.querySelectorAll('.hs').length ? [...box.querySelectorAll('.hs')].map(e => e.scrollLeft) : [], prevTab = box.dataset.tab; box.dataset.tab = S.tab;
         const [bw, bh] = dimsOf(), ps = COV ? [] : presets();
-        const tabs = `${S.cover ? `<div class="tab ${S.tab === 'cover' ? 'on' : ''}" data-tab="cover">Kapak<span class="tc"></span><small>${(CSTYLES.find(c => c[0] === S.cstyle) || [0, ''])[1]}</small></div>` : ''}${COV ? '' : `<div class="tab ${S.tab === 'paper' ? 'on' : ''}" data-tab="paper">Kağıt<span class="tp"></span><small>${(PAPERS.find(p => p[0] === S.t) || [0, ''])[1]}</small></div>`}`;
+        const NOCV = `<span class="nocv"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M7 17L17 7"/></svg></span>`;
+        const tabs = `<div class="tab ${S.tab === 'cover' ? 'on' : ''}" data-tab="cover">Kapak${S.cover ? '<span class="tc"></span>' : NOCV}<small>${S.cover ? (CSTYLES.find(c => c[0] === S.cstyle) || [0, ''])[1] : 'Kapak yok'}</small></div>${COV ? '' : `<div class="tab ${S.tab === 'paper' ? 'on' : ''}" data-tab="paper">Kağıt<span class="tp"></span><small>${(PAPERS.find(p => p[0] === S.t) || [0, ''])[1]}</small></div>`}`;
         const sizeRow = COV ? '' : `<div class="rw"><span>Boyut</span><span class="val" data-szrow>${esc(sizeName())}${WI.dn}</span></div>`;
         let tpl = '';
         if (S.tab === 'cover') {
-          tpl = `<h4>Kapak şablonları</h4><div class="card"><div class="rw"><span>Renk</span><span class="val" data-ci><i class="dot" style="background:linear-gradient(135deg,${S.c1},${S.c2})"></i>${CNAMES[S.ci] || ''}${WI.dn}</span></div>${U.ci ? `<div class="sw2">${CCOLORS.map((c, i) => `<i class="${S.ci === i ? 'on' : ''}" data-cc="${i}" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></i>`).join('')}</div>` : ''}
+          tpl = `${S.cover ? `<h4>Kapak şablonları</h4><div class="card"><div class="rw"><span>Renk</span><span class="val" data-ci><i class="dot" style="background:linear-gradient(135deg,${S.c1},${S.c2})"></i>${CNAMES[S.ci] || ''}${WI.dn}</span></div>${U.ci ? `<div class="sw2">${CCOLORS.map((c, i) => `<i class="${S.ci === i ? 'on' : ''}" data-cc="${i}" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></i>`).join('')}</div>` : ''}
           <div class="rw"><span>Alt başlık</span><input type="text" id="ws" value="${esc(S.sub)}" placeholder="örn. 2027"></div>
-          <div class="rw"><span>Başlık yaz</span><i class="tg ${S.showTitle ? 'on' : ''}" id="wst"></i></div></div>
-          <div class="tpl"><h2>Kapak şablonları</h2>${CCATS.map(([cat, keys]) => `<div class="ch2">${cat}</div><div class="hs" data-cs>${keys.map(k => `<div class="it2 ${S.cstyle === k ? 'on' : ''}" data-s="${k}"><span class="cv"></span>${(CSTYLES.find(c => c[0] === k) || [0, k])[1]}</div>`).join('')}</div>`).join('')}</div><input type="file" id="wfile" accept="image/*" hidden>`;
+          <div class="rw"><span>Başlık yaz</span><i class="tg ${S.showTitle ? 'on' : ''}" id="wst"></i></div></div>` : ''}
+          <div class="tpl"><h2>Kapak şablonları</h2>${CCATS.map(([cat, keys], ci) => `<div class="ch2">${cat}</div><div class="hs" data-cs>${ci === 0 && !COV ? `<div class="it2 ${S.cover ? '' : 'on'}" data-s="none">${NOCV}Kapak yok</div>` : ''}${keys.map(k => `<div class="it2 ${S.cover && S.cstyle === k ? 'on' : ''}" data-s="${k}"><span class="cv"></span>${(CSTYLES.find(c => c[0] === k) || [0, k])[1]}</div>`).join('')}</div>`).join('')}</div><input type="file" id="wfile" accept="image/*" hidden>`;
         } else {
           tpl = `<h4>Kağıt şablonları</h4><div class="card">${sizeRow}<div class="rw"><span>Sayfa</span><input type="text" inputmode="numeric" id="wp" value="${S.pages}" style="text-align:right"></div></div>
           <div class="tpl"><h2>Kağıt şablonları</h2><div id="wpk"></div></div>`;
@@ -859,7 +862,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
         const bg = box.querySelector('[data-bg]'); if (bg) bg.onclick = () => { grab(); U.bg = !U.bg; draw(); };
         box.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => { grab(); S.bg = b.dataset.pc; draw(); });
         box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { grab(); S.t = b.dataset.p; draw(); });
-        box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { grab(); const k = b.dataset.s; if (k === 'image') { S.cstyle = 'image'; const f = box.querySelector('#wfile'); f.onchange = async () => { const file = f.files[0]; if (!file) return; try { const bl = await shrinkImage(file); const id = newImgId(); await imgPut(id, bl); S.img = id; } catch (_) { } draw(); }; if (S.img) draw(); f.click(); } else { S.cstyle = k; draw(); } });
+        box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { grab(); const k = b.dataset.s; if (k === 'none') { S.cover = false; draw(); return; } S.cover = true; if (k === 'image') { S.cstyle = 'image'; const f = box.querySelector('#wfile'); f.onchange = async () => { const file = f.files[0]; if (!file) return; try { const bl = await shrinkImage(file); const id = newImgId(); await imgPut(id, bl); S.img = id; } catch (_) { } draw(); }; if (S.img) draw(); f.click(); } else { S.cstyle = k; draw(); } });
         const wst = box.querySelector('#wst'); if (wst) wst.onclick = () => { grab(); S.showTitle = !S.showTitle; draw(); };
         const wsp = box.querySelector('#wsp'); if (wsp) wsp.onclick = () => { grab(); S.spiral = !S.spiral; draw(); };
         box.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { grab(); const p = presets()[+b.dataset.ps]; if (p) { Object.assign(S, p.s, { title: S.title, sub: S.sub }); draw(); } });
