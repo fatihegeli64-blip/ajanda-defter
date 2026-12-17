@@ -448,11 +448,12 @@
     // Android'den gelen dosyalar ve kısayollar (incoming.js) için
     get current() { return DOC; }, importFile: (f, folder) => importFile(f, folder), openDoc: id => openDoc(id), newNotebook: () => { openLib(); return newNotebook(); },
     // Android geri tuşu (geri.js) için: kütüphanede bir adım geri (seçim, arama, klasör). Yapacak bir şey yoksa false.
-    canBack() { if (!ui.root || !ui.root.classList.contains('open')) return false; return !!(ui.selMode || ui.q || ui.cwd); },
+    canBack() { if (!ui.root || !ui.root.classList.contains('open')) return false; return !!(ui.drw || ui.selMode || ui.q || ui.cwd); },
     back() {
       if (!api.canBack()) return false;
+      if (ui.drw) { closeDrawer(); return true; }
       if (ui.selMode) { ui.selMode = false; ui.picked = new Set(); renderAll(); return true; }
-      if (ui.q) { const i = ui.root.querySelector('.lb-bar input'); if (i) i.value = ''; ui.q = ''; renderBody(); return true; }
+      if (ui.q) { const i = ui.root.querySelector('.lb-bar input'); if (i) i.value = ''; ui.q = ''; ui.root.querySelector('.lb-bar').hidden = true; renderBody(); return true; }
       if (ui.cwd) { const f = folderById(ui.cwd); ui.cwd = (f && f.parent) || null; ui.sel = null; renderAll(); return true; }
       return false;
     },
@@ -1057,9 +1058,29 @@
     ui.root.querySelectorAll('.lb-chips [data-filter]').forEach(b => b.classList.toggle('on', b.dataset.filter === (ui.filter || 'all')));
     await renderBody(); markPicked();
   }
+  /* ☰ menüsü: Tümü / Favoriler / Klasörler, klasör listesi, bulut yedeği ve ayarlar */
+  const DSVG = {
+    all: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="7.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="7.5" rx="1.6"/><rect x="4" y="14.5" width="6.5" height="5.5" rx="1.6"/><rect x="13.5" y="14.5" width="6.5" height="5.5" rx="1.6"/></svg>',
+    fav: '<svg viewBox="0 0 24 24"><path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/></svg>',
+    fold: '<svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
+    cloud: '<svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
+  };
+  const DT = (svg, bg, fg) => `<span class="ajti sm" style="background:${bg};color:${fg}">${svg}</span>`;
+  function drawerHtml() {
+    const f = ui.cwd ? '' : (ui.filter || 'all');
+    const row = (k, ic, name, n) => `<button type="button" class="it${f === k ? ' on' : ''}" data-dfilter="${k}">${ic}<span class="nm">${name}</span><span class="n">${n}</span></button>`;
+    const top = lib.folders.filter(x => !x.parent).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+    return `<div class="dh"><b>EFnotes</b></div>
+      ${row('all', DT(DSVG.all, '#d9e5f6', '#2f4f86'), 'Tümü', lib.docs.length)}${row('fav', DT(DSVG.fav, '#fdf0c4', '#9a6a00'), 'Favoriler', lib.docs.filter(d => d.fav).length)}${row('folders', DT(DSVG.fold, '#d9efd4', '#3b7a36'), 'Klasörler', lib.folders.length)}
+      ${top.length ? `<hr><div class="sm">KLASÖRLER</div>${top.map(x => `<button type="button" class="it fd${ui.cwd === x.id ? ' on' : ''}" data-dfold="${x.id}">${DT(DSVG.fold, `color-mix(in srgb,${x.color || COLORS[0]} 18%,#fff)`, x.color || COLORS[0])}<span class="nm">${esc(x.name)}</span><span class="n">${subCount(x.id)}</span></button>`).join('')}` : ''}
+      <hr><button type="button" class="it ajcloud" data-act="cloud">${DT(DSVG.cloud, '#d6eef2', '#1f6f80')}<span class="nm">Bulut yedeği</span><i class="cdot"></i></button><button type="button" class="it" data-act="settings">${DT(DSVG.gear, '#ebe6f5', '#5e4590')}<span class="nm">Ayarlar</span></button>`;
+  }
+  function openDrawer() { closeMenu(); const d = ui.root.querySelector('.lb-drw'); d.innerHTML = drawerHtml(); ui.root.classList.add('drw-open'); ui.drw = true; }
+  function closeDrawer() { if (!ui.root) return; ui.root.classList.remove('drw-open'); ui.drw = false; }
   function markPicked() {
     ui.root.querySelectorAll('[data-doc],[data-open]').forEach(e => e.classList.toggle('picked', !!(ui.picked && ui.picked.has(e.dataset.doc || e.dataset.open))));
-    const bar = ui.root.querySelector('.selbar'); bar.style.display = ui.selMode ? 'flex' : 'none';
+    const bar = ui.root.querySelector('.selbar'); bar.style.display = ui.selMode ? 'flex' : 'none'; ui.root.classList.toggle('selm', !!ui.selMode);
     bar.querySelector('.cnt').textContent = (ui.picked ? ui.picked.size : 0) + ' seçili';
     bar.querySelectorAll('[data-act=selDel],[data-act=selMove]').forEach(b => b.disabled = !(ui.picked && ui.picked.size));
   }
@@ -1223,12 +1244,52 @@
   #ajLib .lb-seg button[data-filter] svg{display:none}
   #ajLib .lb-head{gap:8px!important}
   `;
+  /* 2.9.18 kütüphane görünümü: tek satır başlık, ☰ menüsü, sağ altta yüzen +, ortalı kart yazıları */
+  const LIBCSS3 = `
+  #ajLib .lb-top{padding:calc(6px + env(safe-area-inset-top,0px)) 10px 4px!important;gap:6px!important}
+  #ajLib .lb-head{position:relative;gap:2px!important;min-height:48px}
+  html body #ajLib .lb-head .lb-title{position:absolute;left:56px;right:104px;margin:0!important;text-align:center;font:700 22px/1.2 system-ui!important;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+  html body #ajLib .lb-head .cb.hb{width:44px!important;height:44px!important;background:transparent!important;box-shadow:none!important;color:var(--ink)!important}
+  html body #ajLib .lb-head .cb.hb:active{background:color-mix(in srgb,var(--ink) 8%,transparent)!important}
+  #ajLib .lb-head [data-act=srch]{margin-left:auto}
+  #ajLib .lb-head .cb.hb svg,#ajLib .lb-head .cb.hb .mi{width:23px!important;height:23px!important;stroke-width:1.9}
+  #ajLib .lb-bar{margin:2px 8px 4px!important}
+  html body #ajLib .lb-chips{display:none!important}
+  #ajLib .body{padding-top:4px!important;padding-bottom:110px!important}
+  html body #ajLib .lb-fab{position:absolute;right:20px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:5;width:58px!important;height:58px!important;border-radius:50%!important;border:0!important;background:linear-gradient(135deg,var(--accent),var(--accent2))!important;color:#fff!important;display:grid!important;place-items:center;padding:0!important;box-shadow:0 10px 22px color-mix(in srgb,var(--accent) 38%,transparent)!important;cursor:pointer}
+  #ajLib .lb-fab svg{width:25px;height:25px;stroke:currentColor;stroke-width:2.5;fill:none;stroke-linecap:round}
+  #ajLib .lb-fab:active{transform:scale(.94)}
+  #ajLib.selm .lb-fab{display:none!important}
+  #ajLib .lb-dim{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.32);opacity:0;pointer-events:none;transition:opacity .22s}
+  #ajLib .lb-drw{position:absolute;left:0;top:0;bottom:0;z-index:21;width:min(300px,82vw);background:var(--panel);border-radius:0 26px 26px 0;padding:calc(18px + env(safe-area-inset-top,0px)) 12px calc(16px + env(safe-area-inset-bottom,0px));overflow-y:auto;transform:translateX(-105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);box-shadow:8px 0 30px rgba(0,0,0,.12)}
+  #ajLib.drw-open .lb-dim{opacity:1;pointer-events:auto}
+  #ajLib.drw-open .lb-drw{transform:none}
+  #ajLib .lb-drw .dh{padding:6px 10px 14px}#ajLib .lb-drw .dh b{font:800 22px system-ui;color:var(--ink)}
+  html body #ajLib .lb-drw .it{display:flex;align-items:center;width:100%;min-height:52px;border:0!important;background:transparent!important;border-radius:16px!important;padding:0 10px!important;color:var(--ink)!important;font:600 16px system-ui!important;text-align:left;cursor:pointer;position:relative}
+  html body #ajLib .lb-drw .it.on{background:color-mix(in srgb,var(--ink) 7%,transparent)!important}
+  html body #ajLib .lb-drw .it:active{background:color-mix(in srgb,var(--ink) 10%,transparent)!important}
+  #ajLib .lb-drw .it.fd{font-weight:500!important}
+  #ajLib .lb-drw .it .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ajLib .lb-drw .it .n{color:var(--muted);font:500 14px system-ui;margin-left:8px}
+  #ajLib .lb-drw .ajti{margin-right:14px}
+  #ajLib .lb-drw hr{border:0;border-top:1px solid var(--line);margin:10px 10px}
+  #ajLib .lb-drw .sm{padding:4px 10px 6px;font:700 12.5px system-ui;letter-spacing:.05em;color:var(--muted)}
+  html body #ajLib .lb-drw .ajcloud{display:none!important}html.ajc-app body #ajLib .lb-drw .ajcloud{display:flex!important}
+  #ajLib .lb-drw .ajcloud .cdot{position:absolute;left:36px;top:12px;width:10px;height:10px;border-radius:50%;border:2px solid var(--panel);display:none}
+  html.ajc-ok #ajLib .lb-drw .ajcloud .cdot{display:block;background:#2fb36d}html.ajc-bad #ajLib .lb-drw .ajcloud .cdot{display:block;background:#d0424f}html.ajc-busy #ajLib .lb-drw .ajcloud .cdot{display:block;background:#5b4ce0}
+  [data-theme=dark] #ajLib .lb-drw .ajti{filter:saturate(.9) brightness(.92)}
+  #ajLib .card .cover{border-radius:14px!important;box-shadow:0 0 0 1px rgba(0,0,0,.05),0 4px 12px rgba(20,22,50,.08)!important}
+  #ajLib .card .meta{grid-template-columns:30px minmax(0,1fr) 30px!important;text-align:center;padding-top:2px!important}
+  #ajLib .card .meta b{grid-column:2;justify-content:center;font-size:15px!important}
+  #ajLib .card .meta small{grid-column:2!important;font-size:12.5px!important}
+  #ajLib .card .meta .mdots{grid-column:3!important;margin-right:-4px!important;width:30px!important;color:var(--muted)!important}
+  `;
   function build() {
-    const st = document.createElement('style'); st.textContent = css + LIBCSS2; document.head.appendChild(st);
+    const st = document.createElement('style'); st.textContent = css + LIBCSS2 + LIBCSS3; document.head.appendChild(st);
     const r = document.createElement('div'); r.id = 'ajLib';
     const CI = { star: '<svg viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg>', folder: '<svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>' };
     r.innerHTML = `<div class="lb-top">
-      <div class="lb-head"><div class="lb-ht"><h1 class="lb-title">Kütüphane</h1></div><button class="cb ajcloud" data-act="cloud" title="Bulut yedeği" aria-label="Bulut yedeği"><svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/><path class="off" d="M4 4l16 16"/></svg><i class="cdot"></i></button><button class="cb" data-act="sort" title="Sırala" aria-label="Sırala">${MI('sort')}</button><button class="cb" data-act="settings" title="Ayarlar" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+      <div class="lb-head"><button class="cb hb" data-act="drawer" title="Menü" aria-label="Menü"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1 class="lb-title">Kütüphane</h1><button class="cb hb" data-act="srch" title="Ara" aria-label="Ara"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></button><button class="cb hb" data-act="sort" title="Sırala" aria-label="Sırala">${MI('sort')}</button></div>
       <div class="lb-bar"><svg class="sic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input class="search" type="search" placeholder="Defterlerde ara" aria-label="Defterlerde ara"></div>
       <div class="lb-chips"><button type="button" data-filter="all" class="on">Tümü</button><button type="button" data-filter="fav"><svg viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg>Favoriler</button><button type="button" data-filter="folders"><svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>Klasörler</button><button type="button" class="addb" data-act="new" title="Yeni" aria-label="Yeni defter, klasör veya PDF">${ICON.plus}</button></div></div>
       <div class="lb-row"><div class="lb-col"><div class="crumbs"></div><div class="sync"></div><div class="body"></div></div></div>
@@ -1236,6 +1297,9 @@
       <nav class="lb-tabs"><button type="button" class="on" data-tab="lib"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Kütüphane</span></button><button type="button" data-tab="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Ayarlar</span></button></nav>
       <input type="file" id="ajImp" accept="application/pdf,.pdf" multiple hidden>`;
     document.body.appendChild(r); ui.root = r;
+    { const fab = r.querySelector('.lb-chips .addb'); if (fab) { fab.classList.add('lb-fab'); r.appendChild(fab); } r.querySelector('.lb-bar').hidden = true;
+      const dim = document.createElement('div'); dim.className = 'lb-dim'; dim.dataset.act = 'drawerx'; r.appendChild(dim);
+      const dr = document.createElement('div'); dr.className = 'lb-drw'; dr.setAttribute('role', 'dialog'); dr.setAttribute('aria-label', 'Menü'); r.appendChild(dr); }
     { const ch = r.querySelector('.lb-chips'), sg = document.createElement('div'); sg.className = 'lb-seg'; ch.querySelectorAll('[data-filter]').forEach(b => sg.appendChild(b)); ch.insertBefore(sg, ch.firstChild); }
     r.querySelector('.lb-tabs [data-tab=lib]').onclick = () => { const b = r.querySelector('.body'); if (b) b.scrollTo({ top: 0, behavior: 'smooth' }); };
     r.querySelector('.lb-tabs [data-tab=set]').onclick = () => { const g = document.getElementById('ajSetBtn'); if (g) g.click(); libSettings(); };
@@ -1243,11 +1307,16 @@
       const t = e.target, q = s => t.closest(s);
       const mb = q('[data-menu]'); if (mb) { e.stopPropagation(); const id = mb.dataset.id; mb.dataset.menu === 'f' ? folderMenu(mb, id) : docMenu(mb, id); return; }
       const v = q('[data-view]'); if (v) { P().view = v.dataset.view; saveLib(); return renderAll(); }
+      const df = q('[data-dfilter]'); if (df) { closeDrawer(); ui.filter = df.dataset.dfilter; ui.cwd = null; ui.sel = null; return renderAll(); }
+      const dfo = q('[data-dfold]'); if (dfo) { closeDrawer(); ui.filter = 'all'; ui.cwd = dfo.dataset.dfold; ui.sel = null; return renderAll(); }
       const fl = q('.lb-chips [data-filter]'); if (fl) { ui.filter = fl.dataset.filter; ui.cwd = null; ui.sel = null; r.querySelectorAll('.lb-chips [data-filter]').forEach(b => b.classList.toggle('on', b === fl)); return renderAll(); }
       const a = q('[data-act]');
       if (a) {
         const k = a.dataset.act;
-        if (k === 'cloud' && window.ajandaCloud && window.ajandaCloud.panel) { window.ajandaCloud.panel(a); return; }
+        if (k === 'drawer') { openDrawer(); return; }
+        if (k === 'drawerx') { closeDrawer(); return; }
+        if (a.closest('.lb-drw')) closeDrawer();
+        if (k === 'cloud' && window.ajandaCloud && window.ajandaCloud.panel) { window.ajandaCloud.panel(r.querySelector('[data-act=drawer]') || a); return; }
         if (k === 'settings' || k === 'cloud') { const g = document.getElementById('ajSetBtn'); if (g) g.click(); libSettings(); if (k === 'cloud') setTimeout(() => { const c = document.getElementById('ajSlotCloud'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 250); return; }
         if (k === 'srch') { const bar = r.querySelector('.lb-bar'), i = bar.querySelector('input'); bar.hidden = !bar.hidden; if (!bar.hidden) setTimeout(() => i.focus(), 30); else if (ui.q) { i.value = ''; ui.q = ''; renderBody(); } return; }
         if (k === 'close') closeLib(); else if (k === 'new') showMenu(a, [{ label: TI('hizli', '#d6f0e6', '#1f7a58') + 'Hızlı not', fn: newQuickNote }, '-', { label: TI('ajanda', '#f6d7e2', '#8a2a52') + 'Ajanda', fn: newPlanner }, { label: TI('gunluk', '#d9e5f6', '#2f4f86') + 'Günlük', fn: newJournal }, { label: TI('defter', '#fbe7bf', '#8a5a10') + 'Yeni defter', fn: newNotebook }, '-', { label: TI('klasor', '#d9efd4', '#3b7a36') + 'Yeni klasör', fn: newFolder }, { label: TI('pdf', '#ebe6f5', '#5e4590') + 'PDF içe aktar', fn: () => r.querySelector('#ajImp').click() }]);
