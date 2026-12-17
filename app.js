@@ -1508,8 +1508,10 @@ book.addEventListener("pointerdown",e=>{
     const p=pos(e);
     gesture={type:zoom>1.01?"pan":"swipe",startX:p.x,startY:p.y,startPanX:panX,startPanY:panY,t0:performance.now()};
     // Parmakla uzun basma: basılan yerde hızlı menü (sticker/fotoğraf üstünde değil)
-    if(window.ajandaTouchMenu&&!(e.target.closest&&e.target.closest(".studio-object"))){const g=gesture;touchHoldT=setTimeout(()=>{
-      if(gesture!==g||pointers.size!==1||g.drag||pinchSession||turning||active)return;
+    // Avuç içi koruması: kalem yakındaysa / az önce kullanıldıysa ya da temas alanı büyükse (avuç) menü açılmaz
+    const palm=()=>performance.now()-(window.__ajPenSeen||0)<2500;
+    if(window.ajandaTouchMenu&&!palm()&&!(e.width>40||e.height>40)&&!(e.target.closest&&e.target.closest(".studio-object"))){const g=gesture;touchHoldT=setTimeout(()=>{
+      if(gesture!==g||pointers.size!==1||g.drag||g.palm||pinchSession||turning||active||palm())return;
       const q=[...pointers.values()][0];if(Math.hypot(q.x-g.startX,q.y-g.startY)>10)return;
       if(g.type==="pan"){panX=g.startPanX;panY=g.startPanY;applyTransform();}
       g.held=true;try{navigator.vibrate&&navigator.vibrate(12);}catch(_){}
@@ -1526,7 +1528,8 @@ book.addEventListener("pointermove",e=>{
   e.preventDefault();pointers.set(e.pointerId,pos(e));
   if(!gesture)return;
   if(gesture.held)return;
-  if(touchHoldT&&(pointers.size>1||gesture.startX==null||Math.hypot(e.clientX-gesture.startX,e.clientY-gesture.startY)>10)){clearTimeout(touchHoldT);touchHoldT=0;}
+  if(touchHoldT&&(e.width>40||e.height>40))gesture.palm=true;
+  if(touchHoldT&&(gesture.palm||pointers.size>1||gesture.startX==null||Math.hypot(e.clientX-gesture.startX,e.clientY-gesture.startY)>10)){clearTimeout(touchHoldT);touchHoldT=0;}
   if(pointers.size>=2){
     const a=[...pointers.values()].slice(0,2),m=mid(a[0],a[1]),gap=dist(a[0],a[1]);
     if(gesture.type==="pinch-gate"){

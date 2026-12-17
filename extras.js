@@ -752,7 +752,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
     const toast = t => { try { if (window.ajandaToast) return window.ajandaToast(t); } catch (_) {} };
     let menu = null, dot = null;
     const closePM = () => { if (menu) menu.remove(); if (dot) dot.remove(); menu = dot = null; document.removeEventListener('pointerdown', outside, true); };
-    const outside = e => { if (menu && !menu.contains(e.target)) { e.stopPropagation(); e.preventDefault(); closePM(); } };
+    const outside = e => { if (menu && !menu.contains(e.target)) { if (e.pointerType !== 'pen') { e.stopPropagation(); e.preventDefault(); } closePM(); } };   // kalem dokunuşu yutulmaz: menü kapanır, yazı başlar
     const click = id => { const b = $(id); if (b) b.click(); return !!b; };
     async function paste() {
       try {
