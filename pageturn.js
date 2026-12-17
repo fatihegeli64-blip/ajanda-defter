@@ -162,7 +162,7 @@
   }
     // Kapak sayfası gerçek kitapta %0,7 büyütülerek gösteriliyor (kenardaki açık çizgi görünmesin); yaprakta da aynısı.
   function coverFix(c, n) {
-    if (n !== 1 || !c || c.__k) return c;
+    if (n !== 1 || !c || c.__k || (typeof ajNC === "function" && ajNC())) return c;
     if (COVF.has(c)) return COVF.get(c);
     const k = 1.007, o = newCanvas(c.width, c.height), x = o.getContext("2d");
     x.drawImage(c, -c.width * (k - 1) / 2, -c.height * (k - 1) / 2, c.width * k, c.height * k);
@@ -205,16 +205,17 @@
     if (pwBusy || typeof pdf === "undefined" || !pdf || turning || (typeof zoom === "number" && zoom > 1.01)) return;
     if (reduceMotion()) return;
     if (book.classList.contains("cover") || pages[1].hidden) return prewarmCover();
-    if (current === 2) { await prewarmCover(); if (turning) return; }
+    const NC = (typeof ajNC === "function" && ajNC());
+    if (current === 2 && !NC) { await prewarmCover(); if (turning) return; }
     pwBusy = true;
     try {
       const R = rectOf(pages[1]), ratio = sceneRatio(), cssOf = i => ({ width: pages[i].clientWidth, height: pages[i].clientHeight });
       const jobs = [];
       if (current + 2 <= pdf.numPages) { jobs.push([current + 2, cssOf(0), "L"]); if (current + 3 <= pdf.numPages) jobs.push([current + 3, cssOf(1), "R"]); }
-      if (current - 2 >= 2) { jobs.push([current - 1, cssOf(1), "R"]); jobs.push([current - 2, cssOf(0), "L"]); }
+      if (current - 2 >= (NC ? 1 : 2)) { jobs.push([current - 1, cssOf(1), "R"]); jobs.push([current - 2, cssOf(0), "L"]); }
       // ön yüzler: ileri çevirmede sağ sayfa, geri çevirmede sol sayfa
       for (const [i, n] of [[1, current + 1], [0, current]]) {
-        if (turning || (i === 1 && current + 2 > pdf.numPages) || (i === 0 && current - 2 < 2 && current !== 2)) continue;
+        if (turning || (i === 1 && current + 2 > pdf.numPages) || (i === 0 && current - 2 < (NC ? 1 : 2) && (current !== 2 || NC))) continue;
         await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 40)));
         if (turning || book.classList.contains("cover")) break;
         try { if (typeof window.studioPrepare === "function") await window.studioPrepare([n]); const img = frontImage(i, n); if (img && !TEXC.has(img)) { const g = initGL(); if (g) TEXC.set(img, { gl: g.gl, tex: makeTexture(g, img) }); } } catch (_) {}
@@ -246,9 +247,9 @@
           const sx = w / css.width, sy = h / css.height;
           x.imageSmoothingQuality = "high";
           // Kapak: gerçek kitaptaki %0,7 büyütme burada tek seferde uygulanır (iki kez örnekleme bulanıklaştırıyordu)
-          const k = number === 1 ? 1.007 : 1, dx = (w * ratio) * (k - 1) / 2, dy = (h * ratio) * (k - 1) / 2;
+          const k = number === 1 && !(typeof ajNC === "function" && ajNC()) ? 1.007 : 1, dx = (w * ratio) * (k - 1) / 2, dy = (h * ratio) * (k - 1) / 2;
           // Sayfa detaylarında gerçek kitap PDF'i 1px taşırır (sol sayfa sola, sağ sayfa sağa; kenarda açık çizgi kalmasın): yaprak da birebir aynısını çizer
-          if (side && number !== 1 && window.ajandaPdfBleed && window.ajandaPdfBleed(b.fx, b.fw, css.width)) {
+          if (side && (number !== 1 || (typeof ajNC === "function" && ajNC())) && window.ajandaPdfBleed && window.ajandaPdfBleed(b.fx, b.fw, css.width)) {
             try { const ec = window.ajandaEdgeColor && window.ajandaEdgeColor(b.canvas, side === "L" ? "R" : "L"); if (ec) { x.fillStyle = ec; x.fillRect(0, 0, c.width, c.height); } } catch (_) {}
             x.drawImage(b.canvas, -1 * ratio, b.fy * sy * ratio, (w + 2) * ratio, (b.fh * sy + 1) * ratio);
           } else
@@ -703,17 +704,18 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     turnBlurOff(true);
     if (FADING) { try { FADING.wrap.remove(); disposeScene(FADING); } catch (_) {} FADING = null; }
     const next = direction === "next";
-    const cover = current === 1;
-    const toCover = destination === 1;
+    const NC = (typeof ajNC === "function" && ajNC());   // kapaksız defter: 1. sayfa sol sayfadır, kapak geçişi yok
+    const cover = current === 1 && !NC;
+    const toCover = destination === 1 && !NC;
     const O = layoutNow();
     const N = (cover === toCover) ? O : layoutIf(toCover);
     // 3x keskinlik yalnızca tuval makul boyuttaysa (telefon); büyük ekranda 2x yeterli ve akıcı
     const ratio = sceneRatio();
 
-    const lOld = current >= 2 ? current : 0;
-    const rOld = current === 1 ? 1 : current + 1;
-    const lNew = destination >= 2 ? destination : 0;
-    const rNew = destination === 1 ? 1 : destination + 1;
+    const lOld = cover ? 0 : current;
+    const rOld = cover ? 1 : current + 1;
+    const lNew = toCover ? 0 : destination;
+    const rNew = toCover ? 1 : destination + 1;
 
     const front  = next ? rOld : lOld;     // dönen yaprağın ön yüzü
     const back   = next ? lNew : rNew;     // dönen yaprağın arka yüzü

@@ -845,10 +845,10 @@ function prefetchNeighbors(){
     if(turning){prefetchNeighbors();return;}   // çevirme sürerken ertelenir (bitince komşular yine hazırlanır)
     // Kapak ile açık kitapta sayfa boyutu farklıdır: son bilinen boyutlar kullanılır (window.__ajSizes)
     const S=window.__ajSizes||{};let want,slot;
-    if(current===1&&!S.l){const wc=book.classList.contains('cover'),wh=pages[1].hidden;book.classList.remove('cover');pages[1].hidden=false;S.l=pageSize(0);S.r=pageSize(1);book.classList.toggle('cover',wc);pages[1].hidden=wh;window.__ajSizes=S;}
-    if(current===1){if(!S.l||!S.l.width)return;const d=nextNumber();want=[d,d+1];slot=n=>n===d?S.l:S.r;}
-    else{want=[current+2,current+3];if(current-2>=2)want.push(current-2,current-1);if(AJ_MEM>=6){want.push(current+4,current+5);if(current-4>=2)want.push(current-4,current-3);}slot=n=>pageSize(((n-current)%2+2)%2===0?0:1);
-      if(current===2&&S.c)want.push(1);}
+    if(current===1&&!ajNC()&&!S.l){const wc=book.classList.contains('cover'),wh=pages[1].hidden;book.classList.remove('cover');pages[1].hidden=false;S.l=pageSize(0);S.r=pageSize(1);book.classList.toggle('cover',wc);pages[1].hidden=wh;window.__ajSizes=S;}
+    if(current===1&&!ajNC()){if(!S.l||!S.l.width)return;const d=nextNumber();want=[d,d+1];slot=n=>n===d?S.l:S.r;}
+    else{const lo=ajNC()?1:2;want=[current+2,current+3];if(current-2>=lo)want.push(current-2,current-1);if(AJ_MEM>=6){want.push(current+4,current+5);if(current-4>=lo)want.push(current-4,current-3);}slot=n=>pageSize(((n-current)%2+2)%2===0?0:1);
+      if(current===2&&S.c&&!ajNC())want.push(1);}
     const slot0=slot;slot=n=>n===1&&current!==1?S.c:slot0(n);
     const keep=new Set([pcSharpKey(current,pageSize(0)),pcSharpKey(current+1,pageSize(1))]);
     for(const n of want)if(slot(n))keep.add(pcSharpKey(n,slot(n)));
@@ -1130,13 +1130,15 @@ function scheduleTileRender(delay=320) {
 
 async function spread() {
   if(!pdf)return;
-  const cover=current===1;book.classList.toggle("cover",cover);pages[1].hidden=cover;
+  // Kapaksız defterde açılımlar 1–2, 3–4… (sol sayfa hep tek numara)
+  if(ajNC()&&current%2===0)current--;
+  const cover=current===1&&!ajNC();book.classList.toggle("cover",cover);pages[1].hidden=cover;
   await renderBase(current,0);drawInk(0,current);
   if(!cover){await renderBase(current+1,1);drawInk(1,current+1);}
   $("pageLabel").textContent=pdf.numPages+" sayfa";
   $("spreadLabel").textContent=cover?"1":current+" – "+Math.min(current+1,pdf.numPages);
   $("prevBtn").disabled=current<=1;$("nextBtn").disabled=cover?pdf.numPages<2:current+1>=pdf.numPages;
-  if(current>1){resumeTo=0;try{localStorage.setItem('ajanda-lastpage-v1',String(current));}catch(_){}}
+  if(current>1||ajNC()){resumeTo=0;try{localStorage.setItem('ajanda-lastpage-v1',String(current));}catch(_){}}
   {const S=window.__ajSizes||(window.__ajSizes={});if(cover)S.c=pageSize(0);else{S.l=pageSize(0);S.r=pageSize(1);}}
   captureBaseRect();scheduleTileRender(100);prefetchNeighbors();
 }
@@ -1150,7 +1152,7 @@ async function openPDF(file) {
     if(window.ajandaWrapPdf)pdf=await window.ajandaWrapPdf(pdf);
     // Yazılar IndexedDB'den belleğe yüklenmeden okunmasın (library.js)
     if(window.ajandaInkReady){try{await window.ajandaInkReady;}catch(_){}}
-    current=1;window.__ajSizes={};loadNotes();undo=[];redoStack=[];resumeTo=readLast();
+    current=1;window.__ajSizes={};loadNotes();undo=[];redoStack=[];resumeTo=readLast();if(ajNC()){if(resumeTo)current=resumeTo;resumeTo=0;}
     $("welcome").hidden=true;$("reader").hidden=false;
     resetZoom();await spread();
   }catch(e){console.error(e);if(window.ajandaInfo)window.ajandaInfo("PDF açılamadı",String(e&&e.message||e));else alert("PDF açılamadı: "+e.message);}
@@ -1159,9 +1161,11 @@ async function openPDF(file) {
 $("pdfInput").addEventListener("change",e=>openPDF(e.target.files[0]));
 $("welcomeInput").addEventListener("change",e=>openPDF(e.target.files[0]));
 let resumeTo=0;
-function readLast(){try{const n=parseInt(localStorage.getItem('ajanda-lastpage-v1')||'0',10);if(!(n>2)||n>=pdf.numPages)return 0;return n%2?n-1:n;}catch(_){return 0;}}
-function nextNumber(){return current===1?(resumeTo>=2&&resumeTo<pdf.numPages?resumeTo:2):current+2;}
-function previousNumber(){return current===2?1:current-2;}
+// Kapaksız defter (library.js'teki nocover işareti): ilk sayfa kapak gibi tek başına değil, 1–2 açılımıyla açılır
+function ajNC(){return !!window.__ajNoCover;}
+function readLast(){try{const n=parseInt(localStorage.getItem('ajanda-lastpage-v1')||'0',10);if(ajNC())return n>1&&n<=pdf.numPages?(n%2?n:n-1):0;if(!(n>2)||n>=pdf.numPages)return 0;return n%2?n-1:n;}catch(_){return 0;}}
+function nextNumber(){if(ajNC())return current+2;return current===1?(resumeTo>=2&&resumeTo<pdf.numPages?resumeTo:2):current+2;}
+function previousNumber(){if(ajNC())return current-2;return current===2?1:current-2;}
 
 function compositePage(index,paper) {
   const s0=pageSize(index),s=s0,ratio=Math.min(window.devicePixelRatio||1,3),c=document.createElement("canvas");

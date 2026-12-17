@@ -525,7 +525,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
   async function goToPage(n) {
     if (!pdf || turning) return;
     n = clamp(Math.round(n), 1, pdf.numPages);
-    const target = n === 1 ? 1 : (n % 2 === 0 ? n : n - 1);
+    const target = (typeof ajNC === 'function' && ajNC()) ? (n % 2 ? n : n - 1) : (n === 1 ? 1 : (n % 2 === 0 ? n : n - 1));
     if (target === current) return;
     if (zoom > 1.01) resetZoom();
     if (target === nextNumber() && window.animatePageTurn) await animatePageTurn('next');

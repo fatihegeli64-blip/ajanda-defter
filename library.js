@@ -146,6 +146,7 @@
   let lib;
   function loadLib() {
     try { lib = JSON.parse(raw.get(LIBKEY)) || {}; } catch (_) { lib = {}; }
+    try { window.__ajNoCover = !!((lib.docs || []).find(d => d.id === DOC) || {}).nocover; } catch (_) {}
     lib.docs = lib.docs || []; lib.folders = lib.folders || []; lib.prefs = { ...PREF0, ...(lib.prefs || {}) }; if (!lib.prefs.homeSet) { lib.prefs.startLib = true; lib.prefs.homeSet = 1; }
     if (!lib.prefs._v2) { lib.prefs.startLib = true; lib.prefs._v2 = true; }
     lib.docs = lib.docs.filter(d => d.id !== 'default');
