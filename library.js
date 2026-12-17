@@ -1005,7 +1005,8 @@
   async function renderBody() {
     const body = ui.root.querySelector('.body'), { docs, folders } = items(), v = P().view;
     body.style.padding = (v === 'column' || v === 'gallery') ? '6px 16px 6px' : '';
-    if (!docs.length && !folders.length && !ui.q && ui.filter === 'all') { body.innerHTML = welcomeHtml(); return; }
+    const welc = !docs.length && !folders.length && !ui.q && ui.filter === 'all'; ui.root.classList.toggle('welc-on', welc);
+    if (welc) { body.innerHTML = welcomeHtml(); return; }
     if (!docs.length && !folders.length) { body.innerHTML = `<div class="empty">${ui.q ? 'Sonuç yok' : ui.filter === 'fav' ? 'Henüz favori defter yok' : ui.filter === 'folders' ? 'Henüz klasör yok' : 'Henüz defter yok'}</div>`; return; }
     let h = '';
     if (v === 'grid') {
@@ -1321,6 +1322,7 @@
   html body #ajModal .pinbox .pin-pad{max-width:320px;margin:0 auto}
   html body #ajModal .box.fpick{max-width:560px;padding-top:26px!important}
   @media (min-width:700px) and (min-height:600px){html body #ajModal .pinbox,html body #ajModal .box.fpick{max-width:440px}}
+  html body #ajLib.welc-on .lb-fab{display:none!important}
   #ajLib .welc{display:flex;flex-direction:column;align-items:center;max-width:420px;margin:0 auto;padding:18px 4px 40px;text-align:center}
   #ajLib .wil{position:relative;width:240px;height:186px;margin-bottom:6px}
   #ajLib .wil i{position:absolute;width:92px;height:134px;border-radius:4px 10px 10px 4px;box-shadow:0 10px 22px rgba(0,0,0,.18)}
