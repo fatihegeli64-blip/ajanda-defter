@@ -1398,7 +1398,7 @@ inkC.forEach((canvas,index)=>{
     for(const sample of samples){
       const p=inkPoint(sample,index,active.tip==="brush"||active.ps>0),previous=active.points[active.points.length-1];
       const sm=active._sm!=null?active._sm:window.ajandaInk.smooth;
-      if(sm>0&&previous&&!active.straight){p.x=r5(previous.x+(p.x-previous.x)*(1-sm));p.y=r5(previous.y+(p.y-previous.y)*(1-sm));}
+      if(sm>0&&previous&&!active.straight){active._raw={...p};p.x=r5(previous.x+(p.x-previous.x)*(1-sm));p.y=r5(previous.y+(p.y-previous.y)*(1-sm));}
       if(active.straight){active.points.length=1;}
       active.points.push(p);
       if(!isRoundPen(active)&&!active._hd)drawLiveSegment(index,previous,p,active);
@@ -1413,7 +1413,13 @@ inkC.forEach((canvas,index)=>{
     if(e.pointerType!=="pen"||!active||activePage?.index!==index)return;
     e.stopPropagation();
     clearTimeout(holdTimer);
-    const done=active,doneNumber=activePage.number;delete done._sm;delete done.straight;
+    const done=active,doneNumber=activePage.number;
+    // Stabilizasyon noktaları kalemin biraz gerisinden getirir: kalem kalkınca çizgi kalemin gerçekten bittiği yere tamamlanır (yalnızca yeni çizgiler).
+    if(done._raw&&!done.erase&&!done.straight&&!done._snapped&&done.points.length>1){
+      const q=done.points[done.points.length-1],r=done._raw;
+      if(Math.hypot(r.x-q.x,r.y-q.y)>2e-5){done.points.push(r);if(isRoundPen(done))liveStep(index,done);else if(!done._hd)drawLiveSegment(index,q,r,done);}
+    }
+    delete done._raw;delete done._sm;delete done.straight;
     if(done._hd){
       // keskin katman yolu: çizgi doğrudan katmana işlenir, yeniden çizim beklenmez
       const idx=activePage.index;
@@ -1477,7 +1483,11 @@ let lastPenT=0,penDown=false;const palmIds=new Set();
   if(e.pointerType==="pen"){lastPenT=performance.now();if(t==="pointerdown")penDown=true;if(t==="pointerup"||t==="pointercancel")penDown=false;
     if(t==="pointerdown"&&pointers.size){
       // Kalemden hemen önce avuç içi sayfayı kaydırdıysa kayma geri alınır.
-      if(gesture&&(gesture.type==="pan"||gesture.type==="swipe")&&gesture.startPanX!=null&&zoom>1.01&&(panX!==gesture.startPanX||panY!==gesture.startPanY)){panX=gesture.startPanX;panY=gesture.startPanY;try{applyTransform();}catch(_){}}
+      if(gesture&&(gesture.type==="pan"||gesture.type==="swipe")&&gesture.startPanX!=null&&zoom>1.01&&(panX!==gesture.startPanX||panY!==gesture.startPanY)){cancelAnimationFrame(settleRaf);settleRaf=0;panX=gesture.startPanX;panY=gesture.startPanY;try{applyTransform();scheduleTileRender(60);}catch(_){}}
+      // Avuç sayfayı sürükleyerek çevirmeye başladıysa çevirme geri bırakılır (eskiden yaprak açık ve "çevriliyor" durumunda takılı kalıyordu).
+      if(gesture&&gesture.drag){const g=gesture;g.ended=true;g.dx=0;g.flick=false;if(g.drag==="on"){dragLast=g;endDrag();}}   // "starting": çevirme hazır olunca geri bırakılır
+      clearTimeout(touchHoldT);touchHoldT=0;
+      for(const id of pointers.keys()){try{book.releasePointerCapture(id);}catch(_){}}
       pointers.clear();gesture=null;pinchSession=false;}
     return;}
   if(e.pointerType!=="touch")return;
