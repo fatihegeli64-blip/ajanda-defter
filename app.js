@@ -36,6 +36,7 @@ window.ajandaHDRefresh=(d)=>{if(hdState||zoom>1.01)scheduleTileRender(d||300);};
 let hdGen=0;
 window.ajandaHDChange=id=>{if(!hdState)return;hdGen++;if(id){const el=document.querySelector('.studio-object[data-id="'+CSS.escape(id)+'"]');if(el)el.classList.add("hd-dirty");else book.classList.add("hd-stale");}else book.classList.add("hd-stale");scheduleTileRender(450);};
 function dropHD(){
+  scrClear();
   const wasLive=book.classList.contains("hd-live");
   if(wasLive){
     book.classList.remove("hd-live");
@@ -63,8 +64,10 @@ function dropHD(){
 // Böylece kalem kalkınca bulanık→keskin değişimi ve 1-2 piksellik kayma olmaz; keskin katman sonra yeniden çizilse de aynı kalır.
 let hdLiveC=null;
 function hdInkOK(){return !!(hdState&&hdCanvas&&!hdCanvas.style.transform&&hdState.ratio&&Math.abs(hdState.z-zoom)<1e-6&&hdState.x===panX&&hdState.y===panY&&!pointers.size);}
-function hdPageXf(ctx,index){
-  const vr=book.parentElement.getBoundingClientRect(),r=pages[index].getBoundingClientRect(),q=hdState.ratio;
+function hdPageXf(ctx,index){pageXf(ctx,index,hdState.ratio,book.parentElement.getBoundingClientRect());}
+// Ekran (görünüm alanı) tuvalinde sayfa koordinatına dönüşüm: keskin katman ve ekran canlı katmanı aynı hesabı kullanır.
+function pageXf(ctx,index,q,vr){
+  const r=pages[index].getBoundingClientRect();
   ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.rect((r.left-vr.left)*q,(r.top-vr.top)*q,r.width*q,r.height*q);ctx.clip();
   const ps=pageSize(index);ctx.translate((r.left-vr.left)*q,(r.top-vr.top)*q);ctx.scale(r.width/Math.max(1,ps.width)*q,r.height/Math.max(1,ps.height)*q);
 }
@@ -131,6 +134,64 @@ function hdLiveCommit(index,st){
   }
   liveCtx=null;liveIndex=-1;delete st._s;delete st._ratio;delete st._hd;delete st._ek;
 }
+// Keskin katmanın piksel oranı (ekran tuvali bununla aynı olmalı ki katmanlar birebir üst üste gelsin)
+function hdRatioFor(vr){let q=Math.min(window.devicePixelRatio||1,3);while(vr.width*vr.height*q*q>9e6&&q>1)q-=.25;return q;}
+// ===== Yakınlaşmışken keskin katman hazır değilse (kaydırma/zoom sonrası) yazı: ekran çözünürlüğünde ayrı katman =====
+// Eskiden çizgi düşük çözünürlüklü sayfa tuvaline düşüyor, büyütülünce bulanık/kalın görünüyor, ~1 sn sonra keskin katman
+// gelince birden değişiyordu. Artık çizgi baştan ekran pikselinde ve keskin katmanla aynı dönüşümle çizilir; keskin katman
+// yenilenince bu katman aynı karede kaldırılır. Bekleyen çizgiler sayfa tuvaline ancak bu katman kalkarken işlenir.
+let scrLiveC=null,scrKeepC=null,scrState=null;
+function scrCanvas(c){
+  if(!c){c=document.createElement("canvas");c.className="scr-ink";c.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:30;display:none";}
+  const vp=book.parentElement;if(c.parentNode!==vp)vp.appendChild(c);
+  return c;
+}
+function scrPaintKeep(){
+  const vr=book.parentElement.getBoundingClientRect(),k=scrKeepC.getContext("2d");
+  k.setTransform(1,0,0,1,0,0);k.clearRect(0,0,scrKeepC.width,scrKeepC.height);
+  for(const e of scrState.list){if(pages[e.index].hidden)continue;k.save();pageXf(k,e.index,scrState.q,vr);const sz=pageSize(e.index);paintStrokes(k,[e.st],sz.width,sz.height);k.restore();}
+  scrKeepC.style.transform="";scrState.x=panX;scrState.y=panY;
+}
+function scrClear(){
+  if(!scrState)return;
+  const had=scrState.list.length;scrState=null;
+  for(const c of [scrLiveC,scrKeepC])if(c&&(!active||!active._scr||c!==scrLiveC)){c.style.display="none";c.style.transform="";c.width=c.height=1;}
+  // bekleyen çizgiler sayfa tuvaline işlenir (yazılmakta olan sayfa hariç; o kalem kalkınca işlenir)
+  if(had)for(let i=0;i<2;i++)if(!pages[i].hidden&&!(active&&activePage&&activePage.index===i))drawInk(i,current+i);
+}
+window.ajandaScrFlush=scrClear;
+function scrBegin(index,st){
+  const vr=book.parentElement.getBoundingClientRect(),q=hdRatioFor(vr),W=Math.max(1,Math.ceil(vr.width*q)),H=Math.max(1,Math.ceil(vr.height*q));
+  if(scrState&&(scrState.q!==q||scrState.W!==W||scrState.H!==H||Math.abs(scrState.z-zoom)>1e-6||scrState.cur!==current))scrClear();
+  scrKeepC=scrCanvas(scrKeepC);scrLiveC=scrCanvas(scrLiveC);
+  if(!scrState){scrKeepC.width=W;scrKeepC.height=H;scrState={q,W,H,z:zoom,x:panX,y:panY,cur:current,list:[]};scrKeepC.style.transform="";scrKeepC.style.display="block";}
+  else if(scrState.x!==panX||scrState.y!==panY)scrPaintKeep();   // yalnızca kaydırıldı: bekleyen çizgiler yeni yerine çizilir
+  if(scrLiveC.width!==W||scrLiveC.height!==H){scrLiveC.width=W;scrLiveC.height=H;}
+  const x=scrLiveC.getContext("2d");if(x.reset)x.reset();else scrLiveC.width=scrLiveC.width;
+  pageXf(x,index,q,vr);
+  scrLiveC.style.transform="";scrLiveC.style.opacity=String(st.opacity??1);scrLiveC.style.display="block";
+  liveCtx=x;liveIndex=index;st._s=newSegState();st._scr=true;
+  if(st.points.length===1){
+    x.fillStyle=st.color||"#29202a";x.beginPath();
+    const f=(st.ps&&st.points[0].pr!=null)?pressF(st.points[0].pr,st.ps):1,sz=pageSize(index);
+    x.arc(st.points[0].x*sz.width,st.points[0].y*sz.height,Math.max(.5,st.width)*f/2,0,Math.PI*2);x.fill();
+  }
+}
+function scrCommit(index,st){
+  if(liveCtx&&liveIndex===index&&st._scr&&scrState){
+    scrState.list.push({index,st});
+    const vr=book.parentElement.getBoundingClientRect(),k=scrKeepC.getContext("2d"),sz=pageSize(index);
+    k.save();pageXf(k,index,scrState.q,vr);paintStrokes(k,[st],sz.width,sz.height);k.restore();
+    const x=scrLiveC.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,scrLiveC.width,scrLiveC.height);scrLiveC.style.display="none";
+  }else if(!scrState&&st._scr){
+    // katman bu arada kaldırıldıysa çizgi doğrudan sayfa tuvaline işlenir
+    if(scrLiveC){scrLiveC.style.display="none";}
+    drawInk(index,current+index);
+  }
+  liveCtx=null;liveIndex=-1;delete st._s;delete st._scr;
+}
+// Kalem çizgi sırasında yeniden başlatılırsa (düz çizgi/elips düzeltme) çizgi kendi katmanında yeniden çizilir
+function liveRestart(index,st){if(st._hd)hdLiveBegin(index,st);else if(st._scr)scrBegin(index,st);else liveBegin(index,st);}
 // Yakınlaşmışken seçili nesne: DOM resmi yerine keskin katmanla aynı çizim (ekran pikseli) üstte gösterilir.
 // Seçerken / bırakırken nesne bulanıklaşıp birkaç piksel kaymaz.
 let hdSelC=null,hdSelKey="",hdSelRaf=0;
@@ -344,6 +405,11 @@ function writeTransform() {
     if(hdState.z!==zoom)dropHD();
     else if(hdCanvas){hdCanvas.style.transform=(sx||sy)?`translate(${sx}px,${sy}px)`:"";hdPanHole(sx,sy);if(sx||sy)scheduleTileRender(220);}
   }
+  // Ekran canlı katmanı: yakınlaştırma değişirse kaldırılır, yalnızca kaydırma değişirse sayfayla birlikte kaydırılır.
+  if(scrState){
+    if(Math.abs(scrState.z-zoom)>1e-6)scrClear();
+    else{const sx=panX-scrState.x,sy=panY-scrState.y,t=(sx||sy)?`translate(${sx}px,${sy}px)`:"";if(scrKeepC)scrKeepC.style.transform=t;if(scrLiveC&&!(active&&active._scr))scrLiveC.style.transform=t;}
+  }
   appliedZoom=zoom; appliedPanX=panX; appliedPanY=panY;
   book.classList.toggle("is-zoomed",zoom>1.01);
   try{updateZoomBadge();}catch(_){}
@@ -385,14 +451,17 @@ function updateZoomBadge(){
   if(Math.abs(zoom-zbLast)>0.0005||zbFlash||pinchSession){zbLast=zoom;zbFlash=false;zbEl.classList.add('on');clearTimeout(zbTimer);zbTimer=setTimeout(zbHide,2000);}
   zbEl.classList.remove('ul');
 }
+// Süren yakınlaştırma animasyonunun bitiş adımı (kalem değince hemen uygulanır)
+let animEnd=null;
 function animateZoomReset(){
   cancelAnimationFrame(settleRaf);settleRaf=0;
   const fz=zoom,fx=panX,fy=panY,t0=performance.now(),dur=200;
+  const end=()=>{animEnd=null;settleRaf=0;resetZoom();applyTransform(true);scheduleTileRender(120);};animEnd=end;
   const step=now=>{
     const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);
     zoom=fz+(1-fz)*e;panX=fx*(1-e);panY=fy*(1-e);applyTransform(true);
     if(k<1)settleRaf=requestAnimationFrame(step);
-    else{settleRaf=0;resetZoom();applyTransform(true);scheduleTileRender(120);}
+    else end();
   };
   settleRaf=requestAnimationFrame(step);
 }
@@ -402,11 +471,12 @@ function animateZoomTo(z,sx,sy){
   cancelAnimationFrame(settleRaf);settleRaf=0;
   const a=screenToBook(sx,sy),fz=zoom,fx=panX,fy=panY;
   const t=targetPan(z,sx-baseRect.left-a.x*z,sy-baseRect.top-a.y*z),t0=performance.now(),dur=240;
+  const end=()=>{animEnd=null;settleRaf=0;zoom=z;panX=t.x;panY=t.y;applyTransform(true);scheduleTileRender(120);};animEnd=end;
   const step=now=>{
     const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);
     zoom=fz+(z-fz)*e;panX=fx+(t.x-fx)*e;panY=fy+(t.y-fy)*e;applyTransform(true);
     if(k<1)settleRaf=requestAnimationFrame(step);
-    else{settleRaf=0;zoom=z;panX=t.x;panY=t.y;applyTransform(true);scheduleTileRender(120);}
+    else end();
   };
   settleRaf=requestAnimationFrame(step);
 }
@@ -430,7 +500,11 @@ function rubberPan(z,x,y){
 // Tek parmakla kaydırıp bırakınca sayfa biraz daha kayarak yavaşça durur (eylemsizlik); kenarda yumuşakça durur.
 let flinging=false;
 // Kalem/parmak yeniden dokununca kayma hemen durur (yazarken sayfa altından kaymasın)
-window.addEventListener("pointerdown",()=>{if(flinging){flinging=false;cancelAnimationFrame(settleRaf);settleRaf=0;applyTransform();}},true);
+window.addEventListener("pointerdown",e=>{
+  if(flinging){flinging=false;cancelAnimationFrame(settleRaf);settleRaf=0;applyTransform();return;}
+  // Kalem değdiğinde süren yakınlaştırma/yerine oturma animasyonu bitiş konumuna atlar: yazarken sayfa altından kaymaz.
+  if(e.pointerType==="pen"&&settleRaf&&animEnd){const f=animEnd;cancelAnimationFrame(settleRaf);settleRaf=0;animEnd=null;f();}
+},true);
 function fling(g){
   const tr=g.trk||[];let vx=0,vy=0;
   if(tr.length>=2){const a=tr[0],b=tr[tr.length-1],dt=Math.max(8,b.t-a.t);if(performance.now()-b.t<60){vx=(b.x-a.x)/dt;vy=(b.y-a.y)/dt;}}
@@ -463,12 +537,13 @@ function settle() {
   else{const b=panBounds(toZ);toX=Math.max(b.minX,Math.min(b.maxX,fromX));toY=Math.max(b.minY,Math.min(b.maxY,fromY));}
   if(Math.abs(toX-fromX)<.5&&Math.abs(toY-fromY)<.5&&Math.abs(toZ-fromZ)<.001)return{x:panX,y:panY};
   const t0=performance.now(),dur=240;
+  const end=()=>{animEnd=null;settleRaf=0;zoom=toZ;panX=toX;panY=toY;applyTransform(true);scheduleTileRender(60);};animEnd=end;
   const step=now=>{
     const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);
     zoom=fromZ+(toZ-fromZ)*e;panX=fromX+(toX-fromX)*e;panY=fromY+(toY-fromY)*e;
     applyTransform(true);
     if(k<1)settleRaf=requestAnimationFrame(step);
-    else{settleRaf=0;zoom=toZ;panX=toX;panY=toY;applyTransform(true);scheduleTileRender(60);}
+    else end();
   };
   settleRaf=requestAnimationFrame(step);
   return{x:toX,y:toY};
@@ -569,7 +644,8 @@ function paintRoundStroke(ctx,st,w,h){
   ctx.save();
   if(!variable||st.dash){
     // silgiyle kesilmiş parçada basınç neredeyse sabit kalırsa yine basınca göre kalınlık: parça birden kalınlaşmasın (eski notların görünümü değişmez)
-    let fw=1;if((st.ps||0)>0&&st.cp){let n=0,sum=0;for(const p of pts)if(p.pr!=null){sum+=p.pr;n++;}if(n)fw=pressF(sum/n,st.ps);}
+    // pv: yeni çizgiler (basınç neredeyse sabit olsa da) yazarken görünen kalınlıkla kaydedilir; eski notlar (pv yok) değişmez.
+    let fw=1;if((st.ps||0)>0&&(st.cp||st.pv)){let n=0,sum=0;for(const p of pts)if(p.pr!=null){sum+=p.pr;n++;}if(n)fw=pressF(sum/n,st.ps);}
     ctx.globalAlpha=op;ctx.strokeStyle=color;ctx.lineWidth=base*fw;ctx.lineCap="round";ctx.lineJoin="round";
     if(st.dash==="dot")ctx.setLineDash([.01,base*2.2]);else if(st.dash==="dash")ctx.setLineDash([base*3,base*2.6]);
     ctx.beginPath();ctx.moveTo(segs[0][0],segs[0][1]);
@@ -608,7 +684,7 @@ function liveBegin(index,st){
   }
 }
 function liveFull(index,st){
-  const l=liveC[index],sz=pageSize(index);liveCtx.save();liveCtx.setTransform(1,0,0,1,0,0);liveCtx.clearRect(0,0,l.width,l.height);liveCtx.restore();
+  const l=liveCtx.canvas,sz=pageSize(index);liveCtx.save();liveCtx.setTransform(1,0,0,1,0,0);liveCtx.clearRect(0,0,l.width,l.height);liveCtx.restore();
   paintRoundStroke(liveCtx,{...st,opacity:1},sz.width,sz.height);
 }
 function liveStep(index,st){
@@ -908,8 +984,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
     hdCanvas.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;visibility:hidden";
     vp.insertBefore(hdCanvas,vp.firstChild);
   }
-  let ratio=Math.min(window.devicePixelRatio||1,3);
-  while(vr.width*vr.height*ratio*ratio>9e6&&ratio>1)ratio-=.25;
+  const ratio=hdRatioFor(vr);
   const st=document.createElement("canvas");st.width=Math.max(1,Math.ceil(vr.width*ratio));st.height=Math.max(1,Math.ceil(vr.height*ratio));
   const ctx=st.getContext("2d"),br=book.getBoundingClientRect();
   ctx.fillStyle=(window.ajandaCover&&window.ajandaCover())||"#e2d9cc";{const rg=(window.ajandaCover&&window.ajandaCover())?7*zoom:0;{const x0=(br.left-vr.left-rg)*ratio,y0=(br.top-vr.top-rg)*ratio,w0=(br.width+2*rg)*ratio,h0=(br.height+2*rg)*ratio,r0=Math.min(w0/2,h0/2,(rg?17:8)*zoom*ratio);ctx.beginPath();ctx.moveTo(x0+r0,y0);ctx.arcTo(x0+w0,y0,x0+w0,y0+h0,r0);ctx.arcTo(x0+w0,y0+h0,x0,y0+h0,r0);ctx.arcTo(x0,y0+h0,x0,y0,r0);ctx.arcTo(x0,y0,x0+w0,y0,r0);ctx.closePath();ctx.fill();}}
@@ -963,7 +1038,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if(active||[0,1].some(i=>!pages[i].hidden&&(strokes[current+i]||[]).length!==(bakedNow[current+i]||0))){scheduleTileRender(450);return;}
   hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.style.transform="";hdPanClear();hdCanvas.getContext("2d").drawImage(st,0,0);st.width=st.height=0;
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
-  hdState={z,x:px0,y:py0,skip:hdSkipNow,ratio};hdBaked=bakedNow;hdBaseC=baseNext;hdInkL=inkNext;hdLiveClear();hdSelKey="";if(window.ajandaHDSelSync)window.ajandaHDSelSync();
+  hdState={z,x:px0,y:py0,skip:hdSkipNow,ratio};hdBaked=bakedNow;hdBaseC=baseNext;hdInkL=inkNext;hdLiveClear();scrClear();hdSelKey="";if(window.ajandaHDSelSync)window.ajandaHDSelSync();
   if(gen0===hdGen){book.classList.remove("hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));}else scheduleTileRender(300);
   if(book.classList.contains("hd-live")){book.classList.remove("hd-live");redrawInk();}
   window.__tileErr="";window.__tileInfo=st.width+"x"+st.height+" r"+ratio;
@@ -1036,6 +1111,7 @@ function scheduleTileRender(delay=320) {
         }
       }
       if(zoom<TILE_FROM_ZOOM){
+        scrClear();
         document.querySelectorAll(".pdfTiles").forEach(n=>n.remove());
         for(let i=0;i<2;i++){
           if(pages[i].hidden)continue;
@@ -1265,7 +1341,7 @@ function trySnap(index){
   if(!np)return;
   st.points=np.map(p=>({x:r5(Math.max(0,Math.min(1,p.x/s.width))),y:r5(Math.max(0,Math.min(1,p.y/s.height)))}));
   st.ps=0;st._snapped=true;
-  liveBegin(index,st);liveStep(index,st);
+  liveRestart(index,st);liveStep(index,st);
 }
 inkC.forEach((canvas,index)=>{
   canvas.addEventListener("pointerdown",e=>{
@@ -1276,29 +1352,36 @@ inkC.forEach((canvas,index)=>{
     canvas.setPointerCapture(e.pointerId);
     const number=current+index;
     // silgi de keskin katmanda çalışır: çizgiler silerken anında (bulanıklaşmadan) kaybolur
-    const viaHD=hdInkOK()&&(tool!=="eraser"||!!hdInkL);
-    if(viaHD){}
+    // ekran katmanında bekleyen çizgi varsa keskin katman yolu kullanılmaz (o çizgiler keskin katmanda henüz yok)
+    const viaHD=!scrState&&hdInkOK()&&(tool!=="eraser"||!!hdInkL);
+    // Yakınlaşmışken keskin katman hazır değilse kalem yine ekran pikselinde çizer (bulanık sayfa tuvaline düşmez).
+    const tip0=tool==="eraser"?"round":(window.penTipFor?window.penTipFor(penProfile.kind):"round");
+    const viaScr=!viaHD&&tool!=="eraser"&&(!tip0||tip0==="round")&&zoom>=TILE_FROM_ZOOM&&!!book.parentElement;
+    if(viaHD||viaScr){}
     // Keskin katman o an kullanılamıyorsa kaldırılır: altındaki sayfa görüntüsü tüm yazıyı içerir, canlı çizgi onun üstünde görünür.
     // (Eskiden el yazısı katmanı geçici olarak yarım bırakılıyordu; sayfa görüntüsü bundan etkilenince yazılar bir süre kayboluyordu.)
     else if(hdState)dropHD();
+    else scrClear();
     active={
       erase:tool==="eraser",
       color:$("penColor").value,
       width:Number($("penSize").value)*penProfile.widthFactor,
       opacity:penProfile.opacity,
       profile:penProfile.kind,
-      tip:tool==="eraser"?"round":(window.penTipFor?window.penTipFor(penProfile.kind):"round"),
+      tip:tip0,
       ps:tool==="eraser"?0:Math.min(1,(PRESS_BASE[penProfile.kind]??.4)*window.ajandaInk.pressure),
       points:[]
     };
     // Kaleme özgü ayarlar (kalem panelinden): basınç, stabilizasyon, çizgi stili, düz çizgi
     const po=tool!=="eraser"&&window.ajandaPenOpt?window.ajandaPenOpt(penProfile.kind):null;
     if(po){active.ps=po.ps;active._sm=po.smooth;if(po.dash&&po.dash!=="solid"){active.dash=po.dash;active.ps=0;}if(po.straight){active.straight=true;active.ps=0;}}
+    if(!active.erase)active.pv=1;   // yeni çizgi: kalıcı kalınlık yazarken görünenle aynı (eski notlar etkilenmez)
     activePage={index,number};
     const p=inkPoint(e,index,active.tip==="brush"||active.ps>0);active.points.push(p);
     if(!strokes[number])strokes[number]=[];
     strokes[number].push(active);undo.push(number);redoStack=[];
     if(viaHD){hdLiveBegin(index,active);if(active.erase)hdEraseTrail(index,active);}
+    else if(viaScr)scrBegin(index,active);
     else if(isRoundPen(active))liveBegin(index,active);else drawLiveSegment(index,p,p,active);
   });
 
@@ -1336,12 +1419,16 @@ inkC.forEach((canvas,index)=>{
       save();active=null;activePage=null;
       return;
     }
+    if(done._scr){
+      // ekran katmanı yolu: çizgi katmanda keskin kalır, keskin katman hemen yenilenir ve aynı karede yer değiştirir
+      scrCommit(activePage.index,done);save();active=null;activePage=null;scheduleTileRender(0);return;
+    }
     if(isRoundPen(done))liveCommit(activePage.index,done);
-    if(done.erase){realErase(doneNumber,done,activePage.index);save();active=null;activePage=null;ensureInkLive();redrawHistoryPage(doneNumber);if(zoom>TILE_FROM_ZOOM)scheduleTileRender(650);return;}
+    if(done.erase){realErase(doneNumber,done,activePage.index);save();active=null;activePage=null;ensureInkLive();redrawHistoryPage(doneNumber);if(zoom>TILE_FROM_ZOOM)scheduleTileRender(60);return;}
     save();active=null;activePage=null;ensureInkLive();
     // Yarı saydam kesik/fırça uçlarında üst üste binen parçalar koyulaşmasın diye çizgi bir kez yeniden çizilir.
     if(done.tip==="chisel"||done.tip==="brush")redrawHistoryPage(doneNumber);
-    if(zoom>TILE_FROM_ZOOM)scheduleTileRender(650);
+    if(zoom>TILE_FROM_ZOOM)scheduleTileRender(60);
   }
   canvas.addEventListener("pointerup",endPen);
   canvas.addEventListener("pointercancel",endPen);
