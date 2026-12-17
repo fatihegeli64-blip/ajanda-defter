@@ -846,6 +846,19 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
   .nwm .nw-ok{pointer-events:auto;width:100%;height:56px;border:0;border-radius:18px;color:#fff;font:700 18px Inter,system-ui,sans-serif;background:linear-gradient(135deg,var(--na),var(--na2));box-shadow:0 8px 20px color-mix(in srgb,var(--na) 35%,transparent);cursor:pointer}
   .nwm .nw-ok small{font-weight:500;font-size:15px;opacity:.85}
   .nwm .nw-ok:active{filter:brightness(.93)}
+  /* genel "basınca yeşil" kuralını bu pencerede kapat: Ajanda/Günlük penceresiyle aynı basma görünümü */
+  .nwm,.nwm *{-webkit-tap-highlight-color:transparent}
+  html body #ajPg .nwm .nw-tx:active{background:var(--ns)!important;color:var(--nt)!important;border-color:transparent!important}
+  html body #ajPg .nwm .nw-chips button:active{background:var(--nc)!important;color:var(--nm)!important;border-color:transparent!important;filter:brightness(.95)}
+  html body #ajPg .nwm .nw-chips button.on:active{background:var(--nt)!important;color:var(--nb)!important}
+  html body #ajPg .nwm .nw-th:active{background:var(--nc)!important;color:var(--nt)!important;border-color:transparent!important;filter:brightness(.96)}
+  html body #ajPg .nwm .nw-dots button:active,html body #ajPg .nwm .nw-pcs button[data-pc]:active{background:var(--c)!important;border-color:transparent!important;color:inherit!important;filter:brightness(.92)}
+  html body #ajPg .nwm .nw-tg:active{border-color:transparent!important;filter:brightness(.95)}
+  html body #ajPg .nwm .nw-tg:not(.on):active{background:color-mix(in srgb,var(--nt) 16%,transparent)!important}
+  html body #ajPg .nwm .nw-tg.on:active{background:var(--na2)!important}
+  html body #ajPg .nwm .nw-pcs .nw-more:active{background:var(--ns)!important;color:var(--nm)!important}
+  html body #ajPg .nwm .nw-sav:active{background:var(--ns)!important;color:var(--nm)!important;border-color:transparent!important}
+  html body #ajPg .nwm .nw-ok:active{background:linear-gradient(135deg,var(--na),var(--na2))!important;color:#fff!important;border-color:transparent!important}
   @media (min-width:700px) and (min-height:700px){#ajPg:has(.nwm){align-items:center}#ajPg .sheet.wz.nwm{border-radius:28px;height:min(880px,calc(100dvh - 48px))}}
   `;
   const nwst = document.createElement('style'); nwst.textContent = nwcss; document.head.appendChild(nwst);
@@ -906,7 +919,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
         const ckeys = CCATS[U.cc][1], pkeys = PCATS[U.pc][1];
         const pcs = PCOLORS.concat(PCOLORS.indexOf(S.bg) < 0 ? [S.bg] : []);
         sc.innerHTML = `<div class="nw-hero"><div class="nw-pv">${S.cover ? '<canvas class="nw-cov" data-go="cv"></canvas>' : `<span class="nw-cov nw-cvno" data-go="cv">${NOCV}</span>`}${COV ? '' : '<span class="nw-pap" data-go="pp"></span>'}</div>
-            ${S.cover ? `<div class="nw-dots">${CCOLORS.map((c, i) => `<button type="button" class="${S.ci === i ? 'on' : ''}" data-cc="${i}" aria-label="${CNAMES[i] || ''}" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></button>`).join('')}</div>` : ''}
+            ${S.cover ? `<div class="nw-dots">${CCOLORS.map((c, i) => `<button type="button" class="${S.ci === i ? 'on' : ''}" data-cc="${i}" aria-label="${CNAMES[i] || ''}" style="--c:linear-gradient(135deg,${c[0]},${c[1]});background:var(--c)"></button>`).join('')}</div>` : ''}
             <input type="text" id="wt" value="${esc(S.title)}" placeholder="${COV ? 'Defter adı' : 'Defterine bir ad ver'}" autocomplete="off"></div>
           ${ps.length ? `<div class="nw-sec">Şablonlarım</div><div class="nw-chips">${ps.map((p, i) => `<button type="button" data-ps="${i}">${esc(p.name)}</button>`).join('')}</div>` : ''}
           <div class="nw-sec" id="nwCv">Kapak</div>${chips(CCATS, U.cc, 'ccat')}
@@ -914,7 +927,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
           ${S.cover ? `<div class="nw-card"><div class="nw-li"><span>Alt başlık</span><input type="text" id="ws" value="${esc(S.sub)}" placeholder="örn. 2027" autocomplete="off"></div><div class="nw-li"><span>Başlığı kapağa yaz</span><button type="button" class="nw-tg ${S.showTitle ? 'on' : ''}" id="wst" aria-label="Başlığı kapağa yaz"></button></div></div>` : ''}
           ${COV ? '' : `<div class="nw-sec" id="nwPp">Kâğıt</div>${chips(PCATS, U.pc, 'pcat')}
           <div class="nw-hs">${pkeys.map(k => { const on = S.t === k; return `<button type="button" class="nw-th ${on ? 'on' : ''}" data-p="${k}"><span class="pv"></span>${on ? CK : ''}<b>${(PAPERS.find(p => p[0] === k) || [0, k])[1]}</b></button>`; }).join('')}</div>
-          <div class="nw-card"><div class="nw-li nw-col"><span>Kâğıt rengi</span><span class="nw-pcs">${pcs.map(c => `<button type="button" class="${S.bg === c ? 'on' : ''}" data-pc="${c}" style="background:${c}"></button>`).join('')}<button type="button" class="nw-more" data-pcm aria-label="Başka renk">+</button></span></div>
+          <div class="nw-card"><div class="nw-li nw-col"><span>Kâğıt rengi</span><span class="nw-pcs">${pcs.map(c => `<button type="button" class="${S.bg === c ? 'on' : ''}" data-pc="${c}" style="--c:${c};background:var(--c)"></button>`).join('')}<button type="button" class="nw-more" data-pcm aria-label="Başka renk">+</button></span></div>
             <div class="nw-li" data-szrow><span>Boyut</span><span class="nw-vl">${esc(sizeName())} ›</span></div>
             <div class="nw-li"><span>Sayfa sayısı</span><input type="text" inputmode="numeric" id="wp" class="nw-num" value="${S.pages}" maxlength="4" autocomplete="off"></div></div>
           <button type="button" class="nw-sav" id="wsave">＋ Şablon olarak kaydet</button>`}`;
