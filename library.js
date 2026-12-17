@@ -609,7 +609,8 @@
   #ajLib .tl .ev .mini{width:42px;height:56px}
   #ajLib .tl .ev .t{flex:1;min-width:0}#ajLib .tl .ev b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #ajLib .tl .ev small{color:var(--muted)}
-  #ajLib .menu{position:fixed;z-index:99500;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;max-height:80vh;overflow:auto}
+  #ajLib .body{position:relative;z-index:0}
+  #ajLib .menu{-webkit-transform:translateZ(0);transform:translateZ(0);position:fixed;z-index:99500;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;max-height:80vh;overflow:auto}
   #ajSet #ajAccCard>div:first-child>.srw:first-child::before{display:none}
   html body #ajLib .menu svg.mi{width:26px;height:26px;padding:5px;box-sizing:border-box;border-radius:7px;background:color-mix(in srgb,currentColor 11%,transparent);opacity:1;margin:-4px 11px -4px 0}
   html body #ajLib .menu span.mi{width:26px;height:1px;margin:0 11px 0 0}
@@ -895,7 +896,14 @@
     m.style.left = x + 'px'; m.style.top = y + 'px';
     setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
   }
-  const outside = e => { const m = document.getElementById('ajMenu'); if (m && !m.contains(e.target)) closeMenu(); };
+  // Menü açıkken dışarı dokunmak yalnızca menüyü kapatır: aynı dokunuş alttaki karta/butona geçip defteri açmaz.
+  const outside = e => { const m = document.getElementById('ajMenu'); if (m && !m.contains(e.target)) { closeMenu(); eatClick(); } };
+  function eatClick() {
+    const k = ev => { ev.stopPropagation(); ev.preventDefault(); }, off = () => document.removeEventListener('click', k, true);
+    document.addEventListener('click', k, true);
+    document.addEventListener('pointerup', () => setTimeout(off, 450), { capture: true, once: true });
+    setTimeout(off, 4000);
+  }
   function closeMenu() { document.getElementById('ajMenu')?.remove(); document.removeEventListener('pointerdown', outside, true); }
   const docMenu = (btn, id) => { const d = docById(id); showMenu(btn, [
     { label: TJ('ac') + 'Aç', fn: () => openDoc(id) }, { label: TJ('ad') + 'Yeniden adlandır', fn: () => renameDoc(id) }, { label: TJ('tasi') + (d.folder ? 'Başka klasöre taşı' : 'Klasöre taşı'), fn: () => moveDoc(id) },
@@ -1278,7 +1286,7 @@
     .aj-ptr svg{width:20px;height:20px;fill:none;stroke:var(--accent,#5b4be0);stroke-width:2.2;stroke-linecap:round}
     .aj-ptr.spin svg{animation:ajPtr .8s linear infinite}@keyframes ajPtr{to{transform:rotate(360deg)}}`;
     document.head.appendChild(css);
-    const LONG = 450, SLOP = 10;
+    const LONG = 450, SLOP = 10, DRAG_SLOP = 18;   // basılı tutarken parmak titremesi sürükleme başlatmasın
     const itemOf = el => { const c = el && el.closest && el.closest('[data-doc],[data-open],[data-pick],[data-folder],.hs[data-id]'); if (!c || !r.contains(c)) return null; return c.dataset.folder ? { kind: 'f', id: c.dataset.folder, el: c } : { kind: 'd', id: c.dataset.doc || c.dataset.open || c.dataset.pick || c.dataset.id, el: c }; };
     const at = (x, y) => document.elementFromPoint(x, y);
     const buzz = () => { try { navigator.vibrate && navigator.vibrate(12); } catch (_) {} };
@@ -1381,7 +1389,7 @@
         else if (G.inBody && !G.hscroll && ad > av * 1.5) G.mode = 'swipe';
         else { G.mode = 'scroll'; return; }
       }
-      if (G.mode === 'held') { if (ad < SLOP && av < SLOP) return; startDrag(t); }
+      if (G.mode === 'held') { if (ad < DRAG_SLOP && av < DRAG_SLOP) return; startDrag(t); }
       if (G.mode === 'drag') { e.preventDefault(); moveDrag(t); return; }
       if (G.mode === 'scrub') { e.preventDefault(); scrubAt(t.clientX, t.clientY); autoScroll(t.clientY); return; }
       if (G.mode === 'pull') { if (dy <= 0) { pullHide(); G.mode = 'scroll'; return; } e.preventDefault(); G.pd = dy; pullShow(dy); return; }
