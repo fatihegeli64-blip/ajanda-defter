@@ -260,8 +260,7 @@ function save() {
 function flushSave(){
   clearTimeout(saveTimer);saveTimer=null;
   try {
-    const o={};for(const k in strokes){const a=strokes[k];o[k]=Array.isArray(a)?a.filter(x=>!x.cut).map(packStroke):a;}
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(o));
+    localStorage.setItem(STORAGE_KEY, inkJSON());
   } catch(e) {
     console.error("Notlar kaydedilemedi", e);
     // Eskiden her çizgide uyarı penceresi açılıyordu; artık en fazla dakikada bir uyarılır.
@@ -289,6 +288,30 @@ function compactStrokes(){
 
 // Kayıtta noktalar sıkıştırılır (tarayıcı deposu ~5 MB ile sınırlı; el yazısı çok olan defterde dolup kaydı durduruyordu).
 // x/y 0..1 aralığında 5 basamak hassasiyetle tam sayıya çevrilir, ardışık farklar yazılır: nokta başına ~25 yerine ~8 karakter.
+/* Kaydetme hızı: her çizginin paketlenmiş hali bellekte tutulur, kayıtta yalnızca yeni/değişen çizgiler paketlenir
+   (eskiden her kayıtta defterin tüm sayfaları baştan paketleniyordu). Çıktı eskisiyle birebir aynıdır.
+   Çizgi değişti sayılır: nokta dizisi başka dizi, nokta sayısı farklı, ilk/son nokta yer değiştirmiş (kement taşıma/boyut)
+   ya da renk, kalınlık gibi bir özelliği değişmiş. */
+const packCache=new WeakMap();
+function strokeSig(st){let s="";for(const k in st){if(k==="points"||k[0]==="_")continue;s+=k+"="+st[k]+";";}return s;}
+function packedJSON(st){
+  const p=st.points;if(!Array.isArray(p)||st.pts)return JSON.stringify(packStroke(st));
+  const a=p[0]||{},z=p[p.length-1]||{},sig=strokeSig(st);let c=packCache.get(st);
+  if(!c||c.p!==p||c.n!==p.length||c.sig!==sig||c.ax!==a.x||c.ay!==a.y||c.apr!==a.pr||c.zx!==z.x||c.zy!==z.y||c.zpr!==z.pr){
+    c={p,n:p.length,sig,ax:a.x,ay:a.y,apr:a.pr,zx:z.x,zy:z.y,zpr:z.pr,j:JSON.stringify(packStroke(st))};packCache.set(st,c);
+  }
+  return c.j;
+}
+function inkJSON(){
+  const parts=[];
+  for(const k in strokes){
+    const a=strokes[k];let v;
+    if(Array.isArray(a)){const out=[];for(const st of a){if(st.cut)continue;out.push(packedJSON(st));}v="["+out.join(",")+"]";}
+    else v=JSON.stringify(a);
+    if(v!==undefined)parts.push(JSON.stringify(k)+":"+v);
+  }
+  return"{"+parts.join(",")+"}";
+}
 function packStroke(st){
   const p=st&&st.points;if(!Array.isArray(p)||!p.length||st.pts)return st;
   const xs=[],pr=[];let px=0,py=0,hasPr=false;
