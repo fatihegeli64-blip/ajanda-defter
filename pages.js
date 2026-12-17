@@ -1178,6 +1178,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
     const lib = window.ajandaLib; if (!lib) return;
     const key = id === 'default' ? MAPKEY : `d:${id}:${MAPKEY}`;
     let map = null; try { map = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {}
+    if (map && !map.cover && map.planner && window.ajandaEditPlannerCover && map.pages && map.pages[0] && /^j?cover$/.test(map.pages[0].v)) return window.ajandaEditPlannerCover(id);
     if (!map || !map.cover) { (window.ajandaInfo || alert)('Kapak sayfası yok', 'Bu defterde ayrı bir kapak sayfası bulunmuyor.'); return; }
     const c = map.cover, ci = CCOLORS.findIndex(x => x[0] === c.c1 && x[1] === c.c2);
     const r = await window.ajandaWizard({ coverOnly: true, cstyle: c.style || 'solid', c1: c.c1, c2: c.c2, ci: Math.max(0, ci), spiral: false, img: c.img || null, title: c.title || (lib.lib.docs.find(d => d.id === id) || {}).title || '', sub: c.sub || '', showTitle: !!c.title });

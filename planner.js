@@ -421,6 +421,8 @@
   @media (min-width:700px) and (min-height:700px){#ajPlan{align-items:center}#ajPlan .pb{border-radius:28px;height:min(880px,calc(100dvh - 48px))}}
   @keyframes ajPlUp{from{transform:translateY(60px);opacity:.3}to{transform:none;opacity:1}}
   #ajPlan .bd{display:contents}
+  #ajPlan .pb.cmp{height:auto}#ajPlan .pb.cmp .sc{flex:0 1 auto;padding-bottom:104px}
+  #ajPlan .cvnote{margin:16px 12px 0;text-align:center;color:var(--pm);font:500 14px/1.45 Inter,system-ui,-apple-system,sans-serif}
   #ajPlan .grab{position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--pt);opacity:.18}
   #ajPlan .top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;height:58px;padding:10px 10px 0;touch-action:none}
   #ajPlan .top b{font:700 17px Inter,system-ui,-apple-system,sans-serif}
@@ -509,7 +511,7 @@
       const paper = () => `<div class="pp">${PAPERS.map((p, i) => `<button type="button" class="${S.pa === i ? 'on' : ''}" data-k="pa" data-v="${i}"><em style="background:${p[1]}"></em>${p[0]}</button>`).join('')}</div>`;
       const tile = (k, t, sub) => { const c = WC[k] || WC.tabs; return `<button type="button" class="tile ${S[k] ? 'on' : ''}" data-c="${k}"><span class="ti" style="background:${c[0]};color:${c[1]}"><svg viewBox="0 0 24 24">${WI[k] || ''}</svg></span><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="ck"></span></button>`; };
       const shell = () => {
-        host.innerHTML = `<div class="pb"><span class="grab"></span>
+        host.innerHTML = `<div class="pb${o.compact ? ' cmp' : ''}"><span class="grab"></span>
           <div class="top"><button type="button" class="tx" data-x>Vazgeç</button><b>${o.title}</b><span></span></div>
           <div class="sc"><div class="hero"><canvas id="pcv" width="300" height="${Math.round(300 * H / W)}"></canvas>
             <div class="dots">${THEMES.map((t, i) => `<button type="button" class="dt" title="${t[0]}" aria-label="${t[0]}" data-th="${i}" style="--c:${t[1]}"></button>`).join('')}</div>
@@ -534,7 +536,7 @@
         host.querySelectorAll('[data-th]').forEach(b => b.classList.toggle('on', +b.dataset.th === S.th));
         const bd = host.querySelector('.bd');
         bd.innerHTML = o.body({ seg, li, paper, tile, S });
-        host.querySelector('[data-ok]').innerHTML = `Oluştur <small>· ${o.foot(S, m)}</small>`;
+        { const ft = o.foot ? o.foot(S, m) : ''; host.querySelector('[data-ok]').innerHTML = (o.ok || 'Oluştur') + (ft ? ` <small>· ${ft}</small>` : ''); }
         paintCover();
         if (o.after) o.after(host, S);
         bd.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { grab(); const k = b.dataset.k, v = b.dataset.v; S[k] = v === 'true' ? true : v === 'false' ? false : (isNaN(+v) ? v : +v); draw(); });
@@ -605,5 +607,15 @@
   function moodEntry() { const m = window.ajandaPageMap; return m && m.planner ? { k: 'pl', v: 'mood' } : { k: 'pl', v: 'mood', y: defYear(), th: 0 }; }
   function moodThumb(wpx) { const e = moodEntry(), m = window.ajandaPageMap && window.ajandaPageMap.planner ? window.ajandaPageMap : { pages: [e] }; const cv = document.createElement('canvas'); cv.width = wpx * 2; cv.height = Math.round(wpx * 2 * H / W); const x = cv.getContext('2d'); x.scale(cv.width / W, cv.width / W); draw2(x, e, m); return cv; }
 
-  window.ajandaPlanner = { render, annots, tap, wizard, buildMap, count, jwizard, buildJournal, moodEntry, moodThumb, W, H, THEMES };
+  /* ajanda/günlük kapağını sonradan düzenle: renk ve ad (sayfalar değişmez) */
+  function editCover(map) {
+    const P0 = (map && map.planner) || {}, jr = !!(map.journal || P0.kind === 'journal');
+    const S = { th: P0.th || 0, name: P0.name || '' };
+    return sheet(S, {
+      title: 'Kapağı düzenle', ok: 'Kaydet', compact: true, coverV: jr ? 'jcover' : 'cover', ph: jr ? 'Günlüğüne bir ad ver' : 'Ajandana bir ad ver',
+      map: o => Object.assign({}, map, { planner: Object.assign({}, P0, { th: o.th, name: o.name }) }),
+      body: () => '<p class="cvnote">Yalnızca kapak değişir; sayfalar ve yazdıkların olduğu gibi kalır.</p>'
+    });
+  }
+  window.ajandaPlanner = { render, annots, tap, wizard, buildMap, count, jwizard, buildJournal, moodEntry, moodThumb, editCover, W, H, THEMES };
 })();

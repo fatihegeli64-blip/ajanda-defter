@@ -235,6 +235,46 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
       build(card, close);
     });
   }
+  // küçük pencere: alttan açılır, üst kısmından aşağı çekince kapanır (kütüphane pencereleriyle aynı görünüm)
+  function dsheet(card, cancel) {
+    card.classList.add('ds'); if (card.parentNode) card.parentNode.classList.add('aj-bsheet', 'aj-dsb');
+    card.appendChild(el('span', 'dgrab'));
+    let y0 = null, dy = 0;
+    card.addEventListener('pointerdown', e => { if (e.target.closest('button,input,textarea,select') || e.clientY - card.getBoundingClientRect().top > 56) return; y0 = e.clientY; dy = 0; card.style.transition = 'none'; try { card.setPointerCapture(e.pointerId); } catch (_) {} });
+    card.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); card.style.transform = `translateY(${dy}px)`; });
+    const up = () => { if (y0 == null) return; y0 = null; card.style.transition = 'transform .18s'; if (dy > 90) cancel(); else card.style.transform = ''; };
+    card.addEventListener('pointerup', up); card.addEventListener('pointercancel', up);
+  }
+  const dsst = document.createElement('style');
+  dsst.textContent = `
+  html body .aj-back.aj-dsb{align-items:flex-end;padding:0;background:rgba(20,22,30,.42)}
+  html body .aj-card.ds{position:relative;width:100%;max-width:560px;max-height:calc(100dvh - 44px - env(safe-area-inset-top,0px));border:0;border-radius:26px 26px 0 0;padding:26px 18px calc(20px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--ink,#222) 2.5%,var(--panel,#fff));color:var(--ink,#222);box-shadow:0 -10px 40px rgba(0,0,0,.2);animation:ajDsUp .26s cubic-bezier(.2,.8,.2,1);box-sizing:border-box;font-family:Inter,system-ui,-apple-system,sans-serif}
+  html[data-theme=dark] body .aj-card.ds{background:var(--panel)}
+  @keyframes ajDsUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  @media (min-width:700px) and (min-height:600px){html body .aj-back.aj-dsb{align-items:center;padding:16px}html body .aj-card.ds{max-width:440px;border-radius:26px;padding-bottom:20px}}
+  .aj-card.ds .dgrab{position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--ink,#222);opacity:.18}
+  html body .aj-card.ds h3{margin:0 0 14px;text-align:center;font:700 19px/1.3 Inter,system-ui,sans-serif;color:var(--ink,#222)}
+  html body .aj-card.ds .dtx{margin:0 6px 16px;text-align:center;color:var(--muted,#7d8790);font:500 15px/1.45 Inter,system-ui,sans-serif}
+  .aj-card.ds .dinp{display:flex;align-items:center;background:var(--panel,#fff);border-radius:16px;box-shadow:inset 0 0 0 2px var(--accent);padding:0 8px 0 16px;margin-bottom:14px}
+  html[data-theme=dark] .aj-card.ds .dinp{background:color-mix(in srgb,var(--ink) 7%,var(--panel))}
+  html body .aj-card.ds .dinp input{flex:1;min-width:0;height:54px;margin:0;padding:0;border:0;background:transparent;font:600 17px Inter,system-ui,sans-serif;color:var(--ink,#222);outline:0}
+  html body .aj-card.ds .dclr,html body .aj-card.ds .dclr:active{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:color-mix(in srgb,var(--ink,#222) 14%,transparent)!important;color:var(--ink,#222)!important}
+  .aj-card.ds .dclr svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+  .aj-card.ds .dbtns{display:flex;gap:10px;margin-top:4px}.aj-card.ds .dbtns.col{flex-direction:column}
+  html body .aj-card.ds .dbtns button{flex:1;height:52px;border:0;border-radius:16px;font:700 16.5px Inter,system-ui,sans-serif;cursor:pointer;padding:0}
+  html body .aj-card.ds .dbtns.col button{flex:0 0 52px}
+  html body .aj-back .aj-card.ds .dbtns button.sec,html body .aj-back .aj-card.ds .dbtns button.sec:active{background:color-mix(in srgb,var(--ink,#222) 8%,transparent)!important;color:var(--ink,#222)!important;border-color:transparent!important}
+  html body .aj-back .aj-card.ds .dbtns button.pri,html body .aj-back .aj-card.ds .dbtns button.pri:active{background:var(--accent)!important;color:#fff!important;border-color:transparent!important}
+  html body .aj-back .aj-card.ds .dbtns button.danger,html body .aj-back .aj-card.ds .dbtns button.danger:active{background:#d93b4a!important;color:#fff!important;border-color:transparent!important}
+  html body .aj-card.ds .dbtns button:active{filter:brightness(.93)}
+  .aj-card.ds.dc{text-align:center}
+  .aj-card.ds .dic{width:58px;height:58px;margin:0 auto 12px;border-radius:50%;background:#fde3e3;color:#c8343f;display:grid;place-items:center}
+  html[data-theme=dark] .aj-card.ds .dic{background:rgba(217,59,74,.18);color:#ff8a94}
+  .aj-card.ds .dic svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .aj-card.ds.dc h3{margin-bottom:8px}
+  html body .aj-card.ds .aj-opt{border-radius:16px}
+  `;
+  document.head.appendChild(dsst);
   function swatches(selected, onPick, allowCustom) {
     const wrap = el('div', 'aj-row'); wrap.style.margin = '0';
     const btns = [];
@@ -409,31 +449,36 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
     },
     confirm(o = {}) {
       return modal((card, close) => {
+        dsheet(card, () => close(false)); if (o.danger) card.classList.add('dc');
+        if (o.danger) card.appendChild(el('div', 'dic', '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg>'));
         card.appendChild(el('h3', null, o.title || 'Emin misin?'));
-        if (o.message) card.appendChild(el('p', null, o.message));
-        const b = el('div', 'aj-btns'); const c1 = el('button', null, 'Vazgeç'), c2 = el('button', o.danger ? 'danger' : 'ok', o.okText || 'Tamam');
+        if (o.message) card.appendChild(el('p', 'dtx', o.message));
+        const b = el('div', 'dbtns' + (o.danger ? ' col' : '')); const c1 = el('button', 'sec', 'Vazgeç'), c2 = el('button', o.danger ? 'danger' : 'pri', o.okText || 'Tamam');
         c1.type = c2.type = 'button'; c1.onclick = () => close(false); c2.onclick = () => close(true);
-        if (o.info) b.append(c2); else b.append(c1, c2); card.appendChild(b);
+        if (o.info) b.append(c2); else if (o.danger) b.append(c2, c1); else b.append(c1, c2); card.appendChild(b);
       }).then(v => !!v);
     },
     choice(o = {}) {
       return modal((card, close) => {
+        dsheet(card, () => close(null));
         card.appendChild(el('h3', null, o.title || 'Seç'));
-        if (o.message) card.appendChild(el('p', null, o.message));
+        if (o.message) card.appendChild(el('p', 'dtx', o.message));
         (o.options || []).forEach(op => { const b = el('button', 'aj-opt'); b.type = 'button'; if (op.icon) { b.innerHTML = op.icon; const t = el('span'); t.textContent = op.label; b.appendChild(t); if (op.sub) { const u = el('small'); u.textContent = op.sub; t.appendChild(u); } } else b.textContent = op.label; b.onclick = () => close(op.value); card.appendChild(b); });
-        const b = el('div', 'aj-btns'); const c1 = el('button', null, 'Vazgeç'); c1.type = 'button'; c1.onclick = () => close(null); b.appendChild(c1); card.appendChild(b);
+        const b = el('div', 'dbtns'); const c1 = el('button', 'sec', 'Vazgeç'); c1.type = 'button'; c1.onclick = () => close(null); b.appendChild(c1); card.appendChild(b);
       });
     }
   };
   // Tarayıcının gri alert/prompt/confirm pencereleri yerine uygulamanın kendi pencereleri
   dialogs.ask = (o = {}) => modal((card, close) => {
+    dsheet(card, () => close(null));
     card.appendChild(el('h3', null, o.title || ''));
-    if (o.message) card.appendChild(el('p', null, o.message));
-    const inp = el('input', 'aj-ask-in'); inp.type = o.type || 'text'; inp.value = o.value != null ? String(o.value) : ''; if (o.placeholder) inp.placeholder = o.placeholder;
+    if (o.message) card.appendChild(el('p', 'dtx', o.message));
+    const wrap = el('div', 'dinp'), inp = el('input', 'aj-ask-in'); inp.type = o.type || 'text'; inp.value = o.value != null ? String(o.value) : ''; if (o.placeholder) inp.placeholder = o.placeholder; inp.autocomplete = 'off';
     if (o.min != null) inp.min = o.min; if (o.max != null) inp.max = o.max;
-    inp.style.cssText = 'width:100%;box-sizing:border-box;margin:6px 0 4px;padding:11px 12px;border-radius:12px;border:1px solid rgba(0,0,0,.14);font:inherit;font-size:16px;background:var(--card,#fff);color:inherit';
-    card.appendChild(inp);
-    const b = el('div', 'aj-btns'); const c1 = el('button', null, 'Vazgeç'), c2 = el('button', 'ok', o.okText || 'Tamam');
+    const clr = el('button', 'dclr', '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>'); clr.type = 'button'; clr.setAttribute('aria-label', 'Temizle');
+    const sync = () => clr.style.visibility = inp.value ? '' : 'hidden'; inp.addEventListener('input', sync); clr.onclick = () => { inp.value = ''; sync(); inp.focus(); };
+    wrap.append(inp, clr); card.appendChild(wrap); sync();
+    const b = el('div', 'dbtns'); const c1 = el('button', 'sec', 'Vazgeç'), c2 = el('button', 'pri', o.okText || 'Tamam');
     c1.type = c2.type = 'button'; c1.onclick = () => close(null); c2.onclick = () => close(inp.value);
     inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); close(inp.value); } });
     b.append(c1, c2); card.appendChild(b); setTimeout(() => { try { inp.focus(); inp.select(); } catch (_) {} }, 60);

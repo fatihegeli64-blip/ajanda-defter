@@ -674,17 +674,30 @@
       m.innerHTML = '<div class="box"></div>'; const box = m.firstChild;
       const done = v => { m.classList.remove('open'); resolve(v); };
       build(box, done); m.classList.add('open');
+      box.insertAdjacentHTML('afterbegin', '<span class="dgrab"></span>');
       m.onpointerdown = e => { if (e.target === m) done(null); };
+      // alttan açılan pencere: üst kısımdan aşağı çekince kapanır
+      let y0 = null, dy = 0;
+      box.addEventListener('pointerdown', e => { if (e.target.closest('button,input,select,textarea,.flist') || e.clientY - box.getBoundingClientRect().top > 56) return; y0 = e.clientY; dy = 0; box.style.transition = 'none'; try { box.setPointerCapture(e.pointerId); } catch (_) {} });
+      box.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); box.style.transform = `translateY(${dy}px)`; });
+      const up = () => { if (y0 == null) return; y0 = null; box.style.transition = 'transform .18s'; if (dy > 90) done(null); else box.style.transform = ''; };
+      box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
     });
   }
+  const X_SVG = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
   const askText = (title, val = '', ok = 'Tamam') => modal((box, done) => {
-    box.innerHTML = `<h3>${esc(title)}</h3><input type="text" value="${esc(val)}"><div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o>${ok}</button></div>`;
-    const inp = box.querySelector('input'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    box.classList.add('dlg');
+    box.innerHTML = `<h3>${esc(title)}</h3><div class="dinp"><input type="text" value="${esc(val)}" autocomplete="off"><button type="button" class="dclr" aria-label="Temizle">${X_SVG}</button></div><div class="dbtns"><button type="button" class="sec" data-x>Vazgeç</button><button type="button" class="pri" data-o>${ok}</button></div>`;
+    const inp = box.querySelector('input'), clr = box.querySelector('.dclr'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    const sync = () => clr.style.visibility = inp.value ? '' : 'hidden'; sync(); inp.oninput = sync;
+    clr.onclick = () => { inp.value = ''; sync(); inp.focus(); };
     box.querySelector('[data-x]').onclick = () => done(null); box.querySelector('[data-o]').onclick = () => done(inp.value.trim() || null);
     inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value.trim() || null); };
   });
+  const TRASH_SVG = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg>';
   const askConfirm = (title, text, ok = 'Sil', danger = true) => modal((box, done) => {
-    box.innerHTML = `<h3>${esc(title)}</h3><p style="margin:0 0 14px;color:var(--ink2)">${esc(text)}</p><div class="btns"><button data-x>Vazgeç</button><button class="${danger ? 'danger' : 'pri'}" data-o>${ok}</button></div>`;
+    box.classList.add('dlg', 'dc');
+    box.innerHTML = `${danger ? `<div class="dic">${TRASH_SVG}</div>` : ''}<h3>${esc(title)}</h3>${text ? `<p class="dtx">${esc(text)}</p>` : ''}<div class="dbtns col"><button type="button" class="${danger ? 'danger' : 'pri'}" data-o>${ok}</button><button type="button" class="sec" data-x>Vazgeç</button></div>`;
     box.querySelector('[data-x]').onclick = () => done(false); box.querySelector('[data-o]').onclick = () => done(true);
   });
   const askFolder = (title, cur, what) => modal((box, done) => {
@@ -700,7 +713,7 @@
     box.classList.add('fpick');
     box.innerHTML = `<div class="fh"><h3>${esc(title)}</h3>${what ? `<p>${esc(what)}</p>` : ''}</div><div class="flist">${all.map(row).join('')}</div>
       <button type="button" class="fnew" data-n><span class="pl">+</span>Yeni klasör oluştur ve taşı</button>
-      <div class="btns"><button data-x>Vazgeç</button></div>`;
+      <div class="dbtns" style="margin-top:12px"><button type="button" class="sec" data-x>Vazgeç</button></div>`;
     box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => done({ id: all[+b.dataset.i].id }));
     box.querySelector('[data-x]').onclick = () => done(null);
     box.querySelector('[data-n]').onclick = async () => { const n = await askText('Yeni klasör adı'); if (!n) return done(null); const f = { id: uid(), name: n, parent: null, color: COLORS[lib.folders.length % COLORS.length] }; lib.folders.push(f); saveLib(); done({ id: f.id }); };
@@ -742,6 +755,28 @@
     await putPdf(id, makePdf(window.ajandaPlanner.W, window.ajandaPlanner.H, 1, 'blank')); saveLib(); scheduleSync();
     openDoc(id);
   }
+  /* ajanda/günlük kapağını sonradan düzenle: renk ve ad; ad otomatik başlıktaysa defter adı da güncellenir */
+  function plannerCoverOf(id) {
+    try { const m = JSON.parse(raw.get(docKey(id, 'ajanda-pagemap-v1')) || 'null'), e = m && m.planner && m.pages && m.pages[0]; return e && (e.v === 'cover' || e.v === 'jcover') ? m : null; } catch (_) { return null; }
+  }
+  async function editPlannerCover(id) {
+    const P = window.ajandaPlanner, d = docById(id), m = plannerCoverOf(id); if (!P || !P.editCover || !d || !m) return;
+    if (d.lock && !(await unlockDoc(id))) return;
+    const r = await P.editCover(m); if (!r) return;
+    const pl = m.planner, jr = !!(m.journal || pl.kind === 'journal'), word = (jr ? 'Günlük ' : 'Ajanda ') + pl.y;
+    const auto = n => (n ? n + ' · ' : '') + word;
+    if (d.title === auto(pl.name || '')) d.title = auto(r.name || '');
+    pl.th = r.th; pl.name = r.name || '';
+    raw.set(docKey(id, 'ajanda-pagemap-v1'), JSON.stringify(m));
+    const th = P.THEMES[r.th] || P.THEMES[0]; d.color = th[1]; d.modified = Date.now();
+    try { const c = document.createElement('canvas'); c.width = 600; c.height = Math.round(600 * P.H / P.W); P.render(c.getContext('2d'), m.pages[0], c.width, c.height, m);
+      const b = await new Promise(res => c.toBlob(res, 'image/jpeg', .82)); if (b) { await dbPut('thumbs', id, b); const old = thumbUrls.get(id); if (old) URL.revokeObjectURL(old); thumbUrls.delete(id); } } catch (_) {}
+    saveLib(); scheduleSync();
+    // açık defterin kapağı değiştiyse sayfa yeniden yüklenir (kütüphane açıksa yine açılır)
+    if (id === DOC) { if (!ui.root.classList.contains('open')) raw.set('ajanda-skip-lib', '1'); await new Promise(r2 => setTimeout(r2, 300)); location.reload(); return; }
+    renderAll(); toast('Kapak güncellendi');
+  }
+  window.ajandaEditPlannerCover = id => editPlannerCover(id);
   /* hızlı not: soru sormadan kapaksız kareli not açılır, bulunulan klasöre kaydedilir */
   async function newQuickNote() {
     if (!window.ajandaBuildMap) return newNotebook();
@@ -869,7 +904,7 @@
   async function deleteDoc(id, quiet) {
     const d = docById(id); if (!d) return;
     if (id === 'default') return;
-    if (!quiet && !(await askConfirm('Defter silinsin mi?', `“${d.title}” ve üzerindeki tüm notlar bu cihazdan silinecek.${sync.handle ? ' Bağlı klasördeki dosyalar da silinir.' : ''}`))) return;
+    if (!quiet && !(await askConfirm(`“${d.title}” silinsin mi?`, `Defterdeki tüm sayfalar ve yazılar bu cihazdan kalıcı olarak silinir.${sync.handle ? ' Bağlı klasördeki dosyalar da silinir.' : ''} Bu işlem geri alınamaz.`))) return;
     if (sync.handle && d.syncRel) { try { const parts = d.syncRel.split('/'), nm = parts.pop(); let od = sync.handle; for (const p of parts) od = await od.getDirectoryHandle(p); await od.removeEntry(nm + '.ajanda').catch(() => {}); await od.removeEntry(nm + '.pdf').catch(() => {}); } catch (_) {} }
     try { await INK.ready; } catch (_) {}
     for (const k of NS_KEYS) raw.del(docKey(id, k));
@@ -887,7 +922,7 @@
   async function renameFolder(id) { const f = folderById(id), n = await askText('Klasör adı', f.name); if (n) { f.name = n; saveLib(); lib.docs.forEach(d => { delete d.syncedAt; }); scheduleSync(); renderAll(); } }
   async function deleteFolder(id) {
     const f = folderById(id);
-    if (!(await askConfirm('Klasör silinsin mi?', `“${f.name}” silinecek; içindeki defterler üst klasöre taşınır, silinmez.`))) return;
+    if (!(await askConfirm(`“${f.name}” klasörü silinsin mi?`, 'Yalnızca klasör silinir; içindeki defterler üst klasöre taşınır, silinmez.'))) return;
     lib.docs.forEach(d => { if (d.folder === id) d.folder = f.parent || null; });
     lib.folders.forEach(x => { if (x.parent === id) x.parent = f.parent || null; });
     lib.folders = lib.folders.filter(x => x.id !== id); if (ui.cwd === id) ui.cwd = f.parent || null; lib.docs.forEach(d => { delete d.syncedAt; }); saveLib(); renderAll();
@@ -923,7 +958,7 @@
     { label: TJ('ac') + 'Aç', fn: () => openDoc(id) }, { label: TJ('ad') + 'Yeniden adlandır', fn: () => renameDoc(id) }, { label: TJ('tasi') + (d.folder ? 'Başka klasöre taşı' : 'Klasöre taşı'), fn: () => moveDoc(id) },
     ...(d.folder ? [{ label: TJ('cikar') + 'Klasörden çıkar', fn: () => { const f = folderById(d.folder); d.folder = (f && f.parent) || null; saveLib(); scheduleSync(); renderAll(); toast((f ? '“' + f.name + '” klasöründen ' : '') + 'çıkarıldı'); } }] : []),
     { label: TJ('fav') + (d.fav ? 'Favoriden çıkar' : 'Favori yap'), fn: () => { d.fav = !d.fav; saveLib(); renderAll(); } },
-    ...(raw.get(docKey(id, 'ajanda-pagemap-v1')) && String(raw.get(docKey(id, 'ajanda-pagemap-v1'))).includes('"cover":{') ? [{ label: TJ('kapak') + 'Kapağı düzenle', fn: () => window.ajandaEditCover && window.ajandaEditCover(id) }] : []),
+    ...(plannerCoverOf(id) ? [{ label: TJ('kapak') + 'Kapağı düzenle', fn: () => editPlannerCover(id) }] : raw.get(docKey(id, 'ajanda-pagemap-v1')) && String(raw.get(docKey(id, 'ajanda-pagemap-v1'))).includes('"cover":{') ? [{ label: TJ('kapak') + 'Kapağı düzenle', fn: () => window.ajandaEditCover && window.ajandaEditCover(id) }] : []),
     ...(d.lock ? [{ label: TJ('kilit') + 'Şifreyi değiştir', fn: () => setPin(id) }, { label: TJ('kilitac') + 'Şifreyi kaldır', fn: () => removePin(id) }] : [{ label: TJ('kilit') + 'Şifre koy', fn: () => setPin(id) }]),
     '-', { label: TJ('kopya') + 'Kopyala', fn: () => dupDoc(id) }, { label: TJ('pdfout') + 'PDF olarak dışa aktar', fn: () => exportPdfDoc(id) },
     '-', { label: TJ('sil') + RED('Sil'), fn: () => deleteDoc(id) }]); };
@@ -959,9 +994,18 @@
   async function docCard(d) { const th = await thumbUrl(d.id); return `<div class="card" data-doc="${d.id}">${coverHtml(d, th)}<div class="meta${detail(d) ? '' : ' one'}"><b>${d.lock ? '<svg class="lk" viewBox="0 0 24 24" aria-label="Şifreli"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2"/><path d="M8.5 10.5V8.2a3.5 3.5 0 0 1 7 0v2.3"/></svg>' : ''}<span>${esc(d.title)}</span></b>${detail(d) ? `<small>${esc(detail(d))}</small>` : ''}${mdots('d', d.id)}</div></div>`; }
   async function miniOf(d) { const th = await thumbUrl(d.id); return `<span class="mini" style="--cv:${d.color}">${th && d.coverMode !== 'color' ? `<img src="${th}" alt="">` : ''}</span>`; }
 
+  // boş kütüphane / boş klasör: karşılama ve tek dokunuşla başlama
+  function welcomeHtml() {
+    const first = !ui.cwd && !lib.docs.length, y = new Date().getMonth() >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+    const row = (k, ic, t, sub) => `<button type="button" class="wq" data-qs="${k}">${ic}<span><b>${t}</b><small>${sub}</small></span><em>›</em></button>`;
+    return `<div class="welc">${first ? `<div class="wil"><i class="w1"><b>${String(y).slice(0, 2)}<br>${String(y).slice(2)}</b></i><i class="w2"></i><i class="w3"></i></div><h2>Hoş geldin!</h2><p>İlk defterini oluşturarak başla.</p>` : '<h2 class="sm">Bu klasör boş</h2><p>Buraya yeni bir defter ekle.</p>'}
+      <div class="wqs">${row('hizli', TI('hizli', '#d6f0e6', '#1f7a58'), 'Hızlı not', 'Hemen yazmaya başla')}${row('ajanda', TI('ajanda', '#f6d7e2', '#8a2a52'), 'Ajanda', y + ' yılı, hazır sayfalar')}${row('gunluk', TI('gunluk', '#d9e5f6', '#2f4f86'), 'Günlük', 'Her gün için bir sayfa')}${row('defter', TI('defter', '#fbe7bf', '#8a5a10'), 'Not defteri', 'Kapak ve kâğıt seç')}</div>
+      <button type="button" class="wpdf" data-qs="pdf">${TI('pdf', '#ebe6f5', '#5e4590')}PDF içe aktar</button></div>`;
+  }
   async function renderBody() {
     const body = ui.root.querySelector('.body'), { docs, folders } = items(), v = P().view;
     body.style.padding = (v === 'column' || v === 'gallery') ? '6px 16px 6px' : '';
+    if (!docs.length && !folders.length && !ui.q && ui.filter === 'all') { body.innerHTML = welcomeHtml(); return; }
     if (!docs.length && !folders.length) { body.innerHTML = `<div class="empty">${ui.q ? 'Sonuç yok' : ui.filter === 'fav' ? 'Henüz favori defter yok' : ui.filter === 'folders' ? 'Henüz klasör yok' : 'Henüz defter yok'}</div>`; return; }
     let h = '';
     if (v === 'grid') {
@@ -1087,7 +1131,7 @@
   }
   async function delPicked() {
     const ids = [...ui.picked]; if (!ids.length) return;
-    if (!(await askConfirm(ids.length + ' defter silinsin mi?', 'Notlar ve sayfalar da silinir.'))) return;
+    if (!(await askConfirm(ids.length + ' defter silinsin mi?', 'Seçili defterlerdeki tüm sayfalar ve yazılar kalıcı olarak silinir. Bu işlem geri alınamaz.'))) return;
     for (const id of ids) { try { await deleteDoc(id, true); } catch (_) {} }
     ui.selMode = false; ui.picked = new Set(); renderAll();
   }
@@ -1247,6 +1291,53 @@
   `;
   /* 2.9.18 kütüphane görünümü: tek satır başlık, ☰ menüsü, sağ altta yüzen +, ortalı kart yazıları */
   const LIBCSS3 = `
+  /* küçük pencereler: alttan açılan, büyük düğmeli pencere (Ajanda/Günlük penceresiyle aynı aile) */
+  html body #ajModal{align-items:flex-end;padding:0}
+  html body #ajModal .box{position:relative;width:100%;max-width:560px;max-height:calc(100dvh - 44px - env(safe-area-inset-top,0px));border-radius:26px 26px 0 0;padding:26px 18px calc(20px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--ink) 2.5%,var(--panel));box-shadow:0 -10px 40px rgba(0,0,0,.2);animation:ajDlgUp .26s cubic-bezier(.2,.8,.2,1);box-sizing:border-box}
+  html[data-theme=dark] body #ajModal .box{background:var(--panel)}
+  @keyframes ajDlgUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  @media (min-width:700px) and (min-height:600px){html body #ajModal{align-items:center;padding:16px}html body #ajModal .box{max-width:440px;border-radius:26px;padding-bottom:20px}}
+  #ajModal .dgrab{position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--ink);opacity:.18}
+  html body #ajModal .box.dlg h3{margin:0 0 14px;text-align:center;font:700 19px/1.3 Inter,system-ui,sans-serif;color:var(--ink)}
+  #ajModal .dinp{display:flex;align-items:center;background:var(--panel);border-radius:16px;box-shadow:inset 0 0 0 2px var(--accent);padding:0 8px 0 16px;margin-bottom:14px}
+  [data-theme=dark] #ajModal .dinp{background:color-mix(in srgb,var(--ink) 7%,var(--panel))}
+  html body #ajModal .dinp input[type=text]{flex:1;min-width:0;height:54px;margin:0;padding:0;border:0;background:transparent;font:600 17px Inter,system-ui,sans-serif;color:var(--ink);outline:0}
+  html body #ajModal .dclr,html body #ajModal .dclr:active{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 14%,transparent)!important;color:var(--ink)!important;cursor:pointer}
+  #ajModal .dclr svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+  #ajModal .dbtns{display:flex;gap:10px}#ajModal .dbtns.col{flex-direction:column}
+  html body #ajModal .dbtns button{flex:1;height:52px;border:0;border-radius:16px;font:700 16.5px Inter,system-ui,sans-serif;cursor:pointer;padding:0}
+  html body #ajModal .dbtns.col button{flex:0 0 52px}
+  html body #ajModal .dbtns button.sec,html body #ajModal .dbtns button.sec:active{background:color-mix(in srgb,var(--ink) 8%,transparent)!important;color:var(--ink)!important;border-color:transparent!important}
+  html body #ajModal .dbtns button.pri,html body #ajModal .dbtns button.pri:active{background:var(--accent)!important;color:#fff!important;border-color:transparent!important}
+  html body #ajModal .dbtns button.danger,html body #ajModal .dbtns button.danger:active{background:#d93b4a!important;color:#fff!important;border-color:transparent!important}
+  html body #ajModal .dbtns button:active{filter:brightness(.93)}
+  #ajModal .box.dc{text-align:center}
+  #ajModal .dic{width:58px;height:58px;margin:0 auto 12px;border-radius:50%;background:#fde3e3;color:#c8343f;display:grid;place-items:center}
+  [data-theme=dark] #ajModal .dic{background:rgba(217,59,74,.18);color:#ff8a94}
+  #ajModal .dic svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  #ajModal .box.dc h3{margin-bottom:8px!important}
+  #ajModal .dtx{margin:0 6px 18px;color:var(--muted);font:500 15px/1.45 Inter,system-ui,sans-serif}
+  html body #ajModal .pinbox{width:100%;max-width:560px}
+  html body #ajModal .pinbox .pin-pad{max-width:320px;margin:0 auto}
+  html body #ajModal .box.fpick{max-width:560px;padding-top:26px!important}
+  @media (min-width:700px) and (min-height:600px){html body #ajModal .pinbox,html body #ajModal .box.fpick{max-width:440px}}
+  #ajLib .welc{display:flex;flex-direction:column;align-items:center;max-width:420px;margin:0 auto;padding:18px 4px 40px;text-align:center}
+  #ajLib .wil{position:relative;width:240px;height:186px;margin-bottom:6px}
+  #ajLib .wil i{position:absolute;width:92px;height:134px;border-radius:4px 10px 10px 4px;box-shadow:0 10px 22px rgba(0,0,0,.18)}
+  #ajLib .wil .w1{left:22px;top:30px;transform:rotate(-10deg);background:linear-gradient(135deg,#5d8f5c,#2f4f2e);display:flex;align-items:flex-end;padding:0 0 12px 10px;box-sizing:border-box}
+  #ajLib .wil .w1 b{font:900 30px/.9 Inter,system-ui,sans-serif;color:#fff;text-align:left}
+  #ajLib .wil .w2{left:74px;top:8px;z-index:1;background:linear-gradient(160deg,#8a3b62,#d27fa2)}
+  #ajLib .wil .w3{left:128px;top:30px;transform:rotate(10deg);border-radius:6px;background-color:#fbf6ea;background-image:linear-gradient(rgba(60,80,90,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(60,80,90,.13) 1px,transparent 1px);background-size:9px 9px}
+  #ajLib .welc h2{margin:6px 0 4px;font:800 26px/1.2 Inter,system-ui,sans-serif;color:var(--ink)}#ajLib .welc h2.sm{margin-top:24px;font-size:22px}
+  #ajLib .welc>p{margin:0 0 18px;color:var(--muted);font:500 15px Inter,system-ui,sans-serif}
+  #ajLib .wqs{width:100%;background:var(--panel);border-radius:22px;padding:4px 14px;box-sizing:border-box;box-shadow:0 2px 10px rgba(20,30,40,.05)}
+  html body #ajLib .wq{display:flex;align-items:center;gap:0;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent!important;padding:12px 0;text-align:left;color:var(--ink)!important;cursor:pointer}
+  html body #ajLib .wq:last-child{border-bottom:0}html body #ajLib .wq:active{background:transparent!important;color:var(--ink)!important;border-color:var(--line)!important;opacity:.7}
+  #ajLib .wq>span:not(.ajti){flex:1;display:flex;flex-direction:column}#ajLib .wq b{font:650 16px Inter,system-ui,sans-serif}#ajLib .wq small{font:500 13px Inter,system-ui,sans-serif;color:var(--muted);margin-top:2px}
+  #ajLib .wq em{font-style:normal;color:var(--muted);font-size:22px;opacity:.6}
+  html body #ajLib .wpdf{margin-top:16px;display:flex;align-items:center;border:0;background:transparent!important;color:var(--muted)!important;font:600 15px Inter,system-ui,sans-serif;padding:8px 12px;border-radius:12px;cursor:pointer}
+  html body #ajLib .wpdf:active{background:var(--soft)!important;color:var(--ink)!important;border-color:transparent!important}
+  #ajLib .wpdf .ajti{width:28px;height:28px;flex:0 0 28px;margin-right:10px}
   /* yazılara basılı tutunca Kopyala/Araştır/Çeviri çıkmasın; yazı alanları seçilebilir kalır */
   html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   input,textarea,select,[contenteditable]:not([contenteditable=false]),[contenteditable]:not([contenteditable=false]) *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
@@ -1315,6 +1406,7 @@
       const df = q('[data-dfilter]'); if (df) { closeDrawer(); ui.filter = df.dataset.dfilter; ui.cwd = null; ui.sel = null; return renderAll(); }
       const dfo = q('[data-dfold]'); if (dfo) { closeDrawer(); ui.filter = 'all'; ui.cwd = dfo.dataset.dfold; ui.sel = null; return renderAll(); }
       const fl = q('.lb-chips [data-filter]'); if (fl) { ui.filter = fl.dataset.filter; ui.cwd = null; ui.sel = null; r.querySelectorAll('.lb-chips [data-filter]').forEach(b => b.classList.toggle('on', b === fl)); return renderAll(); }
+      const wq = q('[data-qs]'); if (wq) { const k = wq.dataset.qs; return k === 'hizli' ? newQuickNote() : k === 'ajanda' ? newPlanner() : k === 'gunluk' ? newJournal() : k === 'defter' ? newNotebook() : r.querySelector('#ajImp').click(); }
       const a = q('[data-act]');
       if (a) {
         const k = a.dataset.act;
@@ -1515,7 +1607,7 @@
   }
   // ajanda/günlük kapakları değişince eski küçük resimler bir kez yeniden çizilir
   async function plannerThumbs() {
-    const KEY = 'efnotes-thumb-deri2';
+    const KEY = 'efnotes-thumb-modern1';
     try { if (localStorage.getItem(KEY)) return; } catch (_) { return; }
     const P = window.ajandaPlanner; if (!P || !P.render) return;
     for (const d of lib.docs || []) {
