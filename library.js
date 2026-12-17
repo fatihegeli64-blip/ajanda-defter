@@ -1247,9 +1247,12 @@
   `;
   /* 2.9.18 kütüphane görünümü: tek satır başlık, ☰ menüsü, sağ altta yüzen +, ortalı kart yazıları */
   const LIBCSS3 = `
+  /* yazılara basılı tutunca Kopyala/Araştır/Çeviri çıkmasın; yazı alanları seçilebilir kalır */
+  html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  input,textarea,select,[contenteditable]:not([contenteditable=false]),[contenteditable]:not([contenteditable=false]) *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
   #ajLib .lb-top{padding:calc(6px + env(safe-area-inset-top,0px)) 10px 4px!important;gap:6px!important}
   #ajLib .lb-head{position:relative;gap:2px!important;min-height:48px}
-  html body #ajLib .lb-head .lb-title{position:absolute;left:56px;right:104px;margin:0!important;text-align:center;font:700 22px/1.2 system-ui!important;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+  html body #ajLib .lb-head .lb-title{position:absolute;left:100px;right:100px;margin:0!important;text-align:center;font:700 22px/1.2 system-ui!important;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
   html body #ajLib .lb-head .cb.hb{width:44px!important;height:44px!important;background:transparent!important;box-shadow:none!important;color:var(--ink)!important}
   html body #ajLib .lb-head .cb.hb:active{background:color-mix(in srgb,var(--ink) 8%,transparent)!important}
   #ajLib .lb-head [data-act=srch]{margin-left:auto}

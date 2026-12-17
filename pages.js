@@ -800,7 +800,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
   #ajPg .sheet.wz.nwm{--nb:color-mix(in srgb,var(--ink,#14202b) 3%,var(--panel,#fff));--nc:var(--panel,#fff);--nt:var(--ink,#14202b);--nm:var(--muted,#7d8790);--nl:color-mix(in srgb,var(--ink,#14202b) 8%,transparent);--ns:color-mix(in srgb,var(--ink,#14202b) 6%,transparent);background:var(--nb);color:var(--nt);position:relative;border-radius:28px 28px 0 0;max-width:560px;width:100%}
   [data-theme=dark] #ajPg .sheet.wz.nwm{--nb:var(--panel,#1b1d27);--nc:color-mix(in srgb,var(--ink,#fff) 6%,var(--panel,#1b1d27))}
   .nwm .nw-grab{position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--nt);opacity:.18}
-  .nwm .nw-top{display:grid;grid-template-columns:80px 1fr 80px;align-items:center;padding:16px 12px 8px;flex:0 0 auto}
+  .nwm .nw-top{touch-action:none;display:grid;grid-template-columns:80px 1fr 80px;align-items:center;padding:16px 12px 8px;flex:0 0 auto}
   .nwm .nw-top b{text-align:center;font:700 17px Inter,system-ui,sans-serif}
   .nwm .nw-tx{border:0;background:none;color:var(--nm);font:500 16px Inter,system-ui,sans-serif;text-align:left;padding:8px 6px;cursor:pointer}
   .nwm .nw-sc{flex:1;overflow:auto;padding:0 16px 130px;-webkit-overflow-scrolling:touch}
@@ -888,6 +888,12 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
           <div class="nw-sc"></div><div class="nw-bt"><button type="button" class="nw-ok" data-o></button></div><input type="file" id="wfile" accept="image/*" hidden>`;
         box.querySelector('[data-x]').onclick = () => done(null);
         box.querySelector('[data-o]').onclick = () => { grab(); S.title = S.title.trim() || (COV ? 'Defter' : 'Yeni defter'); S.pages = clampPages(S.pages); done(S); };
+        // üst kısımdan aşağı çekince kapanır (Ajanda/Günlük penceresi gibi)
+        const tp = box.querySelector('.nw-top'); let y0 = null, dy = 0;
+        tp.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; y0 = e.clientY; dy = 0; box.style.transition = 'none'; try { tp.setPointerCapture(e.pointerId); } catch (_) {} });
+        tp.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); box.style.transform = `translateY(${dy}px)`; });
+        const up = () => { if (y0 == null) return; y0 = null; box.style.transition = 'transform .2s'; if (dy > 110) { grab(); box.style.transform = ''; done(null); } else box.style.transform = ''; };
+        tp.addEventListener('pointerup', up); tp.addEventListener('pointercancel', up);
       };
       const draw = () => {
         if (!box.querySelector('.nw-sc')) shell();
