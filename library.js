@@ -1245,6 +1245,7 @@
       const fo = q('[data-folder]'); if (fo) { ui.cwd = fo.dataset.folder; ui.sel = null; return renderAll(); }
       const dc = q('[data-doc]'); if (dc) return openDoc(dc.dataset.doc);
     });
+    initGestures(r);
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && r.classList.contains('open') && !document.getElementById('ajMenu')) closeLib(); });
     r.querySelector('.search').addEventListener('input', e => { ui.q = e.target.value; renderBody(); });
     r.querySelector('#ajImp').addEventListener('change', async e => {
@@ -1258,6 +1259,151 @@
       b.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>';
       b.onclick = openLib; bar.insertBefore(b, bar.firstChild);
     }
+  }
+  /* ===== Kütüphane parmak hareketleri =====
+     Uzun bas: menü · uzun bas + sürükle: klasöre taşı · seçim modunda parmakla tara · yana kaydır: sekme değiştir
+     iki parmakla sıkıştır: kart boyutu · en üstte aşağı çek: eşitle · klasörde sol kenardan sağa: üst klasöre dön */
+  function initGestures(r) {
+    const css = document.createElement('style');
+    css.textContent = `
+    #ajLib .body{overscroll-behavior-y:contain}
+    #ajLib .card,#ajLib [data-open],#ajLib [data-pick]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+    #ajLib .g-lift{transform:scale(.95);transition:transform .15s}
+    #ajLib .g-src{opacity:.35}
+    #ajLib .g-drop .cover,#ajLib .g-drop.crumb,#ajLib [data-go].g-drop{outline:3px solid var(--accent,#5b4be0);outline-offset:3px;border-radius:10px}
+    .aj-gghost{position:fixed;z-index:100003;pointer-events:none;width:96px;opacity:.9;transform:translate(-50%,-60%) scale(1.03);box-shadow:0 14px 32px rgba(0,0,0,.3);border-radius:10px;overflow:hidden}
+    .aj-gghost .cover{width:100%!important;height:auto!important}
+    .aj-gghost .meta,.aj-gghost .mdots{display:none}
+    .aj-ptr{position:absolute;left:50%;top:6px;z-index:6;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:var(--panel,#fff);box-shadow:0 3px 12px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transform:translateY(-50px)}
+    .aj-ptr svg{width:20px;height:20px;fill:none;stroke:var(--accent,#5b4be0);stroke-width:2.2;stroke-linecap:round}
+    .aj-ptr.spin svg{animation:ajPtr .8s linear infinite}@keyframes ajPtr{to{transform:rotate(360deg)}}`;
+    document.head.appendChild(css);
+    const LONG = 450, SLOP = 10;
+    const itemOf = el => { const c = el && el.closest && el.closest('[data-doc],[data-open],[data-pick],[data-folder],.hs[data-id]'); if (!c || !r.contains(c)) return null; return c.dataset.folder ? { kind: 'f', id: c.dataset.folder, el: c } : { kind: 'd', id: c.dataset.doc || c.dataset.open || c.dataset.pick || c.dataset.id, el: c }; };
+    const at = (x, y) => document.elementFromPoint(x, y);
+    const buzz = () => { try { navigator.vibrate && navigator.vibrate(12); } catch (_) {} };
+    const body = () => r.querySelector('.body');
+    const ptAnchor = (x, y) => ({ getBoundingClientRect: () => ({ left: x, right: x, top: y, bottom: y, width: 0, height: 0 }) });
+    const isAncestor = (a, f) => { for (let x = folderById(f), n = 0; x && n < 50; x = folderById(x.parent), n++) if (x.id === a) return true; return false; };
+    let G = null, swallow = 0, ptr = null;
+    // dokunma sonrası gelen tıklama (menü/sürükleme/tarama bitince kart açılmasın)
+    r.addEventListener('click', e => { if (Date.now() < swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
+    r.addEventListener('contextmenu', e => { if (itemOf(e.target)) e.preventDefault(); });
+    const clearLong = () => { if (G && G.timer) { clearTimeout(G.timer); G.timer = 0; } };
+    const dropTarget = (x, y) => {
+      const el = at(x, y); if (!el) return null;
+      const go = el.closest('[data-go]'); if (go && r.contains(go)) return { el: go, folder: go.dataset.go || null };
+      const it = itemOf(el); if (it && it.kind === 'f') return { el: it.el, folder: it.id };
+      return null;
+    };
+    const canDrop = (src, t) => { if (!t) return false; if (src.kind === 'd') { const d = docById(src.id); return d && (d.folder || null) !== t.folder; } const f = folderById(src.id); return f && t.folder !== src.id && (f.parent || null) !== t.folder && !(t.folder && isAncestor(src.id, t.folder)); };
+    function startDrag(t) {
+      closeMenu(); G.mode = 'drag'; buzz();
+      G.it.el.classList.remove('g-lift'); G.it.el.classList.add('g-src');
+      const gh = document.createElement('div'); gh.className = 'aj-gghost'; gh.innerHTML = (G.it.el.querySelector('.cover') || G.it.el).outerHTML; r.appendChild(gh); G.ghost = gh;   // #ajLib içinde: kapak stilleri uygulansın
+      moveDrag(t);
+    }
+    function moveDrag(t) {
+      G.ghost.style.left = t.clientX + 'px'; G.ghost.style.top = t.clientY + 'px';
+      const d = dropTarget(t.clientX, t.clientY), ok = canDrop(G.it, d) ? d : null;
+      if ((G.over && G.over.el) !== (ok && ok.el)) { if (G.over) G.over.el.classList.remove('g-drop'); G.over = ok; if (ok) ok.el.classList.add('g-drop'); }
+      autoScroll(t.clientY);
+    }
+    function endDrag() {
+      const it = G.it, o = G.over;
+      try { G.ghost.remove(); } catch (_) {} it.el.classList.remove('g-src'); if (o) o.el.classList.remove('g-drop'); stopAuto();
+      if (!o) return;
+      const name = o.folder ? (folderById(o.folder) || {}).name : '';
+      if (it.kind === 'd') { const d = docById(it.id); if (!d) return; d.folder = o.folder; d.modified = d.modified || Date.now(); }
+      else { const f = folderById(it.id); if (!f) return; f.parent = o.folder; }
+      saveLib(); scheduleSync(); renderAll(); toast(o.folder ? '“' + name + '” klasörüne taşındı' : 'Kütüphaneye taşındı');
+    }
+    // sürükleme/taramada kenara gelince liste kendiliğinden kayar
+    let autoRaf = 0, autoY = 0;
+    function autoScroll(y) { autoY = y; if (!autoRaf) autoRaf = requestAnimationFrame(stepAuto); }
+    function stepAuto() { autoRaf = 0; const b = body(); if (!b || !G || (G.mode !== 'drag' && G.mode !== 'scrub')) return; const rc = b.getBoundingClientRect(), e = 70; let v = 0; if (autoY < rc.top + e) v = -(rc.top + e - autoY) / 4; else if (autoY > rc.bottom - e) v = (autoY - rc.bottom + e) / 4; if (v) { b.scrollTop += v; if (G.mode === 'scrub' && G.lastT) scrubAt(G.lastT.clientX, G.lastT.clientY); autoRaf = requestAnimationFrame(stepAuto); } }
+    function stopAuto() { if (autoRaf) cancelAnimationFrame(autoRaf); autoRaf = 0; }
+    function scrubAt(x, y) { const it = itemOf(at(x, y)); if (!it || it.kind !== 'd' || G.seen.has(it.id)) return; G.seen.add(it.id); if (G.val) ui.picked.add(it.id); else ui.picked.delete(it.id); markPicked(); }
+    const tabs = ['all', 'fav', 'folders'];
+    function switchTab(dir) {
+      const i = tabs.indexOf(ui.filter || 'all'), n = i + dir; if (n < 0 || n >= tabs.length) return;
+      ui.filter = tabs[n]; ui.cwd = null; ui.sel = null; renderAll();
+      const b = body(); if (b && b.animate) b.animate([{ transform: `translateX(${dir * 40}px)`, opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' });
+    }
+    function goUp() {
+      if (!ui.cwd) return false; const f = folderById(ui.cwd); ui.cwd = (f && f.parent) || null; ui.sel = null; renderAll();
+      const b = body(); if (b && b.animate) b.animate([{ transform: 'translateX(-40px)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' });
+      return true;
+    }
+    function ptrEl() { if (ptr && ptr.isConnected) return ptr; const col = r.querySelector('.lb-col') || r; ptr = document.createElement('div'); ptr.className = 'aj-ptr'; ptr.innerHTML = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4.5h-4.5"/></svg>'; if (getComputedStyle(col).position === 'static') col.style.position = 'relative'; col.appendChild(ptr); return ptr; }
+    function pullShow(d) { const p = ptrEl(), k = Math.min(1, d / 80); p.style.transition = 'none'; p.style.opacity = String(k); p.style.transform = `translateY(${Math.min(d, 100) * .7 - 40}px) rotate(${d * 3}deg)`; }
+    function pullHide() { const p = ptrEl(); p.style.transition = 'transform .25s,opacity .25s'; p.style.transform = 'translateY(-50px)'; p.style.opacity = '0'; p.classList.remove('spin'); }
+    async function pullSync() {
+      const p = ptrEl(); p.classList.add('spin'); p.style.transition = 'transform .2s'; p.style.transform = 'translateY(22px)'; p.style.opacity = '1';
+      let did = false;
+      try {
+        const C = window.ajandaCloud, cs = C && C.state && C.state();
+        if (C && cs && cs.on) { did = true; await C.run(); }
+        if (sync.state === 'ready') { did = true; await syncAll(true); }
+        if (!did) toast('Eşitleme için önce Ayarlar’dan bulut ya da klasör bağlayın');
+      } catch (_) { toast('Eşitlenemedi'); }
+      renderAll(); pullHide();
+    }
+    r.addEventListener('touchstart', e => {
+      if (document.getElementById('ajMenu') || e.target.closest('input,textarea,select,.menu,.lb-tabs,.selbar')) { G = null; return; }
+      const b = body();
+      if (e.touches.length === 2) {
+        clearLong(); if (G && G.mode === 'drag') { endDragCancel(); }
+        const [a, c] = e.touches, cards = r.querySelector('.cards');
+        G = cards ? { mode: 'pinch', d0: Math.hypot(a.clientX - c.clientX, a.clientY - c.clientY), s0: P().size, cards } : null; return;
+      }
+      if (e.touches.length > 2) { G = null; return; }
+      const t = e.touches[0], it = itemOf(e.target);
+      G = { mode: 'wait', x0: t.clientX, y0: t.clientY, t0: Date.now(), it, top: b ? b.scrollTop <= 0 : false, inBody: !!(b && b.contains(e.target)), hscroll: !!e.target.closest('.trk,.strip,.hs'), edge: t.clientX < 28 && !!ui.cwd };
+      if (it && !ui.selMode) G.timer = setTimeout(() => { if (!G || G.mode !== 'wait') return; G.mode = 'held'; G.timer = 0; it.el.classList.add('g-lift'); buzz(); }, LONG);
+    }, { passive: true });
+    r.addEventListener('touchmove', e => {
+      if (!G) return;
+      if (G.mode === 'pinch') {
+        if (e.touches.length < 2) return; e.preventDefault();
+        const [a, c] = e.touches, k = Math.hypot(a.clientX - c.clientX, a.clientY - c.clientY) / Math.max(1, G.d0);
+        const s = Math.max(110, Math.min(280, Math.round(G.s0 * k / 10) * 10)); if (s !== P().size) { P().size = s; G.cards.style.setProperty('--cs', s + 'px'); ui.root.style.setProperty('--cs', s + 'px'); G.changed = true; }
+        return;
+      }
+      const t = e.touches[0], dx = t.clientX - G.x0, dy = t.clientY - G.y0, ad = Math.abs(dx), av = Math.abs(dy);
+      G.lastT = t;
+      if (G.mode === 'wait') {
+        if (ad < SLOP && av < SLOP) return;
+        clearLong();
+        if (G.edge && dx > 0 && ad > av) G.mode = 'edge';
+        else if (ui.selMode && G.it && G.it.kind === 'd' && ad > av) { G.mode = 'scrub'; G.val = !ui.picked.has(G.it.id); G.seen = new Set(); scrubAt(G.x0, G.y0); }
+        else if (G.top && G.inBody && dy > 0 && av > ad) G.mode = 'pull';
+        else if (G.inBody && !G.hscroll && ad > av * 1.5) G.mode = 'swipe';
+        else { G.mode = 'scroll'; return; }
+      }
+      if (G.mode === 'held') { if (ad < SLOP && av < SLOP) return; startDrag(t); }
+      if (G.mode === 'drag') { e.preventDefault(); moveDrag(t); return; }
+      if (G.mode === 'scrub') { e.preventDefault(); scrubAt(t.clientX, t.clientY); autoScroll(t.clientY); return; }
+      if (G.mode === 'pull') { if (dy <= 0) { pullHide(); G.mode = 'scroll'; return; } e.preventDefault(); G.pd = dy; pullShow(dy); return; }
+      if (G.mode === 'swipe' || G.mode === 'edge') { e.preventDefault(); G.dx = dx; G.dy = dy; }
+    }, { passive: false });
+    function endDragCancel() { try { G.ghost && G.ghost.remove(); } catch (_) {} if (G.it) G.it.el.classList.remove('g-src', 'g-lift'); if (G.over) G.over.el.classList.remove('g-drop'); G.over = null; stopAuto(); }
+    const finish = cancel => e => {
+      if (!G) return;
+      if (G.mode === 'pinch') { if (e.touches.length) return; if (G.changed) saveLib(); G = null; return; }
+      clearLong();
+      const g = G; G = null;
+      if (g.mode === 'held') { g.it.el.classList.remove('g-lift'); swallow = Date.now() + 500; if (!cancel) { const t = (e.changedTouches || [])[0]; const anchor = t ? ptAnchor(t.clientX, t.clientY) : g.it.el; g.it.kind === 'f' ? folderMenu(anchor, g.it.id) : docMenu(anchor, g.it.id); } return; }
+      if (g.mode === 'drag') { G = g; if (cancel) endDragCancel(); else endDrag(); G = null; swallow = Date.now() + 500; return; }
+      if (g.mode === 'scrub') { stopAuto(); swallow = Date.now() + 500; return; }
+      if (g.mode === 'pull') { if (!cancel && g.pd > 80) pullSync(); else pullHide(); return; }
+      if ((g.mode === 'swipe' || g.mode === 'edge') && !cancel) {
+        const fast = Date.now() - g.t0 < 700, far = Math.abs(g.dx || 0) > 70 && Math.abs(g.dx) > Math.abs(g.dy || 0) * 1.5;
+        if (far && fast) { swallow = Date.now() + 400; if (g.mode === 'edge') goUp(); else switchTab(g.dx < 0 ? 1 : -1); }
+      }
+    };
+    r.addEventListener('touchend', finish(false));
+    r.addEventListener('touchcancel', finish(true));
   }
   /* küçük önizleme üret (açık belge) */
   async function makeThumb() {
