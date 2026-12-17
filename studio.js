@@ -266,10 +266,23 @@
     g.pinch=null; g.x=g.lx; g.y=g.ly; g.x0=g.item.x; g.y0=g.item.y; swallow(e);
   };
   window.addEventListener('pointerup',pinchUp,true); window.addEventListener('pointercancel',pinchUp,true);
+  // Seçili olmayan stickera parmakla kısa dokunuş: seçer (kaydırma sayfa çevirmeye bırakılır).
+  let fingerTap=null, lastTap=null;
+  window.addEventListener('pointermove',e=>{ const f=fingerTap; if(f&&e.pointerId===f.pid&&Math.hypot(e.clientX-f.x,e.clientY-f.y)>10) fingerTap=null; },true);
+  window.addEventListener('pointercancel',e=>{ if(fingerTap&&e.pointerId===fingerTap.pid) fingerTap=null; },true);
+  window.addEventListener('pointerup',e=>{
+    const f=fingerTap; if(!f||e.pointerId!==f.pid)return; fingerTap=null;
+    if(Math.hypot(e.clientX-f.x,e.clientY-f.y)>10||performance.now()-f.t>600||(typeof turning!=='undefined'&&turning))return;
+    if(!document.querySelector(`.studio-object[data-id="${CSS.escape(f.id)}"]`))return;
+    selectById(f.id); lastTap={id:f.id,t:performance.now(),skip:true};
+  },true);
   function bindObject(el,i,item){
     const snap=()=>{const o={x:item.x,y:item.y,w:item.w,h:item.h,rotation:item.rotation||0};if(item.type==='text')o.fontSize=item.fontSize||36;return o;};
     el.addEventListener('pointerdown',e=>{
       const hk=e.target.closest&&e.target.closest('.resize-handle,.rotate-handle,.side-handle');
+      // Parmakla seçili olmayan stickera dokunulursa olay sayfaya bırakılır: kaydırınca sayfa çevrilir (sticker yerinden oynamaz,
+      // başka sayfaya kaymaz). Kısa dokunuş stickerı seçer; seçili sticker parmakla taşınır.
+      if(e.pointerType==='touch'&&selected!==item.id&&!hk&&!activeGesture){ fingerTap={id:item.id,pid:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now()}; return; }
       const base={kind:!hk?'move':hk.classList.contains('rotate-handle')?'rotate':hk.classList.contains('side-handle')?'side':'resize',side:hk&&hk.dataset.side,pid:e.pointerId,lx:e.clientX,ly:e.clientY,moved:false,el,item,i,n:pageNumber(i),x:e.clientX,y:e.clientY,rot0:item.rotation||0,x0:item.x,y0:item.y,w0:item.w,h0:item.h,fs0:item.fontSize||36,before:snap()};
       // Keskin (yakınlaşma) katmanı atılmaz: nesne o katmanda çiziliyse katman nesnesiz hâliyle hemen yeniden çizilir; sayfa bulanıklaşıp kaymaz.
       if(window.ajandaHDHasObj&&window.ajandaHDHasObj(item.id)){ if(!(window.ajandaHDCompose&&window.ajandaHDCompose(item.id))){ if(window.ajandaHDChange)window.ajandaHDChange(item.id); if(window.ajandaHDRefresh)window.ajandaHDRefresh(1); } }
@@ -364,7 +377,12 @@
       }
     };
     el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
-    el.addEventListener('click',e=>{e.stopPropagation();selectById(item.id);});
+    el.addEventListener('click',e=>{e.stopPropagation();selectById(item.id);
+      // parmakla ilk dokunuş seçti, hemen ardından ikinci dokunuş: çift dokunma sayılır (metni düzenle)
+      const lt=lastTap, now=performance.now();
+      if(lt&&lt.skip&&lt.id===item.id&&now-lt.t<350){ lt.skip=false; return; }   // seçen dokunuşun kendi tıklaması
+      lastTap=null; if(lt&&lt.id===item.id&&now-lt.t<450) el.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+    });
     el.addEventListener('dblclick',e=>{
       e.stopPropagation();
       if(item.type==='text'){
