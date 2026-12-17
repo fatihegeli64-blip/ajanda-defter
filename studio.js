@@ -199,7 +199,9 @@
     item.x=Math.min(Math.max(0,cx-item.w/2),Math.max(0,1-item.w));
     item.y=Math.min(Math.max(0,cy-item.h/2),Math.max(0,1-item.h));
   }
-  function addItem(i,item){ fitToView(i,item); const n=pageNumber(i); item.id='obj-'+Date.now()+'-'+Math.random().toString(36).slice(2,7); getItems(n).push(item); pushHist({t:'add',n,item:clone(item),index:getItems(n).length-1}); persist(); renderPage(i); selectById(item.id); }
+  // Uzun basma menüsünden eklenen öğe basılan noktaya ortalanır (extras.js ajandaTouchMenu)
+  function dropAt(i,item){ const d=window.__ajDropAt; if(!d)return; window.__ajDropAt=null; if(Date.now()-d.t>60000||pageNumber(i)!==d.n)return; item.x=Math.min(Math.max(0,d.x-item.w/2),Math.max(0,1-item.w)); item.y=Math.min(Math.max(0,d.y-item.h/2),Math.max(0,1-item.h)); }
+  function addItem(i,item){ fitToView(i,item); dropAt(i,item); const n=pageNumber(i); item.id='obj-'+Date.now()+'-'+Math.random().toString(36).slice(2,7); getItems(n).push(item); pushHist({t:'add',n,item:clone(item),index:getItems(n).length-1}); persist(); renderPage(i); selectById(item.id); }
   function selectById(id){
     deselect();
     selected=id;
@@ -380,6 +382,7 @@
     });
   }
   window.studioAddEmoji=emoji=>addEmoji(emoji);
+  window.studioAddText=async text=>{ const i=targetPage(); if(i<0||!text)return; const it={type:'text',text,x:.25,y:.3,w:.42,h:.12,fontSize:22,color:($('studioColor')||{}).value||'#222'}; await fitText(it,i); addItem(i,it); };
   function addEmoji(emoji){ const i=targetPage(); if(i<0)return; addItem(i,{type:'text',text:emoji,x:.42,y:.35,w:.16,h:.13,fontSize:54,color:'#483641'}); }
   $('stickerUploadBtn')?.addEventListener('click',()=>{ if(window.ajandaPhotoPop) return window.ajandaPhotoPop(); $('stickerFileInput').click(); });
   function editImageAsSticker(item,i){ return editImageWith(window.ajandaStickerMaker,item,i); }

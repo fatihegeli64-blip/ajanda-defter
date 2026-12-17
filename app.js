@@ -1503,9 +1503,18 @@ book.addEventListener("pointerdown",e=>{
   cancelAnimationFrame(settleRaf);settleRaf=0;
   if(pointers.size===0)pinchSession=false;
   pointers.set(e.pointerId,pos(e));captureBaseRect(zoom>1.01);
+  clearTimeout(touchHoldT);
   if(pointers.size===1){
     const p=pos(e);
     gesture={type:zoom>1.01?"pan":"swipe",startX:p.x,startY:p.y,startPanX:panX,startPanY:panY,t0:performance.now()};
+    // Parmakla uzun basma: basılan yerde hızlı menü (sticker/fotoğraf üstünde değil)
+    if(window.ajandaTouchMenu&&!(e.target.closest&&e.target.closest(".studio-object"))){const g=gesture;touchHoldT=setTimeout(()=>{
+      if(gesture!==g||pointers.size!==1||g.drag||pinchSession||turning||active)return;
+      const q=[...pointers.values()][0];if(Math.hypot(q.x-g.startX,q.y-g.startY)>10)return;
+      if(g.type==="pan"){panX=g.startPanX;panY=g.startPanY;applyTransform();}
+      g.held=true;try{navigator.vibrate&&navigator.vibrate(12);}catch(_){}
+      window.ajandaTouchMenu(g.startX,g.startY);
+    },520);}
   }else if(pointers.size===2){
     const a=[...pointers.values()],m=mid(a[0],a[1]);
     gesture={type:"pinch-gate",startDistance:dist(a[0],a[1]),startMid:m,startZoom:zoom,anchor:null,t0:performance.now()};
@@ -1516,6 +1525,8 @@ book.addEventListener("pointermove",e=>{
   if(e.pointerType!=="touch"||!pointers.has(e.pointerId))return;
   e.preventDefault();pointers.set(e.pointerId,pos(e));
   if(!gesture)return;
+  if(gesture.held)return;
+  if(touchHoldT&&(pointers.size>1||gesture.startX==null||Math.hypot(e.clientX-gesture.startX,e.clientY-gesture.startY)>10)){clearTimeout(touchHoldT);touchHoldT=0;}
   if(pointers.size>=2){
     const a=[...pointers.values()].slice(0,2),m=mid(a[0],a[1]),gap=dist(a[0],a[1]);
     if(gesture.type==="pinch-gate"){
@@ -1576,8 +1587,11 @@ function panTurn(g,e){
   panX=g.startPanX;panY=g.startPanY;applyTransform();
   animatePageTurn(dir);return true;
 }
+let touchHoldT=0;
 function finishTouch(e) {
   if(e.pointerType!=="touch")return;
+  clearTimeout(touchHoldT);touchHoldT=0;
+  if(gesture&&gesture.held){pointers.delete(e.pointerId);if(!pointers.size)gesture=null;return;}   // uzun basma menüsü açıldı: dokunuş/kaydırma sayılmaz
   if(gesture&&gesture.type==="swipe"&&gesture.drag&&pointers.size===1){
     const g=gesture;g.ended=true;dragLast=g;pointers.delete(e.pointerId);gesture=null;
     g.flick=Math.abs(g.dx)>60&&(performance.now()-(g.t0||0))<260;

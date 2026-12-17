@@ -730,6 +730,71 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
   /* ---------------------------------------------------- sayfa listesi / yer imleri */
   let marks = new Set(JSONget('ajanda-bookmarks-v1', []));
   const saveMarks = () => JSONset('ajanda-bookmarks-v1', [...marks].sort((a, b) => a - b));
+  /* ===== Parmakla uzun basma: hızlı menü (app.js uzun basmayı algılar) ===== */
+  {
+    const st = document.createElement('style');
+    st.textContent = `.aj-pmenu{position:fixed;z-index:100004;min-width:210px;padding:6px;border-radius:16px;background:var(--panel,#fff);color:var(--ink,#1d2033);box-shadow:0 12px 36px rgba(20,22,50,.22),0 0 0 1px rgba(0,0,0,.05);font:500 15px system-ui;animation:ajPm .14s ease-out}
+    @keyframes ajPm{from{opacity:0;transform:scale(.94)}}
+    .aj-pmenu button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;color:inherit;font:inherit;padding:10px 12px;border-radius:11px;cursor:pointer;text-align:left}
+    .aj-pmenu button:active{background:rgba(120,110,160,.14)}
+    .aj-pmenu hr{border:0;border-top:1px solid rgba(0,0,0,.08);margin:4px 6px}
+    .aj-pmenu .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:0 0 auto}
+    .aj-pmenu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+    .aj-pdot{position:fixed;z-index:100003;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--accent,#5b4be0);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent,#5b4be0) 25%,transparent);pointer-events:none}`;
+    document.head.appendChild(st);
+    const IC = {
+      paste: ['#fdebd3', '#a5620c', '<rect x="6" y="4.5" width="12" height="16" rx="2.5"/><path d="M9.5 4.5V3.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v.7M9.5 10h5M9.5 13.5h5"/>'],
+      text: ['#fbe7bf', '#8a5a10', '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],
+      photo: ['#d9e5f6', '#2f4f86', '<rect x="3.5" y="4" width="17" height="16" rx="4"/><circle cx="15.3" cy="9.2" r="1.7"/><path d="M3.8 17.2l5.4-5.4 4.2 4.2 2.2-2.2 4.9 4.9"/>'],
+      sticker: ['#f6d7e2', '#8a2a52', '<path d="M20 13V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h6"/><path d="M20 13l-7 7"/><path d="M20 13h-4a3 3 0 0 0-3 3v4"/>'],
+      mark: ['#fff1c2', '#a77a00', '<path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/>']
+    };
+    const toast = t => { try { if (window.ajandaToast) return window.ajandaToast(t); } catch (_) {} };
+    let menu = null, dot = null;
+    const closePM = () => { if (menu) menu.remove(); if (dot) dot.remove(); menu = dot = null; document.removeEventListener('pointerdown', outside, true); };
+    const outside = e => { if (menu && !menu.contains(e.target)) { e.stopPropagation(); e.preventDefault(); closePM(); } };
+    const click = id => { const b = $(id); if (b) b.click(); return !!b; };
+    async function paste() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.read) {
+          const items = await navigator.clipboard.read();
+          for (const it of items) { const t = it.types.find(x => x.startsWith('image/')); if (t && window.studioPhotos) { const bl = await it.getType(t); await window.studioPhotos.add([new File([bl], 'pano.' + (t.split('/')[1] || 'png'), { type: t })], true); return; } }
+          for (const it of items) if (it.types.includes('text/plain')) { const tx = (await (await it.getType('text/plain')).text()).trim(); if (tx && window.studioAddText) { await window.studioAddText(tx.slice(0, 2000)); return; } }
+        } else if (navigator.clipboard && navigator.clipboard.readText) {
+          const tx = (await navigator.clipboard.readText()).trim(); if (tx && window.studioAddText) { await window.studioAddText(tx.slice(0, 2000)); return; }
+        }
+        window.__ajDropAt = null; toast('Panoda yapıştırılacak bir şey yok');
+      } catch (_) { window.__ajDropAt = null; toast('Panoya erişilemedi'); }
+    }
+    window.ajandaTouchMenu = (x, y) => {
+      closePM();
+      if (typeof pdf === 'undefined' || !pdf) return;
+      let i = -1, r = null;
+      pages.forEach((p, k) => { if (i >= 0 || p.hidden) return; const q = p.getBoundingClientRect(); if (x >= q.left && x <= q.right && y >= q.top && y <= q.bottom) { i = k; r = q; } });
+      if (i < 0) return;
+      const n = current + i, drop = { n, x: (x - r.left) / r.width, y: (y - r.top) / r.height };
+      const marked = marks.has(n);
+      const items = [['paste', 'Yapıştır', () => paste()], ['text', 'Metin ekle', () => click('textAddBtn')], ['photo', 'Fotoğraf ekle', () => click('stickerUploadBtn')], ['sticker', 'Sticker ekle', () => click('ajStickerBtn')], '-',
+        ['mark', marked ? 'İşareti kaldır' : 'Sayfayı işaretle', () => { marked ? marks.delete(n) : marks.add(n); saveMarks(); syncStar(); toast(marked ? n + '. sayfanın işareti kaldırıldı' : n + '. sayfa işaretlendi'); }, true]];
+      menu = el('div', 'aj-pmenu');
+      for (const it of items) {
+        if (it === '-') { menu.appendChild(el('hr')); continue; }
+        const [k, label, fn, noDrop] = it, b = el('button', '', `<span class="ic" style="background:${IC[k][0]};color:${IC[k][1]}"><svg viewBox="0 0 24 24">${IC[k][2]}</svg></span>${label}`);
+        b.type = 'button';
+        b.onclick = e => { e.stopPropagation(); closePM(); window.__ajDropAt = noDrop ? null : { ...drop, t: Date.now() }; fn(); };
+        menu.appendChild(b);
+      }
+      dot = el('div', 'aj-pdot'); dot.style.left = x + 'px'; dot.style.top = y + 'px'; document.body.appendChild(dot);
+      document.body.appendChild(menu);
+      const mw = menu.offsetWidth, mh = menu.offsetHeight;
+      let mx = x + 14, my = y - mh / 2;
+      if (mx + mw > innerWidth - 8) mx = x - mw - 14;
+      mx = Math.max(8, Math.min(innerWidth - mw - 8, mx)); my = Math.max(8, Math.min(innerHeight - mh - 8, my));
+      menu.style.left = mx + 'px'; menu.style.top = my + 'px'; menu.style.transformOrigin = (mx < x ? 'right' : 'left') + ' center';
+      setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
+    };
+    window.addEventListener('keydown', e => { if (e.key === 'Escape') closePM(); });
+  }
   const bottom = document.querySelector('.bottombar'), label = $('spreadLabel');
   let starBtn = null, gridBtn = null;
   const spreadNumbers = () => [0, 1].filter(i => !pages[i].hidden && pdf && current + i <= pdf.numPages).map(i => current + i);
