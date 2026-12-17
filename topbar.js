@@ -405,7 +405,6 @@
     ];
     const B = [{ c: '#b0577f', ic: IC.share, t: 'Dışa aktar', fn: () => { if (window.ajandaExportDialog) window.ajandaExportDialog((document.title || 'Efnotes').replace(/ — .*/, ''), { anchor: $('ajMoreBtn') }); else clickLegacy('ajPdfBtn'); } }];
     if (lock) B.push({ c: '#8b8fa0', ic: IC.lock, t: 'Kilitli stickerlar', sw: 1, on: lockOn, fn: () => lock.click() });
-    if (window.ajandaFingerInk) B.push({ c: '#e07a2f', ic: '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10"/><path d="M12 9.5a1.5 1.5 0 0 1 3 0V11"/><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.5a6 6 0 0 1-5-2.7L4 15a1.5 1.5 0 0 1 2.4-1.8L9 15"/>', t: 'Parmakla yaz', sw: 1, on: !!window.__ajFingerInk, fn: () => window.ajandaFingerInk(!window.__ajFingerInk) });
     const F = [{ ic: IC.gear, t: 'Ayarlar', fn: () => clickLegacy('ajSetBtn') }];
     const all = Q.concat(A, B, F); let k = 0;
     const qh = Q.map(x => `<button type="button" class="q${x.on ? ' on' : ''}" data-i="${k++}">${CI(x.c, x.ic)}<span>${x.t}</span></button>`).join('');
