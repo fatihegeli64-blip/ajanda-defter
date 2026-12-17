@@ -797,7 +797,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
   `;
   const wzst = document.createElement('style'); wzst.textContent = wzcss; document.head.appendChild(wzst);
   const nwcss = `
-  #ajPg .sheet.wz.nwm{--nb:color-mix(in srgb,var(--ink,#14202b) 3%,var(--panel,#fff));--nc:var(--panel,#fff);--nt:var(--ink,#14202b);--nm:var(--muted,#7d8790);--nl:color-mix(in srgb,var(--ink,#14202b) 8%,transparent);--ns:color-mix(in srgb,var(--ink,#14202b) 6%,transparent);background:var(--nb);color:var(--nt);position:relative;border-radius:28px 28px 0 0;max-width:560px;width:100%}
+  #ajPg .sheet.wz.nwm{--nb:color-mix(in srgb,var(--ink,#14202b) 3%,var(--panel,#fff));--nc:var(--panel,#fff);--nt:var(--ink,#14202b);--nm:var(--muted,#7d8790);--nl:color-mix(in srgb,var(--ink,#14202b) 8%,transparent);--ns:color-mix(in srgb,var(--ink,#14202b) 6%,transparent);background:var(--nb);color:var(--nt);position:relative;border-radius:28px 28px 0 0;max-width:560px;width:100%;height:calc(100dvh - 44px - env(safe-area-inset-top,0px));max-height:920px}
   [data-theme=dark] #ajPg .sheet.wz.nwm{--nb:var(--panel,#1b1d27);--nc:color-mix(in srgb,var(--ink,#fff) 6%,var(--panel,#1b1d27))}
   .nwm .nw-grab{position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--nt);opacity:.18}
   .nwm .nw-top{touch-action:none;display:grid;grid-template-columns:80px 1fr 80px;align-items:center;padding:16px 12px 8px;flex:0 0 auto}
