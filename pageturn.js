@@ -80,6 +80,8 @@
   }
 
   function strokesLayer(number, w, h, ratio) {
+    // Dolu sayfa: app.js'in sakladığı yazı görüntüsü kullanılır (aynı yazı tekrar tekrar çizilmez; sayfayla birebir aynı görünür)
+    if (typeof window.ajandaInkLayer === "function") { const L = window.ajandaInkLayer(number, w, h); if (L) return L; }
     const c = newCanvas(w * ratio, h * ratio);
     const ctx = c.getContext("2d");
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -256,7 +258,7 @@
           x.drawImage(b.canvas, b.fx * sx * ratio * k - dx, b.fy * sy * ratio * k - dy, b.fw * sx * ratio * k, b.fh * sy * ratio * k);
           c.__k = k;
           paintObjects(c, number, w, h);
-          { const sl = strokesLayer(number, w, h, ratio); x.drawImage(sl, 0, 0, c.width, c.height); sl.width = sl.height = 0; }
+          { const sl = strokesLayer(number, w, h, ratio); x.drawImage(sl, 0, 0, c.width, c.height); if (!sl.__cached) sl.width = sl.height = 0; }
           return c;
         }
       } catch (_) {}
@@ -272,7 +274,7 @@
     x.drawImage(tmp, ((w - fw) / 2) * ratio, ((h - fh) / 2) * ratio, fw * ratio, fh * ratio);
     tmp.width = tmp.height = 0;
     paintObjects(c, number, w, h);
-    { const sl = strokesLayer(number, w, h, ratio); x.drawImage(sl, 0, 0, c.width, c.height); sl.width = sl.height = 0; }
+    { const sl = strokesLayer(number, w, h, ratio); x.drawImage(sl, 0, 0, c.width, c.height); if (!sl.__cached) sl.width = sl.height = 0; }
     return c;
   }
 

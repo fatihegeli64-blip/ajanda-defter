@@ -767,10 +767,44 @@ function paintStrokes(ctx,list,width,height) {
   }
 }
 
+// ===== Yazı görüntüsü önbelleği =====
+// Dolu sayfada (binlerce çizgi) yazıyı baştan çizmek pahalı; eskiden bir sayfa çevirmede aynı yazı ~7 kez çiziliyordu
+// (yaprak, yerleşen sayfa, komşu hazırlığı). Sayfanın yazısı bir kez çizilip saklanır; çizgiler değişince (özet değeri)
+// yeniden çizilir. Yaprak (pageturn.js) ve sayfa aynı görüntüyü kullanır.
+const INKC=new Map(),INKC_PIX=(navigator.deviceMemory||4)>=6?16e6:9e6,INKC_MIN=24;let inkcPix=0;
+function inkHash(n){
+  const a=strokes[n];if(!a||!a.length)return"0";
+  let h=a.length|0;const f=v=>(v*1e5)|0;
+  for(const st of a){const p=st.points;h=(Math.imul(h,31)+(p?p.length:0)+(st.erase?7:0)+(st.cut?13:0))|0;if(!p||!p.length)continue;
+    const q=p[p.length>>1],z=p[p.length-1];h=(Math.imul(h,31)+f(p[0].x)+f(z.y)*3+f(q.x)*5+f(q.y)*7)|0;
+    const c=String(st.color||"")+(st.width||"")+(st.opacity??"")+(st.tip||"")+(st.profile||"");for(let i=0;i<c.length;i++)h=(Math.imul(h,31)+c.charCodeAt(i))|0;}
+  return a.length+":"+h;   // her seferinde hesaplanır (birkaç bin çizgide ~0,1 ms): yerinde değişen çizgi de fark edilir
+}
+function inkcDrop(k){const e=INKC.get(k);if(!e)return;INKC.delete(k);inkcPix-=e.c.width*e.c.height;e.c.width=e.c.height=0;}
+function inkcGet(n,cw,ch){const e=INKC.get(n);if(!e)return null;if(e.c.width!==cw||e.c.height!==ch||e.h!==inkHash(n))return null;INKC.delete(n);INKC.set(n,e);return e.c;}
+function inkcPut(n,c){inkcDrop(n);INKC.set(n,{c,h:inkHash(n)});c.__cached=true;inkcPix+=c.width*c.height;
+  for(const k of INKC.keys()){if(inkcPix<=INKC_PIX||INKC.size<=2)break;if(k!==n&&k!==current&&k!==current+1)inkcDrop(k);}}
+window.ajandaInkCacheClear=()=>{for(const k of [...INKC.keys()])inkcDrop(k);};
+// css boyutu w×h olan sayfanın yazı görüntüsü (önbellekten ya da şimdi çizilip saklanır). Az çizgili sayfada null.
+function inkLayer(n,w,h,force){
+  const a=strokes[n]||[];if(a.length<INKC_MIN&&!force)return null;
+  w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));   // yaprak ölçüsü ondalıklı gelir (403.75 ↔ 404): aynı görüntü paylaşılsın
+  const s={width:w,height:h},ratio=inkRatio(s),cw=Math.max(1,Math.round(w*ratio)),ch=Math.max(1,Math.round(h*ratio));
+  const hit=inkcGet(n,cw,ch);if(hit)return hit;
+  const c=document.createElement("canvas");c.width=cw;c.height=ch;const x=c.getContext("2d",{alpha:true});
+  x.setTransform(ratio,0,0,ratio,0,0);paintStrokes(x,a,w,h);inkcPut(n,c);return c;
+}
+window.ajandaInkLayer=(n,w,h)=>{try{return inkLayer(n,w,h);}catch(_){return null;}};
+
 function drawInk(index,pageNumber) {
   const{ctx,width,height}=inkCanvasSetup(index);
   ctx.clearRect(0,0,width,height);
-  paintStrokes(ctx,strokes[pageNumber]||[],width,height);
+  const list=strokes[pageNumber]||[];
+  if(list.length>=INKC_MIN){
+    const c=inkC[index],lay=inkLayer(pageNumber,width,height);
+    if(lay&&lay.width===c.width&&lay.height===c.height){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(lay,0,0);ctx.restore();}
+    else paintStrokes(ctx,list,width,height);
+  }else paintStrokes(ctx,list,width,height);
   if(pageNumber===current+index)composeNow(index);
 }
 
@@ -858,6 +892,7 @@ function trimMemory(){
   try{const keep=new Set();for(let i=0;i<2;i++)if(pages[i]&&!pages[i].hidden)keep.add(pcSharpKey(current+i,pageSize(i)));pcTrim(keep,0);}catch(_){}
   try{if(window.ajandaTurnCacheTrim)window.ajandaTurnCacheTrim();}catch(_){}
   try{if(window.studioTrimImages)window.studioTrimImages();}catch(_){}
+  try{for(const k of [...INKC.keys()])if(k!==current&&k!==current+1)inkcDrop(k);}catch(_){}
 }
 window.ajandaTrimMemory=trimMemory;
 document.addEventListener("visibilitychange",()=>{clearTimeout(bgTrimTimer);bgTrimTimer=0;if(document.visibilityState==="hidden")bgTrimTimer=setTimeout(trimMemory,20000);else if(pdf)prefetchNeighbors();});
@@ -882,6 +917,11 @@ function prefetchNeighbors(){
       if(n<1||n>pdf.numPages)continue;
       const sz=slot(n);if(!sz)continue;try{await pageBitmap(n,sz);}catch(_){}
       keep.add(pcSharpKey(n,sz));
+      // komşu sayfanın fotoğraf stickerlarının küçük kopyaları da hazırlansın (çevirmede dev resim çözülmesin)
+      if(n>=current-2&&n<=current+3&&window.studioPrepare){try{await window.studioPrepare([n]);}catch(_){}}
+      if(!pdf||turning||zoom>1.01)return;
+      // yakın komşunun yazısı da boşta hazırlanır (1 piksel okunarak çizim şimdi bitirilir, çevirmede beklenmez)
+      if(n>=current-2&&n<=current+3&&!turning){try{const L=inkLayer(n,sz.width,sz.height);if(L)L.getContext("2d").getImageData(0,0,1,1);}catch(_){}}
       await new Promise(r=>setTimeout(r,30));
     }
     pcTrim(keep);
@@ -1177,7 +1217,7 @@ async function openPDF(file) {
     if(window.ajandaWrapPdf)pdf=await window.ajandaWrapPdf(pdf);
     // Yazılar IndexedDB'den belleğe yüklenmeden okunmasın (library.js)
     if(window.ajandaInkReady){try{await window.ajandaInkReady;}catch(_){}}
-    current=1;window.__ajSizes={};loadNotes();undo=[];redoStack=[];resumeTo=readLast();if(ajNC()){if(resumeTo)current=resumeTo;resumeTo=0;}
+    current=1;window.__ajSizes={};if(window.ajandaInkCacheClear)window.ajandaInkCacheClear();loadNotes();undo=[];redoStack=[];resumeTo=readLast();if(ajNC()){if(resumeTo)current=resumeTo;resumeTo=0;}
     $("welcome").hidden=true;$("reader").hidden=false;
     resetZoom();await spread();
   }catch(e){console.error(e);if(window.ajandaInfo)window.ajandaInfo("PDF açılamadı",String(e&&e.message||e));else alert("PDF açılamadı: "+e.message);}
