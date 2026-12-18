@@ -305,7 +305,9 @@ function save() {
   // Yazı yazarken her çizgiden sonra tüm defter kaydedilmez: kısa bir duraklamada ve tarayıcı boştayken yazılır
   // (büyük defterde kaydetme işi bir sonraki çizginin başında takılma yapıyordu).
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(()=>{ if(active||pointers.size){save();return;} if(window.requestIdleCallback)requestIdleCallback(()=>{if(saveTimer)flushSave();},{timeout:1500});else flushSave(); }, 1200);
+  // günlük çalışmıyorsa beklemeden kaydedilir (yazarken kapanırsa son çizgi kaybolmasın)
+  if(!jDirect)jCheckAvail();
+  saveTimer = setTimeout(()=>{ if(active||pointers.size){save();return;} if(jDirect){flushSave();return;} if(window.requestIdleCallback)requestIdleCallback(()=>{if(saveTimer)flushSave();},{timeout:1500});else flushSave(); }, jDirect?0:1200);
 }
 function flushSave(){
   clearTimeout(saveTimer);saveTimer=null;
@@ -336,6 +338,13 @@ window.ajandaFlushSave=()=>{if(saveTimer)flushSave();};
 const J_OP_MAX=400000,J_MAX=1500000;
 let jr=null,jFlushT=0;
 function jApi(){const J=window.ajandaInkJournal;return J&&J.on()?J:null;}
+/* Günlük çalışmıyorsa (yazma hatası ya da IndexedDB açılamadı) güvenli yol: her kalem kalkışında asıl kayıt hemen yazılır
+   ve kullanıcı bir kez uyarılır. */
+let jDirect=false,jWarned=false;
+function jWarn(){if(jWarned)return;jWarned=true;const t="Kurtarma koruması çalışmıyor",m="Cihaz depolamasına yedek kayıt yazılamadı. Notların artık her çizgiden sonra doğrudan kaydediliyor. Depolama alanı azsa yer açman önerilir.";try{window.ajandaInfo?window.ajandaInfo(t,m):console.warn(t+": "+m);}catch(_){}}
+function jGoDirect(){jDirect=true;jWarn();}
+window.ajandaJournalFailed=()=>{const was=jDirect;jGoDirect();if(!was||saveTimer){try{if(!active&&!pointers.size)flushSave();else save();}catch(_){}}};
+function jCheckAvail(){const J=window.ajandaInkJournal;if(J&&J.avail&&J.avail()===false)jGoDirect();}
 function jPageJSON(a){const out=[];for(const st of a){if(st.cut)continue;out.push(packedJSON(st));}return"["+out.join(",")+"]";}
 function jVisible(){const v=new Set();try{for(let i=0;i<2;i++)if(pages[i]&&!pages[i].hidden)v.add(String(current+i));}catch(_){}return v;}
 function jSee(n,vis){const a=strokes[n];if(!Array.isArray(a)){jr.seen.delete(n);return;}let nc=0;for(const st of a)if(!st.cut)nc++;jr.seen.set(n,{a,l:a.length,nc,h:vis?inkHash(n):null});}

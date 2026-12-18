@@ -108,7 +108,11 @@
       if (!on || !ready) return; jWant = v; if (jRun) return; jRun = true;
       const step = () => {
         const val = jWant; jWant = JNONE; const k = JK(activeKey());
-        tx('readwrite', st => (val == null ? st.delete(k) : st.put({ v: val, t: Date.now() }, k))).then(() => { if (jWant !== JNONE) step(); else jRun = false; });
+        tx('readwrite', st => (val == null ? st.delete(k) : st.put({ v: val, t: Date.now() }, k))).then(ok => {
+          // yazılamadı (kota, iptal...): app.js asıl kaydı hemen yazar ve kullanıcıyı uyarır
+          if (!ok) { try { window.ajandaJournalFailed && window.ajandaJournalFailed(); } catch (_) {} }
+          if (jWant !== JNONE) step(); else jRun = false;
+        });
       };
       step();
     }
@@ -162,7 +166,7 @@
       for (const k of [...MEM.keys()]) if (k !== activeKey()) { MEM.delete(k); cold.add(k); }
     }
     const readyP = (on ? load() : Promise.resolve()).catch(() => { ready = true; });
-    const journal = { put: jPut, loaded: () => jLoaded, base: () => loadedSeq, seq: () => { const a = MEM.get(activeKey()); return a ? a.seq : 0; }, on: () => on && ready };
+    const journal = { put: jPut, loaded: () => jLoaded, base: () => loadedSeq, seq: () => { const a = MEM.get(activeKey()); return a ? a.seq : 0; }, on: () => on && ready, avail: () => (ready ? on : null) };   // avail: false = IndexedDB yok/açılamadı (günlük çalışmaz)
     return { isInk, get, set, del, read, journal, ready: readyP, flush: () => Promise.all([...pending]).then(() => {}), stats: () => ({ on, ready, docs: MEM.size + cold.size, inMemory: MEM.size, chars: [...MEM.values()].reduce((a, r) => a + r.v.length, 0) }) };
   })();
   window.ajandaInkReady = INK.ready;
