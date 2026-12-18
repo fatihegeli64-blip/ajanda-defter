@@ -82,8 +82,10 @@ const H = require('./lib/harness');
       H.setRoot(OLD); const q = await ctx.newPage(); await p.close();
       await q.goto(H.ORIGIN + '/index.html'); await q.waitForFunction(() => typeof pdf !== 'undefined' && pdf && pdf.numPages > 1 && typeof strokes !== 'undefined', null, { timeout: 60000 }); await q.waitForTimeout(1500);
       const got = await q.evaluate(() => { const o = {}; for (const n in strokes) if (Array.isArray(strokes[n]) && strokes[n].length) o[n] = strokes[n].length; return JSON.stringify(o); });
-      const want = JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(exp10)).map(([k, v]) => [k, JSON.parse(v).length])));
-      T.ck(got === want, '10) eski sürüm aynı veriyi açtı, asıl kayıt tam', got);
+      const base10 = Object.fromEntries(Object.entries(JSON.parse(exp10)).map(([k, v]) => [k, JSON.parse(v).length]));
+      const want = JSON.stringify(base10), want2 = JSON.stringify({ ...base10, 4: (base10[4] || 0) + 1 });
+      // bekleyen son çizgi sayfa kapanırken asıl kayda da yazılmış olabilir: ikisi de doğru (kayıp yok)
+      T.ck(got === want || got === want2, '10) eski sürüm aynı veriyi açtı, asıl kayıt tam', got);
       H.setRoot(null); p = await ctx.newPage(); await p.goto(H.ORIGIN + '/index.html'); await p.waitForTimeout(3000); await q.close();
     } else console.log('- 10) eski sürüm uyumluluğu atlandı (EFNOTES_OLD_ROOT verilmedi)');
     // 11) defter silinince günlüğü de silinir

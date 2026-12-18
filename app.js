@@ -96,9 +96,18 @@ const hdYield=()=>new Promise(r=>{const ch=new MessageChannel();ch.port1.onmessa
 function strokeHits(st,v,w,h){
   const p=st.points;if(!p||!p.length)return false;
   const m=Math.max(.5,Number(st.width)||3)*(st.erase?4:1)*3+6,mx=m/Math.max(1,w),my=m/Math.max(1,h);
+  const bb=strokeBox(st,p);
+  return bb[2]+mx>=v.x0&&bb[0]-mx<=v.x1&&bb[3]+my>=v.y0&&bb[1]-my<=v.y1;
+}
+/* Çizginin kapsayan kutusu önbellekte tutulur (yakınlaşmada her seferinde tüm noktalar taranıyordu).
+   Geçersiz sayılır: nokta dizisi başka dizi, nokta sayısı ya da ilk/son nokta değişti (kement taşıma/boyutlandırma yerinde değiştirir). */
+const boxCache=new WeakMap();
+function strokeBox(st,p){
+  const n=p.length,a=p[0],z=p[n-1];let c=boxCache.get(st);
+  if(c&&c.p===p&&c.n===n&&c.ax===a.x&&c.ay===a.y&&c.zx===z.x&&c.zy===z.y)return c.b;
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   for(const q of p){const x=q.x,y=q.y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
-  return x1+mx>=v.x0&&x0-mx<=v.x1&&y1+my>=v.y0&&y0-my<=v.y1;
+  c={p,n,ax:a.x,ay:a.y,zx:z.x,zy:z.y,b:[x0,y0,x1,y1]};boxCache.set(st,c);return c.b;
 }
 async function hdPaintSliced(c,list,w,h,v,alive){
   let t=performance.now();
@@ -800,14 +809,23 @@ function paintRoundStroke(ctx,st,w,h){
   for(const g of segs){x0=Math.min(x0,g[0],g[2],g[4]);y0=Math.min(y0,g[1],g[3],g[5]);x1=Math.max(x1,g[0],g[2],g[4]);y1=Math.max(y1,g[1],g[3],g[5]);}
   const pad=base*2+2;x0=Math.floor((x0-pad));y0=Math.floor((y0-pad));
   const bw=Math.ceil((x1-x0+pad)*sx),bh=Math.ceil((y1-y0+pad)*sx);
-  if(bw<1||bh<1||bw>8000||bh>8000){ctx.globalAlpha=op;drawSegs(ctx,segs,color);ctx.restore();return;}
-  if(tmpInk.width<bw)tmpInk.width=bw;if(tmpInk.height<bh)tmpInk.height=bh;
-  const t=tmpInk.getContext("2d");t.setTransform(1,0,0,1,0,0);t.clearRect(0,0,tmpInk.width,tmpInk.height);
-  t.setTransform(sx,0,0,sx,-x0*sx,-y0*sx);drawSegs(t,segs,color);
+  // Geçici tuval yalnızca hedef tuvalde görünen kısım kadar açılır (yakınlaşınca çizgi kutusu çok büyüyebiliyordu);
+  // kırpma tam piksel kaydırmayla yapılır, görünen pikseller aynıdır.
+  const dx=Math.round(tr.e+x0*sx),dy=Math.round(tr.f+y0*sx),CW=ctx.canvas?ctx.canvas.width:1e9,CH=ctx.canvas?ctx.canvas.height:1e9;
+  if(bw>=1&&bh>=1&&(Math.min(dx+bw,CW)<=Math.max(0,dx)||Math.min(dy+bh,CH)<=Math.max(0,dy))){ctx.restore();return;}   // tamamen tuval dışında
+  // kırpma kenarında kenar yumuşatması değişmesin diye görünen bölgenin çevresinde pay bırakılır
+  const M=TMP_M,cx0=Math.max(dx,-M),cy0=Math.max(dy,-M),cw=Math.min(dx+bw,CW+M)-cx0,ch=Math.min(dy+bh,CH+M)-cy0;
+  if(bw<1||bh<1||cw>8000||ch>8000){ctx.globalAlpha=op;drawSegs(ctx,segs,color);ctx.restore();return;}
+  if(tmpInk.width<cw)tmpInk.width=cw;if(tmpInk.height<ch)tmpInk.height=ch;
+  const t=tmpInk.getContext("2d");t.setTransform(1,0,0,1,0,0);t.clearRect(0,0,cw,ch);
+  t.setTransform(sx,0,0,sx,-x0*sx-(cx0-dx),-y0*sx-(cy0-dy));drawSegs(t,segs,color);
   ctx.globalAlpha=op;ctx.setTransform(1,0,0,1,0,0);
-  ctx.drawImage(tmpInk,0,0,bw,bh,Math.round(tr.e+x0*sx),Math.round(tr.f+y0*sx),bw,bh);
-  ctx.restore();
+  ctx.drawImage(tmpInk,0,0,cw,ch,cx0,cy0,cw,ch);
+  ctx.restore();tmpInkRelease();
 }
+// büyümüş geçici tuval kullanım bitince bırakılır (eskiden en büyük boyutunda kalıyordu)
+let tmpInkT=0;const TMP_M=64;
+function tmpInkRelease(){if(tmpInk.width*tmpInk.height<=1048576)return;clearTimeout(tmpInkT);tmpInkT=setTimeout(()=>{tmpInk.width=tmpInk.height=0;},1500);}
 function liveBegin(index,st){
   const c=inkC[index],l=liveC[index];
   if(l.width!==c.width||l.height!==c.height){l.width=c.width;l.height=c.height;}
