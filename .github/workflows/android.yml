@@ -85,7 +85,8 @@ jobs:
           node -e "const f='capacitor.config.json',c=JSON.parse(require('fs').readFileSync(f,'utf8'));c.loggingBehavior='none';c.android=Object.assign({},c.android,{webContentsDebuggingEnabled:false});require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
           npx cap add android
           npx @capacitor/assets generate --android --assetPath .
-          # Büyük defterlerde Android'in uygulamaya ayırdığı bellek yetmiyordu (OutOfMemoryError): geniş bellek açılır
+          # Büyük dosya yazarken Java tarafında OutOfMemoryError olmasın diye geniş bellek açık. Not: bu ayar yalnızca Java
+          # belleğini büyütür; WebView (sayfa, çizim, PDF) belleği bundan etkilenmez, o JS tarafında sınırlandırılıyor.
           sed -i 's#<application#<application android:largeHeap="true" android:hardwareAccelerated="true" android:enableOnBackInvokedCallback="true"#' android/app/src/main/AndroidManifest.xml
           sed -i 's#<application android:largeHeap="true" android:hardwareAccelerated="true" android:enableOnBackInvokedCallback="true"#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application android:largeHeap="true" android:hardwareAccelerated="true" android:enableOnBackInvokedCallback="true"#' android/app/src/main/AndroidManifest.xml
           cat > android/app/src/main/java/com/efnotes/app/MainActivity.java <<'JAVA'
@@ -98,10 +99,14 @@ jobs:
           import android.view.WindowManager;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
+          import android.webkit.RenderProcessGoneDetail;
+          import android.os.SystemClock;
+          import android.view.ViewGroup;
           import androidx.core.view.WindowCompat;
           import androidx.core.view.WindowInsetsCompat;
           import androidx.core.view.WindowInsetsControllerCompat;
           import com.getcapacitor.BridgeActivity;
+          import com.getcapacitor.WebViewListener;
 
           public class MainActivity extends BridgeActivity {
               @Override
@@ -116,7 +121,35 @@ jobs:
                   registerPlugin(GeriPlugin.class);
                   super.onCreate(savedInstanceState);
                   tuneWebView();
+                  watchRenderer();
                   hideNavigation();
+              }
+
+              // Bellek: WebView'ın çizim süreci sistem tarafından kapatılırsa (yetersiz bellek) Android varsayılan olarak
+              // bütün uygulamayı da kapatıyordu ("kapatmaya zorlandı"). Artık ekran yeniden kurulur; defter kaldığı
+              // yerden açılır (yazılar ve nesneler zaten kayıtlı). Kısa sürede tekrar olursa döngüye girmeden kapanır.
+              private static long lastGone = 0;
+              private void watchRenderer() {
+                  try {
+                      getBridge().addWebViewListener(new WebViewListener() {
+                          @Override
+                          public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                              long now = SystemClock.elapsedRealtime();
+                              boolean again = lastGone != 0 && now - lastGone < 15000;
+                              lastGone = now;
+                              try { ViewGroup p = (ViewGroup) view.getParent(); if (p != null) p.removeView(view); } catch (Exception e) {}
+                              runOnUiThread(() -> { if (again) finish(); else recreate(); });
+                              return true;
+                          }
+                      });
+                  } catch (Exception e) {}
+              }
+
+              // Sistem bellek darlığını bildirince uygulama önbelleklerini hemen küçültür (app.js: ajandaNativeTrim)
+              @Override
+              public void onTrimMemory(int level) {
+                  super.onTrimMemory(level);
+                  try { getBridge().eval("window.ajandaNativeTrim&&window.ajandaNativeTrim(" + level + ")", null); } catch (Exception e) {}
               }
 
               @Override
@@ -139,8 +172,9 @@ jobs:
                       s.setTextZoom(100);
                       // Not: setOffscreenPreRaster kapalı. Ekran dışını da önceden çizmek büyük tuvallerde
                       // sayfa çevirirken kare atlamasına yol açıyordu (tarayıcıda bu ayar yok, orada akıcıydı).
-                      // Uygulama öndeyken WebView en yüksek öncelikle çalışır
-                      if (Build.VERSION.SDK_INT >= 26) wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+                      // Uygulama öndeyken WebView en yüksek öncelikle çalışır; arka plandayken bu öncelik bırakılır
+                      // (bellek darlığında sistem önce WebView'ı kapatır, uygulama kapanmaz; bkz. watchRenderer)
+                      if (Build.VERSION.SDK_INT >= 26) wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
                       // Kenarda esneme efekti kapalı (zoom/kaydırmayı uygulama kendisi yönetiyor)
                       wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
                       wv.setVerticalScrollBarEnabled(false);

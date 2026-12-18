@@ -479,7 +479,7 @@
     l.__cloudHooked = true; return true;
   }
   if (!hook()) document.addEventListener('DOMContentLoaded', hook);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && st.on && st.auto && due() && pending()) { clearTimeout(timer); timer = 0; timerAt = 0; run(false); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && st.on && st.auto && due() && pending()) { clearTimeout(timer); timer = 0; timerAt = 0; window.ajandaBgRun ? window.ajandaBgRun(() => run(false)) : run(false); } });
   window.addEventListener('online', () => { if (st.on) schedule(5000); });
   if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', () => { if (st.on && wifiOk()) schedule(5000); });
   paint();

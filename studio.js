@@ -527,7 +527,6 @@
   const bmps=new Map(), dims=new Map(), bmpWait=new Map(), bmpBad=new Set();   // anahtar: imgId (ya da adres)
   let bmpPix=0, bmpQ=Promise.resolve(), readyT=0;
   (window.__ajMem=window.__ajMem||{}).stickerResim=()=>bmpPix*4/1048576;
-  window.__ajMem.stickerAdres=()=>imgUrls.size;
   const ik=it=>it.imgId||it.src||'';
   const sideFor=need=>{ let s=256; while(s<need&&s<BMP_MAX) s*=2; return s; };
   const bmpDrop=k=>{ const t=bmps.get(k); if(!t)return; bmps.delete(k); bmpPix-=t.px; try{ t.bm.close(); }catch(_){} };

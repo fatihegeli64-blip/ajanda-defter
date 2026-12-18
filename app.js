@@ -903,7 +903,27 @@ function trimMemory(){
 window.ajandaTrimMemory=trimMemory;
 // Sticker resminin (daha büyük) kopyası hazır olunca ekrandaki sayfalar ve keskin katman yenilenir
 window.ajandaObjImagesReady=()=>{if(!pdf)return;for(let i=0;i<2;i++)if(pages[i]&&!pages[i].hidden&&window.studioPageHasObjects&&window.studioPageHasObjects(current+i))composeSoon(i);if(hdState||zoom>1.01){hdGen++;scheduleTileRender(80);}};
-document.addEventListener("visibilitychange",()=>{clearTimeout(bgTrimTimer);bgTrimTimer=0;if(document.visibilityState==="hidden")bgTrimTimer=setTimeout(trimMemory,20000);else if(pdf)prefetchNeighbors();});
+// Arka plana geçince önce kayıt (yukarıda, hemen), kısa süre sonra önbellekler küçültülür: Android bellek ararken önce
+// arka plandaki uygulamaları kapatır. Yedekleme işleri (bulut/klasör) bu temizlikten sonra başlar (cloud.js, klasor.js).
+document.addEventListener("visibilitychange",()=>{clearTimeout(bgTrimTimer);bgTrimTimer=0;if(document.visibilityState==="hidden")bgTrimTimer=setTimeout(trimMemory,1500);else if(pdf)prefetchNeighbors();});
+// Arka plan işleri (bulut/klasör yedeği) aynı anda değil sırayla ve temizlikten sonra çalışır (anlık bellek tepe yapmasın)
+window.ajandaBgRun=fn=>(window.__ajBgQ=(window.__ajBgQ||Promise.resolve()).then(()=>new Promise(r=>setTimeout(r,3000))).then(()=>fn()).catch(()=>{}));
+// Android bellek darlığı bildirimi (MainActivity.onTrimMemory → bu işlev). 5/10/15: uygulama önde ama bellek azalıyor;
+// 20 ve üstü: uygulama arka planda. Her durumda ekranda olmayan her şey bırakılır; arka planda kayıt da hemen yapılır.
+window.ajandaNativeTrim=level=>{
+  level=+level||0;window.__ajTrimLast={level,t:Date.now()};
+  if(level>=20||level===15){try{if(saveTimer)flushSave();}catch(_){}try{window.studioFlush&&window.studioFlush();}catch(_){}}
+  if(level>=10||level===5&&document.visibilityState==="hidden")trimMemory();
+};
+// Ayarlar → Bellek durumu: önbelleklerin ve JS belleğinin anlık özeti
+window.ajandaMemReport=()=>{
+  const s=window.ajandaMemStats(),N={sayfaGoruntu:"Sayfa görüntüleri",yaziOnbellek:"Yazı önbelleği",sayfaTuval:"Ekrandaki sayfalar",stickerResim:"Sticker resimleri",yaprak:"Sayfa çevirme görüntüleri",yaprakGPU:"Sayfa çevirme (ekran kartı)",zoomKatman:"Yakınlaştırma katmanları"};
+  const L=[];for(const k in s)if(k!=="toplam")L.push((N[k]||k)+": "+s[k]+" MB");L.push("Toplam önbellek: "+s.toplam+" MB");
+  try{if(performance.memory)L.push("JavaScript: "+Math.round(performance.memory.usedJSHeapSize/1048576)+" MB");}catch(_){}
+  L.push("Cihaz belleği: "+(navigator.deviceMemory?navigator.deviceMemory+" GB":"bilinmiyor"));
+  const t=window.__ajTrimLast;if(t)L.push("Son sistem bellek uyarısı: seviye "+t.level+", "+Math.round((Date.now()-t.t)/60000)+" dk önce");
+  return L.join("\n");
+};
 // Boşta komşu yaprakları hazırla (bir sonraki/önceki çevirme bekletmesin)
 let pfTimer=0;
 function prefetchNeighbors(){

@@ -92,8 +92,13 @@ html body .ufoot button:disabled{opacity:.5}#ajUpd .uv{display:flex;align-items:
     // Sakin durumlarda yalnızca en altta tek satır; güncelleme varken / inerken / hata varken kart gösterilir
     if (!['available', 'downloading', 'error', 'offline'].includes(st.phase)) {
       const lbl = { idle: '', checking: 'denetleniyor…', latest: 'Güncel', done: 'Yüklendi' }[st.phase] || '';
-      sec.innerHTML = `<div class="ufoot"><span>Efnotes ${esc(cur)}${lbl ? ' · ' + lbl : ''}</span><button type="button" data-u="check"${busyNow ? ' disabled' : ''}>Güncellemeleri denetle</button></div>`;
+      sec.innerHTML = `<div class="ufoot"><span>Efnotes ${esc(cur)}${lbl ? ' · ' + lbl : ''}</span><button type="button" data-u="check"${busyNow ? ' disabled' : ''}>Güncellemeleri denetle</button></div><div class="ufoot" style="margin-top:0"><span></span><button type="button" data-u="mem">Bellek durumu</button></div>`;
       sec.querySelectorAll('[data-u=check]').forEach(b => b.onclick = () => { if (!busy) check(true, true); });
+      sec.querySelectorAll('[data-u=mem]').forEach(b => b.onclick = () => {
+        if (!window.ajandaMemReport || !window.ajandaInfo) return;
+        window.ajandaInfo('Bellek durumu', window.ajandaMemReport());
+        setTimeout(() => { const d = [...document.querySelectorAll('.dtx')].pop(); if (d) d.style.whiteSpace = 'pre-line'; }, 0);
+      });
       return;
     }
     sec.innerHTML = `<h6 class="sh6">Güncelleme</h6><div class="scard ucard">

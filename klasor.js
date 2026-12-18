@@ -346,7 +346,7 @@
     l.__klasorHooked = true; return true;
   }
   if (!hook()) document.addEventListener('DOMContentLoaded', hook);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && st.on && (pending() || deletedPending())) { clearTimeout(timer); timer = 0; run(false); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && st.on && (pending() || deletedPending())) { clearTimeout(timer); timer = 0; window.ajandaBgRun ? window.ajandaBgRun(() => run(false)) : run(false); } });
   setTimeout(() => { hook(); check(); if (st.on && (pending() || deletedPending())) schedule(45000); }, 5000);
   setInterval(() => { const e = slot && slot.isConnected && slot.querySelector('#ajkLast'); if (e && !busy) e.innerHTML = lastLine(); const f = pop && pop.querySelector('#ajqLast'); if (f && !busy) f.innerHTML = lastLine(); }, 30000);
 
