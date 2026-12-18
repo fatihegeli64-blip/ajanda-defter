@@ -42,7 +42,7 @@
     c.width = Math.round(fw * k); c.height = Math.round(fh * k);
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
     if (o.bg) await page.render({ canvasContext: x, viewport: page.getViewport({ scale: fit * k }) }).promise;
-    if (o.objs && window.studioPrepare) await window.studioPrepare([n]);
+    if (o.objs && window.studioPrepare) await window.studioPrepare([n], { scale: k, full: true });
     x.save(); x.translate(-fx * k, -fy * k); x.scale(k, k);
     if (o.objs && window.studioPaintObjects) window.studioPaintObjects(x, n, S.width, S.height, null);
     if (o.ink) paintStrokes(x, (strokes[n] || []).filter(s => s && !s.cut), S.width, S.height);

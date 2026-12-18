@@ -771,7 +771,7 @@ function paintStrokes(ctx,list,width,height) {
 // Dolu sayfada (binlerce çizgi) yazıyı baştan çizmek pahalı; eskiden bir sayfa çevirmede aynı yazı ~7 kez çiziliyordu
 // (yaprak, yerleşen sayfa, komşu hazırlığı). Sayfanın yazısı bir kez çizilip saklanır; çizgiler değişince (özet değeri)
 // yeniden çizilir. Yaprak (pageturn.js) ve sayfa aynı görüntüyü kullanır.
-const INKC=new Map(),INKC_PIX=(navigator.deviceMemory||4)>=6?16e6:9e6,INKC_MIN=24;let inkcPix=0;
+const INKC=new Map(),INKC_PIX=(navigator.deviceMemory||4)>=4?10e6:6e6,INKC_MIN=24;let inkcPix=0;
 function inkHash(n){
   const a=strokes[n];if(!a||!a.length)return"0";
   let h=a.length|0;const f=v=>(v*1e5)|0;
@@ -830,7 +830,13 @@ function drawLiveSegment(index,from,to,stroke) {
 // komşu sayfalar boşta önceden hazırlanır, böylece çevirme hemen başlar.
 // Bellek bol cihazda (ör. 8 GB tablet) daha çok sayfa hazır tutulur; çevirirken yeniden çizim beklenmez
 // Sayfa görüntü önbelleği (piksel). Eskiden 70 milyon piksel (~280 MB) tutuyordu; açık sayfalar + komşuları için ~28 milyon yeter (~110 MB).
-const AJ_MEM=(navigator.deviceMemory||4),PC_Q=1.25,PC_MAX=AJ_MEM>=6?28e6:AJ_MEM>=4?20e6:14e6;let PC=new Map(),pcPix=0,pcDoc=null;
+// Bellek tanılama: her modül window.__ajMem'e kendi ölçümünü (MB) ekler; window.ajandaMemStats() toplar
+window.__ajMem=window.__ajMem||{};
+window.ajandaMemStats=()=>{const o={};let t=0;for(const k in window.__ajMem){try{const v=+window.__ajMem[k]()||0;o[k]=Math.round(v*10)/10;t+=v;}catch(_){}}o.toplam=Math.round(t*10)/10;return o;};
+window.__ajMem.sayfaGoruntu=()=>pcPix*4/1048576;
+window.__ajMem.yaziOnbellek=()=>inkcPix*4/1048576;
+window.__ajMem.sayfaTuval=()=>{let p=0;for(const c of document.querySelectorAll('.book canvas'))p+=c.width*c.height;return p*4/1048576;};
+const AJ_MEM=(navigator.deviceMemory||4),PC_Q=1.25,PC_MAX=AJ_MEM>=4?18e6:10e6;let PC=new Map(),pcPix=0,pcDoc=null;
 const pcSharpKey=(n,size)=>n+'|'+size.width+'x'+size.height+'|'+PC_Q.toFixed(2)+'|'+dpr();
 // Bellek: önbellekten çıkan sayfa tuvalinin pikselleri hemen bırakılır (tuval belleği çöp toplamayı beklemesin).
 // Kısa gecikme: bu tuvali o an kullanan çizim (await sonrası hemen, eşzamanlı) çoktan bitmiş olur.
@@ -895,6 +901,8 @@ function trimMemory(){
   try{for(const k of [...INKC.keys()])if(k!==current&&k!==current+1)inkcDrop(k);}catch(_){}
 }
 window.ajandaTrimMemory=trimMemory;
+// Sticker resminin (daha büyük) kopyası hazır olunca ekrandaki sayfalar ve keskin katman yenilenir
+window.ajandaObjImagesReady=()=>{if(!pdf)return;for(let i=0;i<2;i++)if(pages[i]&&!pages[i].hidden&&window.studioPageHasObjects&&window.studioPageHasObjects(current+i))composeSoon(i);if(hdState||zoom>1.01){hdGen++;scheduleTileRender(80);}};
 document.addEventListener("visibilitychange",()=>{clearTimeout(bgTrimTimer);bgTrimTimer=0;if(document.visibilityState==="hidden")bgTrimTimer=setTimeout(trimMemory,20000);else if(pdf)prefetchNeighbors();});
 // Boşta komşu yaprakları hazırla (bir sonraki/önceki çevirme bekletmesin)
 let pfTimer=0;
@@ -907,7 +915,7 @@ function prefetchNeighbors(){
     const S=window.__ajSizes||{};let want,slot;
     if(current===1&&!ajNC()&&!S.l){const wc=book.classList.contains('cover'),wh=pages[1].hidden;book.classList.remove('cover');pages[1].hidden=false;S.l=pageSize(0);S.r=pageSize(1);book.classList.toggle('cover',wc);pages[1].hidden=wh;window.__ajSizes=S;}
     if(current===1&&!ajNC()){if(!S.l||!S.l.width)return;const d=nextNumber();want=[d,d+1];slot=n=>n===d?S.l:S.r;}
-    else{const lo=ajNC()?1:2;want=[current+2,current+3];if(current-2>=lo)want.push(current-2,current-1);if(AJ_MEM>=6){want.push(current+4,current+5);if(current-4>=lo)want.push(current-4,current-3);}slot=n=>pageSize(((n-current)%2+2)%2===0?0:1);
+    else{const lo=ajNC()?1:2;want=[current+2,current+3];if(current-2>=lo)want.push(current-2,current-1);slot=n=>pageSize(((n-current)%2+2)%2===0?0:1);
       if(current===2&&S.c&&!ajNC())want.push(1);}
     const slot0=slot;slot=n=>n===1&&current!==1?S.c:slot0(n);
     const keep=new Set([pcSharpKey(current,pageSize(0)),pcSharpKey(current+1,pageSize(1))]);
@@ -987,7 +995,7 @@ function composePage(index){
   if(window.studioPaintObjects&&window.studioPageHasObjects&&window.studioPageHasObjects(n)){
     // nesneler ayrı bir önbellek tuvalinde tutulur: yazarken her karede yeniden çizilmez, yalnızca değişince
     const sel=window.studioSelectedId?window.studioSelectedId():null;
-    let pend=[];try{pend=window.studioPendingImages?window.studioPendingImages(n):[];}catch(_){}
+    let pend=[];try{pend=window.studioPendingImages?window.studioPendingImages(n,s.width,s.height,kx):[];}catch(_){}
     const key=[n,c.width,c.height,g.L,g.T,g.CW,g.CH,sel,pend.length,window.studioPageSig?window.studioPageSig(n):Math.random()].join("|");
     let o=objLayer[index];
     if(!o){o=document.createElement("canvas");objLayer[index]=o;}

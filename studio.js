@@ -30,7 +30,9 @@
   const idbReq=async(mode,fn)=>{ const db=await imgDb(); return new Promise((res,rej)=>{ const tx=db.transaction(IMG_STORE,mode), rq=fn(tx.objectStore(IMG_STORE)); tx.oncomplete=()=>res(rq&&rq.result); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }); };
   const newId=()=>'img-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
   // iOS Safari: IndexedDB'den gelen Blob'un adresi bir süre sonra bozulabiliyor (resim '?' görünür); bu yüzden her zaman bellekte bir kopya kullanılır.
-  const memBlob=async b=>{ try{ return new Blob([await b.arrayBuffer()],{type:b.type||'image/png'}); }catch(_){ return b; } };
+  const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
+  // Android/masaüstü: IndexedDB'nin kendi (diskteki) blob'u kullanılır; bellekte ikinci kopya tutulmaz.
+  const memBlob=async b=>{ if(!IOS)return b; try{ return new Blob([await b.arrayBuffer()],{type:b.type||'image/png'}); }catch(_){ return b; } };
   async function imgPut(blob){ const id=newId(); blob=await memBlob(blob); await idbReq('readwrite',st=>st.put(blob,id)); imgUrls.set(id,URL.createObjectURL(blob)); return id; }
   async function imgBlob(id){ return idbReq('readonly',st=>st.get(id)); }
   async function ensureUrl(id,fresh){ if(!fresh&&imgUrls.has(id))return imgUrls.get(id); const b=await imgBlob(id); if(!b)return null; const u=URL.createObjectURL(await memBlob(b)); const o=imgUrls.get(id); imgUrls.set(id,u); if(fresh&&o&&o!==u)setTimeout(()=>{try{URL.revokeObjectURL(o)}catch(_){}} ,4000); return u; }
@@ -185,7 +187,7 @@
       el.appendChild(remove);
       layer.appendChild(el); bindObject(el,i,item);
     }); if(window.ajandaCompose)window.ajandaCompose(i); }
-  function refresh(){ pages.forEach((p,i)=>{ if(!p.hidden) renderPage(i); }); }
+  function refresh(){ pages.forEach((p,i)=>{ if(!p.hidden) renderPage(i); }); urlTrim(40); }
   // Yakınlaşmışken yeni nesne ekranda görünen bölgenin ortasına, ekrana uygun boyutta yerleştirilir.
   function fitToView(i,item){
     const z=typeof zoom==='number'?zoom:1; if(!(z>1.01))return;
@@ -514,69 +516,86 @@
     try{ if(e.pointerType==='pen'&&e.target.classList&&e.target.classList.contains('ink')&&(tool==='pen'||tool==='eraser')) hist.redo.length=0; }catch(_){}
   },true);
 
-  // ---- Sayfa çevirme animasyonu için: nesneleri tuvale çizme ----
-  // Bellek: çözülmüş resimler sınırsız birikmesin. En uzun süredir kullanılmayanlar bırakılır; son 15 sn içinde
-  // kullanılanlara (o an çizilen sayfa) dokunulmaz. Bırakılan resim gerekirse bellekteki kopyasından yeniden yüklenir.
-  const imgCache=new Map(), IMG_PIX_MAX=(navigator.deviceMemory||4)>=6?48e6:24e6, IMG_KEEP_MS=15000;
-  let imgTrimT=0;
-  const imgPix=e=>(e.im.naturalWidth||0)*(e.im.naturalHeight||0);
-  const imgTrim=force=>{ imgTrimT=0; const now=performance.now(); let pix=0; for(const e of imgCache.values()) pix+=imgPix(e);
-    for(const [k,e] of imgCache){ if(!force&&pix<=IMG_PIX_MAX&&imgCache.size<=160)break; if(now-e.t<IMG_KEEP_MS)break; imgCache.delete(k); pix-=imgPix(e); } };
-  const getImg=src=>{ let e=imgCache.get(src); if(e) imgCache.delete(src); else { const im=new Image(); im.src=src; e={im}; } e.t=performance.now(); imgCache.set(src,e); if(!imgTrimT) imgTrimT=setTimeout(()=>imgTrim(false),2000); return e.im; };
-  // Çizim için küçültülmüş kopyalar: fotoğraflar 1600–2400 px saklanıyor, sayfada ise birkaç yüz px görünüyor.
-  // Her çizimde dev resmi çözüp küçültmek sayfa çevirme/zoom/birleştirmeyi kilitliyordu (bol fotoğraflı dolu defterde
-  // kare başına yüzlerce ms). Hedef boyuta yetecek kopya arka planda (ana iş parçacığı dışında) hazırlanır;
-  // yakınlaşınca daha büyük kopya istenir, hazır olana kadar asıl resim kullanılır. Asıl veri değişmez.
-  const thumbs=new Map(), thumbBusy=new Set(), thumbBad=new Set(), THUMB_PIX=(navigator.deviceMemory||4)>=6?24e6:12e6;
-  let thumbPix=0;
-  const thumbSide=need=>{ let s=256; while(s<need&&s<2048) s*=2; return s; };
-  const thumbDrop=(src,t)=>{ thumbs.delete(src); thumbPix-=t.px; try{ t.bm.close&&t.bm.close(); }catch(_){} };
-  async function makeThumb(it,src,side){
-    if(thumbBusy.has(src)||thumbBad.has(src)||typeof createImageBitmap!=='function')return;
-    thumbBusy.add(src);
-    try{
-      const blob=it.imgId?await imgBlob(it.imgId):await (await fetch(src)).blob(); if(!blob)return;
-      const probe=getImg(src), W=probe.naturalWidth, H=probe.naturalHeight; if(!W||!H)return;
-      const o=W>=H?{resizeWidth:side,resizeQuality:'high'}:{resizeHeight:side,resizeQuality:'high'};
-      const bm=await createImageBitmap(blob,o);
-      const old=thumbs.get(src); if(old){ if(old.side>=side){ try{bm.close()}catch(_){} return; } thumbDrop(src,old); }
-      const t={bm,side,px:bm.width*bm.height}; thumbs.set(src,t); thumbPix+=t.px;
-      for(const [k,v] of thumbs){ if(thumbPix<=THUMB_PIX||thumbs.size<=1)break; if(k!==src) thumbDrop(k,v); }
-    }catch(_){ thumbBad.add(src); }
-    finally{ thumbBusy.delete(src); }
+  // ---- Nesneleri tuvale çizme (sayfa görüntüsü, sayfa çevirme, yakınlaşma, dışa aktarma) ----
+  // Bellek: eskiden her resim tam boyutta çözülüp tutuluyordu (1600×1200 fotoğraf = 7,7 MB); bol fotoğraflı defterde
+  // yüzlerce MB birikiyor, tarayıcı bu çözülmüş veriyi kendiliğinden bırakmıyor ve sistem uygulamayı kapatıyordu.
+  // Artık resim yalnızca ekranda gerektiği boyutta, ana iş parçacığı dışında çözülür (ImageBitmap); toplamı sabit bir
+  // sınırı aşmaz ve bırakılan kopya anında serbest kalır. Asıl resim (IndexedDB) değişmez; yakınlaşınca daha büyük kopya
+  // hazırlanır, o gelene kadar eldeki kopya çizilir.
+  const MEMK=(navigator.deviceMemory||4)>=6?1:(navigator.deviceMemory||4)>=4?.7:.5;
+  const BMP_PIX=Math.round(14e6*MEMK), BMP_KEEP_MS=1500, BMP_MAX=2048;
+  const bmps=new Map(), dims=new Map(), bmpWait=new Map(), bmpBad=new Set();   // anahtar: imgId (ya da adres)
+  let bmpPix=0, bmpQ=Promise.resolve(), readyT=0;
+  (window.__ajMem=window.__ajMem||{}).stickerResim=()=>bmpPix*4/1048576;
+  window.__ajMem.stickerAdres=()=>imgUrls.size;
+  const ik=it=>it.imgId||it.src||'';
+  const sideFor=need=>{ let s=256; while(s<need&&s<BMP_MAX) s*=2; return s; };
+  const bmpDrop=k=>{ const t=bmps.get(k); if(!t)return; bmps.delete(k); bmpPix-=t.px; try{ t.bm.close(); }catch(_){} };
+  const bmpTrim=(lim,keepRecent)=>{ const now=performance.now(); for(const [k,v] of [...bmps]){ if(bmpPix<=lim)break; if(keepRecent&&now-v.t<BMP_KEEP_MS)continue; bmpDrop(k); } };
+  const srcBlob=async it=>{ if(it.imgId){ const b=await imgBlob(it.imgId); if(b)return b; } const s=itemSrc(it); return s?(await fetch(s)).blob():null; };
+  const fitOpt=(d,side)=>d[0]>=d[1]?{resizeWidth:side,resizeQuality:'high'}:{resizeHeight:side,resizeQuality:'high'};
+  // yeni kopya gelince ekrandaki sayfa(lar) yeniden birleştirilir
+  const imagesReady=()=>{ if(readyT)return; readyT=setTimeout(()=>{ readyT=0; try{ window.ajandaObjImagesReady&&window.ajandaObjImagesReady(); }catch(_){} },60); };
+  function loadBmp(it,k,side){
+    const w=bmpWait.get(k); if(w&&w.side>=side)return w.p;
+    // sırayla çözülür: aynı anda birkaç dev fotoğraf çözülüp bellekte tepe yapmasın
+    const run=bmpQ.catch(()=>{}).then(async()=>{
+      const cur=bmps.get(k); if(cur&&cur.side>=side)return;
+      const blob=await srcBlob(it); if(!blob)throw new Error('yok');
+      let d=dims.get(k), bm;
+      if(!d){ const full=await createImageBitmap(blob); d=[full.width,full.height]; dims.set(k,d);
+        if(Math.max(d[0],d[1])<=side*1.4) bm=full;
+        else { try{ bm=await createImageBitmap(full,fitOpt(d,side)); } finally { try{ full.close(); }catch(_){} } } }
+      else bm=Math.max(d[0],d[1])<=side*1.4?await createImageBitmap(blob):await createImageBitmap(blob,fitOpt(d,side));
+      const old=bmps.get(k); if(old&&old.side>=side){ try{ bm.close(); }catch(_){} return; }
+      bmpDrop(k);
+      const t={bm,side:Math.max(d[0],d[1])<=side*1.4?Infinity:side,px:bm.width*bm.height,t:performance.now()};
+      bmps.set(k,t); bmpPix+=t.px; bmpTrim(BMP_PIX,true); imagesReady();
+    });
+    bmpQ=run;
+    const e={side,p:null}; e.p=run.catch(()=>{ bmpBad.add(k); }).finally(()=>{ if(bmpWait.get(k)===e)bmpWait.delete(k); });
+    bmpWait.set(k,e); return e.p;
   }
-  // need: resmin ekranda kaplayacağı en uzun kenar (cihaz pikseli)
-  function drawSrc(it,im,need){
-    const src=itemSrc(it)||'', big=Math.max(im.naturalWidth,im.naturalHeight), side=thumbSide(need);
-    if(!(need>0)||big<=side*1.4)return im;
-    const t=thumbs.get(src);
-    if(t&&t.side>=side){ thumbs.delete(src); thumbs.set(src,t); return t.bm; }
-    makeThumb(it,src,side);
-    return im;
+  // çizim için hazır görüntü (gerekirse daha büyüğü arka planda istenir); hiç yoksa null
+  function bmpGet(it,need){
+    const k=ik(it); if(!k||bmpBad.has(k))return null;
+    const side=sideFor(need), t=bmps.get(k);
+    if(t){ t.t=performance.now(); bmps.delete(k); bmps.set(k,t); if(t.side<side) loadBmp(it,k,side); return t.bm; }
+    if(typeof createImageBitmap!=='function')return null;
+    loadBmp(it,k,side); return null;
   }
+  const bmpNeedsLoad=(it,need)=>{ const k=ik(it); if(!k||bmpBad.has(k))return false; const t=bmps.get(k); return !t||t.side<sideFor(need); };
   const pageDpr=()=>Math.min(window.devicePixelRatio||1,3);
-  window.studioTrimImages=()=>{ imgTrim(true); for(const [k,v] of [...thumbs]) thumbDrop(k,v); };
-  window.studioPrepare=async numbers=>{
+  const pageBox=()=>{ const pg=pages.find(p=>!p.hidden); return pg?[pg.offsetWidth,pg.offsetHeight]:[0,0]; };
+  const needOf=(it,W,H,sc)=>Math.max(it.w*W,it.h*H)*sc;
+  // Bellek: ekrandaki sayfaların dışındaki resim kopyaları bırakılır (uygulama arka planda / bellek darken)
+  window.studioTrimImages=()=>{ const keep=new Set(); pages.forEach((p,i)=>{ if(!p.hidden) for(const it of getItems(pageNumber(i))) keep.add(ik(it)); }); for(const k of [...bmps.keys()]) if(!keep.has(k)) bmpDrop(k); urlTrim(0); };
+  // Ekranda olmayan resimlerin bellekteki adresleri (ve kopyaları) birikmesin
+  function urlTrim(max){
+    if(imgUrls.size<=max)return;
+    const used=new Set(); document.querySelectorAll('img').forEach(im=>used.add(im.getAttribute('src')));
+    for(const [id,u] of [...imgUrls]){ if(imgUrls.size<=max)break; if(used.has(u))continue; imgUrls.delete(id); try{ URL.revokeObjectURL(u); }catch(_){} }
+  }
+  window.studioPrepare=async(numbers,opt)=>{
+    const [W,H]=pageBox(), sc=(opt&&opt.scale)||pageDpr(), first=[], up=[];
+    if(W&&H) for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='image'){ const need=needOf(it,W,H,sc); if(!bmpNeedsLoad(it,need))continue;
+      const p=loadBmp(it,ik(it),sideFor(need)); (bmps.has(ik(it))?up:first).push(p); }
+    // hiç kopyası olmayan resim beklenir (sayfa eksik görünmesin); daha büyüğü en fazla kısa bir süre beklenir
+    if(first.length) await Promise.all(first);
+    if(up.length) await (opt&&opt.full?Promise.all(up):Promise.race([Promise.all(up),new Promise(r=>setTimeout(r,400))]));
     const jobs=[];
-    for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='image'){ if(it.imgId&&!imgUrls.has(it.imgId)) await ensureUrl(it.imgId); const im=getImg(itemSrc(it)||''); if(!im.complete||!im.naturalWidth) jobs.push((im.decode?im.decode():Promise.resolve()).catch(()=>{})); }
-    if(jobs.length) await Promise.all(jobs);
-    // sayfa görüntüsü için küçültülmüş kopyalar (en fazla kısa bir süre beklenir; hazır değilse asıl resim kullanılır)
-    const pg=pages.find(p=>!p.hidden), W=pg?pg.offsetWidth:0, H=pg?pg.offsetHeight:0, tj=[];
-    if(W&&H) for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='image'){ const src=itemSrc(it)||'', im=getImg(src); if(!im.naturalWidth)continue;
-      const k=Math.min(it.w*W/im.naturalWidth,it.h*H/im.naturalHeight), side=thumbSide(Math.max(im.naturalWidth,im.naturalHeight)*k*pageDpr()), t=thumbs.get(src);
-      if(Math.max(im.naturalWidth,im.naturalHeight)>side*1.4&&!(t&&t.side>=side)) tj.push(makeThumb(it,src,side)); }
-    if(tj.length) await Promise.race([Promise.all(tj),new Promise(r=>setTimeout(r,400))]);
-    jobs.length=0;
     try{ if(document.fonts&&window.ajandaFonts) for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='text'&&it.font){ const F=window.ajandaFonts.get(it.font); if(F.f){ const sp=F.w+' 32px '+F.f; let ok=false; try{ ok=document.fonts.check(sp); }catch(_){} if(!ok) jobs.push(document.fonts.load(sp).catch(()=>{})); } } }catch(_){}
     if(jobs.length) await Promise.all(jobs);   // hazırsa beklemeden döner (sayfa çevirme hemen başlar)
   };
   window.studioSelectedId=()=>selected;
-  // Sayfaya işlenecek resimlerden henüz yüklenmemiş olanlar (yüklenince sayfa yeniden birleştirilir)
-  window.studioPendingImages=n=>{ const out=[]; for(const it of (objects[n]||[])) if(it.type==='image'){ if(it.imgId&&!imgUrls.has(it.imgId)){ ensureUrl(it.imgId).then(()=>{ if(window.ajandaCompose)window.ajandaCompose(); }).catch(()=>{}); continue; } const im=getImg(itemSrc(it)||''); if(!(im.complete&&im.naturalWidth)) out.push(im); } return out; };
+  // Sayfaya işlenecek resimlerden henüz hazır olmayanlar (hazır olunca sayfa yeniden birleştirilir). W,H: sayfanın css ölçüsü, sc: piksel oranı.
+  window.studioPendingImages=(n,W,H,sc)=>{ if(!W||!H){ [W,H]=pageBox(); } sc=sc||pageDpr(); const out=[];
+    for(const it of (objects[n]||[])) if(it.type==='image'&&W&&H){ const need=needOf(it,W,H,sc); if(!bmpNeedsLoad(it,need))continue; const p=loadBmp(it,ik(it),sideFor(need)); out.push({addEventListener:(_,fn)=>{ p.then(fn); }}); }
+    return out; };
   window.studioPageHasObjects=n=>getItems(n).length>0;
   window.studioPageSig=n=>(objects[n]||[]).map(it=>[it.id,it.x,it.y,it.w,it.h,it.rotation,it.fontSize,it.text,it.color,it.imgId,it.shape,it.fill,it.stroke,it.sw,it.font,it.locked?1:0].join(',')).join(';');
   // Yalnızca tek nesneyi çizer (yakınlaşmada seçili nesne keskin katmanla aynı yöntemle gösterilsin). Resim hazır değilse false.
-  window.studioPaintOne=(ctx,n,W,H,id)=>{ const it=(objects[n]||[]).find(o=>o.id===id); if(!it)return false; if(it.type==='image'){ const im=getImg(itemSrc(it)||''); if(!(im.complete&&im.naturalWidth))return false; } window.studioPaintObjects(ctx,n,W,H,null,id); return true; };
+  window.studioPaintOne=(ctx,n,W,H,id)=>{ const it=(objects[n]||[]).find(o=>o.id===id); if(!it)return false; if(it.type==='image'){ let sc=1; try{ const m=ctx.getTransform(); sc=Math.hypot(m.a,m.b); }catch(_){} if(!bmpGet(it,needOf(it,W,H,sc)))return false; } window.studioPaintObjects(ctx,n,W,H,null,id); return true; };
   window.studioGeomKey=(n,id)=>{ const it=(objects[n]||[]).find(o=>o.id===id); return it?[it.x,it.y,it.w,it.h,it.rotation,it.fontSize,it.text,it.color,it.fill,it.stroke,it.sw,it.shape,it.imgId,it.font].join('|'):''; };
   window.studioPaintObjects=(ctx,n,W,H,skipId,onlyId)=>{
     const family=getComputedStyle(document.body).fontFamily||'sans-serif';
@@ -584,13 +603,21 @@
       if(skipId&&it.id===skipId)continue;
       if(onlyId&&it.id!==onlyId)continue;
       fixBox(it,W,H); const w=it.w*W, h=it.h*H, x=it.x*W, y=it.y*H;
+      let bm=null, d=null;
+      if(it.type==='image'){
+        // tuvalin dışında kalan resim (yakınlaşmada ekran dışı) hiç çizilmez, kopyası da istenmez
+        let sc=1, cm=Infinity; const cv=ctx.canvas;
+        try{ const m=ctx.getTransform(); sc=Math.hypot(m.a,m.b);
+          if(cv&&cv.width&&cv.height){ cm=Math.max(cv.width,cv.height); const cx=m.a*(x+w/2)+m.c*(y+h/2)+m.e, cy=m.b*(x+w/2)+m.d*(y+h/2)+m.f, r=Math.hypot(w,h)/2*sc;
+            if(cx+r<0||cy+r<0||cx-r>cv.width||cy-r>cv.height)continue; } }catch(_){}
+        bm=bmpGet(it,Math.min(Math.max(w,h)*sc,cm)); if(!bm)continue; d=dims.get(ik(it))||[bm.width,bm.height];
+      }
       ctx.save();
       ctx.translate(x+w/2,y+h/2); ctx.rotate((it.rotation||0)*Math.PI/180); ctx.translate(-w/2,-h/2);
       if(it.type==='image'){
-        const im=getImg(itemSrc(it)||'');
-        if(im.complete&&im.naturalWidth){ const k=Math.min(w/im.naturalWidth,h/im.naturalHeight), dw=im.naturalWidth*k, dh=im.naturalHeight*k;
-          let sc=1; try{ const m=ctx.getTransform(); sc=Math.hypot(m.a,m.b); }catch(_){}
-          ctx.drawImage(drawSrc(it,im,Math.max(dw,dh)*sc),(w-dw)/2,(h-dh)/2,dw,dh); }
+        const k=Math.min(w/d[0],h/d[1]), dw=d[0]*k, dh=d[1]*k;
+        ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
+        ctx.drawImage(bm,(w-dw)/2,(h-dh)/2,dw,dh);
       } else if(it.type==='shape'){
         const k=Math.min(w,h)/100; ctx.translate((w-100*k)/2,(h-100*k)/2); ctx.scale(k,k);
         const noFill=it.fill==='none'||it.shape==='line'; ctx.fillStyle=noFill?'rgba(0,0,0,0)':(it.fill||'#f3d8df'); ctx.strokeStyle=it.stroke||'#a66e87'; ctx.lineWidth=it.sw||4; ctx.lineCap='round';

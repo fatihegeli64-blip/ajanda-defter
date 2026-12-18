@@ -127,9 +127,16 @@
      Anahtar; sayfa, boyut, yazılar ve nesnelerle değişir (değişiklikte eski görüntü kullanılmaz). */
   const IMGC = new Map(), TEXC = new Map(), COVF = new WeakMap();   // TEXC: önceden GPU'ya yüklenmiş yaprak dokuları (görüntü → doku)
   const dropTex = c => { const e = TEXC.get(c); if (e) { TEXC.delete(c); try { if (!e.gl.isContextLost()) e.gl.deleteTexture(e.tex); } catch (_) {} } };
-  const IMGC_MAX = (navigator.deviceMemory || 4) >= 6 ? 8 : 6;   // açık yaprak + ileri/geri komşular (6) + 2 yedek
+  (window.__ajMem = window.__ajMem || {}).yaprak = () => { let p = 0; for (const c of IMGC.values()) if (c && c.width) p += c.width * c.height; return p * 4 / 1048576; };
+  window.__ajMem.yaprakGPU = () => { let p = 0; for (const c of TEXC.keys()) if (c && c.width) p += c.width * c.height; return p * 4 / 1048576; };
+  const IMGC_MAX = 6;   // açık yaprak + ileri/geri komşular
+  // Bellek: çıkarılan yaprak görüntüsünün pikselleri çöp toplamayı beklemeden bırakılır (kısa gecikme: o an süren çizim bitsin)
+  const zeroLater = c => { const go = () => { if (typeof turning !== "undefined" && turning) return setTimeout(go, 2000); if (![...IMGC.values()].includes(c) && ![...COVF_LIVE()].includes(c)) c.width = c.height = 0; }; setTimeout(go, 6000); };
+  const COVF_LIVE = () => { const o = []; for (const c of IMGC.values()) if (c && COVF.has(c)) o.push(COVF.get(c)); return o; };
+  const imgcFree = c => { if (!c || !c.getContext) return; dropTex(c); if (COVF.has(c)) { const f = COVF.get(c); dropTex(f); COVF.delete(c); if (f && f !== c) zeroLater(f); } zeroLater(c); };
+  function imgcTrim() { while (IMGC.size > IMGC_MAX) { const k0 = IMGC.keys().next().value, c0 = IMGC.get(k0); IMGC.delete(k0); imgcFree(c0); } }
   // Bellek: uygulama arka plandayken hazır yaprak görüntüleri ve GPU dokuları bırakılır (çevirme sürerken dokunulmaz)
-  window.ajandaTurnCacheTrim = () => { try { if (typeof turning !== "undefined" && turning) return; for (const c of IMGC.values()) { dropTex(c); if (c && COVF.has(c)) dropTex(COVF.get(c)); } IMGC.clear(); } catch (_) {} };
+  window.ajandaTurnCacheTrim = () => { try { if (typeof turning !== "undefined" && turning) return; const all = [...IMGC.values()]; IMGC.clear(); for (const c of all) imgcFree(c); } catch (_) {} };
   function pageSig(n) {
     let s = "";
     try { const a = (typeof strokes !== "undefined" && strokes[n]) || []; s += a.length; if (a.length) { const l = a[a.length - 1]; s += ":" + ((l.points && l.points.length) || 0) + (l.color || "") + (l.erase ? "e" : ""); } } catch (_) {}
@@ -145,7 +152,7 @@
     if (hit) { IMGC.delete(k); IMGC.set(k, hit); return hit; }
     const c = await renderPageImage(n, w, h, ratio, css, side);
     IMGC.set(k, c);
-    while (IMGC.size > IMGC_MAX) { const k0 = IMGC.keys().next().value; { const c0 = IMGC.get(k0); dropTex(c0); if (c0 && COVF.has(c0)) dropTex(COVF.get(c0)); } IMGC.delete(k0); }
+    imgcTrim();
     return c;
   }
 
@@ -159,7 +166,7 @@
     if (c.__baked) { const sel = window.studioSelectedId && window.studioSelectedId(); if (sel) paintObjects(c, n, s.width, s.height, sel); }
     else paintObjects(c, n, s.width, s.height);
     IMGC.set(k, c);
-    while (IMGC.size > IMGC_MAX) { const k0 = IMGC.keys().next().value; { const c0 = IMGC.get(k0); dropTex(c0); if (c0 && COVF.has(c0)) dropTex(COVF.get(c0)); } IMGC.delete(k0); }
+    imgcTrim();
     return c;
   }
     // Kapak sayfası gerçek kitapta %0,7 büyütülerek gösteriliyor (kenardaki açık çizgi görünmesin); yaprakta da aynısı.
