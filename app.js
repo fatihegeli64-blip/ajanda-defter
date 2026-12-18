@@ -1299,10 +1299,19 @@ async function renderBase(number,index) {
 let hintEl=null,hintTimer=0,tileFailed=false;
 
 
+// Ölçüm: yalnızca gerçek keskin katman çizimleri kaydedilir (index 1 çağrısı hemen döner, sayılmaz).
+// Her kayıt: pdf (zemin + PDF), ink (yazı kaydı ve tarayıcının bu sırada yaptığı raster), compose (birleştirme; kalan raster
+// burada ödenir), total (baştan sona), ok (katman ekrana geçti mi). Çizim davranışını değiştirmez; son 500 kayıt tutulur.
+const hdStats=window.__ajHDStats=[];
+function hdStatPush(m){m.total=performance.now()-m.t0;delete m.t0;hdStats.push(m);if(hdStats.length>500)hdStats.shift();}
 async function renderVisibleTiles(index,pageNumber,version) {
   // Ekran çözünürlüğünde, ölçeklenmeyen tek katman: iOS'ta CSS ile büyütülen tuval bulanık kaldığı için
   // yakınlaşmış sayfa doğrudan ekran pikseli başına çizilir (her iki sayfa birlikte, index==0 iken).
   if(index!==0||!pdf||version!==renderVersion)return;
+  const m={t0:performance.now(),kind:"tam",z:zoom,pdf:0,ink:0,compose:0,ok:false};
+  try{return await hdRenderFull(version,m);}finally{hdStatPush(m);}
+}
+async function hdRenderFull(version,m) {
   // Bellek: yakınlaşınca ekran boyutunda keskin katmanlar açılır; bu sırada ekranda olmayan komşu sayfa görüntüleri
   // bırakılır (yakınlaşmışken sayfa çevrilmez; uzaklaşınca boşta yeniden hazırlanır)
   if(!zoomTrimmed){zoomTrimmed=true;try{trimMemory(true);}catch(_){}}
@@ -1319,6 +1328,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if(!hdSameView())hdRelease();
   const st=document.createElement("canvas");st.width=Math.max(1,Math.ceil(vr.width*ratio));st.height=Math.max(1,Math.ceil(vr.height*ratio));
   const ctx=st.getContext("2d"),br=book.getBoundingClientRect();
+  const tP=performance.now();
   ctx.fillStyle=(window.ajandaCover&&window.ajandaCover())||"#e2d9cc";{const rg=(window.ajandaCover&&window.ajandaCover())?7*zoom:0;{const x0=(br.left-vr.left-rg)*ratio,y0=(br.top-vr.top-rg)*ratio,w0=(br.width+2*rg)*ratio,h0=(br.height+2*rg)*ratio,r0=Math.min(w0/2,h0/2,(rg?17:8)*zoom*ratio);ctx.beginPath();ctx.moveTo(x0+r0,y0);ctx.arcTo(x0+w0,y0,x0+w0,y0+h0,r0);ctx.arcTo(x0+w0,y0+h0,x0,y0+h0,r0);ctx.arcTo(x0,y0+h0,x0,y0,r0);ctx.arcTo(x0,y0,x0+w0,y0,r0);ctx.closePath();ctx.fill();}}
   const z=zoom,px0=panX,py0=panY;
   for(let i=0;i<2;i++){
@@ -1337,6 +1347,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
     try{await task.promise;}catch(e){ctx.restore();hdFree(st);if(e?.name==="RenderingCancelledException")return;window.__tileErr=String(e&&e.message||e).slice(0,60);tileFailed=true;return;}
     ctx.restore();
   }
+  m.pdf=performance.now()-tP;
   // El yazısı ve çıkartmalar/metinler/şekiller de aynı keskin katmana çizilir (DOM'daki kopyaları gizlenir).
   // st = zemin (PDF), layer = el yazısı; ekrandaki katman bu ikisi + nesnelerden birleştirilir (ara kopya yok).
   const bakedNow={},gen0=hdGen,hash0={};let layer=null,ok=false;
@@ -1356,7 +1367,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
       if(v.x1<v.x0||v.y1<v.y0)continue;
       lc.save();lc.beginPath();lc.rect((r.left-vr.left)*ratio,(r.top-vr.top)*ratio,r.width*ratio,r.height*ratio);lc.clip();
       lc.translate((r.left-vr.left)*ratio,(r.top-vr.top)*ratio);lc.scale(r.width/Math.max(1,size.width)*ratio,r.height/Math.max(1,size.height)*ratio);
-      const done=await hdPaintSliced(lc,list.slice(),size.width,size.height,v,alive);
+      const tI=performance.now(),done=await hdPaintSliced(lc,list.slice(),size.width,size.height,v,alive);m.ink+=performance.now()-tI;
       lc.restore();
       if(!done){if(version===renderVersion)scheduleTileRender(180);return;}
     }
@@ -1370,7 +1381,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.style.transform="";hdPanClear();
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
   hdState={z,x:px0,y:py0,skip:hdSkipNow,ratio};hdBaked=bakedNow;hdBaseC=st;hdInkL=layer;
-  hdCompose(hdSkipNow);try{window.ajandaMemCheck();}catch(_){}   // yeni katmanlar bütçeye girdi: gerekirse ekranda olmayanlar bırakılır
+  {const tC=performance.now();hdCompose(hdSkipNow);m.compose=performance.now()-tC;m.ok=true;}try{window.ajandaMemCheck();}catch(_){}   // yeni katmanlar bütçeye girdi: gerekirse ekranda olmayanlar bırakılır
   hdLiveClear();scrClear();hdSelKey="";if(window.ajandaHDSelSync)window.ajandaHDSelSync();
   if(gen0===hdGen){book.classList.remove("hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));}else scheduleTileRender(300);
   if(book.classList.contains("hd-live")){book.classList.remove("hd-live");redrawInk();}
