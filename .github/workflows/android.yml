@@ -1,12 +1,60 @@
 name: Android APK
 
+# Testler her push'ta ve pull request'te çalışır. APK yalnızca testler (ve main'de uzun stres testi) geçerse,
+# main'e gönderimde ya da elle başlatınca derlenir. Her iş kendi sonucunu ayrı raporlar (iş özeti).
 on:
+  push:
+  pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: efnotes-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  # Testler APK'dan önce çalışır; biri başarısızsa APK derlenmez.
   # Not: Bu testler masaüstü Chromium'da (Playwright) çalışır, gerçek Android cihaz testi değildir.
   test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 200
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Bağımlılıkları kur
+        run: npm ci
+      - name: Test tarayıcısını kur
+        run: npx playwright install --with-deps chromium
+      - name: Önceki sürümü hazırla (eski sürüm uyumluluk testi)
+        run: |
+          # en son yayınlanan sürüm: version.json'u değiştiren son commit (bu commit kendisi yayınsa bir öncekisi)
+          if git diff --quiet HEAD~1 HEAD -- version.json 2>/dev/null; then N=1; else N=2; fi
+          PREV=$(git log --format=%H -n 2 -- version.json | sed -n ${N}p)
+          if [ -n "$PREV" ]; then git worktree add -f /tmp/efnotes-old "$PREV" && echo "EFNOTES_OLD_ROOT=/tmp/efnotes-old" >> "$GITHUB_ENV"; fi
+      - name: Testleri çalıştır
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee test-cikti.txt
+      - name: Test özeti
+        if: always()
+        run: |
+          { echo "## Testler (masaüstü Chromium, gerçek Android cihaz değil)"; echo '```'; sed -n '/ÖZET/,$p' test-cikti.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Hata ekran görüntüleri
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-ciktilari
+          path: |
+            test-cikti.txt
+            /tmp/efnotes-test
+          if-no-files-found: ignore
+
+  stress:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -14,17 +62,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Bağımlılıkları kur
-        run: npm install
-      - name: Test tarayıcısını kur
-        run: npx playwright install --with-deps chromium
-      - name: Testleri çalıştır
-        run: npm test
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - name: Uzun stres testi (1000 hareket)
-        run: STRESS_N=1000 node tests/zoom-stress.test.js
+        run: |
+          set -o pipefail
+          STRESS_N=1000 node tests/zoom-stress.test.js 2>&1 | tee stres-cikti.txt
+      - name: Stres özeti
+        if: always()
+        run: |
+          { echo "## Uzun stres testi (1000 yakınlaştırma/kaydırma)"; echo '```'; grep -E "ÖLÇÜM|✔|✘" stres-cikti.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   build:
-    needs: test
+    needs: [test, stress]
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +91,7 @@ jobs:
           java-version: 17
 
       - name: Bağımlılıkları kur
-        run: npm install
+        run: npm ci
 
       - name: Web dosyalarını hazırla (PDF.js yerel)
         run: |
@@ -372,3 +424,7 @@ jobs:
         with:
           name: Efnotes-apk
           path: Efnotes.apk
+
+      - name: APK özeti
+        run: |
+          { echo "## APK derlemesi"; echo "Efnotes.apk hazır: $(du -h Efnotes.apk | cut -f1). İndirmek için bu çalışmanın Artifacts bölümüne bakın."; } >> "$GITHUB_STEP_SUMMARY"
