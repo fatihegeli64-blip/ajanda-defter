@@ -642,7 +642,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
     return { x0, y0, x1, y1 };
   }
   const snapshot = list => list.map(st => ({ st, w: st.width, pts: st.points.map(p => ({ ...p })) }));
-  const restore = snap => snap.forEach(s => { s.st.width = s.w; s.st.points = s.pts.map(p => ({ ...p })); });
+  const restore = snap => snap.forEach(s => { s.st.width = s.w; s.st.points = s.pts.map(p => ({ ...p })); window.ajandaStrokeTouched && window.ajandaStrokeTouched(s.st); });
   function clearSel() {
     if (sel && sel.box) sel.box.remove();
     sel = null;
@@ -713,6 +713,8 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         k = clamp(k, .15, Math.min(8, kmax));
         before.forEach(s => { s.st.width = s.w * k; s.st.points.forEach((p, i) => { p.x = b.x0 + (s.pts[i].x - b.x0) * k; p.y = b.y0 + (s.pts[i].y - b.y0) * k; }); });
       }
+      // noktalar yerinde değişti: önbellekler (kayıt, görüntü, kutu, günlük) bunu görsün
+      if (window.ajandaStrokeTouched) window.ajandaStrokeTouched(before.map(s => s.st));
       layoutSel(); redrawSel();
     };
     const end = e => {

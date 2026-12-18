@@ -101,13 +101,19 @@ function strokeHits(st,v,w,h){
 }
 /* Çizginin kapsayan kutusu önbellekte tutulur (yakınlaşmada her seferinde tüm noktalar taranıyordu).
    Geçersiz sayılır: nokta dizisi başka dizi, nokta sayısı ya da ilk/son nokta değişti (kement taşıma/boyutlandırma yerinde değiştirir). */
+/* Çizgi sürümü: noktaları YERİNDE değiştiren her işlem (kement taşıma/boyutlandırma vb.) strokeTouched(st) çağırır.
+   Önbellekler (kutu, kayıt paketi, yazı görüntüsü özeti, kurtarma günlüğü) bu sürümü de karşılaştırır; böylece yalnızca
+   orta noktalar ya da basınç değişse bile değişiklik görülür ve kayda yazılır. Sürüm çizgi nesnesine yazılmaz (kayıt değişmez). */
+const strokeRev=new WeakMap();
+function strokeTouched(st){if(st&&typeof st==="object")strokeRev.set(st,(strokeRev.get(st)||0)+1);}
+window.ajandaStrokeTouched=list=>{try{if(Array.isArray(list))list.forEach(strokeTouched);else strokeTouched(list);}catch(_){}};
 const boxCache=new WeakMap();
 function strokeBox(st,p){
-  const n=p.length,a=p[0],z=p[n-1];let c=boxCache.get(st);
-  if(c&&c.p===p&&c.n===n&&c.ax===a.x&&c.ay===a.y&&c.zx===z.x&&c.zy===z.y)return c.b;
+  const n=p.length,a=p[0],z=p[n-1],rv=strokeRev.get(st)||0;let c=boxCache.get(st);
+  if(c&&c.p===p&&c.n===n&&c.rv===rv&&c.ax===a.x&&c.ay===a.y&&c.zx===z.x&&c.zy===z.y)return c.b;
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   for(const q of p){const x=q.x,y=q.y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
-  c={p,n,ax:a.x,ay:a.y,zx:z.x,zy:z.y,b:[x0,y0,x1,y1]};boxCache.set(st,c);return c.b;
+  c={p,n,rv,ax:a.x,ay:a.y,zx:z.x,zy:z.y,b:[x0,y0,x1,y1]};boxCache.set(st,c);return c.b;
 }
 async function hdPaintSliced(c,list,w,h,v,alive){
   let t=performance.now();
@@ -416,7 +422,7 @@ function compactStrokes(){
   let changed=false;
   for(const k in strokes){const a=strokes[k];if(!Array.isArray(a))continue;
     for(const st of a){if(!st||!Array.isArray(st.points))continue;
-      for(const p of st.points){const x=r5(p.x),y=r5(p.y);if(x!==p.x||y!==p.y){p.x=x;p.y=y;changed=true;}}}}
+      let ch=false;for(const p of st.points){const x=r5(p.x),y=r5(p.y);if(x!==p.x||y!==p.y){p.x=x;p.y=y;ch=true;}}if(ch){changed=true;strokeTouched(st);}}}
   return changed;
 }
 
@@ -430,9 +436,9 @@ const packCache=new WeakMap();
 function strokeSig(st){let s="";for(const k in st){if(k==="points"||k[0]==="_")continue;s+=k+"="+st[k]+";";}return s;}
 function packedJSON(st){
   const p=st.points;if(!Array.isArray(p)||st.pts)return JSON.stringify(packStroke(st));
-  const a=p[0]||{},z=p[p.length-1]||{},sig=strokeSig(st);let c=packCache.get(st);
-  if(!c||c.p!==p||c.n!==p.length||c.sig!==sig||c.ax!==a.x||c.ay!==a.y||c.apr!==a.pr||c.zx!==z.x||c.zy!==z.y||c.zpr!==z.pr){
-    c={p,n:p.length,sig,ax:a.x,ay:a.y,apr:a.pr,zx:z.x,zy:z.y,zpr:z.pr,j:JSON.stringify(packStroke(st))};packCache.set(st,c);
+  const a=p[0]||{},z=p[p.length-1]||{},sig=strokeSig(st),rv=strokeRev.get(st)||0;let c=packCache.get(st);
+  if(!c||c.p!==p||c.n!==p.length||c.rv!==rv||c.sig!==sig||c.ax!==a.x||c.ay!==a.y||c.apr!==a.pr||c.zx!==z.x||c.zy!==z.y||c.zpr!==z.pr){
+    c={p,n:p.length,rv,sig,ax:a.x,ay:a.y,apr:a.pr,zx:z.x,zy:z.y,zpr:z.pr,j:JSON.stringify(packStroke(st))};packCache.set(st,c);
   }
   return c.j;
 }
@@ -962,7 +968,7 @@ function inkHash(n,lim){
   const a=strokes[n];if(!a||!a.length)return"0";
   const L=lim==null?a.length:Math.min(lim,a.length);if(!L)return"0";
   let h=L|0;const f=v=>(v*1e5)|0;
-  for(let k=0;k<L;k++){const st=a[k],p=st.points;h=(Math.imul(h,31)+(p?p.length:0)+(st.erase?7:0)+(st.cut?13:0))|0;if(!p||!p.length)continue;
+  for(let k=0;k<L;k++){const st=a[k],p=st.points;h=(Math.imul(h,31)+(p?p.length:0)+(st.erase?7:0)+(st.cut?13:0)+(strokeRev.get(st)||0)*101)|0;if(!p||!p.length)continue;
     const q=p[p.length>>1],z=p[p.length-1];h=(Math.imul(h,31)+f(p[0].x)+f(z.y)*3+f(q.x)*5+f(q.y)*7)|0;
     const c=String(st.color||"")+(st.width||"")+(st.opacity??"")+(st.tip||"")+(st.profile||"");for(let i=0;i<c.length;i++)h=(Math.imul(h,31)+c.charCodeAt(i))|0;}
   return L+":"+h;   // her seferinde hesaplanır (birkaç bin çizgide ~0,1 ms): yerinde değişen çizgi de fark edilir
