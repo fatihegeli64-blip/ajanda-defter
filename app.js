@@ -767,6 +767,27 @@ function paintStrokes(ctx,list,width,height) {
   }
 }
 
+// ===== Merkezi bellek bütçesi =====
+// Eskiden her önbellek (PDF sayfa görüntüleri, yazı görüntüleri, sayfa çevirme yaprakları, sticker resimleri) kendi sınırıyla
+// ayrı ayrı büyüyordu; sınırlar birbirine eklenince dolu defterde ~210 MB görüntü birikiyordu. Artık hepsi tek bütçeyi paylaşır:
+// aşılınca, hangi önbellekte olursa olsun en uzun süredir kullanılmayan görüntü bırakılır (ekrandaki sayfalar korunur).
+// Her önbellek kendini kaydeder: pix() → piksel, oldest() → bırakılabilir en eski kaydın son kullanım zamanı (yoksa Infinity),
+// evict() → o kaydı bırakır. Bırakılan görüntü gerekirse yeniden hazırlanır; görüntü kalitesi değişmez.
+const AJ_DM=navigator.deviceMemory||4,MEM_BUDGET=(AJ_DM>=6?100:AJ_DM>=4?80:60)*1048576/4;
+const memCaches=[];let memChkT=0;
+window.ajandaMemRegister=(name,pix,oldest,evict)=>{memCaches.push({name,pix,oldest,evict});};
+function memTotal(){let t=0;for(const c of memCaches){try{t+=c.pix()||0;}catch(_){}}return t;}
+function memBalance(){
+  memChkT=0;
+  if(typeof turning!=="undefined"&&turning){window.ajandaMemCheck();return;}   // çevirme sürerken kullanılan görüntülere dokunulmaz
+  let tot=memTotal(),guard=400;
+  while(tot>MEM_BUDGET&&guard-->0){
+    let best=null,bt=Infinity;for(const c of memCaches){let t=Infinity;try{t=c.oldest();}catch(_){}if(t<bt){bt=t;best=c;}}
+    if(!best)break;try{best.evict();}catch(_){break;}tot=memTotal();
+  }
+}
+window.ajandaMemCheck=()=>{if(!memChkT)memChkT=setTimeout(memBalance,turning?400:0);};
+window.ajandaMemBudgetMB=()=>Math.round(MEM_BUDGET*4/1048576);
 // ===== Yazı görüntüsü önbelleği =====
 // Dolu sayfada (binlerce çizgi) yazıyı baştan çizmek pahalı; eskiden bir sayfa çevirmede aynı yazı ~7 kez çiziliyordu
 // (yaprak, yerleşen sayfa, komşu hazırlığı). Sayfanın yazısı bir kez çizilip saklanır; çizgiler değişince (özet değeri)
@@ -781,9 +802,12 @@ function inkHash(n){
   return a.length+":"+h;   // her seferinde hesaplanır (birkaç bin çizgide ~0,1 ms): yerinde değişen çizgi de fark edilir
 }
 function inkcDrop(k){const e=INKC.get(k);if(!e)return;INKC.delete(k);inkcPix-=e.c.width*e.c.height;e.c.width=e.c.height=0;}
-function inkcGet(n,cw,ch){const e=INKC.get(n);if(!e)return null;if(e.c.width!==cw||e.c.height!==ch||e.h!==inkHash(n))return null;INKC.delete(n);INKC.set(n,e);return e.c;}
-function inkcPut(n,c){inkcDrop(n);INKC.set(n,{c,h:inkHash(n)});c.__cached=true;inkcPix+=c.width*c.height;
-  for(const k of INKC.keys()){if(inkcPix<=INKC_PIX||INKC.size<=2)break;if(k!==n&&k!==current&&k!==current+1)inkcDrop(k);}}
+function inkcGet(n,cw,ch){const e=INKC.get(n);if(!e)return null;if(e.c.width!==cw||e.c.height!==ch||e.h!==inkHash(n))return null;INKC.delete(n);INKC.set(n,e);e.t=performance.now();return e.c;}
+function inkcPut(n,c){inkcDrop(n);INKC.set(n,{c,h:inkHash(n),t:performance.now()});c.__cached=true;inkcPix+=c.width*c.height;
+  for(const k of INKC.keys()){if(inkcPix<=INKC_PIX||INKC.size<=2)break;if(k!==n&&k!==current&&k!==current+1)inkcDrop(k);}
+  window.ajandaMemCheck();}
+const inkcFree=k=>k!==current&&!(k===current+1&&pages[1]&&!pages[1].hidden);
+window.ajandaMemRegister("yazi",()=>inkcPix,()=>{for(const [k,e] of INKC)if(inkcFree(k))return e.t||0;return Infinity;},()=>{for(const k of INKC.keys())if(inkcFree(k)){inkcDrop(k);return;}});
 window.ajandaInkCacheClear=()=>{for(const k of [...INKC.keys()])inkcDrop(k);};
 // css boyutu w×h olan sayfanın yazı görüntüsü (önbellekten ya da şimdi çizilip saklanır). Az çizgili sayfada null.
 function inkLayer(n,w,h,force){
@@ -853,7 +877,7 @@ async function pageBitmap(n,size){
   if(!pdf||n<1||n>pdf.numPages)return null;
   if(pcDoc!==pdf){PC.forEach(pcFree);PC=new Map();pcPix=0;pcDoc=pdf;}
   const key=pcSharpKey(n,size),hit=PC.get(key);
-  if(hit){PC.delete(key);PC.set(key,hit);return hit.p?hit.p:hit;}
+  if(hit){PC.delete(key);PC.set(key,hit);hit.t=performance.now();return hit.p?hit.p:hit;}
   const docRef=pdf;
   const p=(async()=>{
     const page=await docRef.getPage(n),unit=page.getViewport({scale:1});
@@ -867,10 +891,13 @@ async function pageBitmap(n,size){
     return {canvas:c,fx:f.fx,fy:f.fy,fw:f.fw,fh:f.fh,pix:c.width*c.height,key};
   })();
   PC.set(key,{p});
-  try{const r=await p;if(PC.get(key)&&PC.get(key).p===p&&pcDoc===docRef){PC.set(key,r);pcPix+=r.pix;pcTrim(new Set([key]));}return r;}
+  try{const r=await p;if(PC.get(key)&&PC.get(key).p===p&&pcDoc===docRef){r.t=performance.now();PC.set(key,r);pcPix+=r.pix;pcTrim(new Set([key]));window.ajandaMemCheck();}return r;}
   catch(e){if(PC.get(key)&&PC.get(key).p===p)PC.delete(key);throw e;}
 }
 window.ajandaPageBitmap=pageBitmap;
+const pcVisible=()=>{const s=new Set();try{for(let i=0;i<2;i++)if(pages[i]&&!pages[i].hidden)s.add(pcSharpKey(current+i,pageSize(i)));}catch(_){}return s;};
+window.ajandaMemRegister("pdf",()=>pcPix,()=>{const keep=pcVisible();for(const [k,v] of PC)if(!v.p&&!keep.has(k))return v.t||0;return Infinity;},
+  ()=>{const keep=pcVisible();for(const [k,v] of PC)if(!v.p&&!keep.has(k)){PC.delete(k);pcPix-=v.pix;pcFree(v);return;}});
 window.ajandaPageCacheClear=()=>{PC.forEach(pcFree);PC=new Map();pcPix=0;};
 // Tek sayfayı yeniden çizer (ajandada dokunarak doldurulan alanlar): yeni görüntü hazır olunca eskisinin üstüne bir kerede konur,
 // yakınlaşmışken keskin katman atılmaz. Böylece tüm sayfa yeniden yüklenmez, ekran titremez.

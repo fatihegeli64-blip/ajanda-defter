@@ -528,6 +528,8 @@
   let bmpPix=0, bmpQ=Promise.resolve(), readyT=0;
   (window.__ajMem=window.__ajMem||{}).stickerResim=()=>bmpPix*4/1048576;
   const ik=it=>it.imgId||it.src||'';
+  // merkezi bellek bütçesine katılır (app.js); son 2 sn içinde çizilen kopyalara dokunulmaz
+  if(window.ajandaMemRegister) window.ajandaMemRegister('sticker',()=>bmpPix,()=>{ for(const v of bmps.values()) return performance.now()-v.t<2000?Infinity:v.t; return Infinity; },()=>{ const k=bmps.keys().next().value; if(k!==undefined) bmpDrop(k); });
   const sideFor=need=>{ let s=256; while(s<need&&s<BMP_MAX) s*=2; return s; };
   const bmpDrop=k=>{ const t=bmps.get(k); if(!t)return; bmps.delete(k); bmpPix-=t.px; try{ t.bm.close(); }catch(_){} };
   const bmpTrim=(lim,keepRecent)=>{ const now=performance.now(); for(const [k,v] of [...bmps]){ if(bmpPix<=lim)break; if(keepRecent&&now-v.t<BMP_KEEP_MS)continue; bmpDrop(k); } };
@@ -549,7 +551,7 @@
       const old=bmps.get(k); if(old&&old.side>=side){ try{ bm.close(); }catch(_){} return; }
       bmpDrop(k);
       const t={bm,side:Math.max(d[0],d[1])<=side*1.4?Infinity:side,px:bm.width*bm.height,t:performance.now()};
-      bmps.set(k,t); bmpPix+=t.px; bmpTrim(BMP_PIX,true); imagesReady();
+      bmps.set(k,t); bmpPix+=t.px; bmpTrim(BMP_PIX,true); imagesReady(); if(window.ajandaMemCheck) window.ajandaMemCheck();
     });
     bmpQ=run;
     const e={side,p:null}; e.p=run.catch(()=>{ bmpBad.add(k); }).finally(()=>{ if(bmpWait.get(k)===e)bmpWait.delete(k); });

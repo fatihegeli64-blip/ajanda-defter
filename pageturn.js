@@ -134,9 +134,14 @@
   const zeroLater = c => { const go = () => { if (typeof turning !== "undefined" && turning) return setTimeout(go, 2000); if (![...IMGC.values()].includes(c) && ![...COVF_LIVE()].includes(c)) c.width = c.height = 0; }; setTimeout(go, 6000); };
   const COVF_LIVE = () => { const o = []; for (const c of IMGC.values()) if (c && COVF.has(c)) o.push(COVF.get(c)); return o; };
   const imgcFree = c => { if (!c || !c.getContext) return; dropTex(c); if (COVF.has(c)) { const f = COVF.get(c); dropTex(f); COVF.delete(c); if (f && f !== c) zeroLater(f); } zeroLater(c); };
-  function imgcTrim() { while (IMGC.size > IMGC_MAX) { const k0 = IMGC.keys().next().value, c0 = IMGC.get(k0); IMGC.delete(k0); imgcFree(c0); } }
+  const IMGT = new Map();   // anahtar → son kullanım zamanı (merkezi bellek bütçesi için)
+  function imgcTrim() { while (IMGC.size > IMGC_MAX) { const k0 = IMGC.keys().next().value, c0 = IMGC.get(k0); IMGC.delete(k0); IMGT.delete(k0); imgcFree(c0); } if (window.ajandaMemCheck) window.ajandaMemCheck(); }
+  const imgcPix = () => { let p = 0; for (const c of IMGC.values()) if (c && c.width) p += c.width * c.height * (COVF.has(c) ? 2 : 1); return p; };
+  if (window.ajandaMemRegister) window.ajandaMemRegister("yaprak", imgcPix,
+    () => { for (const k of IMGC.keys()) return IMGT.get(k) || 0; return Infinity; },
+    () => { const k0 = IMGC.keys().next().value; if (k0 === undefined) return; const c0 = IMGC.get(k0); IMGC.delete(k0); IMGT.delete(k0); imgcFree(c0); });
   // Bellek: uygulama arka plandayken hazır yaprak görüntüleri ve GPU dokuları bırakılır (çevirme sürerken dokunulmaz)
-  window.ajandaTurnCacheTrim = () => { try { if (typeof turning !== "undefined" && turning) return; const all = [...IMGC.values()]; IMGC.clear(); for (const c of all) imgcFree(c); } catch (_) {} };
+  window.ajandaTurnCacheTrim = () => { try { if (typeof turning !== "undefined" && turning) return; const all = [...IMGC.values()]; IMGC.clear(); IMGT.clear(); for (const c of all) imgcFree(c); } catch (_) {} };
   function pageSig(n) {
     let s = "";
     try { const a = (typeof strokes !== "undefined" && strokes[n]) || []; s += a.length; if (a.length) { const l = a[a.length - 1]; s += ":" + ((l.points && l.points.length) || 0) + (l.color || "") + (l.erase ? "e" : ""); } } catch (_) {}
@@ -149,9 +154,9 @@
   async function cachedPageImage(n, w, h, ratio, css, side) {
     const k = imgKey(n, w, h, ratio, css, side);
     const hit = IMGC.get(k);
-    if (hit) { IMGC.delete(k); IMGC.set(k, hit); return hit; }
+    if (hit) { IMGC.delete(k); IMGC.set(k, hit); IMGT.set(k, performance.now()); return hit; }
     const c = await renderPageImage(n, w, h, ratio, css, side);
-    IMGC.set(k, c);
+    IMGC.set(k, c); IMGT.set(k, performance.now());
     imgcTrim();
     return c;
   }
@@ -160,12 +165,12 @@
   function frontKey(i, n) { const s = pageSize(i); return ["F", n, i, s.width, s.height, Math.min(window.devicePixelRatio || 1, 3), document.body.classList.contains("pg-details") ? 1 : 0, pageSig(n), (window.__ajRenderGen || 0)].join("|"); }
   function frontImage(i, n) {
     const k = frontKey(i, n), hit = IMGC.get(k);
-    if (hit) return hit;
+    if (hit) { IMGC.delete(k); IMGC.set(k, hit); IMGT.set(k, performance.now()); return hit; }
     const c = compositePage(i, PAPER), s = pageSize(i);
     // Sayfa tek yüzey olarak işlenmişse yazı ve nesneler zaten görüntüde; yalnızca seçili nesne eklenir
     if (c.__baked) { const sel = window.studioSelectedId && window.studioSelectedId(); if (sel) paintObjects(c, n, s.width, s.height, sel); }
     else paintObjects(c, n, s.width, s.height);
-    IMGC.set(k, c);
+    IMGC.set(k, c); IMGT.set(k, performance.now());
     imgcTrim();
     return c;
   }
@@ -839,8 +844,11 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
     return S;
   }
 
+  let glShrinkT = 0;
   function disposeScene(S) {
     turnBlurOff(false);
+    // Bellek: çevirme bittikten bir süre sonra WebGL tuvalinin (ekran boyutunda) belleği bırakılır; sonraki çevirmede yeniden boyutlanır
+    clearTimeout(glShrinkT); glShrinkT = setTimeout(() => { try { if ((typeof turning !== "undefined" && turning) || FADING) return; if (GLS && GLS.canvas && GLS.canvas.width > 1) { GLS.canvas.width = 1; GLS.canvas.height = 1; } } catch (_) {} }, 8000);
     try {
       const T = window.__ajTS;
       if (T && T.f > 3) {
