@@ -7,6 +7,19 @@ const pages = [...document.querySelectorAll(".page")];
 const pdfC = pages.map(p => p.querySelector(".pdfPage"));
 const inkC = pages.map(p => p.querySelector(".ink"));
 const STORAGE_KEY = "ajanda-ink-v1";
+// Bellek: fotoğraf gereken boyuta küçültülerek açılır. Image.decode() ile açılan tam boyutlu görüntü (48 MP fotoğrafta ~230 MB)
+// kullanıldıktan sonra da tarayıcının önbelleğinde kalıyordu; createImageBitmap ile açılan kopya hemen bırakılabilir (close).
+// Dönüş: en uzun kenarı en fazla max olan ImageBitmap (açılamazsa null; çağıran eski yöntemle dener). Yön (EXIF) korunur.
+window.ajandaDecodeScaled=async(blob,max)=>{
+  if(!blob||typeof createImageBitmap!=="function")return null;
+  try{
+    const u=URL.createObjectURL(blob);let W=0,H=0;
+    try{const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=u;});W=im.naturalWidth;H=im.naturalHeight;}finally{URL.revokeObjectURL(u);}
+    if(!W||!H)return null;
+    const k=Math.min(1,max/Math.max(W,H));
+    return await createImageBitmap(blob,k<1?{resizeWidth:Math.max(1,Math.round(W*k)),resizeHeight:Math.max(1,Math.round(H*k)),resizeQuality:"high"}:{});
+  }catch(_){return null;}
+};
 const MAX_ZOOM = 10;
 const MIN_ZOOM = 0.75;
 const MAX_DPR = 2.5;
@@ -924,10 +937,11 @@ window.ajandaPageRefresh=async n=>{
 // Bellek: uygulama bir süre arka planda kalınca önbellekler küçültülür (sistem uygulamayı bellek için kapatmasın).
 // Yalnızca ekrandaki sayfalar tutulur; geri dönünce komşu sayfalar boşta yeniden hazırlanır.
 let bgTrimTimer=0;
-function trimMemory(){
+function trimMemory(light){
   try{const keep=new Set();for(let i=0;i<2;i++)if(pages[i]&&!pages[i].hidden)keep.add(pcSharpKey(current+i,pageSize(i)));pcTrim(keep,0);}catch(_){}
   try{if(window.ajandaTurnCacheTrim)window.ajandaTurnCacheTrim();}catch(_){}
   try{if(window.studioTrimImages)window.studioTrimImages();}catch(_){}
+  if(!light){try{if(window.ajandaAICut&&window.ajandaAICut.idleStop)window.ajandaAICut.idleStop();}catch(_){}}   // yapay zekâ iş parçacığı (boştaysa)
   try{for(const k of [...INKC.keys()])if(k!==current&&k!==current+1)inkcDrop(k);}catch(_){}
 }
 window.ajandaTrimMemory=trimMemory;
@@ -1103,7 +1117,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   if(index!==0||!pdf||version!==renderVersion)return;
   // Bellek: yakınlaşınca ekran boyutunda keskin katmanlar açılır; bu sırada ekranda olmayan komşu sayfa görüntüleri
   // bırakılır (yakınlaşmışken sayfa çevrilmez; uzaklaşınca boşta yeniden hazırlanır)
-  if(!zoomTrimmed){zoomTrimmed=true;try{trimMemory();}catch(_){}}
+  if(!zoomTrimmed){zoomTrimmed=true;try{trimMemory(true);}catch(_){}}
   const vp=book.parentElement,vr=vp.getBoundingClientRect();
   if(!hdCanvas){
     hdCanvas=document.createElement("canvas");

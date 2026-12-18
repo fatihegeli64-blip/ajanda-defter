@@ -41,6 +41,10 @@
   const itemSrc=it=>it.imgId?imgUrls.get(it.imgId):it.src;
   const blobToDataURL=b=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(b); });
   async function fileToBlob(file, max){
+    // önce küçültülerek açılır (bellek); olmazsa eski yöntem
+    try{ const bm=window.ajandaDecodeScaled?await window.ajandaDecodeScaled(file,max||2400):null;
+      if(bm){ const c=document.createElement('canvas'); c.width=bm.width; c.height=bm.height; c.getContext('2d').drawImage(bm,0,0); try{bm.close();}catch(_){}
+        const png=/png|webp|gif/.test(file.type); const out=await new Promise(r=>c.toBlob(b=>r(b),png?'image/png':'image/jpeg',.92)); c.width=c.height=0; if(out) return out; } }catch(_){}
     const url=URL.createObjectURL(file);
     try{
       const im=new Image(); im.src=url; await im.decode();

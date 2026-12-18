@@ -15,11 +15,13 @@
   function open(blob, opts) {
     return new Promise(async resolve => {
       let img;
-      try { img = await decode(blob); } catch (e) { console.warn(e); resolve(null); return; }
-      const k = Math.min(1, WORK / Math.max(img.naturalWidth, img.naturalHeight));
-      const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+      // Bellek: fotoğraf çalışma boyutuna küçültülerek açılır (olmazsa eski yöntem)
+      try { img = (window.ajandaDecodeScaled && await window.ajandaDecodeScaled(blob, WORK)) || await decode(blob); } catch (e) { console.warn(e); resolve(null); return; }
+      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+      const k = Math.min(1, WORK / Math.max(iw, ih));
+      const w = Math.max(1, Math.round(iw * k)), h = Math.max(1, Math.round(ih * k));
       const oc = document.createElement('canvas'); oc.width = w; oc.height = h;
-      const octx = oc.getContext('2d', { willReadFrequently: true }); octx.drawImage(img, 0, 0, w, h);
+      const octx = oc.getContext('2d', { willReadFrequently: true }); octx.drawImage(img, 0, 0, w, h); if (img.close) { try { img.close(); } catch (_) {} }
       const od = octx.getImageData(0, 0, w, h).data;
       let mask = new Uint8Array(w * h).fill(255);
       const hist = [];
@@ -203,7 +205,7 @@
         hint.textContent = 'Önizleme: sticker böyle görünecek. Düzenlemeye dönmek için tekrar dokun.';
       });
 
-      const done = v => { if (finished) return; finished = true; if (previewUrl) URL.revokeObjectURL(previewUrl); document.removeEventListener('keydown', onKey, true); root.remove(); resolve(v); };
+      const done = v => { if (finished) return; finished = true; if (previewUrl) URL.revokeObjectURL(previewUrl); document.removeEventListener('keydown', onKey, true); root.remove(); resolve(v); for (const c of [oc, canvas]) { try { c.width = c.height = 0; } catch (_) {} } hist.length = 0; };
       const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
       document.addEventListener('keydown', onKey, true);
       q('[data-x]').addEventListener('click', () => done(null));

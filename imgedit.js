@@ -106,8 +106,10 @@
   function open(blob) {
     return new Promise(async resolve => {
       if (!cssDone) { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); cssDone = true; }
-      let img; try { img = await decode(blob); } catch (e) { console.warn(e); resolve(null); return; }
+      // Bellek: fotoğraf düzenleme boyutuna küçültülerek açılır (olmazsa eski yöntem)
+      let img; try { img = (window.ajandaDecodeScaled && await window.ajandaDecodeScaled(blob, FULL)) || await decode(blob); } catch (e) { console.warn(e); resolve(null); return; }
       const fullSrc = scaled(img, FULL), prevSrc = scaled(img, PREV);
+      if (img.close) { try { img.close(); } catch (_) {} }
       const S = { rot: 0, flip: false, crop: { x: 0, y: 0, w: 1, h: 1 }, ratio: 0, adj: { b: 0, c: 0, s: 0, w: 0 }, filter: 'none', radius: 0, border: 0 };
 
       const root = el('div', 'aj-ie');
@@ -203,7 +205,8 @@
       q('[data-rad]').oninput = e => { S.radius = +e.target.value; q('[data-v="rad"]').textContent = e.target.value; redraw(); };
       q('[data-bor]').oninput = e => { S.border = +e.target.value; q('[data-v="bor"]').textContent = e.target.value; redraw(); };
 
-      const close = v => { root.remove(); window.removeEventListener('resize', redraw); resolve(v); };
+      // Bellek: düzenleyici kapanınca büyük ara tuvaller hemen bırakılır (sonuç zaten dosyaya çevrildi)
+      const close = v => { root.remove(); window.removeEventListener('resize', redraw); resolve(v); for (const c of [fullSrc, prevSrc, cv]) { try { c.width = c.height = 0; } catch (_) {} } };
       q('[data-x]').onclick = () => close(null);
       q('[data-ok]').onclick = async () => {
         const ob = oriented(fullSrc, S.rot, S.flip), c = S.crop;
