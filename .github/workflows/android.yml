@@ -4,7 +4,27 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Testler APK'dan önce çalışır; biri başarısızsa APK derlenmez.
+  # Not: Bu testler masaüstü Chromium'da (Playwright) çalışır, gerçek Android cihaz testi değildir.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Bağımlılıkları kur
+        run: npm install
+      - name: Test tarayıcısını kur
+        run: npx playwright install --with-deps chromium
+      - name: Testleri çalıştır
+        run: npm test
+      - name: Uzun stres testi (1000 hareket)
+        run: STRESS_N=1000 node tests/zoom-stress.test.js
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

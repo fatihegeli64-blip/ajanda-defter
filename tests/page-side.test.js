@@ -1,0 +1,26 @@
+const {open}=require('./lib/harness');
+(async()=>{const {b,p}=await open(1180,820);const errs=[];p.on('pageerror',e=>errs.push(e.message));let fail=0;const ck=(ok,n,d)=>{console.log((ok?'✔ ':'✘ ')+n+(d?'  ('+d+')':''));if(!ok)fail++;};
+p.evaluate(()=>{window.ajandaLib.newNotebook();}).catch(()=>{});await p.waitForTimeout(1000);
+await p.evaluate(()=>document.querySelector('#ajPg .nw-ok').click());await p.waitForTimeout(3500);
+await p.evaluate(async()=>{resetZoom();current=4;await spread();});await p.waitForTimeout(1000);
+console.log('açılım',await p.evaluate(()=>[current,pages[1].hidden]));
+await p.evaluate(()=>{const t={erase:false,color:'#29202a',width:3,opacity:1,tip:'round'};const mk=(n,c)=>{strokes[n]=[];for(let i=0;i<c;i++)strokes[n].push({...t,points:[{x:.1,y:.1+i*.05},{x:.6,y:.1+i*.05}]});};mk(4,2);mk(5,3);mk(6,1);save();flushSave();redrawInk();});
+await p.waitForTimeout(500);
+// sağ sayfaya dokun (kalem)
+const cdp=await p.context().newCDPSession(p);const r=await p.evaluate(()=>{const q=pages[1].getBoundingClientRect();return [q.left+q.width/2,q.top+q.height*.8]});
+await cdp.send('Input.dispatchMouseEvent',{type:'mousePressed',x:r[0],y:r[1],button:'left',buttons:1,clickCount:1,pointerType:'pen',force:.5});await cdp.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:r[0]+40,y:r[1],button:'left',buttons:1,pointerType:'pen',force:.5});await cdp.send('Input.dispatchMouseEvent',{type:'mouseReleased',x:r[0]+40,y:r[1],button:'left',buttons:0,clickCount:1,pointerType:'pen'});
+await p.waitForTimeout(400);
+p.evaluate(()=>window.ajandaPageMenuHere(document.getElementById('ajMoreBtn'))).catch(()=>{});await p.waitForTimeout(700);
+const hd=await p.evaluate(()=>[document.querySelector('#ajPO .hd b').textContent,document.querySelector('#ajPO .seg .on')&&document.querySelector('#ajPO .seg .on').textContent]);
+ck(hd[0]==='Sayfa 5'&&/Sağ/.test(hd[1]||''),'sağ sayfaya yazınca menü sağ sayfayı açıyor',hd.join(' | '));
+await p.screenshot({path:require('./lib/harness').OUT+'/side-sag.png'});
+await p.evaluate(()=>document.querySelector('#ajPO .seg [data-side="4"]').click());await p.waitForTimeout(500);
+const hd2=await p.evaluate(()=>[document.querySelector('#ajPO .hd b').textContent,document.querySelector('#ajPO .seg .on').textContent]);
+ck(hd2[0]==='Sayfa 4'&&/Sol/.test(hd2[1]),'Sol seçilince sayfa 4',hd2.join(' | '));
+await p.screenshot({path:require('./lib/harness').OUT+'/side-sol.png'});
+await p.evaluate(()=>document.querySelector('#ajPO .seg [data-side="5"]').click());await p.waitForTimeout(500);
+await p.evaluate(()=>document.querySelector('#ajPO [data-a=right]').click());
+await p.waitForTimeout(3000);await p.waitForFunction(()=>typeof pdf!=='undefined'&&pdf,null,{timeout:20000});await p.waitForTimeout(3000);
+const S=await p.evaluate(()=>[4,5,6].map(n=>(strokes[n]||[]).length));
+ck(S[0]===2&&S[1]===1&&S[2]===4,'sağ sayfa (5) arkaya taşındı; sol sayfa yerinde','4,5,6 çizgi: '+S.join(','));
+console.log('errs',errs,'fail',fail);await b.close();})();

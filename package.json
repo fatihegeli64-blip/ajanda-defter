@@ -4,7 +4,9 @@
   "private": true,
   "description": "Efnotes Android uygulaması (Capacitor)",
   "scripts": {
-    "test:ink": "node tests/ink-zoom.test.js"
+    "test": "node tests/run-all.js",
+    "test:ink": "node tests/ink-zoom.test.js",
+    "test:stress": "STRESS_N=1000 node tests/zoom-stress.test.js"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",
