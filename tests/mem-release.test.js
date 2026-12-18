@@ -14,8 +14,9 @@ const H = require('./lib/harness'), D = require('./lib/dense');
     for (let k = 0; k < 3; k++) { await p.evaluate(() => document.getElementById('prevBtn').click()); await p.waitForFunction(() => !turning, null, { timeout: 30000 }); await p.waitForTimeout(1500); last = await live(); peak = Math.max(peak, last.live); }
     const cur = await p.evaluate(() => ({ current, keys: [0, 1].map(i => String(sharpKey[i]).split('|')[0]).join('/') }));
     console.log('  ', JSON.stringify({ peak, last, cur }));
-    // bütçede sayılanlar + ölçülmeyen kalıcı tuvaller (çevirme WebGL tuvali, sayfa zemin kopyası; ~20 MB) dışında canlı tuval kalmamalı
-    T.ck(peak <= last.used + 25, 'çevirmeden 1,5 sn sonra bırakılan görüntüler gerçekten bırakıldı', `canlı en yüksek ${peak} MB, bütçede sayılan ${last.used} MB`);
+    // bütçede sayılmayan canlı tuval kalmamalı (ekran tuvalleri, zemin kopyası, çevirme WebGL tuvali de sayılıyor)
+    T.ck(peak <= last.used + 10, 'çevirmeden 1,5 sn sonra bırakılan görüntüler gerçekten bırakıldı', `canlı en yüksek ${peak} MB, bütçede sayılan ${last.used} MB`);
+    T.ck(peak <= last.budget * 1.1, 'çevirmeden 1,5 sn sonra canlı tuval belleği bütçe içinde', `canlı en yüksek ${peak} MB, bütçe ${last.budget} MB`);
     T.ck(cur.current === 8 && cur.keys === '8/9', '5 ileri 3 geri çevirmeden sonra doğru sayfalar', JSON.stringify(cur));
   } catch (e) { T.ck(false, 'beklenmeyen hata', String(e).slice(0, 300)); }
   console.log('errs', JSON.stringify(errs.filter(e => !/404/.test(e)))); await b.close(); process.exit(T.fail ? 1 : 0);

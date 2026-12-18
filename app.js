@@ -979,10 +979,20 @@ function inkcPut(n,c){inkcDrop(n);INKC.set(n,{c,h:inkHash(n),len:(strokes[n]||[]
   for(const k of INKC.keys()){if(inkcPix<=INKC_PIX||INKC.size<=2)break;if(k!==n&&k!==current&&k!==current+1)inkcDrop(k);}
   window.ajandaMemCheck();}
 const inkcFree=k=>k!==current&&!(k===current+1&&pages[1]&&!pages[1].hidden);
-window.ajandaMemRegister("yazi",()=>inkcPix,()=>{for(const [k,e] of INKC)if(inkcFree(k))return e.t||0;return Infinity;},()=>{for(const k of INKC.keys())if(inkcFree(k)){inkcDrop(k);return;}});
+// Dolu sayfanın yazısını baştan çizmek en pahalı yeniden üretim: bütçe aşılınca yazı görüntüsü, aynı yaştaki sayfa/yaprak
+// görüntülerinden sonra bırakılır (8 sn daha genç sayılır). Ekran tuvalleri sayıldığından bütçe artık gerçekten dolabiliyor.
+const INKC_KEEP_MS=8000;
+window.ajandaMemRegister("yazi",()=>inkcPix,()=>{for(const [k,e] of INKC)if(inkcFree(k))return (e.t||0)+INKC_KEEP_MS;return Infinity;},()=>{for(const k of INKC.keys())if(inkcFree(k)){inkcDrop(k);return;}});
 window.ajandaInkCacheClear=()=>{for(const k of [...INKC.keys()])inkcDrop(k);};
 // Yakınlaştırma katmanları da bütçede sayılır (ekrandalar, bırakılmazlar): bütçe aşılınca önce ekranda olmayan önbellekler boşaltılır
-window.ajandaMemRegister("zoom",()=>window.__ajMem.zoomKatman()*262144,()=>Infinity,()=>{});
+// Görünen yakınlaştırma katmanları bırakılamaz; gizli yardımcı katmanlar (canlı yazı, seçim, kaydırma sırasında yazı) ise
+// kalem kalkıkken ilk bırakılanlardır (yeniden kullanılınca kendiliğinden yeniden boyutlanırlar).
+const zoomLayers=()=>[hdCanvas,hdBaseC,hdInkL,hdLiveC,typeof hdSelC!=="undefined"?hdSelC:null,typeof scrLiveC!=="undefined"?scrLiveC:null,typeof scrKeepC!=="undefined"?scrKeepC:null];
+const zoomHidden=c=>c&&c.width>1&&c!==hdCanvas&&c!==hdBaseC&&c!==hdInkL&&c.style&&c.style.display==="none";
+window.ajandaMemRegister("zoom",()=>{let p=0;for(const c of zoomLayers())if(c&&c.width>1&&!zoomHidden(c))p+=c.width*c.height;return p;},()=>Infinity,()=>{});
+window.ajandaMemRegister("zoomGizli",()=>{let p=0;for(const c of zoomLayers())if(zoomHidden(c))p+=c.width*c.height;return p;},
+  ()=>{if(active||pointers.size)return Infinity;for(const c of zoomLayers())if(zoomHidden(c))return 0;return Infinity;},
+  ()=>{for(const c of zoomLayers())if(zoomHidden(c)){c.width=c.height=1;return;}});
 // css boyutu w×h olan sayfanın yazı görüntüsü (önbellekten ya da şimdi çizilip saklanır). Az çizgili sayfada null.
 function inkLayer(n,w,h,force){
   const a=strokes[n]||[];if(a.length<INKC_MIN&&!force)return null;
@@ -1209,6 +1219,8 @@ function pdfCss(fx,fy,fw,fh,size){
    Böylece zoom, kaydırma ve sayfa çevirmede yazı/sticker sayfadan hiç ayrışmaz. Yazarken yalnızca o anki çizgi
    canlı katmanda görünür, kalem kalkınca sayfaya işlenir. */
 const pdfBase=[null,null],objLayer=[null,null];let composeRaf=0;const composeWant=new Set();
+// Ekrandaki sayfa tuvalleri ve sayfa zemin/nesne kopyaları bırakılamaz ama bütçede sayılır: diğer önbellekler buna göre küçülür
+window.ajandaMemRegister("ekran",()=>{let p=0;for(const c of document.querySelectorAll('.book canvas'))if(c.width>1)p+=c.width*c.height;for(const c of [...pdfBase,...objLayer])if(c&&c.width>1&&!c.isConnected)p+=c.width*c.height;return p;},()=>Infinity,()=>{});
 function snapBase(index){
   const c=pdfC[index];if(!c.width||!c.height)return;
   let b=pdfBase[index];if(!b){b=document.createElement("canvas");pdfBase[index]=b;}

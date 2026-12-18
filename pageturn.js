@@ -141,6 +141,8 @@
     () => { for (const k of IMGC.keys()) return IMGT.get(k) || 0; return Infinity; },
     () => { const k0 = IMGC.keys().next().value; if (k0 === undefined) return; const c0 = IMGC.get(k0); IMGC.delete(k0); IMGT.delete(k0); imgcFree(c0); });
   // GPU'ya yüklenmiş yaprak dokuları da bütçede sayılır (görüntüleriyle birlikte, "yaprak" bırakılınca bırakılır)
+  // Çevirme WebGL tuvali (ekran boyutunda; çevirmeden 1,5 sn sonra küçülür) bırakılamaz ama sayılır
+  if (window.ajandaMemRegister) window.ajandaMemRegister("yaprakGL", () => { try { return GLS && GLS.canvas && GLS.canvas.width > 1 ? GLS.canvas.width * GLS.canvas.height : 0; } catch (_) { return 0; } }, () => Infinity, () => {});
   if (window.ajandaMemRegister) window.ajandaMemRegister("yaprakGPU", () => { let p = 0; for (const c of TEXC.keys()) if (c && c.width) p += c.width * c.height; return p; }, () => Infinity, () => {});
   // Bellek: uygulama arka plandayken hazır yaprak görüntüleri ve GPU dokuları bırakılır (çevirme sürerken dokunulmaz)
   window.ajandaTurnCacheTrim = () => { try { if (typeof turning !== "undefined" && turning) return; const all = [...IMGC.values()]; IMGC.clear(); IMGT.clear(); for (const c of all) imgcFree(c); } catch (_) {} };
