@@ -55,7 +55,7 @@ function dropHD(){
   }
   hdSelStop();
   if(!hdState)return;
-  hdState=null;hdBaseC=null;hdInkL=null;hdPanClear();book.classList.remove("hd-on","hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));
+  hdState=null;hdBaseC=null;hdInkL=null;zoomTrimmed=false;hdPanClear();book.classList.remove("hd-on","hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));
   if(hdCanvas){hdCanvas.style.visibility="hidden";hdCanvas.style.transform="";hdCanvas.width=hdCanvas.height=1;}
   // Bellek: gizlenen keskin katman tuvalleri küçültülür (yeniden yakınlaşınca zaten baştan boyutlanıp çiziliyorlar)
   if(!active){if(hdLiveC){hdLiveC.width=hdLiveC.height=1;}if(hdSelC){hdSelC.width=hdSelC.height=1;}}
@@ -72,7 +72,8 @@ function pageXf(ctx,index,q,vr){
   const ps=pageSize(index);ctx.translate((r.left-vr.left)*q,(r.top-vr.top)*q);ctx.scale(r.width/Math.max(1,ps.width)*q,r.height/Math.max(1,ps.height)*q);
 }
 function inkAppend(i,number,st){const c=inkC[i],s=pageSize(i),r=inkRatio(s),w=Math.max(1,Math.round(s.width*r)),h=Math.max(1,Math.round(s.height*r));if(c.width!==w||c.height!==h){drawInk(i,number);return;}const o=inkCanvasSetup(i);paintStrokes(o.ctx,[st],o.width,o.height);composeNow(i);}
-let hdBaseC=null,hdInkL=null;
+let hdBaseC=null,hdInkL=null,zoomTrimmed=false,hdLiveShrinkT=0;
+(window.__ajMem=window.__ajMem||{}).zoomKatman=()=>{let p=0;for(const c of [hdCanvas,hdBaseC,hdInkL,hdLiveC,typeof hdSelC!=="undefined"?hdSelC:null,typeof scrLiveC!=="undefined"?scrLiveC:null,typeof scrKeepC!=="undefined"?scrKeepC:null])if(c&&c.width>1)p+=c.width*c.height;return p*4/1048576;};
 function hdSameView(){return !!(hdState&&hdCanvas&&!hdCanvas.style.transform&&hdState.ratio&&Math.abs(hdState.z-zoom)<1e-6&&hdState.x===panX&&hdState.y===panY);}
 // Keskin katmanı zemin (PDF + yazı) + nesnelerden anında yeniden birleştirir; skipId dışarıda bırakılır (seçili nesne).
 function hdCompose(skipId){
@@ -90,7 +91,9 @@ function hdPaintStroke(index,st){
   if(hdInkL){const b=hdInkL.getContext("2d");b.save();hdPageXf(b,index);const sz=pageSize(index);paintStrokes(b,[st],sz.width,sz.height);b.restore();}
   const k=hdCanvas.getContext("2d");k.save();hdPageXf(k,index);const sz=pageSize(index);paintStrokes(k,[st],sz.width,sz.height);k.restore();return true;
 }
-function hdLiveClear(){if(hdLiveC){const x=hdLiveC.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,hdLiveC.width,hdLiveC.height);hdLiveC.style.display="none";}}
+function hdLiveClear(){if(hdLiveC){const x=hdLiveC.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,hdLiveC.width,hdLiveC.height);hdLiveC.style.display="none";
+  // Bellek: yazma bitince ekran boyutundaki canlı yazı katmanı birkaç saniye sonra küçültülür (yeni çizgide yeniden boyutlanır)
+  clearTimeout(hdLiveShrinkT);hdLiveShrinkT=setTimeout(()=>{if(!active&&hdLiveC&&hdLiveC.style.display==="none"&&hdLiveC.width>1){hdLiveC.width=hdLiveC.height=1;}},4000);}}
 function hdLiveBegin(index,st){
   if(!hdLiveC){hdLiveC=document.createElement("canvas");hdLiveC.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none";hdCanvas.insertAdjacentElement("afterend",hdLiveC);}
   if(hdLiveC.width!==hdCanvas.width||hdLiveC.height!==hdCanvas.height){hdLiveC.width=hdCanvas.width;hdLiveC.height=hdCanvas.height;}
@@ -1098,6 +1101,9 @@ async function renderVisibleTiles(index,pageNumber,version) {
   // Ekran çözünürlüğünde, ölçeklenmeyen tek katman: iOS'ta CSS ile büyütülen tuval bulanık kaldığı için
   // yakınlaşmış sayfa doğrudan ekran pikseli başına çizilir (her iki sayfa birlikte, index==0 iken).
   if(index!==0||!pdf||version!==renderVersion)return;
+  // Bellek: yakınlaşınca ekran boyutunda keskin katmanlar açılır; bu sırada ekranda olmayan komşu sayfa görüntüleri
+  // bırakılır (yakınlaşmışken sayfa çevrilmez; uzaklaşınca boşta yeniden hazırlanır)
+  if(!zoomTrimmed){zoomTrimmed=true;try{trimMemory();}catch(_){}}
   const vp=book.parentElement,vr=vp.getBoundingClientRect();
   if(!hdCanvas){
     hdCanvas=document.createElement("canvas");
