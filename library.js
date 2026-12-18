@@ -166,8 +166,10 @@
       for (const k of [...MEM.keys()]) if (k !== activeKey()) { MEM.delete(k); cold.add(k); }
     }
     const readyP = (on ? load() : Promise.resolve()).catch(() => { ready = true; });
+    // Bekleyen tüm yazmalar biter: sürenler ve sırada bekleyen günlük yazması da (o da başlayınca beklenir)
+    async function flush() { for (let i = 0; i < 20; i++) { await Promise.all([...pending]); if (!pending.size && !jRun) return; if (!pending.size) await new Promise(r => setTimeout(r, 0)); } }
     const journal = { put: jPut, loaded: () => jLoaded, base: () => loadedSeq, seq: () => { const a = MEM.get(activeKey()); return a ? a.seq : 0; }, on: () => on && ready, avail: () => (ready ? on : null) };   // avail: false = IndexedDB yok/açılamadı (günlük çalışmaz)
-    return { isInk, get, set, del, read, journal, ready: readyP, flush: () => Promise.all([...pending]).then(() => {}), stats: () => ({ on, ready, docs: MEM.size + cold.size, inMemory: MEM.size, chars: [...MEM.values()].reduce((a, r) => a + r.v.length, 0) }) };
+    return { isInk, get, set, del, read, journal, ready: readyP, flush,  stats: () => ({ on, ready, docs: MEM.size + cold.size, inMemory: MEM.size, chars: [...MEM.values()].reduce((a, r) => a + r.v.length, 0) }) };
   })();
   window.ajandaInkReady = INK.ready;
   window.ajandaInkFlush = INK.flush;
