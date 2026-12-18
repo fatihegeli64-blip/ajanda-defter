@@ -252,6 +252,7 @@ const mid = (a,b) => ({ x:(a.x+b.x)/2, y:(a.y+b.y)/2 });
 
 let saveWarned=0;
 function save() {
+  if(window.__ajFreeze)return;   // sayfalar yeniden düzenleniyor: eski numaralarla kayıt yapılmaz
   // Yazı yazarken her çizgiden sonra tüm defter kaydedilmez: kısa bir duraklamada ve tarayıcı boştayken yazılır
   // (büyük defterde kaydetme işi bir sonraki çizginin başında takılma yapıyordu).
   clearTimeout(saveTimer);
@@ -259,6 +260,7 @@ function save() {
 }
 function flushSave(){
   clearTimeout(saveTimer);saveTimer=null;
+  if(window.__ajFreeze)return;
   try {
     localStorage.setItem(STORAGE_KEY, inkJSON());
   } catch(e) {

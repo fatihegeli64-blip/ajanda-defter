@@ -455,8 +455,11 @@
     return Array.from({ length: n }, (_, i) => ({ from: i + 1, e: { k: 'p', n: i + 1 } }));
   }
   async function commit(list, goto) {
-    // bekleyen otomatik kayıtlar bitsin
-    await new Promise(r => setTimeout(r, 1000));
+    // Bekleyen kayıtlar hemen yazılır: kalem yazısı 1–3 sn gecikmeli kaydedildiği için yalnızca beklemek yetmiyordu;
+    // son yazı eski sayfa numarasıyla kalıyor, stickerlar yeni sayfaya geçiyordu.
+    const flush = () => { try { window.ajandaFlushSave && window.ajandaFlushSave(); } catch (_) {} try { window.studioFlush && window.studioFlush(); } catch (_) {} };
+    flush(); await new Promise(r => setTimeout(r, 250)); flush();
+    window.__ajFreeze = true;   // bundan sonra eski numaralarla hiçbir kayıt yapılmaz (yenilemeye kadar)
     const J = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (_) { return d; } };
     const aud = J(AUDIOKEY, {}), na = {};
     const ink = J('ajanda-ink-v1', {}), objs = J('ajanda-studio-objects-v1', {}), marks = J('ajanda-bookmarks-v1', []);
@@ -478,6 +481,7 @@
     localStorage.setItem(AUDIOKEY, JSON.stringify(na));
     if (goto) sessionStorage.setItem('ajanda-goto', String(goto));
     localStorage.setItem('ajanda-skip-lib', '1');
+    try { if (window.ajandaInkFlush) await Promise.race([window.ajandaInkFlush(), new Promise(r => setTimeout(r, 3000))]); } catch (_) {}   // yazı kalıcı depoya yazılsın
     location.reload();
   }
 

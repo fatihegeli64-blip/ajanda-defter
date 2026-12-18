@@ -87,7 +87,8 @@
   const status = (message) => { const el=$('studioStatus'); if(el) el.textContent=message; };
   // Kaldırılan yapışkan not denemesinden kalan notlar (2.2.5–2.2.6) temizlenir
   function loadObjects(){ try { const o=JSON.parse(localStorage.getItem(STORE)||'{}'); for(const k of Object.keys(o)) if(Array.isArray(o[k])) o[k]=o[k].filter(x=>!x||x.type!=='note'); return o; } catch { return {}; } }
-  function persist(){ if(window.ajandaCompose)window.ajandaCompose(); clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ try { localStorage.setItem(STORE,JSON.stringify(objects)); status('✓ Otomatik kaydedildi'); if(window.ajandaHDRefresh)window.ajandaHDRefresh(120); } catch(e){ status('Kayıt alanı dolu olabilir. Projeyi dışa aktarın.'); } },180); }
+  window.studioFlush=()=>{ if(!saveTimer)return; clearTimeout(saveTimer); saveTimer=null; try{ localStorage.setItem(STORE,JSON.stringify(objects)); }catch(_){} };
+  function persist(){ if(window.ajandaCompose)window.ajandaCompose(); clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ saveTimer=null; if(window.__ajFreeze)return; try { localStorage.setItem(STORE,JSON.stringify(objects)); status('✓ Otomatik kaydedildi'); if(window.ajandaHDRefresh)window.ajandaHDRefresh(120); } catch(e){ status('Kayıt alanı dolu olabilir. Projeyi dışa aktarın.'); } },180); }
   function pageNumber(i){
     // app.js owns the real PDF page cursor. Use it directly so sticker data
     // is stored under the actual PDF page, never under the spread label.
