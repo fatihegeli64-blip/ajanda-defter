@@ -401,7 +401,7 @@
     if (star) Q.push({ c: '#0b7fd6', ic: IC.mark, t: starOn ? 'İmi kaldır' : 'Yer imi', on: starOn, fn: () => star.click() });
     const A = [
       { c: '#12996e', ic: IC.pageadd, t: 'Sayfa ekle', fn: () => { if (window.ajandaAddPage) window.ajandaAddPage($('ajMoreBtn')); } },
-      { c: '#2f8f9d', ic: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 9h8M8 13h8M8 17h5"/>', t: 'Sayfa işlemleri', fn: () => { if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current), $('ajMoreBtn')); } }
+      { c: '#2f8f9d', ic: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 9h8M8 13h8M8 17h5"/>', t: 'Sayfa işlemleri', fn: () => { if (window.ajandaPageMenuHere) window.ajandaPageMenuHere($('ajMoreBtn')); else if (window.ajandaPageMenu && typeof current !== 'undefined') window.ajandaPageMenu(Math.max(1, current), $('ajMoreBtn')); } }
     ];
     const B = [{ c: '#b0577f', ic: IC.share, t: 'Dışa aktar', fn: () => { if (window.ajandaExportDialog) window.ajandaExportDialog((document.title || 'Efnotes').replace(/ — .*/, ''), { anchor: $('ajMoreBtn') }); else clickLegacy('ajPdfBtn'); } }];
     if (lock) B.push({ c: '#8b8fa0', ic: IC.lock, t: 'Kilitli stickerlar', sw: 1, on: lockOn, fn: () => lock.click() });

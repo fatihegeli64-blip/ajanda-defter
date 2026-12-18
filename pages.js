@@ -503,6 +503,10 @@
   @keyframes ajpoin{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
   #ajPO .grab{width:40px;height:5px;border-radius:3px;background:#c9c9d1;margin:0 auto 12px}
   #ajPO .hd{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+  #ajPO .seg{display:flex;gap:4px;background:#e4e4ec;border-radius:12px;padding:3px;margin:0 0 10px}
+  html body #ajPO .seg button{flex:1;border:0!important;border-radius:9px!important;padding:8px 4px!important;min-height:0!important;height:auto!important;font:600 13px system-ui!important;background:transparent!important;color:#5b5f72!important;cursor:pointer;box-shadow:none!important}
+  html body #ajPO .seg button.on{background:#fff!important;color:#1d2033!important;box-shadow:0 1px 3px rgba(0,0,0,.14)!important}
+  html body #ajPO .seg button:active{background:rgba(255,255,255,.6)!important;color:#1d2033!important}html body #ajPO .seg button.on:active{background:#fff!important}
   #ajPO .th{width:54px;flex:0 0 auto;border-radius:8px;overflow:hidden;box-shadow:0 1px 5px rgba(0,0,0,.2);background:#fff}
   #ajPO .th canvas{display:block;width:100%!important;height:auto!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
   #ajPO .th.cov{height:74px;display:grid;place-items:center;background:var(--accent,#b0577f);color:#fff}
@@ -587,8 +591,20 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
   const svg = p => `<svg viewBox="0 0 24 24">${p}</svg>`;
   let poHost = null;
   const confirmSheet = (title, msg, okTxt) => sheet((box, done) => { box.innerHTML = `<h3>${title}</h3><p style="opacity:.75;margin:0 0 6px">${msg}</p><div class="btns"><button data-x>Vazgeç</button><button class="pri" data-o style="background:#d1344f">${okTxt}</button></div>`; box.querySelector('[data-x]').onclick = () => done(false); box.querySelector('[data-o]').onclick = () => done(true); });
-  window.ajandaPageMenu = async function (n, anchor) {
+  // Çift sayfada hangi sayfanın üzerinde çalışıldığı: en son dokunulan/yazılan sayfa (kalem, parmak)
+  let lastSide = 0, lastSideAt = -1;
+  document.addEventListener('pointerdown', ev => { try { if (typeof pages === 'undefined') return; for (let i = 0; i < 2; i++) if (pages[i] && !pages[i].hidden && pages[i].contains(ev.target)) { lastSide = i; lastSideAt = current; } } catch (_) {} }, true);
+  const spreadOn = () => { try { return typeof pages !== 'undefined' && pages[1] && !pages[1].hidden && typeof pdf !== 'undefined' && pdf && current + 1 <= pdf.numPages; } catch (_) { return false; } };
+  // Üst menüden: çift sayfada son çalışılan sayfa açılır (eskiden hep soldaki açılıyordu; sağdaki sayfayı taşımak isterken
+  // soldaki taşınıyor, yazılı sayfa bir öne kayıyordu). Pencerede Sol/Sağ seçimi her zaman görünür.
+  window.ajandaPageMenuHere = function (anchor) {
+    if (typeof current === 'undefined') return;
+    const sp = spreadOn(), n = Math.max(1, sp && lastSide === 1 && lastSideAt === current ? current + 1 : current);
+    return window.ajandaPageMenu(n, anchor, { spread: sp });
+  };
+  window.ajandaPageMenu = async function (n, anchor, opts) {
     const list = await currentList(); if (!list.length) return;
+    const spread = !!(opts && opts.spread && spreadOn() && (n === current || n === current + 1));
     const e = list[n - 1]?.e; if (!e) return;
     const isCover = e.k === 'c', isPaper = e.k === 'b', last = list.length, first = list[0].e.k === 'c' ? 2 : 1;
     if (!poHost) { poHost = document.createElement('div'); poHost.id = 'ajPO'; document.body.appendChild(poHost); poHost.addEventListener('pointerdown', ev => { if (ev.target === poHost) poHost.classList.remove('open'); }); }
@@ -598,6 +614,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
     const L0 = () => list.slice();
     const paint = () => {
       poHost.innerHTML = `<div class="sh" role="dialog" aria-label="Sayfa işlemleri"><div class="grab"></div>
+        ${spread ? `<div class="seg" role="tablist" aria-label="Hangi sayfa"><button type="button" data-side="${current}" class="${n === current ? 'on' : ''}">Sol sayfa · ${current}</button><button type="button" data-side="${current + 1}" class="${n === current + 1 ? 'on' : ''}">Sağ sayfa · ${current + 1}</button></div>` : ''}
         <div class="hd"><div class="th${isCover ? ' cov' : ''}">${isCover ? svg(PI_P.palette) : ''}</div><div><b>${isCover ? 'Kapak' : 'Sayfa ' + n}</b><small>${last} sayfa${isCover ? '' : ' · ' + pname}</small></div><button type="button" class="x" data-a="x" aria-label="Kapat">${svg(PI_P.close)}</button></div>
         <div class="bx">
           <button type="button" class="b" data-a="add" style="--c:#3b7a36">${svg(PO.add)}Sayfa ekle</button>
@@ -620,6 +637,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
       if (isPaper) th.appendChild(miniPaper(e, 54));
       else if (e.k === 'p') (async () => { try { const pg = await pdf.getPage(e.n), v = pg.getViewport({ scale: 1 }), k = 108 / v.width, c = document.createElement('canvas'); c.width = 108; c.height = Math.round(v.height * k); await pg.render({ canvasContext: c.getContext('2d'), viewport: pg.getViewport({ scale: k }) }).promise; if (window.ajandaReleasePdfPage) window.ajandaReleasePdfPage(pg, null); th.appendChild(c); } catch (_) {} })();
       poHost.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a));
+      poHost.querySelectorAll('[data-side]').forEach(b => b.onclick = () => { const k = +b.dataset.side; if (k !== n) { lastSide = k === current + 1 ? 1 : 0; lastSideAt = current; window.ajandaPageMenu(k, anchor, opts); } });
       const rg = poHost.querySelector('#poRng'); if (rg) { const lb = () => poHost.querySelector('#poLbl'); rg.oninput = () => { const l = lb(); if (l) l.textContent = rg.value; }; rg.onchange = () => move(+rg.value); }
       poHost.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { close(); const L = L0(); L[n - 1] = { from: L[n - 1].from, e: { ...e, bg: b.dataset.c } }; commit(L, n); });
       if (poHost.classList.contains('open') && window.ajandaAnchorPop) window.ajandaAnchorPop(poHost.querySelector('.sh'), anchor, 320);
@@ -731,7 +749,7 @@ html body #ajPO .dl:active{background:#fbe4e2!important;color:#b3261e!important}
     if (sb) sb.onclick = () => insert({ from: null, e: { ...e } });
     apHost.querySelector('[data-a=more]').onclick = async () => { close(); const p = await pickPaper('Yeni sayfa kağıdı', e.k === 'b' ? e : null); if (!p) return; insert({ from: null, e: { k: 'b', t: p.t, bg: p.bg } }); };
     const dup = apHost.querySelector('[data-a=dup]'); if (dup) dup.onclick = () => { close(); const L = list.slice(); L.splice(n, 0, { from: L[n - 1].from, e: { ...e } }); commit(L, n + 1); };
-    apHost.querySelector('[data-a=ops]').onclick = () => { close(); window.ajandaPageMenu(n); };
+    apHost.querySelector('[data-a=ops]').onclick = () => { close(); window.ajandaPageMenu(n, undefined, { spread: true }); };
     apHost.querySelector('[data-a=img]').onclick = () => {
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
       inp.onchange = async () => {
