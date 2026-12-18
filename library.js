@@ -61,7 +61,9 @@
       MEM.set(k, rec); cold.delete(k);
       const m = mirror(k, rec);
       // başka defterin yazısı kaydedilince bellekten çıkarılır (kayıt başarısızsa bellekte kalır, veri kaybolmaz)
-      put(k, rec).then(ok => { if (!ok && !m) warn(); if (ok && ready && k !== activeKey() && MEM.get(k) === rec) { MEM.delete(k); cold.add(k); } });
+      put(k, rec).then(ok => { if (!ok && !m) warn(); if (ok && ready && k !== activeKey() && MEM.get(k) === rec) { MEM.delete(k); cold.add(k); }
+        // kalıcı kayıt tamam: bu kayda kadarki kurtarma günlüğü artık gereksiz (app.js temizler)
+        if (ok && k === activeKey()) { try { window.ajandaInkCommitted && window.ajandaInkCommitted(rec.seq); } catch (_) {} } });
     }
     // Herhangi bir defterin yazısı (bellekte yoksa IndexedDB'den). Okunamazsa hata verir: yedek/kopya boş yazıyla yapılmasın.
     async function read(k) {
@@ -95,7 +97,20 @@
     }
     function del(k) {
       MEM.delete(k); early.delete(k); cold.delete(k); lsDel(k); lsDel(SEQ(k));
-      if (on) tx('readwrite', st => st.delete(k));
+      if (on) { tx('readwrite', st => st.delete(k)); tx('readwrite', st => st.delete(JK(k))); }
+    }
+    /* Kurtarma günlüğü: son kalıcı kayıttan sonraki yazılar (kalem her kalktığında) ayrı bir kayda yazılır; uygulama
+       kayıt beklerken kapanırsa açılışta geri eklenir (app.js). Asıl kayıt biçimi değişmez; eski sürümler bu kaydı görmez.
+       Yazmalar sıraya alınır, aynı anda tek yazma; bekleyen yazma yalnızca en son hâli yazar. */
+    const JK = k => k + ':journal', JNONE = {};
+    let jWant = JNONE, jRun = false, jLoaded = null, loadedSeq = null;
+    function jPut(v) {
+      if (!on || !ready) return; jWant = v; if (jRun) return; jRun = true;
+      const step = () => {
+        const val = jWant; jWant = JNONE; const k = JK(activeKey());
+        tx('readwrite', st => (val == null ? st.delete(k) : st.put({ v: val, t: Date.now() }, k))).then(() => { if (jWant !== JNONE) step(); else jRun = false; });
+      };
+      step();
     }
     async function load() {
       let db; try { db = await dbP; } catch (_) { on = false; ready = true; return; }
@@ -109,6 +124,7 @@
         const out = [];
         try {
           const t = db.transaction('ink', 'readonly'), st = t.objectStore('ink'), q = st.getAllKeys();
+          const jq = st.get(JK(activeKey())); jq.onsuccess = () => { const r = jq.result; jLoaded = r && typeof r.v === 'string' ? r.v : null; };
           q.onsuccess = () => {
             for (const k of q.result || []) {
               if (!isInk(k)) continue;
@@ -133,11 +149,12 @@
         if (m && lsWins && !ls && lv !== m.v) put(k + ':kurtarma:' + m.seq, m);   // farklı eski kayıt: IndexedDB'deki sürüm de saklanır
         if (lsWins && !(m && m.v === lv)) {
           if (early.has(k)) continue;
-          const rec = { v: lv, seq: nextSeq() }; MEM.set(k, rec);
+          const rec = { v: lv, seq: nextSeq(), from: ls || 0 }; MEM.set(k, rec);   // from: yerel kopyanın kendi sıra numarası (kurtarma günlüğü eşleşmesi)
           put(k, rec).then(ok => { if (ok && k !== activeKey()) { lsDel(k); lsDel(SEQ(k)); } else if (ok) mirror(k, rec); });
         } else if (k !== activeKey()) { lsDel(k); lsDel(SEQ(k)); }   // IndexedDB'de zaten var: yer açılır
       }
       ready = true;
+      { const a = MEM.get(activeKey()); loadedSeq = a ? (a.from || a.seq || 0) : 0; }   // 0: bu defterin henüz kaydı yok
       // yükleme bitmeden yazılanlar: kayıt yoksa asıl kayıt olur, varsa üstüne yazılmaz, kurtarma kopyası olarak saklanır
       for (const [k, rec] of early) { if (!MEM.has(k) && !cold.has(k)) write(k, rec); else put(k + ':kurtarma:' + rec.seq, rec); }
       early.clear(); unsafe.clear();
@@ -145,11 +162,13 @@
       for (const k of [...MEM.keys()]) if (k !== activeKey()) { MEM.delete(k); cold.add(k); }
     }
     const readyP = (on ? load() : Promise.resolve()).catch(() => { ready = true; });
-    return { isInk, get, set, del, read, ready: readyP, flush: () => Promise.all([...pending]).then(() => {}), stats: () => ({ on, ready, docs: MEM.size + cold.size, inMemory: MEM.size, chars: [...MEM.values()].reduce((a, r) => a + r.v.length, 0) }) };
+    const journal = { put: jPut, loaded: () => jLoaded, base: () => loadedSeq, seq: () => { const a = MEM.get(activeKey()); return a ? a.seq : 0; }, on: () => on && ready };
+    return { isInk, get, set, del, read, journal, ready: readyP, flush: () => Promise.all([...pending]).then(() => {}), stats: () => ({ on, ready, docs: MEM.size + cold.size, inMemory: MEM.size, chars: [...MEM.values()].reduce((a, r) => a + r.v.length, 0) }) };
   })();
   window.ajandaInkReady = INK.ready;
   window.ajandaInkFlush = INK.flush;
   window.ajandaInkStats = INK.stats;
+  window.ajandaInkJournal = INK.journal;
 
   Storage.prototype.getItem = function (k) {
     if (this !== localStorage) return nget.call(this, k);
@@ -920,7 +939,8 @@
     ui.root.classList.remove('open'); document.body.classList.remove('aj-lib-open');
     try { if (window.ajandaFlushSave) window.ajandaFlushSave(); } catch (_) {}
     await new Promise(r => setTimeout(r, 350)); // bekleyen otomatik kayıtlar tamamlansın
-    try { await Promise.race([INK.flush(), new Promise(r => setTimeout(r, 3000))]); } catch (_) {}   // yazılar IndexedDB'ye işlensin
+    // yazılar IndexedDB'ye işlensin (büyük defterde 3 sn yetmeyebiliyordu; takılırsa 8 sn sonra kurtarma günlüğüne güvenilir)
+    try { await Promise.race([INK.flush(), new Promise(r => setTimeout(r, 8000))]); } catch (_) {}
     raw.set(ACTIVE, id); raw.set('ajanda-skip-lib', '1'); location.reload();
   }
   async function renameDoc(id) { const d = docById(id), n = await askText('Defter adı', d.title); if (n) { d.title = n; d.modified = Date.now(); saveLib(); scheduleSync(); renderAll(); } }

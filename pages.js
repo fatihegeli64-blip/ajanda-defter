@@ -481,7 +481,7 @@
     localStorage.setItem(AUDIOKEY, JSON.stringify(na));
     if (goto) sessionStorage.setItem('ajanda-goto', String(goto));
     localStorage.setItem('ajanda-skip-lib', '1');
-    try { if (window.ajandaInkFlush) await Promise.race([window.ajandaInkFlush(), new Promise(r => setTimeout(r, 3000))]); } catch (_) {}   // yazı kalıcı depoya yazılsın
+    try { if (window.ajandaInkFlush) await Promise.race([window.ajandaInkFlush(), new Promise(r => setTimeout(r, 8000))]); } catch (_) {}   // yazı kalıcı depoya yazılsın
     location.reload();
   }
 

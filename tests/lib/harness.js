@@ -11,10 +11,12 @@ const OUT = process.env.TEST_OUT || path.join(os.tmpdir(), 'efnotes-test');
 fs.mkdirSync(OUT, { recursive: true });
 if (!fs.existsSync(path.join(PDFJS, 'pdf.min.js'))) { console.error('✘ PDF.js bulunamadı: ' + PDFJS + ' (npm install ya da PDFJS_DIR)'); process.exit(2); }
 
+let curRoot = ROOT;   // setRoot: aynı tarayıcı deposuyla başka bir sürümü (ör. eski sürüm) açmak için
+const setRoot = r => { curRoot = r || ROOT; };
 async function serve(ctx) {
   await ctx.route('**/*', r => {
     const u = new URL(r.request().url());
-    let f = u.href.startsWith(CDN) ? path.join(PDFJS, path.basename(u.pathname)) : u.origin === ORIGIN ? path.join(ROOT, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname)) : null;
+    let f = u.href.startsWith(CDN) ? path.join(PDFJS, path.basename(u.pathname)) : u.origin === ORIGIN ? path.join(curRoot, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname)) : null;
     if (!f || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || 'application/octet-stream' });
   });
@@ -49,4 +51,4 @@ function checker() {
 // Kalem (CDP): basınçlı fare olayı
 const penOf = cdp => (type, x, y, down) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: (down || type === 'mouseReleased') ? 'left' : 'none', buttons: down ? 1 : 0, clickCount: 1, pointerType: 'pen', force: down ? .5 : 0 });
 const touchOf = cdp => (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: q[0], y: q[1], id: i, radiusX: 5, radiusY: 5 })) });
-module.exports = { ROOT, PDFJS, ORIGIN, CDN, OUT, serve, open, openApp, importPDF, checker, penOf, touchOf };
+module.exports = { setRoot, ROOT, PDFJS, ORIGIN, CDN, OUT, serve, open, openApp, importPDF, checker, penOf, touchOf };

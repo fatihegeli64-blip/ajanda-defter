@@ -292,6 +292,7 @@ const mid = (a,b) => ({ x:(a.x+b.x)/2, y:(a.y+b.y)/2 });
 let saveWarned=0;
 function save() {
   if(window.__ajFreeze)return;   // sayfalar yeniden düzenleniyor: eski numaralarla kayıt yapılmaz
+  try{jRecord();}catch(e){console.warn('kurtarma günlüğü',e);}
   // Yazı yazarken her çizgiden sonra tüm defter kaydedilmez: kısa bir duraklamada ve tarayıcı boştayken yazılır
   // (büyük defterde kaydetme işi bir sonraki çizginin başında takılma yapıyordu).
   clearTimeout(saveTimer);
@@ -302,6 +303,7 @@ function flushSave(){
   if(window.__ajFreeze)return;
   try {
     localStorage.setItem(STORAGE_KEY, inkJSON());
+    try{jSegment();}catch(_){}
   } catch(e) {
     console.error("Notlar kaydedilemedi", e);
     // Eskiden her çizgide uyarı penceresi açılıyordu; artık en fazla dakikada bir uyarılır.
@@ -315,6 +317,79 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 window.addEventListener("pageshow",e=>{if(e.persisted&&pdf&&(hdState||zoom>1.01)){book.classList.add("hd-stale");scheduleTileRender(60);}});
 window.addEventListener("pagehide",()=>{if(saveTimer)flushSave();});
 window.ajandaFlushSave=()=>{if(saveTimer)flushSave();};
+// ===== Kurtarma günlüğü (çökmede son yazılar kaybolmasın) =====
+// Asıl kayıt kalem kalktıktan ~1–3 sn sonra yazılır; o arada uygulama kapanırsa son çizgiler kayboluyordu.
+// Artık her değişiklik anında küçük bir günlüğe işlenir (library.js → IndexedDB, ayrı anahtar):
+//  ['a', sayfa, sıra, çizgi]  yalnızca yeni çizgi eklendi   |   ['p', sayfa, sayfanın tüm yazısı|null]  sayfa değişti
+// Günlük "bölümler" hâlinde tutulur; her bölüm hangi asıl kaydın (sıra numarası) üstüne kurulduğunu bilir.
+// Açılışta yalnızca tam o kayıt yüklendiyse uygulanır (sayfa taşıma, başka defter vb. sonrası uygulanmaz).
+// Asıl kayıt kalıcı olunca (IndexedDB onayı) eski bölümler silinir. Asıl kayıt biçimi değişmez.
+const J_OP_MAX=400000,J_MAX=1500000;
+let jr=null,jFlushT=0;
+function jApi(){const J=window.ajandaInkJournal;return J&&J.on()?J:null;}
+function jPageJSON(a){const out=[];for(const st of a){if(st.cut)continue;out.push(packedJSON(st));}return"["+out.join(",")+"]";}
+function jVisible(){const v=new Set();try{for(let i=0;i<2;i++)if(pages[i]&&!pages[i].hidden)v.add(String(current+i));}catch(_){}return v;}
+function jSee(n,vis){const a=strokes[n];if(!Array.isArray(a)){jr.seen.delete(n);return;}let nc=0;for(const st of a)if(!st.cut)nc++;jr.seen.set(n,{a,l:a.length,nc,h:vis?inkHash(n):null});}
+function jSeeAll(){jr.seen=new Map();const vis=jVisible();for(const n in strokes)jSee(n,vis.has(n));}
+function jPersist(){const J=jApi();if(!J||!jr)return;const live=jr.segs.filter(g=>g.ops.length||g.broken);J.put(live.length?JSON.stringify({v:1,segs:live}):null);}
+function jFlushSoon(){clearTimeout(jFlushT);jFlushT=setTimeout(()=>{if(active||pointers.size){jFlushSoon();return;}flushSave();},300);}
+// asıl kayıt yazıldı: bundan sonraki değişiklikler yeni bölüme
+function jSegment(){const J=jApi();if(!J||!jr)return;const b=J.seq();if(b==null)return;jr.segs.push({base:b,ops:[],broken:false});jSeeAll();}
+window.ajandaInkCommitted=seq=>{if(!jr)return;const n0=jr.segs.length;jr.segs=jr.segs.filter(g=>g.base>=seq);if(jr.segs.length!==n0)jPersist();};
+// sayfa görünür olunca özeti alınır (yerinde değişiklikler yalnızca görünen sayfada yapılır)
+function jSeeVisible(){if(!jr)return;for(const n of jVisible()){const e=jr.seen.get(n),a=strokes[n];if(e&&e.a===a&&Array.isArray(a)&&e.l===a.length&&e.h==null)e.h=inkHash(n);}}
+function jRecord(){
+  if(!jr||!jApi())return;
+  const g=jr.segs[jr.segs.length-1];if(!g||g.broken)return;
+  const vis=jVisible(),keys=new Set(Object.keys(strokes));for(const k of jr.seen.keys())keys.add(k);
+  let changed=false,size=0;for(const x of g.ops)size+=x[0]==='a'?x[3].length:(x[2]?x[2].length:0);
+  const push=o=>{g.ops.push(o);changed=true;size+=o[0]==='a'?o[3].length:(o[2]?o[2].length:0);};
+  for(const n of keys){
+    const a=strokes[n],e=jr.seen.get(n);
+    if(!Array.isArray(a)){if(e){push(['p',+n,null]);jr.seen.delete(n);}continue;}
+    if(e&&e.a===a&&e.l===a.length){
+      if(!vis.has(n))continue;
+      const h=inkHash(n);if(e.h==null){e.h=h;continue;}if(e.h===h)continue;
+    }
+    // yalnızca sona çizgi eklendiyse (önceki çizgiler aynı) yalnızca yeniler yazılır
+    if(e&&e.a===a&&a.length>e.l&&e.h!=null&&inkHash(n,e.l)===e.h){
+      let idx=e.nc;for(let i=e.l;i<a.length;i++){const st=a[i];if(st.cut)continue;push(['a',+n,idx++,packedJSON(st)]);}
+    }else{
+      const j=jPageJSON(a);
+      if(j.length>J_OP_MAX){g.broken=true;changed=true;jFlushSoon();break;}   // çok büyük: günlük burada durur, asıl kayıt hemen yazılır
+      push(['p',+n,j]);
+    }
+    jSee(n,vis.has(n));
+    if(size>J_MAX){g.broken=true;jFlushSoon();break;}
+  }
+  if(changed)jPersist();
+}
+// Açılışta: günlük bu kaydın üstüne kurulduysa uygulanır. Dönüş: uygulanan bölümler (yoksa null)
+function jApply(){
+  const J=jApi();if(!J)return null;const raw=J.loaded(),base=J.base();if(!raw)return null;
+  let d;try{d=JSON.parse(raw);}catch(_){J.put(null);return null;}
+  const segs=d&&Array.isArray(d.segs)?d.segs:[],i0=base==null?-1:segs.findIndex(g=>g&&g.base===base);
+  if(i0<0){J.put(null);return null;}   // başka bir kayda ait (sayfa düzenleme, daha yeni kayıt): uygulanmaz, silinir
+  const keep=[];let n=0;
+  out:for(let i=i0;i<segs.length;i++){
+    const g=segs[i];keep.push(g);
+    for(const o of g.ops||[]){
+      if(o[0]==='a'){const a=strokes[o[1]]||(strokes[o[1]]=[]);if(a.length!==o[2]){g.broken=true;break out;}a.push(unpackStroke(JSON.parse(o[3])));n++;}
+      else if(o[0]==='p'){if(o[2]==null)delete strokes[o[1]];else strokes[o[1]]=JSON.parse(o[2]).map(unpackStroke);n++;}
+    }
+    if(g.broken)break;
+  }
+  if(n)console.info('Kurtarma günlüğünden '+n+' değişiklik geri eklendi');
+  return n?keep:null;
+}
+function jInit(){
+  jr=null;const J=jApi();if(!J)return;
+  let segs=null;try{segs=jApply();}catch(e){console.warn('kurtarma günlüğü uygulanamadı',e);segs=null;}
+  jr={segs:segs||[{base:J.base(),ops:[],broken:false}],seen:new Map()};
+  if(jr.segs[0].base==null){jr=null;return;}
+  jSeeAll();
+  if(segs){window.__ajRecovered=true;if(jr.segs[jr.segs.length-1].broken)jFlushSoon();else save();}
+}
 // Tarayıcıdan kalıcı depolama izni istenir: yer daralınca defterler (PDF, fotoğraflar) kendiliğinden silinmesin
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist().catch(()=>{});}).catch(()=>{});}catch(_){}
 // Koordinatlar 5 basamağa yuvarlanır (sayfa genişliğinin 1/100000'i; gözle fark edilmez) — kayıt boyutu yaklaşık yarıya iner.
@@ -367,6 +442,7 @@ function unpackStroke(st){
 }
 window.ajandaUnpackInk=json=>{try{const o=typeof json==="string"?JSON.parse(json||"{}"):json||{};for(const k in o)if(Array.isArray(o[k]))o[k]=o[k].map(unpackStroke);return o;}catch(_){return {};}};
 function loadNotes() {
+  jr=null;   // önceki defterin günlük durumu bırakılır (jInit aşağıda yeniden kurar)
   try {
     strokes = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
     for(const k in strokes)if(Array.isArray(strokes[k]))strokes[k]=strokes[k].map(unpackStroke);
@@ -374,6 +450,7 @@ function loadNotes() {
     strokes = {};
   }
   try{if(compactStrokes())save();}catch(_){}
+  try{jInit();}catch(e){console.warn('kurtarma günlüğü',e);jr=null;}
 }
 
 function liveBase() {
@@ -1322,6 +1399,7 @@ async function spread() {
   $("prevBtn").disabled=current<=1;$("nextBtn").disabled=cover?pdf.numPages<2:current+1>=pdf.numPages;
   if(current>1||ajNC()){resumeTo=0;try{localStorage.setItem('ajanda-lastpage-v1',String(current));}catch(_){}}
   {const S=window.__ajSizes||(window.__ajSizes={});if(cover)S.c=pageSize(0);else{S.l=pageSize(0);S.r=pageSize(1);}}
+  try{jSeeVisible();}catch(_){}
   captureBaseRect();scheduleTileRender(100);prefetchNeighbors();
 }
 
