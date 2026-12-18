@@ -1045,7 +1045,8 @@ const AJ_MEM=(navigator.deviceMemory||4),PC_Q=1.25,PC_MAX=AJ_MEM>=4?18e6:10e6;le
 const pcSharpKey=(n,size)=>n+'|'+size.width+'x'+size.height+'|'+PC_Q.toFixed(2)+'|'+dpr();
 // Bellek: önbellekten çıkan sayfa tuvalinin pikselleri hemen bırakılır (tuval belleği çöp toplamayı beklemesin).
 // Kısa gecikme: bu tuvali o an kullanan çizim (await sonrası hemen, eşzamanlı) çoktan bitmiş olur.
-function pcFree(v){const c=v&&v.canvas;if(c)setTimeout(()=>{c.width=c.height=0;},3000);}
+// Önbellekten çıkan sayfa görüntüsünün pikselleri kısa süre sonra bırakılır (o an süren çizim/çevirme bitsin; yeniden eklendiyse dokunulmaz)
+function pcFree(v){const c=v&&v.canvas;if(!c)return;const go=()=>{if(typeof turning!=="undefined"&&turning){setTimeout(go,300);return;}for(const e of PC.values())if(e&&e.canvas===c)return;c.width=c.height=0;};setTimeout(go,600);}
 function pcTrim(keep,max){
   const lim=max==null?PC_MAX:max;
   for(const [k,v] of PC){if(pcPix<=lim)break;if(v.p||(keep&&keep.has(k)))continue;PC.delete(k);pcPix-=v.pix;pcFree(v);}

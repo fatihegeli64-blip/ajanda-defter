@@ -131,7 +131,7 @@
   window.__ajMem.yaprakGPU = () => { let p = 0; for (const c of TEXC.keys()) if (c && c.width) p += c.width * c.height; return p * 4 / 1048576; };
   const IMGC_MAX = 6;   // açık yaprak + ileri/geri komşular
   // Bellek: çıkarılan yaprak görüntüsünün pikselleri çöp toplamayı beklemeden bırakılır (kısa gecikme: o an süren çizim bitsin)
-  const zeroLater = c => { const go = () => { if (typeof turning !== "undefined" && turning) return setTimeout(go, 2000); if (![...IMGC.values()].includes(c) && ![...COVF_LIVE()].includes(c)) c.width = c.height = 0; }; setTimeout(go, 6000); };
+  const zeroLater = c => { const go = () => { if (typeof turning !== "undefined" && turning) return setTimeout(go, 300); if (![...IMGC.values()].includes(c) && ![...COVF_LIVE()].includes(c)) c.width = c.height = 0; }; setTimeout(go, 600); };   // çevirme sürmüyorsa ~0,6 sn sonra (eskiden 6 sn: bu sürede bellek bütçenin üstüne çıkıyordu)
   const COVF_LIVE = () => { const o = []; for (const c of IMGC.values()) if (c && COVF.has(c)) o.push(COVF.get(c)); return o; };
   const imgcFree = c => { if (!c || !c.getContext) return; dropTex(c); if (COVF.has(c)) { const f = COVF.get(c); dropTex(f); COVF.delete(c); if (f && f !== c) zeroLater(f); } zeroLater(c); };
   const IMGT = new Map();   // anahtar → son kullanım zamanı (merkezi bellek bütçesi için)
@@ -850,7 +850,9 @@ void main(){ gl_FragColor=vec4(vec3(0.14,0.08,0.04)*vA, vA); }`;
   function disposeScene(S) {
     turnBlurOff(false);
     // Bellek: çevirme bittikten bir süre sonra WebGL tuvalinin (ekran boyutunda) belleği bırakılır; sonraki çevirmede yeniden boyutlanır
-    clearTimeout(glShrinkT); glShrinkT = setTimeout(() => { try { if ((typeof turning !== "undefined" && turning) || FADING) return; if (GLS && GLS.canvas && GLS.canvas.width > 1) { GLS.canvas.width = 1; GLS.canvas.height = 1; } } catch (_) {} }, 8000);
+    clearTimeout(glShrinkT); glShrinkT = setTimeout(() => { try { if ((typeof turning !== "undefined" && turning) || FADING) return; if (GLS && GLS.canvas && GLS.canvas.width > 1) { GLS.canvas.width = 1; GLS.canvas.height = 1; } } catch (_) {} }, 1500);
+    // sahnenin ekran boyutundaki zemin tuvali de hemen bırakılır (çöp toplamayı beklemeden)
+    try { if (S && S.base && !S.base.isConnected) { S.base.width = 0; S.base.height = 0; } } catch (_) {}
     try {
       const T = window.__ajTS;
       if (T && T.f > 3) {
