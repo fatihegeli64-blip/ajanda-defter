@@ -907,7 +907,28 @@ function paintStrokes(ctx,list,width,height) {
 // aşılınca, hangi önbellekte olursa olsun en uzun süredir kullanılmayan görüntü bırakılır (ekrandaki sayfalar korunur).
 // Her önbellek kendini kaydeder: pix() → piksel, oldest() → bırakılabilir en eski kaydın son kullanım zamanı (yoksa Infinity),
 // evict() → o kaydı bırakır. Bırakılan görüntü gerekirse yeniden hazırlanır; görüntü kalitesi değişmez.
-const AJ_DM=navigator.deviceMemory||4,MEM_BUDGET=(AJ_DM>=6?100:AJ_DM>=4?80:60)*1048576/4;
+const AJ_DM=navigator.deviceMemory||4,MEM_BASE=(AJ_DM>=6?100:AJ_DM>=4?80:60)*1048576/4;
+/* Dinamik bütçe: Android'den gelen anlık boş bellek ve bellek darlığı bildirimine göre bütçe küçülür (asla tabanın üstüne çıkmaz).
+   memF: boş bellek oranından; memTrimF: darlık bildirimi (60 sn geçerli). Tarayıcıda köprü yoksa bütçe tabandır. */
+let MEM_BUDGET=MEM_BASE,memF=1,memTrimF=1,memTrimT=0,memNative=null;
+function memBudgetUpdate(){
+  const trim=memTrimT&&Date.now()-memTrimT<60000?memTrimF:1;
+  const nb=Math.round(MEM_BASE*Math.min(memF,trim));if(nb===MEM_BUDGET)return;
+  const shrink=nb<MEM_BUDGET;MEM_BUDGET=nb;if(shrink)window.ajandaMemCheck();
+}
+// Android (MainActivity): {total, avail, threshold, low} bayt
+window.ajandaNativeMem=m=>{
+  if(!m||!(m.avail>0))return;memNative={...m,t:Date.now()};
+  const th=Math.max(m.threshold||0,1);
+  memF=m.low||m.avail<th*1.3?.5:m.avail<th*2?.75:1;
+  memBudgetUpdate();
+};
+function memTrimLevel(level){
+  // 5: orta, 10: az, 15: kritik (uygulama öndeyken); 60 sn içinde yeni bildirim gelmezse bütçe eski hâline döner
+  const f=level>=15?.4:level>=10?.6:level>=5?.8:1;if(f>=1)return;
+  memTrimF=memTrimT&&Date.now()-memTrimT<60000?Math.min(memTrimF,f):f;memTrimT=Date.now();
+  memBudgetUpdate();setTimeout(memBudgetUpdate,60500);
+}
 const memCaches=[];let memChkT=0;
 window.ajandaMemRegister=(name,pix,oldest,evict)=>{memCaches.push({name,pix,oldest,evict});};
 function memTotal(){let t=0;for(const c of memCaches){try{t+=c.pix()||0;}catch(_){}}return t;}
@@ -921,7 +942,7 @@ function memBalance(){
   }
 }
 window.ajandaMemCheck=()=>{if(!memChkT)memChkT=setTimeout(memBalance,turning?400:0);};
-window.ajandaMemBudgetMB=()=>Math.round(MEM_BUDGET*4/1048576);
+window.ajandaMemBudgetMB=()=>{memBudgetUpdate();return Math.round(MEM_BUDGET*4/1048576);};
 // ===== Yazı görüntüsü önbelleği =====
 // Dolu sayfada (binlerce çizgi) yazıyı baştan çizmek pahalı; eskiden bir sayfa çevirmede aynı yazı ~7 kez çiziliyordu
 // (yaprak, yerleşen sayfa, komşu hazırlığı). Sayfanın yazısı bir kez çizilip saklanır; çizgiler değişince (özet değeri)
@@ -1088,6 +1109,7 @@ window.ajandaBgRun=fn=>(window.__ajBgQ=(window.__ajBgQ||Promise.resolve()).then(
 // 20 ve üstü: uygulama arka planda. Her durumda ekranda olmayan her şey bırakılır; arka planda kayıt da hemen yapılır.
 window.ajandaNativeTrim=level=>{
   level=+level||0;window.__ajTrimLast={level,t:Date.now()};
+  if(level<20){try{memTrimLevel(level);}catch(_){}}
   if(level>=20||level===15){try{if(saveTimer)flushSave();}catch(_){}try{window.studioFlush&&window.studioFlush();}catch(_){}}
   if(level>=10||level===5&&document.visibilityState==="hidden")trimMemory();
   // ekranda gizli duran yakınlaştırma yardımcı katmanları da bırakılır (görünen keskin katmana dokunulmaz)
@@ -1097,7 +1119,8 @@ window.ajandaNativeTrim=level=>{
 // Ayarlar → Bellek durumu: önbelleklerin ve JS belleğinin anlık özeti
 window.ajandaMemReport=()=>{
   const s=window.ajandaMemStats(),N={sayfaGoruntu:"Sayfa görüntüleri",yaziOnbellek:"Yazı önbelleği",sayfaTuval:"Ekrandaki sayfalar",stickerResim:"Sticker resimleri",yaprak:"Sayfa çevirme görüntüleri",yaprakGPU:"Sayfa çevirme (ekran kartı)",zoomKatman:"Yakınlaştırma katmanları"};
-  const L=[];for(const k in s)if(k!=="toplam")L.push((N[k]||k)+": "+s[k]+" MB");L.push("Toplam önbellek: "+s.toplam+" MB");L.push("Bellek bütçesi: "+window.ajandaMemBudgetMB()+" MB (kullanılan "+Math.round(memTotal()*4/1048576)+" MB)");
+  const L=[];for(const k in s)if(k!=="toplam")L.push((N[k]||k)+": "+s[k]+" MB");L.push("Toplam önbellek: "+s.toplam+" MB");L.push("Bellek bütçesi: "+window.ajandaMemBudgetMB()+" MB / taban "+Math.round(MEM_BASE*4/1048576)+" MB (kullanılan "+Math.round(memTotal()*4/1048576)+" MB)");
+  if(memNative){const G=v=>(v/1073741824).toFixed(1);L.push("Boş bellek (Android): "+G(memNative.avail)+" / "+G(memNative.total)+" GB"+(memNative.low?" (DAR)":""));}
   try{if(performance.memory)L.push("JavaScript: "+Math.round(performance.memory.usedJSHeapSize/1048576)+" MB");}catch(_){}
   L.push("Cihaz belleği: "+(navigator.deviceMemory?navigator.deviceMemory+" GB":"bilinmiyor"));
   const t=window.__ajTrimLast;if(t)L.push("Son sistem bellek uyarısı: seviye "+t.level+", "+Math.round((Date.now()-t.t)/60000)+" dk önce");
