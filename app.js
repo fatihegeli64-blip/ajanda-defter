@@ -1071,7 +1071,10 @@ function trimMemory(light){
   try{if(window.ajandaTurnCacheTrim)window.ajandaTurnCacheTrim();}catch(_){}
   try{if(window.studioTrimImages)window.studioTrimImages();}catch(_){}
   if(!light){try{if(window.ajandaAICut&&window.ajandaAICut.idleStop)window.ajandaAICut.idleStop();}catch(_){}}   // yapay zekâ iş parçacığı (boştaysa)
-  try{for(const k of [...INKC.keys()])if(k!==current&&k!==current+1)inkcDrop(k);}catch(_){}
+  // Yakınlaşırken (light) komşu sayfaların yazı görüntüsü hemen atılmaz: dolu sayfada yeniden çizmek saniyeler sürüyordu.
+  // Yakınlaştırma katmanları da bütçede sayıldığı için bellek yetmezse bütçe en eskisinden başlayarak yine bırakır.
+  if(!light){try{for(const k of [...INKC.keys()])if(k!==current&&k!==current+1)inkcDrop(k);}catch(_){}}
+  else{try{window.ajandaMemCheck();}catch(_){}}
 }
 window.ajandaTrimMemory=trimMemory;
 // Sticker resminin (daha büyük) kopyası hazır olunca ekrandaki sayfalar ve keskin katman yenilenir
@@ -1316,7 +1319,7 @@ async function renderVisibleTiles(index,pageNumber,version) {
   hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.style.transform="";hdPanClear();
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
   hdState={z,x:px0,y:py0,skip:hdSkipNow,ratio};hdBaked=bakedNow;hdBaseC=st;hdInkL=layer;
-  hdCompose(hdSkipNow);
+  hdCompose(hdSkipNow);try{window.ajandaMemCheck();}catch(_){}   // yeni katmanlar bütçeye girdi: gerekirse ekranda olmayanlar bırakılır
   hdLiveClear();scrClear();hdSelKey="";if(window.ajandaHDSelSync)window.ajandaHDSelSync();
   if(gen0===hdGen){book.classList.remove("hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));}else scheduleTileRender(300);
   if(book.classList.contains("hd-live")){book.classList.remove("hd-live");redrawInk();}
