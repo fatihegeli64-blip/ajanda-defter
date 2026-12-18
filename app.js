@@ -1211,6 +1211,8 @@ async function renderBase(number,index) {
   const documentRef=pdf,size=pageSize(index);
   const r=await pageBitmap(number,size);
   if(pdf!==documentRef||!r)return;
+  // bu arada sayfa çevrildiyse (hızlı çevirme) eski sayfa bu yuvaya yazılmaz: yeni çağrı doğru sayfayı çizer
+  if(number!==current+index||pages[index].hidden)return;
   const {fx,fy,fw,fh}=r;
   // Ekran pikseline birebir küçültülerek çizilir: Safari büyük tuvali ekranda kendi (daha yumuşak) süzgeciyle küçültüyordu;
   // sayfa çevirme katmanı ise yüksek kaliteyle küçülttüğü için katman kalkınca sayfa bir anlık bulanıklaşıp "titriyordu".
@@ -1344,7 +1346,7 @@ async function renderSharpPage(index,pageNumber,version) {
   const task=page.render({canvasContext:staging.getContext("2d"),viewport:finalViewport});sharpTasks[index]=task;
   try{
     await task.promise;
-    if(version===renderVersion){
+    if(version===renderVersion&&pageNumber===current+index&&!pages[index].hidden){
       canvas.style.cssText=pdfCss(fx,fy,cssWidth,cssHeight,size);
       const cs=getComputedStyle(canvas),DR=window.devicePixelRatio||1,W=Math.max(1,Math.round((parseFloat(cs.width)||0)*DR)),H=Math.max(1,Math.round((parseFloat(cs.height)||0)*DR));
       if(W>1&&W<staging.width){canvas.width=W;canvas.height=H;const cx=canvas.getContext("2d");cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality="high";cx.drawImage(staging,0,0,W,H);}
