@@ -351,6 +351,21 @@
     if (panLast && panLast[2] === zoom) { const ddx = panX - panLast[0], ddy = panY - panLast[1]; if (Math.hypot(ddx, ddy) > 2) panDir = [ddx, ddy]; } else panDir = [0, 0]; panLast = [panX, panY, zoom];
     const { g, lv, out, pre } = need(); view = { g, lv }; TE.lastV = [current, zoom, panX, panY].join(); upd0 = performance.now(); firstDone = false; visDone = false;
     const visKeys = new Set(out.map(o => o.k)), keep = new Set(out.map(o => o.k).concat(memOK() ? pre.filter(o => tiles.has(o.k)).map(o => o.k) : []));   // bellek darken komşu halka korunmaz
+    // uzaklaşırken: elde yüksek seviyeli karolar varsa yeni karo onlardan küçültülerek hemen oluşturulur (gerçek çözünürlükten
+    // küçültme: bulanık değil). Kirli işaretlenir: kesin çizim gelene kadar görünür, sonra yenisiyle değiştirilir (sonuç birebir aynı kalır)
+    if (cfg.derive && cfg.levels === 'exact' && !changed) {
+      const t0 = performance.now(), T = cfg.T, byLv = new Map();
+      for (const t of tiles.values()) { if (t.lv <= lv * 1.01 || t.held || t.dirty || t.kind === 'ink') continue; const kk = t.lv.toFixed(5); let m = byLv.get(kk); if (!m) byLv.set(kk, m = new Map()); m.set(t.kind + '|' + t.tx + '|' + t.ty, t); }
+      let best = null; for (const m of byLv.values()) if (!best || m.size > best.size) best = m;
+      if (best) { const lo = best.values().next().value.lv, k = lo / lv;
+        for (const o of out) { if (performance.now() - t0 > cfg.frameMs) break; if (tiles.has(o.k) || k > 4) continue;
+          const x0 = Math.floor(o.tx * k), x1 = Math.floor((o.tx + 1) * k - 1e-6), y0 = Math.floor(o.ty * k), y1 = Math.floor((o.ty + 1) * k - 1e-6), src = [];
+          let full = true; for (let ty = y0; ty <= y1 && full; ty++) for (let tx = x0; tx <= x1; tx++) { const t = best.get(o.kind + '|' + tx + '|' + ty); if (!t) { full = false; break; } src.push(t); }
+          if (!full) continue;
+          const c = document.createElement('canvas'); c.width = c.height = T; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+          for (const t of src) x.drawImage(t.c, t.tx * T / k - o.tx * T, t.ty * T / k - o.ty * T, T / k, T / k);
+          c.addEventListener('contextlost', onLost);
+          tiles.set(o.k, { ...o, c, t: ++clock, vis: true, used: performance.now(), dirty: true }); pix += T * T; st.derived++; } } }
     // süren iş: aynı seviye/sayfa/defter ve yazı değişmediyse sürer (sonucu geçerli); değilse iptal
     if (job && !job.cancelled && (job.lv !== lv || job.cur !== current || job.doc !== pdf || (changed && job.kind !== 'pdf') || (job.pre && !memOK()))) cancelJob();
     const inJob = new Set(job && !job.cancelled ? job.keys : []);
