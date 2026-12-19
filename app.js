@@ -88,7 +88,11 @@ function inkAppend(i,number,st){const c=inkC[i],s=pageSize(i),r=inkRatio(s),w=Ma
 let hdBaseC=null,hdInkL=null,zoomTrimmed=false,hdLiveShrinkT=0;
 // Bellek: keskin katmanın zemin/yazı tuvalleri bırakılırken içleri hemen boşaltılır (çöp toplayıcı beklenmez;
 // yoğun sayfada art arda yakınlaştırınca eski tuvaller birikip belleği yüzlerce MB şişiriyordu)
-function hdFree(c){if(c&&c!==hdBaseC&&c!==hdInkL&&c!==hdCanvas){c.width=c.height=0;}}
+// Geçici tuvaller (çizim sürerken açılan ara tuvaller) ayrı sayılır: kalıcı katman olunca ya da bırakılınca sayımdan çıkar.
+let tmpPix=0,tmpPeak=0;
+function tmpTrack(c){if(c&&!c.__tp){c.__tp=c.width*c.height;tmpPix+=c.__tp;if(tmpPix>tmpPeak)tmpPeak=tmpPix;}return c;}
+function tmpUntrack(c){if(c&&c.__tp){tmpPix-=c.__tp;c.__tp=0;}}
+function hdFree(c){if(c&&c!==hdBaseC&&c!==hdInkL&&c!==hdCanvas){tmpUntrack(c);c.width=c.height=0;}}
 function hdRelease(){const a=hdBaseC,b=hdInkL;hdBaseC=null;hdInkL=null;hdFree(a);hdFree(b);}
 // Keskin katmanda yazı parça parça çizilir: ekran kilitlenmez, yeni dokunuş gelince iş hemen bırakılır.
 // Yalnızca ekranda görünen bölgeye değen çizgiler çizilir (sıra korunur: silgi izleri de doğru yerde kalır; görüntü aynıdır).
@@ -984,6 +988,7 @@ function memBalance(){
 }
 window.ajandaMemCheck=()=>{if(!memChkT)memChkT=setTimeout(memBalance,turning?400:0);};
 window.ajandaMemBudgetMB=()=>{memBudgetUpdate();return Math.round(MEM_BUDGET*4/1048576);};
+window.ajandaMemState=()=>({total:memTotal(),budget:MEM_BUDGET,base:MEM_BASE,tmp:tmpPix,tmpPeak});
 // ===== Yazı görüntüsü önbelleği =====
 // Dolu sayfada (binlerce çizgi) yazıyı baştan çizmek pahalı; eskiden bir sayfa çevirmede aynı yazı ~7 kez çiziliyordu
 // (yaprak, yerleşen sayfa, komşu hazırlığı). Sayfanın yazısı bir kez çizilip saklanır; çizgiler değişince (özet değeri)
@@ -1409,7 +1414,7 @@ async function hdRenderStrip(version,m,vr,ratio,pl){
   try{
     const tP=performance.now();
     for(const R of rects){
-      const b=document.createElement("canvas");b.width=R.w;b.height=R.h;const s={R,b,i:null};strips.push(s);
+      const b=document.createElement("canvas");b.width=R.w;b.height=R.h;tmpTrack(b);const s={R,b,i:null};strips.push(s);
       const ctx=b.getContext("2d");hdPaintBg(ctx,vr,ratio,-R.x,-R.y);
       for(let i=0;i<2;i++){
         if(pages[i].hidden)continue;
@@ -1431,7 +1436,7 @@ async function hdRenderStrip(version,m,vr,ratio,pl){
     const alive=()=>version===renderVersion&&!pointers.size&&!active;
     for(let i=0;i<2;i++){if(pages[i].hidden)continue;const n=current+i;hash0[n]=inkHash(n);bakedNow[n]=(strokes[n]||[]).length;}
     for(const s of strips){
-      const R=s.R,c=document.createElement("canvas");c.width=R.w;c.height=R.h;s.i=c;const lc=c.getContext("2d");
+      const R=s.R,c=document.createElement("canvas");c.width=R.w;c.height=R.h;tmpTrack(c);s.i=c;const lc=c.getContext("2d");
       for(let i=0;i<2;i++){
         if(pages[i].hidden)continue;
         const n=current+i,list=strokes[n]||[],r=pages[i].getBoundingClientRect(),size=pageSize(i);
@@ -1476,12 +1481,14 @@ async function hdRenderFull(version,m) {
   if(!hdCanvas){
     hdCanvas=document.createElement("canvas");
     hdCanvas.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;visibility:hidden";
+    // GPU bağlamı kaybolursa (bellek baskısı) içerik gider: katman düşürülür, bağlam geri gelince yeniden çizilir
+    hdCanvas.addEventListener("contextlost",()=>{try{dropHD();}catch(_){}});hdCanvas.addEventListener("contextrestored",()=>{if(zoom>1.01)scheduleTileRender(100);});
     vp.insertBefore(hdCanvas,vp.firstChild);
   }
   const ratio=hdRatioFor(vr);
   // görünüm değiştiyse eski zemin/yazı tuvallerinin işi bitti: yenisi açılmadan bırakılır (bellek tepe yapmasın)
   if(!hdSameView())hdRelease();
-  const st=document.createElement("canvas");st.width=Math.max(1,Math.ceil(vr.width*ratio));st.height=Math.max(1,Math.ceil(vr.height*ratio));
+  const st=document.createElement("canvas");st.width=Math.max(1,Math.ceil(vr.width*ratio));st.height=Math.max(1,Math.ceil(vr.height*ratio));tmpTrack(st);
   const ctx=st.getContext("2d");
   const tP=performance.now();
   hdPaintBg(ctx,vr,ratio,0,0);
@@ -1505,7 +1512,7 @@ async function hdRenderFull(version,m) {
     const nums=[0,1].filter(i=>!pages[i].hidden).map(i=>current+i);
     if(window.studioPrepare)await window.studioPrepare(nums);
     if(version!==renderVersion)return;
-    layer=document.createElement("canvas");layer.width=st.width;layer.height=st.height;
+    layer=document.createElement("canvas");layer.width=st.width;layer.height=st.height;tmpTrack(layer);
     const lc=layer.getContext("2d");hdSkipNow=window.studioSelectedId?window.studioSelectedId():null;
     const alive=()=>version===renderVersion&&!pointers.size&&!active;
     for(let i=0;i<2;i++){
@@ -1530,7 +1537,7 @@ async function hdRenderFull(version,m) {
   hdRelease();
   hdCanvas.width=st.width;hdCanvas.height=st.height;hdCanvas.style.transform="";hdPanClear();
   hdCanvas.style.visibility="visible";book.classList.add("hd-on");
-  hdState={z,x:px0,y:py0,skip:hdSkipNow,ratio,cur:cur0,hid,hash:hash0};hdBaked=bakedNow;hdBaseC=st;hdInkL=layer;
+  hdState={z,x:px0,y:py0,skip:hdSkipNow,ratio,cur:cur0,hid,hash:hash0};hdBaked=bakedNow;hdBaseC=st;hdInkL=layer;tmpUntrack(st);tmpUntrack(layer);
   {const tC=performance.now();hdCompose(hdSkipNow);m.compose=performance.now()-tC;m.ok=true;}try{window.ajandaMemCheck();}catch(_){}   // yeni katmanlar bütçeye girdi: gerekirse ekranda olmayanlar bırakılır
   hdLiveClear();scrClear();hdSelKey="";if(window.ajandaHDSelSync)window.ajandaHDSelSync();
   if(gen0===hdGen){book.classList.remove("hd-stale");book.querySelectorAll(".studio-object.hd-dirty").forEach(e=>e.classList.remove("hd-dirty"));}else scheduleTileRender(300);
@@ -1575,7 +1582,7 @@ async function renderSharpPage(index,pageNumber,version) {
   if(sharpKey[index]===key)return;
   const scale=fit*dpr()*quality,pixels=page.getViewport({scale}).width*page.getViewport({scale}).height;
   const safeScale=pixels>20000000?scale*Math.sqrt(20000000/pixels):scale,finalViewport=page.getViewport({scale:safeScale});
-  const staging=document.createElement("canvas");staging.width=Math.max(1,Math.ceil(finalViewport.width));staging.height=Math.max(1,Math.ceil(finalViewport.height));
+  const staging=document.createElement("canvas");staging.width=Math.max(1,Math.ceil(finalViewport.width));staging.height=Math.max(1,Math.ceil(finalViewport.height));tmpTrack(staging);
   const task=page.render({canvasContext:staging.getContext("2d"),viewport:finalViewport});sharpTasks[index]=task;
   try{
     await task.promise;
@@ -1586,7 +1593,7 @@ async function renderSharpPage(index,pageNumber,version) {
       else{canvas.width=staging.width;canvas.height=staging.height;canvas.getContext("2d").drawImage(staging,0,0);}pageFit[index]={x:fx,y:fy,w:cssWidth,h:cssHeight};sharpKey[index]=key;paintSeam(index);snapBase(index);composeNow(index);window.__ajRenderGen=(window.__ajRenderGen||0)+1;
     }
   }catch(e){if(e?.name!=="RenderingCancelledException")console.warn("PDF yeniden çizilemedi",e);}
-  finally{if(sharpTasks[index]===task)sharpTasks[index]=null;staging.width=staging.height=0;}
+  finally{if(sharpTasks[index]===task)sharpTasks[index]=null;tmpUntrack(staging);staging.width=staging.height=0;}
 }
 
 function scheduleTileRender(delay=320) {
