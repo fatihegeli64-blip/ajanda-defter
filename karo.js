@@ -50,6 +50,17 @@
     const e = { list: list.slice(), arr: list, bins, boxes, revs, stamp: new Uint32Array(list.length), sv: 0 };
     IDX.set(n, e); cap(st.idxMs, performance.now() - t0); return e;
   }
+  // sona eklenen çizgiler dizine eklenir (yoğun sayfada her kalem darbesinde 20K çizgilik yeniden kurulum yok).
+  // Dizin nesnesi yenilenir: süren işlerin sonucu (eski dizinle) geçersiz sayılır
+  function idxAppend(n, ps, add) {
+    const e = IDX.get(n), list = strokes[n] || []; if (!e) return;
+    if (e.list.length + add.length !== list.length) { buildIdx(n, ps); return; }
+    const t0 = performance.now(), base = e.list.length, stamp = new Uint32Array(list.length); stamp.set(e.stamp);
+    for (let i = 0; i < add.length; i++) { const k = base + i, s = add[i], b = boxOf(s, ps); e.list.push(s); e.boxes[k] = b; e.revs[k] = strokeRev.get(s) || 0; if (!b) continue;
+      const x0 = Math.max(0, Math.floor(b[0] * G)), x1 = Math.min(G - 1, Math.floor(b[2] * G)), y0 = Math.max(0, Math.floor(b[1] * G)), y1 = Math.min(G - 1, Math.floor(b[3] * G));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) e.bins[y * G + x].push(k); }
+    IDX.set(n, { ...e, arr: list, stamp }); cap(st.idxMs, performance.now() - t0);
+  }
   function query(e, x0, y0, x1, y1) {
     const out = [], bx0 = Math.max(0, Math.floor(x0 * G)), bx1 = Math.min(G - 1, Math.floor(x1 * G)), by0 = Math.max(0, Math.floor(y0 * G)), by1 = Math.min(G - 1, Math.floor(y1 * G));
     if (bx1 < bx0 || by1 < by0) return out; const sv = ++e.sv;
@@ -241,7 +252,7 @@
           continue; }
         if (d.rects.some(hitR)) inval(t);
       }
-      if (d.append) { const e = IDX.get(p.n); if (e) { buildIdx(p.n, p.ps); } }
+      if (d.append) idxAppend(p.n, p.ps, d.append);
     }
     const { g, lv, out, pre } = need(); view = { g, lv }; TE.lastV = [current, zoom, panX, panY].join(); upd0 = performance.now(); firstDone = false; visDone = false;
     const visKeys = new Set(out.map(o => o.k)), keep = new Set(out.map(o => o.k).concat(memOK() ? pre.filter(o => tiles.has(o.k)).map(o => o.k) : []));   // bellek darken komşu halka korunmaz
