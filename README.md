@@ -37,3 +37,11 @@ Kalemle yazılan dijital ajanda ve not defteri. PDF ajandanı aç, sayfaları ge
 - iPhone, iPad ve Android tablette çalışır
 
 Tüm veriler cihazda saklanır, hiçbir sunucuya gönderilmez.
+
+## Geliştirici notları
+- `npm test` tüm uçtan uca testleri masaüstü Chromium'da çalıştırır (gerçek Android cihaz testi değildir).
+- `inkpatch.js`: silme / geri alma / kement sonrası sayfanın yazı görüntüsünü baştan çizmek yerine yalnızca değişen bölgeyi yeniden çizer. Sorun olursa kapatmak için tarayıcı konsolunda `localStorage.setItem('efnotes-inkpatch','0')`.
+- `karo.js`: deneysel hibrit karo motoru, **varsayılan kapalı**. Web sürümünde adrese `?karo=1` eklenerek açılır, `?karo=0` ile kapanır.
+- Kurtarma günlüğü artık yoğun sayfalarda silme/geri alma işlemlerini küçük fark kayıtları (`'d'`) olarak tutar; eski kayıt biçimi (`'p'`) okunmaya devam eder.
+- `tools/kayit-arastirma/`: parçalı kayıt prototipi ve ani kapanma test takımı (uygulamaya bağlı değil).
+- `tools/olcum/`: bilgisayarsız cihaz ölçüm kiti.

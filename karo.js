@@ -1,0 +1,255 @@
+/* EFnotes — hibrit karo motoru (karo.js). VARSAYILAN KAPALI: yalnızca açıkça etkinleştirilirse uygulamanın keskin katmanı
+   (HD şerit sistemi) yerine geçer. 256 px karolar, 32 px taşma payı, PDF ve yazı karoları ayrı, ortak LRU bütçesi, görünür karolar
+   önce, dokunuşta bekleyen işler iptal (nesil sayacı), uzun yazı çizimleri dilimlenir.
+   Etkinleştirme (deneme): web sürümünde adrese ?karo=1 (kapatmak için ?karo=0) — tercih localStorage 'efnotes-karo' olarak saklanır.
+   Masaüstü ölçümlerinde daha akıcı ama daha çok bellek kullandığı görüldü; varsayılan yapılmadan önce gerçek cihazda ölçülmeli. */
+(() => {
+  if (window.TE) return;
+  const TE = window.TE = {};
+  let cfg = { T: 256, levels: 'exact', split: true, budgetMB: 64, frameMs: 8, pad: 32, pdfMode: 'region', inkMode: 'auto', regionMin: 12, prefetch: 1, flushEach: true, flushMs: 25, flushHow: 'gid' };
+  const tiles = new Map();   // anahtar → karo
+  let upd0 = 0, firstDone = false, visDone = false, visLeft = 0;
+  let pix = 0, clock = 0, layer = null, on = false, view = null, queue = [], pumping = false, gen = 0;
+  const st = TE.stats = { cancels: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
+  const cap = (a, v) => { a.push(v); if (a.length > 200) a.splice(0, a.length - 200); };   // uzun kullanımda istatistik birikmesin
+  TE.resetStats = () => { for (const k of Object.keys(st)) st[k] = Array.isArray(st[k]) ? [] : 0; };
+  TE.config = c => { Object.assign(cfg, c); TE.clear(); };
+  TE.cfg = () => cfg;
+  const q = () => hdRatioFor(book.parentElement.getBoundingClientRect());
+  // ---- dünya koordinatı: kitap içi (dönüşümsüz) CSS px × seviye yakınlığı × cihaz oranı
+  function geom() {
+    const vr = book.parentElement.getBoundingClientRect(), br = book.getBoundingClientRect(), r = q();
+    const pg = [0, 1].map(i => { if (pages[i].hidden) return null; const pr = pages[i].getBoundingClientRect(); return { i, n: current + i, bx: (pr.left - br.left) / zoom, by: (pr.top - br.top) / zoom, w: pr.width / zoom, h: pr.height / zoom, ps: pageSize(i) }; });
+    return { vr, br, r, pg, ox: (br.left - vr.left) * r, oy: (br.top - vr.top) * r };
+  }
+  const levelFor = z => cfg.levels === 'quant' ? Math.pow(Math.SQRT2, Math.ceil(Math.log(z) / Math.log(Math.SQRT2) - 1e-9)) : z;
+  const key = (kind, lv, tx, ty) => kind + '|' + lv.toFixed(5) + '|' + tx + '|' + ty + '|' + current;
+  // ---- uzamsal dizin (sayfa başına 64×64 kova, çizgi sırası korunur)
+  const IDX = new Map();   // n → {list, bins, boxes(Float32Array), revs}
+  const G = 64;
+  function margin(s, ps) { return (Math.max(.5, Number(s.width) || 3) * (s.erase ? 4 : 1) * 3 + 6); }
+  function boxOf(s, ps) { const p = s.points; if (!p || !p.length) return null; const b = strokeBox(s, p), m = margin(s, ps); return [b[0] - m / ps.width, b[1] - m / ps.height, b[2] + m / ps.width, b[3] + m / ps.height]; }
+  function buildIdx(n, ps) {
+    const t0 = performance.now(), list = strokes[n] || [], bins = Array.from({ length: G * G }, () => []), boxes = new Array(list.length), revs = new Array(list.length);
+    for (let k = 0; k < list.length; k++) { const s = list[k], b = boxOf(s, ps); boxes[k] = b; revs[k] = strokeRev.get(s) || 0; if (!b) continue;
+      const x0 = Math.max(0, Math.floor(b[0] * G)), x1 = Math.min(G - 1, Math.floor(b[2] * G)), y0 = Math.max(0, Math.floor(b[1] * G)), y1 = Math.min(G - 1, Math.floor(b[3] * G));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) bins[y * G + x].push(k); }
+    const e = { list: list.slice(), arr: list, bins, boxes, revs, stamp: new Uint32Array(list.length), sv: 0 };
+    IDX.set(n, e); cap(st.idxMs, performance.now() - t0); return e;
+  }
+  function query(e, x0, y0, x1, y1) {
+    const out = [], bx0 = Math.max(0, Math.floor(x0 * G)), bx1 = Math.min(G - 1, Math.floor(x1 * G)), by0 = Math.max(0, Math.floor(y0 * G)), by1 = Math.min(G - 1, Math.floor(y1 * G));
+    if (bx1 < bx0 || by1 < by0) return out; const sv = ++e.sv;
+    for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) for (const k of e.bins[y * G + x]) { if (e.stamp[k] === sv) continue; e.stamp[k] = sv; const b = e.boxes[k]; if (b[2] >= x0 && b[0] <= x1 && b[3] >= y0 && b[1] <= y1) out.push(k); }
+    return out.sort((a, b) => a - b);
+  }
+  // Çizgi listesi değiştiyse kirli bölgeler (sayfa 0–1 koordinatında). Yalnızca sona ekleme ise 'append'.
+  function diff(n, ps) {
+    const e = IDX.get(n), list = strokes[n] || [];
+    if (!e) { buildIdx(n, ps); return { all: true }; }
+    const t0 = performance.now(), old = e.list; let i = 0; const L = Math.min(old.length, list.length);
+    while (i < L && old[i] === list[i] && (strokeRev.get(list[i]) || 0) === e.revs[i]) i++;
+    if (i === old.length && i === list.length) { cap(st.diffMs, performance.now() - t0); return null; }
+    if (i === old.length) { const add = list.slice(i); cap(st.diffMs, performance.now() - t0); return { append: add }; }
+    // genel değişiklik: eski ve yeni listede farklı olanların kutuları
+    const so = new Set(old), sn = new Set(list), rects = [];
+    for (let k = 0; k < old.length; k++) { const s = old[k]; if (!sn.has(s) || (strokeRev.get(s) || 0) !== e.revs[k]) { if (e.boxes[k]) rects.push(e.boxes[k]); } }
+    for (const s of list) if (!so.has(s) || (sn.has(s) && false)) { const b = boxOf(s, ps); if (b) rects.push(b); }
+    for (let k = 0; k < old.length; k++) { const s = old[k]; if (sn.has(s) && (strokeRev.get(s) || 0) !== e.revs[k]) { const b = boxOf(s, ps); if (b) rects.push(b); } }
+    cap(st.diffMs, performance.now() - t0); buildIdx(n, ps);
+    return { rects };
+  }
+  // ---- karo önbelleği (LRU, ortak bütçe)
+  function drop(k) { const t = tiles.get(k); if (!t) return; tiles.delete(k); pix -= t.c.width * t.c.height; t.c.width = t.c.height = 0; if (t.c.parentNode) t.c.remove(); }
+  function evict(keep) { const B = cfg.budgetMB * 1048576 / 4; if (pix <= B) return; const arr = [...tiles.values()].sort((a, b) => (a.vis - b.vis) || (a.t - b.t)); for (const t of arr) { if (pix <= B) break; if (keep.has(t.k) || t.vis) continue; drop(t.k); st.evicted++; } }
+  TE.clear = () => { for (const k of [...tiles.keys()]) drop(k); IDX.clear(); queue = []; };
+  TE.pix = () => pix; TE.count = () => tiles.size;
+  // ---- karo çizimi
+  async function renderTile(t) {
+    const T0 = cfg.T, P = cfg.pad || 0;
+    const c = await renderRegion(t, t.tx * T0 - P, t.ty * T0 - P, T0 + 2 * P, T0 + 2 * P); if (!c || !P) return c;
+    const o = document.createElement('canvas'); o.width = o.height = T0; o.getContext('2d').drawImage(c, P, P, T0, T0, 0, 0, T0, T0); c.width = c.height = 0; return o;
+  }
+  // dünya bölgesi (X0,Y0, Wc×Hc cihaz px) → tuval
+  async function renderRegion(t, tx0, ty0, Wc, Hc) {
+    const T = Math.max(Wc, Hc), g = view.g, lv = t.lv, f = lv / zoom, c = document.createElement('canvas'); c.width = Wc; c.height = Hc; const ctx = c.getContext('2d'), vr = g.vr;
+    for (const p of g.pg) { if (!p) continue;
+      const px0 = p.bx * lv * g.r - tx0, py0 = p.by * lv * g.r - ty0, pw = p.w * lv * g.r, ph = p.h * lv * g.r;
+      if (px0 >= Wc || py0 >= Hc || px0 + pw <= 0 || py0 + ph <= 0) continue;
+      if (t.kind !== 'ink') {
+        const t1 = performance.now(), gm = hdPageGeom(p.i, vr, g.r, 0, 0); if (!gm) continue;
+        const X = v => (v - g.ox) * f - tx0, Y = v => (v - g.oy) * f - ty0;
+        const page = await pdf.getPage(p.n); if (t.gen !== gen) return null;
+        const w = gm.w * f, h = gm.h * f, vp = page.getViewport({ scale: w / page.getViewport({ scale: 1 }).width });
+        ctx.save(); ctx.beginPath(); ctx.rect(X(gm.c[0]), Y(gm.c[1]), gm.c[2] * f, gm.c[3] * f); ctx.clip();
+        await page.render({ canvasContext: ctx, viewport: vp, transform: [1, 0, 0, h / Math.max(1, vp.height), X(gm.x), Y(gm.y)] }).promise;
+        ctx.restore(); cap(st.pdfMs, performance.now() - t1); if (t.gen !== gen) return null;
+      }
+      if (t.kind !== 'pdf') {
+        const t1 = performance.now(), e = IDX.get(p.n) || buildIdx(p.n, p.ps), k = p.ps.width / pw * 0 + pw / p.ps.width;
+        const ids = query(e, -px0 / pw, -py0 / ph, (Wc - px0) / pw, (Hc - py0) / ph);
+        ctx.save(); ctx.beginPath(); ctx.rect(px0, py0, pw, ph); ctx.clip(); ctx.translate(px0, py0); ctx.scale(pw / p.ps.width, ph / p.ps.height);
+        const list = ids.map(i => e.arr[i]); if (list.length) paintStrokes(ctx, list, p.ps.width, p.ps.height);
+        ctx.restore(); cap(st.inkMs, performance.now() - t1); t.nIds = (t.nIds || 0) + ids.length;
+      }
+    }
+    return c;
+  }
+
+  const FL = document.createElement('canvas'); FL.width = FL.height = 1; const FLX = FL.getContext('2d');
+  const yieldF = () => new Promise(r => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });   // olay döngüsüne hemen dön (kare/girdi araya girer), kare beklenmez
+  let sliceN = 40;   // dilim başına çizgi (uyarlanır)
+  async function inkBand(row, X0, Y0, Wc, Hc) {
+    const g = view.g, lv = row[0].lv, myGen = row[0].gen, c = document.createElement('canvas'); c.width = Wc; c.height = Hc; const ctx = c.getContext('2d'); let recAcc = 0;
+    for (const p of g.pg) { if (!p) continue;
+      const px0 = p.bx * lv * g.r - X0, py0 = p.by * lv * g.r - Y0, pw = p.w * lv * g.r, ph = p.h * lv * g.r;
+      if (px0 >= Wc || py0 >= Hc || px0 + pw <= 0 || py0 + ph <= 0) continue;
+      const e = IDX.get(p.n) || buildIdx(p.n, p.ps), ids = query(e, -px0 / pw, -py0 / ph, (Wc - px0) / pw, (Hc - py0) / ph), list = ids.map(i => e.arr[i]);
+      ctx.save(); ctx.beginPath(); ctx.rect(px0, py0, pw, ph); ctx.clip(); ctx.translate(px0, py0); ctx.scale(pw / p.ps.width, ph / p.ps.height);
+      for (let k = 0; k < list.length;) {
+        const t1 = performance.now(), end = Math.min(list.length, k + sliceN);
+        paintStrokes(ctx, list.slice(k, end), p.ps.width, p.ps.height); k = end;
+        recAcc += performance.now() - t1;
+        if (cfg.flushEach && recAcc >= cfg.flushMs) { recAcc = 0; if (cfg.flushHow === 'gid') ctx.getImageData(0, 0, 1, 1); else FLX.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); }   // biriken çizimler şimdi rasterlansın
+        const dt = performance.now() - t1; cap(st.sliceMs, dt);
+        sliceN = Math.max(4, Math.min(400, Math.round(sliceN * Math.min(2, Math.max(.5, cfg.frameMs / Math.max(.5, dt))))));
+        if (k < list.length || performance.now() - pumpT0 > cfg.frameMs) { await yieldF(); pumpT0 = performance.now(); if (myGen !== gen || !on) { ctx.restore(); c.width = c.height = 0; return null; } }
+      }
+      ctx.restore(); cap(st.inkMs, 0);
+    }
+    return c;
+  }
+  let pumpT0 = 0;
+  // ---- yerleşim: karo canvas'ları kitabın içinde (kitap dönüşümüyle birlikte hareket eder, hareket sırasında JS yok)
+  function place(t) {
+    const T = cfg.T, g = view.g, s = 1 / (t.lv * g.r);   // dünya px → kitap içi CSS px
+    const c = t.c; c.style.cssText = `position:absolute;left:0;top:0;width:${T * s}px;height:${T * s}px;transform:translate(${t.tx * T * s - 12 * 0}px,${t.ty * T * s}px);transform-origin:0 0;pointer-events:none;z-index:${t.kind === 'ink' ? 6 : 5}`;
+    if (c.parentNode !== layer) layer.appendChild(c);
+  }
+  function need() {
+    // görünen karolar (geçerli yakınlık seviyesinde)
+    const g = geom(), lv = levelFor(zoom), T = cfg.T, vw = g.vr.width * g.r, vh = g.vr.height * g.r, f = lv / zoom;
+    const x0 = Math.floor((0 - g.ox) * f / T), x1 = Math.floor((vw - 1 - g.ox) * f / T), y0 = Math.floor((0 - g.oy) * f / T), y1 = Math.floor((vh - 1 - g.oy) * f / T);
+    const out = [];
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      // karo bir sayfaya değiyor mu?
+      let hit = false; for (const p of g.pg) { if (!p) continue; const px0 = p.bx * lv * g.r, py0 = p.by * lv * g.r, pw = p.w * lv * g.r, ph = p.h * lv * g.r; if (tx * T < px0 + pw && (tx + 1) * T > px0 && ty * T < py0 + ph && (ty + 1) * T > py0) hit = true; }
+      if (!hit) continue;
+      for (const kind of cfg.split ? ['pdf', 'ink'] : ['all']) out.push({ kind, lv, tx, ty, k: key(kind, lv, tx, ty) });
+    }
+    // merkezden dışa doğru sıra (önce ekranın ortası)
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; out.sort((a, b) => Math.hypot(a.tx - cx, a.ty - cy) - Math.hypot(b.tx - cx, b.ty - cy) || (a.kind === 'pdf' ? -1 : 1));
+    // komşu halkası (önceden hazırlama): yalnızca görünürler bittikten sonra ve bütçe izin verirse
+    const pre = []; const R = cfg.prefetch | 0;
+    if (R > 0) for (let ty = y0 - R; ty <= y1 + R; ty++) for (let tx = x0 - R; tx <= x1 + R; tx++) { if (tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1) continue;
+      let hit = false; for (const p of g.pg) { if (!p) continue; const px0 = p.bx * lv * g.r, py0 = p.by * lv * g.r, pw = p.w * lv * g.r, ph = p.h * lv * g.r; if (tx * T < px0 + pw && (tx + 1) * T > px0 && ty * T < py0 + ph && (ty + 1) * T > py0) hit = true; }
+      if (hit) for (const kind of cfg.split ? ['pdf', 'ink'] : ['all']) pre.push({ kind, lv, tx, ty, k: key(kind, lv, tx, ty), pre: true }); }
+    pre.sort((a, b) => Math.hypot(a.tx - cx, a.ty - cy) - Math.hypot(b.tx - cx, b.ty - cy));
+    return { g, lv, out, pre };
+  }
+  // ---- güncelleme: kirli karolar, görünür liste, eksikleri kuyruğa
+  TE.update = () => {
+    if (!on || !pdf) return; if (pdf !== lastDoc) { lastDoc = pdf; gen++; TE.clear(); }   // başka defter açıldı: eski karolar ve dizin geçersiz
+    if (zoom <= TILE_FROM_ZOOM) { gen++; queue = []; for (const k of [...tiles.keys()]) drop(k); for (const n of [...IDX.keys()]) if (n < current - 2 || n > current + 3) IDX.delete(n); if (window.ajandaMemCheck) window.ajandaMemCheck(); TE.lastV = [current, zoom, panX, panY].join(); return; }
+    for (const t of [...tiles.values()]) if (!t.k.endsWith('|' + current)) drop(t.k);
+    gen++;
+    // piksel hizası: dünya kökeni tam cihaz pikselinde olsun (exact seviyede bulanıklık olmasın)
+    { const g = geom(), dx = Math.round(g.ox) - g.ox, dy = Math.round(g.oy) - g.oy; if (Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6) { panX += dx / g.r; panY += dy / g.r; applyTransform(true); } }
+    // yazı değişiklikleri → yalnızca etkilenen yazı karoları
+    const g0 = geom();
+    for (const p of g0.pg) { if (!p) continue; const d = diff(p.n, p.ps); if (!d) continue;
+      for (const t of [...tiles.values()]) { if (t.kind === 'pdf' || t.pn !== undefined && false) continue;
+        const lv = t.lv, T = cfg.T, px0 = p.bx * lv * g0.r, py0 = p.by * lv * g0.r, pw = p.w * lv * g0.r, ph = p.h * lv * g0.r;
+        const tr = [(t.tx * T - px0) / pw, (t.ty * T - py0) / ph, ((t.tx + 1) * T - px0) / pw, ((t.ty + 1) * T - py0) / ph];
+        if (tr[2] < 0 || tr[0] > 1 || tr[3] < 0 || tr[1] > 1) continue;
+        const hitR = b => b[2] >= tr[0] && b[0] <= tr[2] && b[3] >= tr[1] && b[1] <= tr[3];
+        if (d.all) { drop(t.k); st.invalid++; continue; }
+        if (d.append) { const add = d.append.filter(s => { const b = boxOf(s, p.ps); return b && hitR(b); }); if (!add.length) continue;
+          if (t.kind === 'all' || t.kind === 'ink') { const ctx = t.c.getContext('2d'); ctx.save(); ctx.beginPath(); ctx.rect(px0 - t.tx * T, py0 - t.ty * T, pw, ph); ctx.clip(); ctx.translate(px0 - t.tx * T, py0 - t.ty * T); ctx.scale(pw / p.ps.width, ph / p.ps.height); paintStrokes(ctx, add, p.ps.width, p.ps.height); ctx.restore(); st.appended++; }
+          continue; }
+        if (d.rects.some(hitR)) { drop(t.k); st.invalid++; }
+      }
+      if (d.append) { const e = IDX.get(p.n); if (e) { buildIdx(p.n, p.ps); } }
+    }
+    const { g, lv, out, pre } = need(); view = { g, lv }; TE.lastV = [current, zoom, panX, panY].join(); upd0 = performance.now(); firstDone = false; visDone = false;
+    const keep = new Set(out.map(o => o.k).concat(pre.filter(o => tiles.has(o.k)).map(o => o.k)));
+    // gösterilecekler: geçerli seviyede hazır olanlar; eksikler için (multi/quant) başka seviyedeki karolar ölçekli kalır
+    for (const t of tiles.values()) { const vis = keep.has(t.k); t.vis = vis; if (vis) { t.used = performance.now(); t.t = ++clock; place(t); t.c.style.display = ''; } else if (cfg.levels === 'exact' || t.lv !== lv && cfg.levels !== 'multi') { t.c.style.display = 'none'; } }
+    if (cfg.levels === 'exact') for (const t of [...tiles.values()]) if (t.lv !== lv) drop(t.k);
+    if (cfg.levels !== 'exact') for (const t of tiles.values()) if (t.lv !== lv) { place(t); t.c.style.display = ''; t.c.style.zIndex = t.kind === 'ink' ? 4 : 3; }   // ara görüntü: geçerli karolar üstte
+    queue = [];
+    for (const o of out) { if (tiles.has(o.k)) { st.hit++; continue; } st.miss++; queue.push({ ...o, gen }); }
+    visLeft = queue.length; if (!visLeft) { visDone = true; }
+    const B = cfg.budgetMB * 1048576 / 4, visPix = out.length * cfg.T * cfg.T; if (visPix * 1.4 < B) for (const o of pre) if (!tiles.has(o.k)) queue.push({ ...o, gen });
+    if (scrState && !queue.some(o => o.kind !== 'pdf')) { try { scrClear(); } catch (_) {} }
+    evict(keep); pump();
+  };
+  // kare başına cfg.frameMs JS bütçesi; her karo kendi tuvaline çizilir, raster kare çiziminde (karo başına sınırlı) ödenir
+  function pump() {
+    if (pumping) return; pumping = true;
+    yieldF().then(async () => {
+      pumpT0 = performance.now(); const t0 = pumpT0;
+      while (queue.length && on) {
+        const o = queue[0]; if (o.gen !== gen || tiles.has(o.k)) { queue.shift(); continue; }
+        const T0 = cfg.T, P = cfg.pad || 0, myGen = gen;
+        // aynı türden, aynı öncelikteki (görünür/komşu) eksik karolar
+        let grp;
+        if (o.kind === 'pdf' && cfg.pdfMode === 'region') grp = queue.filter(x => x.kind === 'pdf' && x.gen === o.gen && !!x.pre === !!o.pre && !tiles.has(x.k));
+        else if (o.kind === 'pdf' && cfg.pdfMode === 'rows2') { const r0 = o.ty - (((o.ty % 2) + 2) % 2); grp = queue.filter(x => x.kind === 'pdf' && x.gen === o.gen && !!x.pre === !!o.pre && !tiles.has(x.k) && x.ty >= r0 && x.ty <= r0 + 1); }
+        else if (o.kind === 'ink' && (cfg.inkMode === 'region' || cfg.inkMode === 'auto' && queue.filter(x => x.kind === 'ink' && !x.pre && x.gen === o.gen).length >= cfg.regionMin)) grp = queue.filter(x => x.kind === 'ink' && x.gen === o.gen && !!x.pre === !!o.pre && !tiles.has(x.k));
+        else if (o.kind === 'ink' && cfg.inkMode !== 'tile') { grp = queue.filter(x => x.kind === 'ink' && x.gen === o.gen && x.ty === o.ty && !!x.pre === !!o.pre && !tiles.has(x.k)).sort((a, b) => a.tx - b.tx);
+          // bitişik parça (o'yu içeren)
+          const i = grp.indexOf(o); let lo = i, hi = i; while (lo > 0 && grp[lo - 1].tx === grp[lo].tx - 1) lo--; while (hi < grp.length - 1 && grp[hi + 1].tx === grp[hi].tx + 1) hi++; grp = grp.slice(lo, hi + 1); }
+        else grp = [o];
+        queue = queue.filter(x => !grp.includes(x));
+        const ax = Math.min(...grp.map(x => x.tx)), bx = Math.max(...grp.map(x => x.tx)), ay = Math.min(...grp.map(x => x.ty)), by = Math.max(...grp.map(x => x.ty));
+        const X0 = ax * T0 - P, Y0 = ay * T0 - P, Wc = (bx - ax + 1) * T0 + 2 * P, Hc = (by - ay + 1) * T0 + 2 * P;
+        const ts = performance.now();
+        const reg = o.kind === 'ink' && cfg.inkMode !== 'tile' ? await inkBand(grp, X0, Y0, Wc, Hc) : await renderRegion(o, X0, Y0, Wc, Hc);
+        cap(st.bandMs, performance.now() - ts);
+        if (!reg || myGen !== gen) { if (reg) reg.width = reg.height = 0; st.cancels++; break; }
+        const set = new Set(grp.map(x => x.k));
+        let tsl = performance.now();
+        for (const x of grp) { if (performance.now() - tsl > cfg.frameMs) { await yieldF(); tsl = performance.now(); if (myGen !== gen) break; } const c = document.createElement('canvas'); c.width = c.height = T0; c.getContext('2d').drawImage(reg, (x.tx - ax) * T0 + P, (x.ty - ay) * T0 + P, T0, T0, 0, 0, T0, T0);
+          const t = { ...x, c, t: ++clock, vis: !x.pre, used: performance.now() }; tiles.set(x.k, t); pix += T0 * T0; st.rendered++; if (x.pre) st.prefetched++; place(t); c.style.display = ''; if (!x.pre) visLeft--; }
+        reg.width = reg.height = 0;
+        if (!firstDone && !grp[0].pre) { firstDone = true; cap(st.firstMs, performance.now() - upd0); }
+        if (visLeft <= 0 && !visDone) { visDone = true; cap(st.visMs, performance.now() - upd0); }
+        evict(new Set(queue.filter(x => !x.pre).map(x => x.k).concat([...set]).concat(view ? [...tiles.values()].filter(t => t.lv === view.lv && t.vis).map(t => t.k) : [])));
+        if (window.ajandaMemCheck) window.ajandaMemCheck();
+        if (performance.now() - pumpT0 > cfg.frameMs) break;
+      }
+      st.maxTask = Math.max(st.maxTask, performance.now() - t0);
+      pumping = false; if (queue.length && on) pump(); else if (!queue.length) { if (scrState) { try { scrClear(); } catch (_) {} } }
+    });
+  }
+  TE.pending = () => queue.length + (pumping ? 1 : 0);
+  TE.ready = () => on && !queue.length && !pumping && TE.lastV === [current, zoom, panX, panY].join();
+  // ---- bağlama: uygulamanın keskin katmanı kapatılır, scheduleTileRender bu prototipe yönlenir
+  let orig = null, tmr = 0, lastDoc = null;
+  let memReg = false;
+  TE.attach = () => {
+    if (on) return; on = true; dropHD();
+    if (!memReg && window.ajandaMemRegister) { memReg = true;   // pikseller "ekran" kaleminde zaten sayılıyor; burada yalnızca bırakma sırası verilir
+      window.ajandaMemRegister('karo', () => 0, () => { let m = Infinity; for (const t of tiles.values()) if (!t.vis && (t.used || 0) < m) m = t.used || 0; return m; },
+        () => { let bk = null, m = Infinity; for (const t of tiles.values()) if (!t.vis && (t.used || 0) < m) { m = t.used || 0; bk = t.k; } if (bk) { drop(bk); st.evicted++; } }); }
+    layer = document.createElement('div'); layer.id = 'teLayer'; layer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:7';
+    book.appendChild(layer);
+    const vp = book.parentElement; TE._cancel = () => { if (queue.length || pumping) { gen++; queue = []; st.cancels++; } };
+    vp.addEventListener('pointerdown', TE._cancel, true); vp.addEventListener('wheel', TE._cancel, { capture: true, passive: true }); vp.addEventListener('touchstart', TE._cancel, { capture: true, passive: true });
+    orig = window.scheduleTileRender;
+    window.scheduleTileRender = (d = 320) => { clearTimeout(tmr); tmr = setTimeout(() => { if (pointers.size || active || settleRaf || turning) { TE.waits = (TE.waits || 0) + 1; window.scheduleTileRender(120); return; } TE.update(); }, Math.min(d, 120)); };
+  };
+  TE.detach = () => { if (!on) return; on = false; window.scheduleTileRender = orig; TE.clear(); if (layer) layer.remove(); layer = null; };
+  // test: görünür karoları görünüm tuvaline birleştir (karşılaştırma için; uygulamada yok)
+  TE.snapshot = () => {
+    const g = geom(), W = Math.ceil(g.vr.width * g.r), H = Math.ceil(g.vr.height * g.r), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), T = cfg.T, lv = levelFor(zoom), f = zoom / lv;
+    for (const kind of ['pdf', 'all', 'ink']) for (const t of tiles.values()) { if (t.kind !== kind || Math.abs(t.lv - lv) > 1e-9) continue; x.drawImage(t.c, g.ox + t.tx * T * f, g.oy + t.ty * T * f, T * f, T * f); }
+    return c;
+  };
+  // etkinleştirme tercihi (varsayılan kapalı)
+  try { const m = /[?&]karo=([01])\b/.exec(location.search); if (m) localStorage.setItem('efnotes-karo', m[1]); } catch (_) {}
+  let want = false; try { want = localStorage.getItem('efnotes-karo') === '1'; } catch (_) {}
+  TE.enabled = want;
+  if (want) { let tries = 0; const iv = setInterval(() => { tries++; if (typeof pdf !== 'undefined' && pdf && typeof book !== 'undefined') { clearInterval(iv); try { TE.attach(); } catch (e) { console.warn('karo motoru açılamadı', e); } } }, 1000); }   // defter sonradan açılabilir: bağlanana kadar seyrek yokla
+})();
