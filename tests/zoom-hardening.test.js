@@ -10,7 +10,7 @@ const NS = +(process.env.NS || 6000);
   await H.importPDF(p); await D.fill(p, { 8: NS, 9: NS }, { np: 35, mixed: true });
   await p.evaluate(() => window.ajandaInkFlush && window.ajandaInkFlush()); await p.waitForTimeout(400);
   const open = async karo => {
-    await p.evaluate(k => localStorage.setItem('efnotes-karo', k ? '1' : '0'), karo);
+    await p.evaluate(([k, w]) => { localStorage.setItem('efnotes-karo', k ? '1' : '0'); localStorage.setItem('efnotes-karo-isci', k && w ? '1' : '0'); }, [karo, process.env.KARO_ISCI === '1']);   // KARO_ISCI=1: yazı işçileri açık
     await p.reload(); await p.waitForTimeout(2000); await p.evaluate(() => { const c = document.querySelector('#ajLib .card[data-doc] .cover'); if (c && c.offsetParent) c.click(); }); await p.waitForTimeout(3000);
     await p.evaluate(async () => { resetZoom(); current = 8; await spread(); }); await p.waitForTimeout(2000);
     if (karo) await p.waitForFunction(() => window.TE && TE.on(), null, { timeout: 20000 });
@@ -60,6 +60,7 @@ const NS = +(process.env.NS || 6000);
   ok(rk.te.tmpPeakPx <= 2048 * 2048 + 1, 'karo: geçici bölge tuvali ≤ 4 M piksel', rk.te.tmpPeakPx);
   ok(rk.maxCanvasMB <= 16.1, 'karo: en büyük tek tuval ≤ 16 MB', rk.maxCanvasWH);
   ok(rk.errors === 0 && rk.te.errors === 0, 'karo: çizim hatası yok');
+  if (process.env.KARO_ISCI === '1') { const w = await p.evaluate(() => [TE.cfg().workers, TE.stats.wkJobs, TE.stats.wkFail]); ok(w[0] > 0 && w[1] > 0 && w[2] === 0, 'karo: yazı işçileri kullanıldı, işçi hatası yok', w.join('/')); }
 
   // 5: PDF render iptali — iş sürerken dokunuş
   const c5 = await p.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)); TE.resetStats(); const r = book.getBoundingClientRect(); animateZoomTo(zoom > 5 ? 3 : 6, r.left + r.width * .5, r.top + r.height * .5);

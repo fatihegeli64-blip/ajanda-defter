@@ -113,6 +113,11 @@ const NS = +(process.env.NS || 3000);
   ok(sw.before > 0 && sw.after === 0, 'başka defter açılınca eski karolar atıldı', JSON.stringify(sw));
 
   if (ISCI) { const w = await p.evaluate(() => [TE.stats.wkJobs, TE.stats.wkFail]); ok(w[0] > 0 && w[1] === 0, 'yazı işçileri kullanıldı, işçi hatası yok', w.join('/')); }
+  if (ISCI) {   // işçi arızası (depo uyumsuz → 'eksik çizgi'): eski yola otomatik dönüş, görüntü yine doğru, hata kalıcı
+    await p.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)); TE.attach(); TE._wkBreak(); const r = book.getBoundingClientRect(); animateZoomTo(5, r.left + r.width * .5, r.top + r.height * .45); await W(800); });
+    judge(await compare(), 'işçi arızası sonrası');
+    const w = await p.evaluate(() => ({ ...TE.wk(), errors: TE.stats.errors })); ok(w.fail >= 1 && w.dead && !w.on && w.errors === 0, 'işçi arızasında ana iş parçacığı yoluna dönüldü, kalıcı (yeniden kurulmadı), çizim hatası yok', JSON.stringify(w));
+  }
   const d = await p.evaluate(async () => { TE.detach(); window.scheduleTileRender(0); for (let i = 0; i < 200 && !(hdState && hdState.z === zoom); i++) await new Promise(r => setTimeout(r, 50)); return { layer: !!document.getElementById('teLayer'), hd: !!(hdState && hdState.z === zoom) }; });
   ok(!d.layer && d.hd, 'motor kapatılınca uygulamanın kendi keskin katmanı geri geldi', JSON.stringify(d));
   console.log('errs', JSON.stringify(errs));
