@@ -200,7 +200,7 @@
       try {
         const c = new OffscreenCanvas(m.W, m.H), ctx = c.getContext('2d'); let t = performance.now();
         for (const op of m.ops) {
-          ctx.save(); ctx.beginPath(); ctx.rect(op.px0, op.py0, op.pw, op.ph); ctx.clip(); ctx.translate(op.px0, op.py0); ctx.scale(op.pw / op.w, op.ph / op.h);
+          ctx.save(); if (!op.noclip) { ctx.beginPath(); ctx.rect(op.px0, op.py0, op.pw, op.ph); ctx.clip(); } ctx.translate(op.px0, op.py0); ctx.scale(op.pw / op.w, op.ph / op.h);
           try {
             for (let k = 0; k < op.ids.length;) { const list = [], end = Math.min(op.ids.length, k + 200);
               for (; k < end; k++) { const v = S.get(op.ids[k]); if (!v) throw new Error('eksik çizgi ' + op.ids[k]); list.push(unpack(v)); }
@@ -213,6 +213,10 @@
       } catch (e) { postMessage({ t: 'done', jid: m.jid, err: String(e && e.message || e) }); }
     };
   }
+  let wkUrl = null;
+  function wkURL() { if (wkUrl) return wkUrl;
+    const fns = [isRoundPen, pressF, newSegState, nextSegs, tailSeg, drawSegs, paintRoundStroke, tmpInkRelease, paintStrokes, tipSegment, tipPolyAdder, paintTipStroke].map(f => f.toString()).join('\n');
+    return (wkUrl = URL.createObjectURL(new Blob(['const tmpInk=new OffscreenCanvas(1,1);let tmpInkT=0;const TMP_M=64;\n' + fns + '\n(' + wkMain.toString() + ')();'], { type: 'text/javascript' }))); }
   function wkFail(why) { WK.dead = true; if (WK.ok) console.warn('karo: yazı işçileri kapatıldı, ana iş parçacığında çiziliyor —', why); st.wkFail++; WK.ok = false; for (const x of WK.list) { try { x.w.terminate(); } catch (_) {} } WK.list = []; for (const [, f] of WK.wait) f({ err: 'kapandı' }); WK.wait.clear(); }
   function wkInit() {
     if (WK.dead) return false;   // bir kez arızalanan işçiler bu oturumda yeniden kurulmaz (TE.config({workers}) ile elle açılabilir)
@@ -220,8 +224,7 @@
     try {
       const n = Math.max(1, Math.min(cfg.workers | 0, (navigator.hardwareConcurrency || 2) - 1));
       if (!(cfg.workers > 0) || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || !OffscreenCanvas.prototype.transferToImageBitmap) return false;
-      const fns = [isRoundPen, pressF, newSegState, nextSegs, tailSeg, drawSegs, paintRoundStroke, tmpInkRelease, paintStrokes, tipSegment, tipPolyAdder, paintTipStroke].map(f => f.toString()).join('\n');
-      const url = URL.createObjectURL(new Blob(['const tmpInk=new OffscreenCanvas(1,1);let tmpInkT=0;const TMP_M=64;\n' + fns + '\n(' + wkMain.toString() + ')();'], { type: 'text/javascript' }));
+      const url = wkURL();
       for (let i = 0; i < n; i++) { const w = new Worker(url); w.onmessage = e => { const f = WK.wait.get(e.data.jid); if (f) { WK.wait.delete(e.data.jid); f(e.data); } }; w.onerror = e => wkFail(e.message || 'işçi hatası'); WK.list.push({ w, sent: new Map(), cur: null }); }
       WK.ok = true;
     } catch (e) { wkFail(e && e.message || e); }
@@ -246,6 +249,49 @@
     if (put.length) x.w.postMessage({ t: 'put', s: put });
     if (WK.breakNext) { WK.breakNext = false; x.w.postMessage({ t: 'clear' }); }   // yalnızca test (TE._wkBreak)
   }
+  // ---- sayfa işçisi: sayfa çevirme hazırlığında komşu sayfaların TAM yazı görüntüsü (yazı önbelleği INKC) arka planda çizilir.
+  // Ana iş parçacığının dilimli hazırlığı (inkpatch buildSliced) dolu sayfada saniyeler sürüp parmak değince ya da çevirmede
+  // yarıda kalıyordu; işçi bunu paralel ve kesintisiz yapar. Varsayılan kapalı: ?sayfaisci=1 (localStorage 'efnotes-sayfa-isci').
+  // Herhangi bir hata → bu oturumda kalıcı olarak dilimli hazırlığa dönülür (null döner).
+  const PW = { tried: false, ok: false, dead: false, list: [], wait: new Map(), jid: 0, rr: 0, want: (() => { try { const q = /[?&]sayfaisci=([01])/.exec(location.search); if (q) localStorage.setItem('efnotes-sayfa-isci', q[1]); return localStorage.getItem('efnotes-sayfa-isci') === '1'; } catch (_) { return false; } })() };
+  function pwFail(why) { if (PW.ok) console.warn('sayfa işçisi kapatıldı, ana iş parçacığında hazırlanıyor —', why); PW.dead = true; PW.ok = false; st.pwFail = (st.pwFail || 0) + 1; for (const x of PW.list) { try { x.w.terminate(); } catch (_) {} } PW.list = []; for (const [, f] of PW.wait) f({ err: 'kapandı' }); PW.wait.clear(); }
+  function pwInit() {
+    if (PW.dead || !PW.want) return false; if (PW.tried) return PW.ok; PW.tried = true;
+    try {
+      if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || !OffscreenCanvas.prototype.transferToImageBitmap) return false;
+      const n = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 2)), url = wkURL();
+      for (let i = 0; i < n; i++) { const w = new Worker(url); w.onmessage = e => { const f = PW.wait.get(e.data.jid); if (f) { PW.wait.delete(e.data.jid); f(e.data); } }; w.onerror = e => pwFail(e.message || 'işçi hatası'); PW.list.push({ w, sent: new Map(), busy: 0 }); }
+      PW.ok = true;
+    } catch (e) { pwFail(e && e.message || e); }
+    return PW.ok;
+  }
+  const pwYield = () => new Promise(r => setTimeout(r, 0));
+  // işçi deposu: çizgiler bir kez gönderilir (2000'lik parçalar, aralarda ana iş parçacığı serbest); yakın sayfalarda olmayanlar birikince depo baştan
+  async function pwSync(x, list) {
+    let near = 0; for (let n = current - 2; n <= current + 3; n++) near += (strokes[n] || []).length;
+    if (x.busy === 1 && x.sent.size > near * 1.5 + 4000) { x.w.postMessage({ t: 'clear' }); x.sent.clear(); }
+    let put = [], t = performance.now();
+    for (const s of list) { const id = wkId(s), c = wkPack(s); if (x.sent.get(id) !== c) { put.push([id, c.v]); x.sent.set(id, c); }
+      if (put.length >= 2000 || performance.now() - t > 8) { if (put.length) x.w.postMessage({ t: 'put', s: put }); put = []; await pwYield(); t = performance.now(); } }
+    if (put.length) x.w.postMessage({ t: 'put', s: put });
+    if (PW.breakNext) { PW.breakNext = false; x.w.postMessage({ t: 'clear' }); }   // yalnızca test (TE._pwBreak)
+  }
+  TE._pwBreak = () => { PW.breakNext = true; };
+  TE.pageInkOn = () => PW.want && !PW.dead;
+  TE.pw = () => ({ want: PW.want, on: PW.ok, dead: PW.dead, n: PW.list.length, jobs: st.pwJobs || 0, fail: st.pwFail || 0 });
+  TE.pwConfig = on => { PW.want = !!on; for (const x of PW.list) { try { x.w.terminate(); } catch (_) {} } PW.list = []; PW.tried = PW.ok = false; PW.dead = false; };
+  // list: sayfanın çizgileri (sırası korunur); w×h css boyutu, ratio ölçek, cw×ch tuval. Sonuç ImageBitmap (çağıran kapatır) ya da null.
+  TE.pageInk = async (list, w, h, ratio, cw, ch) => {
+    if (!pwInit()) return null;
+    const x = PW.list.reduce((a, b) => b.busy < a.busy ? b : a); x.busy++;
+    try {
+      await pwSync(x, list); if (!PW.ok) return null;
+      const jid = ++PW.jid, ids = list.map(s => WK.id.get(s));
+      const r = await new Promise(res => { PW.wait.set(jid, res); x.w.postMessage({ t: 'job', jid, W: cw, H: ch, ops: [{ px0: 0, py0: 0, pw: w * ratio, ph: h * ratio, w, h, ids, noclip: true }] }); });
+      if (r.err) { pwFail(r.err); return null; }
+      st.pwJobs = (st.pwJobs || 0) + 1; return r.bm || null;
+    } finally { x.busy--; }
+  };
   // birleşik bölgenin yazısı: şeritlere bölünüp işçilere dağıtılır, sonuçlar PDF tabanının üstüne bindirilir.
   // true: tamam, null: iptal, dizi: işçi arızası — tabana henüz bindirilmemiş şeritler [y, h] (ana iş parçacığı yalnızca bunları çizer)
   async function inkWorkers(grp, j, X0, Y0, Wc, Hc, base, er) {

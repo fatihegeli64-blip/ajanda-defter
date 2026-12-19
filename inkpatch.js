@@ -143,6 +143,16 @@
     w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
     const s = { width: w, height: h }, ratio = inkRatio(s), cw = Math.max(1, Math.round(w * ratio)), ch = Math.max(1, Math.round(h * ratio));
     if (inkcGet(n, cw, ch)) return;
+    // sayfa işçisi açıksa (karo.js, ?sayfaisci=1) görüntü arka planda çizilir; olmazsa aşağıdaki dilimli yol
+    if (window.TE && TE.pageInkOn && TE.pageInkOn()) {
+      const t0 = performance.now(), list = a.slice(), h0 = inkHash(n); let bm = null;
+      try { bm = await TE.pageInk(list, w, h, ratio, cw, ch); } catch (_) { bm = null; }
+      if (bm) {
+        if (inkHash(n) !== h0 || inkcGet(n, cw, ch)) { bm.close(); AF.st.slicedAbort++; return; }   // bu arada değişti ya da başka yoldan hazırlandı
+        const c = document.createElement('canvas'); c.width = cw; c.height = ch; c.getContext('2d', { alpha: true }).drawImage(bm, 0, 0); bm.close();
+        inkcPut(n, c); snap(n); AF.rec(AF.st.sliced, { n, ms: Math.round(performance.now() - t0), worker: true }); return;
+      }
+    }
     const t0 = performance.now(), c = document.createElement('canvas'); c.width = cw; c.height = ch; const x = c.getContext('2d', { alpha: true }); x.setTransform(ratio, 0, 0, ratio, 0, 0);
     const list = a.slice(), h0 = inkHash(n); let t = performance.now(), slices = 0;
     for (let k = 0; k < list.length;) {
@@ -154,6 +164,7 @@
     inkcPut(n, c); snap(n); AF.rec(AF.st.sliced, { n, ms: Math.round(performance.now() - t0), slices });
   }
   AF.buildSliced = buildSliced;
+  AF.building = () => building.size;   // süren hazırlık sayısı (test/tanılama)
   AF.pending = () => pend.size;
   // aç/kapat (ölçüm kiti: aynı oturumda mevcut ve yamalı sistem sırayla ölçülür). Kapatınca bekleyen işler iptal edilir.
   AF.set = on => { AF.on = !!on; if (!on) { pend.clear(); SN.clear(); } else for (const i of [0, 1]) { const n = current + i, e = INKC.get(n); if (e && e.h === inkHash(n)) snap(n); } };
