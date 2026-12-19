@@ -46,6 +46,10 @@ Tüm veriler cihazda saklanır, hiçbir sunucuya gönderilmez.
   Konum başına tek tuval (PDF + yazı birleşik, `split:false`); silgi içeren bölgede yazı ayrı geçici tuvalde çizilip bindirilir
   (silgi PDF'i silmez). Zoomda eski seviye, yeni görünen karolar tamamlanana kadar tek bir anlık görüntü tuvalinde korunur
   (`keepOld:'snap'`; kritik bellekte hemen bırakılır). Ayarlar: `TE.config({...})`, ölçüm: `TE.metrics()`, `TE.snap()`.
+  Yazı işçileri (karo yazısı arka plan iş parçacıklarında, varsayılan kapalı): `?karoisci=1` (3 işçi) ya da `?karoisci=N` (N işçi,
+  en çok çekirdek − 1), `?karoisci=0` kapatır; durum `TE.wk()`. Hata olursa oturum boyunca ana iş parçacığı yoluna dönülür.
+- Sayfa işçisi (varsayılan kapalı): `?sayfaisci=1` ile komşu sayfaların yazı görüntüsü (çevirme hazırlığı) arka planda çizilir;
+  `?sayfaisci=0` kapatır, durum `TE.pw()`. Hata olursa dilimli ana iş parçacığı hazırlığına dönülür. Test: `tests/sayfa-isci.test.js`.
 - Güvenli kip: yakınlaşmışken uygulama beklenmedik biçimde kapanırsa bir sonraki açılış düşük bellek kipinde olur (keskin katman
   cihaz oranı 1, görüntü bütçesi %60, karo kapalı). Elle denemek için adrese `?guvenli=1`. Android'de WebView çizim süreci kaybında
   ekran yeniden kurulur (2 dakikada 3 kayba kadar).
