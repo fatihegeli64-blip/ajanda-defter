@@ -17,16 +17,16 @@
   if (window.TE) return;
   const TE = window.TE = {};
   let cfg = { T: 256, levels: 'exact', split: false, budgetMB: 64, frameMs: 8, pad: 32, pdfMode: 'region', inkMode: 'auto', regionMin: 12, prefetch: 1, flushEach: true, flushMs: 25, flushHow: 'gid',
-    maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: 'snap', snapScale: .5, opaque: true, allBaseFrac: .75 };
+    maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: 'snap', workers: (() => { try { const q = /[?&]karoisci=([01])/.exec(location.search); if (q) localStorage.setItem('efnotes-karo-isci', q[1]); return localStorage.getItem('efnotes-karo-isci') === '1' ? 3 : 0; } catch (_) { return 0; } })(), derive: true, snapScale: .5, opaque: true, allBaseFrac: .75 };
   const tiles = new Map();   // anahtar → karo {k, kind, lv, tx, ty, c, t, vis, used, held, stale, dirty}
   let upd0 = 0, firstDone = false, visDone = false, visLeft = 0;
   let pix = 0, clock = 0, layer = null, on = false, view = null, queue = [], pumping = false, gen = 0;
   let job = null;   // süren bölge işi {keys, lv, cur, doc, pre, task, cancelled, idx}
   let tmpPix = 0, tmpPeak = 0, tmpN = 0;   // geçici (bölge) tuvalleri
-  const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, eraseSep: 0, snaps: 0, opaque: 0, snapMs: [], tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
+  const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, eraseSep: 0, snaps: 0, wkJobs: 0, wkFail: 0, derived: 0, opaque: 0, snapMs: [], tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
   const cap = (a, v) => { a.push(v); if (a.length > 200) a.splice(0, a.length - 200); };   // uzun kullanımda istatistik birikmesin
   TE.resetStats = () => { for (const k of Object.keys(st)) st[k] = Array.isArray(st[k]) ? [] : 0; tmpPeak = tmpPix; };
-  TE.config = c => { Object.assign(cfg, c); TE.clear(); };
+  TE.config = c => { if ('workers' in c && c.workers !== cfg.workers) wkStop(); Object.assign(cfg, c); TE.clear(); };
   TE.cfg = () => cfg;
   const q = () => hdRatioFor(book.parentElement.getBoundingClientRect());
   // ---- dünya koordinatı: kitap içi (dönüşümsüz) CSS px × seviye yakınlığı × cihaz oranı
@@ -180,10 +180,98 @@
   }
   // birleşik karo (kind 'all'): konum başına tek tuval = tek GPU katmanı. PDF bölgeye çizilir; yazı silgisizse doğrudan üstüne,
   // silgi varsa ayrı geçici tuvalde çizilip üstüne bindirilir (silgi PDF'i silmez)
+  // ---- yazı işçileri (arka plan iş parçacıkları): yazı katmanı OffscreenCanvas'ta, ana iş parçacığı dışında çizilir.
+  // İşçiye uygulamanın KENDİ çizim işlevlerinin kaynağı verilir (kod kopyası yok, çizim aynı). Çizgiler bir kez, sıkıştırılmış
+  // (Float32Array) gönderilir; sonra yalnızca yeni/değişen çizgiler. Herhangi bir hata → kalıcı olarak ana iş parçacığı yoluna dönülür.
+  const WK = { tried: false, ok: false, list: [], id: new WeakMap(), pack: new WeakMap(), nextId: 1, jid: 0, wait: new Map() };
+  function wkMain() {   // işçi içinde çalışır
+    const S = new Map(), cancelled = new Set();
+    const unpack = m => { const a = m.p, pts = new Array(a.length / 3); for (let i = 0, k = 0; k < a.length; i++, k += 3) { const q = { x: a[k], y: a[k + 1] }; if (a[k + 2] === a[k + 2]) q.pr = a[k + 2]; pts[i] = q; } return Object.assign({}, m.m, { points: pts }); };
+    const yieldW = () => new Promise(r => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });
+    onmessage = async ev => { const m = ev.data;
+      if (m.t === 'put') { for (const [id, v] of m.s) S.set(id, v); return; }
+      if (m.t === 'clear') { S.clear(); return; }
+      if (m.t === 'cancel') { cancelled.add(m.jid); return; }
+      if (m.t !== 'job') return;
+      try {
+        const c = new OffscreenCanvas(m.W, m.H), ctx = c.getContext('2d'); let t = performance.now();
+        for (const op of m.ops) {
+          ctx.save(); ctx.beginPath(); ctx.rect(op.px0, op.py0, op.pw, op.ph); ctx.clip(); ctx.translate(op.px0, op.py0); ctx.scale(op.pw / op.w, op.ph / op.h);
+          try {
+            for (let k = 0; k < op.ids.length;) { const list = [], end = Math.min(op.ids.length, k + 200);
+              for (; k < end; k++) { const v = S.get(op.ids[k]); if (!v) throw new Error('eksik çizgi ' + op.ids[k]); list.push(unpack(v)); }
+              paintStrokes(ctx, list, op.w, op.h);
+              if (performance.now() - t > 30) { await yieldW(); t = performance.now(); if (cancelled.has(m.jid)) { cancelled.delete(m.jid); postMessage({ t: 'done', jid: m.jid, cancelled: true }); return; } }
+            }
+          } finally { ctx.restore(); }
+        }
+        const bm = c.transferToImageBitmap(); postMessage({ t: 'done', jid: m.jid, bm }, [bm]);
+      } catch (e) { postMessage({ t: 'done', jid: m.jid, err: String(e && e.message || e) }); }
+    };
+  }
+  function wkFail(why) { if (WK.ok) console.warn('karo: yazı işçileri kapatıldı, ana iş parçacığında çiziliyor —', why); st.wkFail++; WK.ok = false; for (const x of WK.list) { try { x.w.terminate(); } catch (_) {} } WK.list = []; for (const [, f] of WK.wait) f({ err: 'kapandı' }); WK.wait.clear(); }
+  function wkInit() {
+    if (WK.tried) return WK.ok; WK.tried = true;
+    try {
+      const n = Math.max(1, Math.min(cfg.workers | 0, (navigator.hardwareConcurrency || 2) - 1));
+      if (!(cfg.workers > 0) || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || !OffscreenCanvas.prototype.transferToImageBitmap) return false;
+      const fns = [isRoundPen, pressF, newSegState, nextSegs, tailSeg, drawSegs, paintRoundStroke, tmpInkRelease, paintStrokes, tipSegment, tipPolyAdder, paintTipStroke].map(f => f.toString()).join('\n');
+      const url = URL.createObjectURL(new Blob(['const tmpInk=new OffscreenCanvas(1,1);let tmpInkT=0;const TMP_M=64;\n' + fns + '\n(' + wkMain.toString() + ')();'], { type: 'text/javascript' }));
+      for (let i = 0; i < n; i++) { const w = new Worker(url); w.onmessage = e => { const f = WK.wait.get(e.data.jid); if (f) { WK.wait.delete(e.data.jid); f(e.data); } }; w.onerror = e => wkFail(e.message || 'işçi hatası'); WK.list.push({ w, sent: new Map(), cur: null }); }
+      WK.ok = true;
+    } catch (e) { wkFail(e && e.message || e); }
+    return WK.ok;
+  }
+  function wkStop() { for (const x of WK.list) { try { x.w.terminate(); } catch (_) {} } for (const [, f] of WK.wait) f({ cancelled: true }); WK.wait.clear(); WK.list = []; WK.tried = WK.ok = false; }
+  function wkPack(s) { const rv = strokeRev.get(s) || 0, pts = s.points; let c = WK.pack.get(s); if (c && c.rv === rv && c.n === pts.length && c.pts === pts) return c;
+    const a = new Float32Array(pts.length * 3); for (let i = 0, k = 0; i < pts.length; i++, k += 3) { const q = pts[i]; a[k] = q.x; a[k + 1] = q.y; a[k + 2] = q.pr == null ? NaN : q.pr; }
+    const m = {}; for (const key in s) { if (key === 'points') continue; const v = s[key]; if (v == null || typeof v !== 'object' && typeof v !== 'function') m[key] = v; }
+    c = { rv, n: pts.length, pts, v: { m, p: a } }; WK.pack.set(s, c); return c; }
+  const wkId = s => { let id = WK.id.get(s); if (!id) { id = WK.nextId++; WK.id.set(s, id); } return id; };
+  // işçinin deposunu sayfaya göre tutar (sayfa/defter değişince temizlenir); eksik ve değişen çizgileri gönderir
+  function wkSync(x, lists) {
+    const key = current + '|' + (pdf && pdf.fingerprints && pdf.fingerprints[0] || ''), put = [];
+    let tot = 0; for (const n of [current, current + 1]) tot += (strokes[n] || []).length;
+    // sayfa/defter değişti ya da silinen çizgiler birikti: depo baştan
+    if (x.cur !== key || x.sent.size > tot * 2 + 2000) { x.w.postMessage({ t: 'clear' }); x.sent.clear(); x.cur = key; }
+    for (const list of lists) for (const s of list) { const id = wkId(s), c = wkPack(s); if (x.sent.get(id) !== c) { put.push([id, c.v]); x.sent.set(id, c); } }
+    if (put.length) x.w.postMessage({ t: 'put', s: put });
+  }
+  // birleşik bölgenin yazısı: şeritlere bölünüp işçilere dağıtılır, sonuçlar PDF tabanının üstüne bindirilir.
+  // true: tamam, null: iptal, false: işçi yolu kullanılamadı (ana iş parçacığı yolu denenir)
+  async function inkWorkers(grp, j, X0, Y0, Wc, Hc, base, er) {
+    const g = view.g, lv = grp[0].lv, N = WK.list.length; if (!N) return false;
+    const room = Math.max(Wc * 64, cfg.maxRegionPx - Wc * Hc), hs = Math.max(64, Math.min(Hc, Math.floor(room / N / Wc)));   // işçi başına şerit: geçici toplam ≤ maxRegionPx
+    const strips = []; for (let y = 0; y < Hc; y += hs) strips.push([y, Math.min(hs, Hc - y)]);
+    const x = base.getContext('2d'), t1 = performance.now(); let si = 0, fail = false, cancel = false;
+    const runOne = async wi => {
+      const w = WK.list[wi];
+      while (si < strips.length && !fail && !cancel) {
+        const [y, h] = strips[si++], ops = [], lists = [];
+        for (const p of g.pg) { if (!p) continue;
+          const px0 = p.bx * lv * g.r - X0, py0 = p.by * lv * g.r - Y0 - y, pw = p.w * lv * g.r, ph = p.h * lv * g.r;
+          if (px0 >= Wc || py0 >= h || px0 + pw <= 0 || py0 + ph <= 0) continue;
+          const e = IDX.get(p.n) || buildIdx(p.n, p.ps), ids = query(e, -px0 / pw, -py0 / ph, (Wc - px0) / pw, (h - py0) / ph); j.idx.set(p.n, e); if (!ids.length) continue;
+          const list = ids.map(i => e.arr[i]); lists.push(list); ops.push({ px0, py0, pw, ph, w: p.ps.width, h: p.ps.height, ids: list.map(wkId) });
+        }
+        if (!ops.length) continue;
+        wkSync(w, lists); const tp = Wc * h; tmpPix += tp; if (tmpPix > tmpPeak) tmpPeak = tmpPix;   // işçideki tuval de geçici bellek sayılır
+        let r; try { const msg = { t: 'job', W: Wc, H: h, ops, jid: ++WK.jid }, pr = new Promise(res => WK.wait.set(msg.jid, res)); w.w.postMessage(msg); let sentC = false; const iv = setInterval(() => { if (j.cancelled && !sentC) { sentC = true; w.w.postMessage({ t: 'cancel', jid: msg.jid }); } }, 30); try { r = await pr; } finally { clearInterval(iv); } }
+        finally { tmpPix -= tp; }
+        if (r.cancelled || j.cancelled) { if (r.bm) r.bm.close(); cancel = true; break; }
+        if (r.err || !r.bm) { fail = true; wkFail(r.err || 'sonuç yok'); break; }
+        try { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.drawImage(r.bm, 0, y); x.restore(); } finally { r.bm.close(); }   // yazı şeridi PDF tabanının üstüne
+      }
+    };
+    await Promise.all(WK.list.map((_, i) => runOne(i)));
+    cap(st.inkMs, performance.now() - t1); st.wkJobs++;
+    if (cancel || j.cancelled) return null; return fail ? false : true;
+  }
   async function allRegion(grp, j, X0, Y0, Wc, Hc) {
     const lv = grp[0].lv, base = await renderRegion({ kind: 'pdf', lv }, j, X0, Y0, Wc, Hc); if (!base) return null; let ok = false;
     try {
       const r = regionInk(lv, X0, Y0, Wc, Hc);
+      if (r.any && wkInit()) { const w = await inkWorkers(grp, j, X0, Y0, Wc, Hc, base, r.er); if (w === null) return null; if (w) { ok = true; return base; } }   // işçi yolu; olmazsa aşağıda ana iş parçacığı
       if (r.any && !r.er) { if (!await inkBand(grp, j, X0, Y0, Wc, Hc, base)) return null; }
       else if (r.any) { st.eraseSep++;   // yazı katmanı şeritler halinde (geçici piksel toplamı cfg.maxRegionPx'i aşmaz)
         const hs = Math.max(64, Math.min(Hc, Math.floor((cfg.maxRegionPx - Wc * Hc) / Wc))), x = base.getContext('2d');
@@ -390,7 +478,7 @@
     }, Math.min(d, 120)); };
   };
   TE.detach = () => {
-    if (!on) return; on = false; clearTimeout(tmr); clearTimeout(lowTmr);
+    if (!on) return; on = false; clearTimeout(tmr); clearTimeout(lowTmr); wkStop();
     TE.clear(); if (layer) layer.remove(); layer = null;
     if (vp) for (const [ev, o] of lsn) vp.removeEventListener(ev, TE._cancel, o); vp = null;
     window.scheduleTileRender = orig; orig = null;
