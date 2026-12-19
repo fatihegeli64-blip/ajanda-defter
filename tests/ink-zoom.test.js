@@ -21,6 +21,8 @@ let failed = 0;
 const check = (ok, name, detail) => { console.log(`${ok ? '✔' : '✘'} ${name}${detail ? '  (' + detail + ')' : ''}`); if (!ok) failed++; };
 
 async function serve(ctx) {
+  // HD (keskin katman) yolunu sınar: karo artık varsayılan, test kendisi seçmedikçe HD (EFNOTES_KARO=1 ile karo); bkz. tests/lib/harness.js
+  await ctx.addInitScript(k => { try { if (localStorage.getItem('efnotes-karo') == null) localStorage.setItem('efnotes-karo', k); } catch (_) {} }, process.env.EFNOTES_KARO === '1' ? '1' : '0');
   await ctx.route('**/*', route => {
     const u = new URL(route.request().url());
     let file = null;
