@@ -148,7 +148,7 @@
   const toBase = async () => { resetZoom(); applyTransform(true); current = base; await spread(); await W(1500); };
   function temizle() {   // test çizgileri bellekten silinir, sayfalar eski hâline döner
     try { if (window.TE) TE.detach(); } catch (_) {} mode = 'mevcut';
-    try { if (window.AF) AF.set(false); } catch (_) {}
+    try { if (window.AF) AF.set(AF_PREV === null ? false : AF_PREV); } catch (_) {}
     for (const n of PAGES()) { if (!base) break; const o = ORIG.get(n); if (o === undefined) delete strokes[n]; else strokes[n] = o; }
     try { undo.length = 0; redoStack.length = 0; if (window.ajandaInkCacheClear) ajandaInkCacheClear(); } catch (_) {}
   }
@@ -201,9 +201,10 @@
     }
     animateZoomReset(); await W(600);
   }
+  let AF_PREV = null;
   const loadEngines = () => {
     if (typeof hdPageGeom === 'undefined') (0, eval)(GEOM_SRC);   // bu sürümde yok: karo motorunun kullandığı sayfa geometrisi (dal kodundan, salt hesap)
-    if (!window.AF) { (0, eval)(APPFIX_SRC); AF.set(false); }
+    if (!window.AF) { (0, eval)(APPFIX_SRC); AF.set(false); AF_PREV = false; } else if (AF_PREV === null) AF_PREV = !!AF.on;   // uygulamada yama varsa kit bitince eski hâline döner
   };
   const loadTE = () => { if (!window.TE) { (0, eval)(ENGINE_SRC); TE.config({ T: 256, pad: 32, budgetMB: 64 }); } };
   // ---------- 9) ana akış: her çizgi sayısı için sırayla mevcut → yamalı → (karo) ----------
