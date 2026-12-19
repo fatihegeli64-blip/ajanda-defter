@@ -23,7 +23,7 @@
   let pix = 0, clock = 0, layer = null, on = false, view = null, queue = [], pumping = false, gen = 0;
   let job = null;   // süren bölge işi {keys, lv, cur, doc, pre, task, cancelled, idx}
   let tmpPix = 0, tmpPeak = 0, tmpN = 0;   // geçici (bölge) tuvalleri
-  const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, eraseSep: 0, snaps: 0, tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
+  const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, eraseSep: 0, snaps: 0, snapMs: [], tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
   const cap = (a, v) => { a.push(v); if (a.length > 200) a.splice(0, a.length - 200); };   // uzun kullanımda istatistik birikmesin
   TE.resetStats = () => { for (const k of Object.keys(st)) st[k] = Array.isArray(st[k]) ? [] : 0; tmpPeak = tmpPix; };
   TE.config = c => { Object.assign(cfg, c); TE.clear(); };
@@ -95,10 +95,10 @@
     const T = cfg.T, f = lv / zoom, vw = g.vr.width * g.r, vh = g.vr.height * g.r;
     const X0 = Math.floor((0 - g.ox) * f), Y0 = Math.floor((0 - g.oy) * f), W = Math.ceil(vw * f) + 1, H = Math.ceil(vh * f) + 1;
     if (!(W > 0 && H > 0) || W * H > cfg.maxRegionPx * 1.25) { snapDrop(); return; }
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+    const t0 = performance.now(), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
     if (snap && snap.cur === current) { const k = lv / snap.lv; x.drawImage(snap.c, snap.X0 * k - X0, snap.Y0 * k - Y0, snap.c.width * k, snap.c.height * k); }
     for (const t of olds) { const k = lv / t.lv, L = t.tx * T * k - X0, Tp = t.ty * T * k - Y0, S = T * k; if (L >= W || Tp >= H || L + S <= 0 || Tp + S <= 0) continue; x.drawImage(t.c, L, Tp, S, S); }
-    snapDrop(); snap = { c, lv, X0, Y0, cur: current }; pix += W * H; st.snaps++;
+    snapDrop(); snap = { c, lv, X0, Y0, cur: current }; pix += W * H; st.snaps++; cap(st.snapMs, performance.now() - t0);
     const sc = 1 / (lv * g.r); c.style.cssText = `position:absolute;left:0;top:0;width:${W * sc}px;height:${H * sc}px;transform:translate(${X0 * sc}px,${Y0 * sc}px);transform-origin:0 0;pointer-events:none;z-index:3`;
     c.addEventListener('contextlost', () => snapDrop()); layer.appendChild(c);
   }
