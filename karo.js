@@ -23,7 +23,7 @@
   let pix = 0, clock = 0, layer = null, on = false, view = null, queue = [], pumping = false, gen = 0;
   let job = null;   // süren bölge işi {keys, lv, cur, doc, pre, task, cancelled, idx}
   let tmpPix = 0, tmpPeak = 0, tmpN = 0;   // geçici (bölge) tuvalleri
-  const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, eraseSep: 0, snaps: 0, wkJobs: 0, wkFail: 0, derived: 0, opaque: 0, snapMs: [], tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
+  const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, eraseSep: 0, snaps: 0, ratioDrops: 0, wkJobs: 0, wkFail: 0, derived: 0, opaque: 0, snapMs: [], tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
   const cap = (a, v) => { a.push(v); if (a.length > 200) a.splice(0, a.length - 200); };   // uzun kullanımda istatistik birikmesin
   TE.resetStats = () => { for (const k of Object.keys(st)) st[k] = Array.isArray(st[k]) ? [] : 0; tmpPeak = tmpPix; };
   TE.config = c => { if ('workers' in c && c.workers !== cfg.workers) { wkStop(); WK.dead = false; } Object.assign(cfg, c); TE.clear(); };
@@ -126,9 +126,12 @@
         const px0 = p.bx * lv * g.r - tx0, py0 = p.by * lv * g.r - ty0, pw = p.w * lv * g.r, ph = p.h * lv * g.r;
         if (px0 >= Wc || py0 >= Hc || px0 + pw <= 0 || py0 + ph <= 0) continue;
         if (t.kind !== 'ink') {
-          const t1 = performance.now(), gm = hdPageGeom(p.i, vr, g.r, 0, 0); if (!gm) continue;
-          const X = v => (v - g.ox) * f - tx0, Y = v => (v - g.oy) * f - ty0;
           const page = await pdf.getPage(p.n); if (j.cancelled) return null;
+          const t1 = performance.now(), gm = hdPageGeom(p.i, vr, g.r, 0, 0); if (!gm) continue;
+          // sayfa konumu (hdPageGeom) canlı okunur; kitap kökeni de aynı anda canlı okunmalı: iş sürerken kaydırılırsa
+          // (momentum) işin başındaki köken PDF'i kaydırılan miktar kadar kaydırıyordu
+          const brL = book.getBoundingClientRect(), oxL = (brL.left - vr.left) * g.r, oyL = (brL.top - vr.top) * g.r;
+          const X = v => (v - oxL) * f - tx0, Y = v => (v - oyL) * f - ty0;
           const w = gm.w * f, h = gm.h * f, vp = page.getViewport({ scale: w / page.getViewport({ scale: 1 }).width });
           ctx.save(); ctx.beginPath(); ctx.rect(X(gm.c[0]), Y(gm.c[1]), gm.c[2] * f, gm.c[3] * f); ctx.clip();
           const task = page.render({ canvasContext: ctx, viewport: vp, transform: [1, 0, 0, h / Math.max(1, vp.height), X(gm.x), Y(gm.y)] }); j.task = task;
@@ -333,6 +336,7 @@
   // ---- güncelleme: kirli karolar, görünür liste, eksikleri kuyruğa
   TE.update = () => {
     if (!on || !pdf) return; if (pdf !== lastDoc) { lastDoc = pdf; gen++; TE.clear(); }   // başka defter açıldı: eski karolar ve dizin geçersiz
+    { const r0 = q(); if (lastR != null && Math.abs(r0 - lastR) > 1e-6) { gen++; cancelJob(); queue = []; snapDrop(); for (const k of [...tiles.keys()]) drop(k); st.ratioDrops++; } lastR = r0; }   // ekran oranı değişti (görünüm boyutu): karolar eski orana göre çizilmişti
     if (zoom <= TILE_FROM_ZOOM) { gen++; cancelJob(); queue = []; snapDrop(); for (const k of [...tiles.keys()]) drop(k); for (const n of [...IDX.keys()]) if (n < current - 2 || n > current + 3) IDX.delete(n); if (window.ajandaMemCheck) window.ajandaMemCheck(); TE.lastV = [current, zoom, panX, panY].join(); return; }
     if (lastCur !== current) { lastCur = current; for (const n of [...IDX.keys()]) if (n < current - 2 || n > current + 3) IDX.delete(n); }
     for (const t of [...tiles.values()]) if (!t.k.endsWith('|' + current)) drop(t.k);
@@ -430,13 +434,13 @@
           queue = queue.filter(x => !grp.includes(x));
           const ax = Math.min(...grp.map(x => x.tx)), bx = Math.max(...grp.map(x => x.tx)), ay = Math.min(...grp.map(x => x.ty)), by = Math.max(...grp.map(x => x.ty));
           const X0 = ax * T0 - P, Y0 = ay * T0 - P, Wc = (bx - ax + 1) * T0 + 2 * P, Hc = (by - ay + 1) * T0 + 2 * P;
-          const j = job = { keys: grp.map(x => x.k), kind: o.kind, lv: o.lv, cur: current, doc: pdf, pre: !!o.pre, task: null, cancelled: false, idx: new Map() };
+          const j = job = { keys: grp.map(x => x.k), kind: o.kind, lv: o.lv, r: view.g.r, cur: current, doc: pdf, pre: !!o.pre, task: null, cancelled: false, idx: new Map() };
           const ts = performance.now(); let reg = null;
           try {
             reg = o.kind === 'all' ? await allRegion(grp, j, X0, Y0, Wc, Hc) : o.kind === 'ink' && cfg.inkMode !== 'tile' ? await inkBand(grp, j, X0, Y0, Wc, Hc) : await renderRegion(o, j, X0, Y0, Wc, Hc);
             cap(st.bandMs, performance.now() - ts);
             // sonuç geçerli mi? (seviye/sayfa/defter aynı, yazı dizini değişmedi) — kaydırma sonucu geçersiz kılmaz
-            const valid = reg && !j.cancelled && on && view && j.lv === view.lv && j.cur === current && j.doc === pdf && [...j.idx].every(([n, e]) => IDX.get(n) === e);
+            const valid = reg && !j.cancelled && on && view && j.lv === view.lv && j.r === view.g.r && j.cur === current && j.doc === pdf && [...j.idx].every(([n, e]) => IDX.get(n) === e);
             if (!valid) { if (reg) st.discarded++; st.cancels++; break; }
             if (j.pre !== !!o.pre || o.gen !== gen) st.kept++;
             let tsl = performance.now();
@@ -469,7 +473,7 @@
       tmpPx: tmpPix, tmpN, tmpPeakPx: tmpPeak, tilePx: pix, tileMB: +(pix * 4 / 1048576).toFixed(1), tiles: tiles.size, held, stale, dirty,
       firstMs: st.firstMs.length ? Math.round(st.firstMs[st.firstMs.length - 1]) : null, visMs: st.visMs.length ? Math.round(st.visMs[st.visMs.length - 1]) : null, maxTask: Math.round(st.maxTask) }; };
   // ---- bağlama: uygulamanın keskin katmanı kapatılır, scheduleTileRender bu motora yönlenir
-  let orig = null, tmr = 0, lastDoc = null, lastCur = null, lowTmr = 0;
+  let orig = null, tmr = 0, lastDoc = null, lastCur = null, lowTmr = 0, lastR = null;
   let memReg = false, vp = null;
   const lsn = [['pointerdown', { capture: true }], ['wheel', { capture: true, passive: true }], ['touchstart', { capture: true, passive: true }]];
   // yeni hareket: bekleyen kuyruk temizlenir, süren iş iptal edilir (PDF görevi hemen; yazı dilimi biter bitmez). Hareket sırasında
