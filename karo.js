@@ -17,13 +17,13 @@
   if (window.TE) return;
   const TE = window.TE = {};
   let cfg = { T: 256, levels: 'exact', split: false, budgetMB: 64, frameMs: 8, pad: 32, pdfMode: 'region', inkMode: 'auto', regionMin: 12, prefetch: 1, flushEach: true, flushMs: 25, flushHow: 'gid',
-    maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: true, allBaseFrac: .75 };
+    maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: 'snap', allBaseFrac: .75 };
   const tiles = new Map();   // anahtar → karo {k, kind, lv, tx, ty, c, t, vis, used, held, stale, dirty}
   let upd0 = 0, firstDone = false, visDone = false, visLeft = 0;
   let pix = 0, clock = 0, layer = null, on = false, view = null, queue = [], pumping = false, gen = 0;
   let job = null;   // süren bölge işi {keys, lv, cur, doc, pre, task, cancelled, idx}
   let tmpPix = 0, tmpPeak = 0, tmpN = 0;   // geçici (bölge) tuvalleri
-  const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, eraseSep: 0, tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
+  const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, eraseSep: 0, snaps: 0, tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
   const cap = (a, v) => { a.push(v); if (a.length > 200) a.splice(0, a.length - 200); };   // uzun kullanımda istatistik birikmesin
   TE.resetStats = () => { for (const k of Object.keys(st)) st[k] = Array.isArray(st[k]) ? [] : 0; tmpPeak = tmpPix; };
   TE.config = c => { Object.assign(cfg, c); TE.clear(); };
@@ -78,14 +78,32 @@
   // ---- bellek: uygulamanın ortak bütçesi
   const memState = () => { try { return window.ajandaMemState ? window.ajandaMemState() : null; } catch (_) { return null; } };
   function memOK() { const s = memState(); if (!s) return true; return s.total + s.tmp + tmpPix < s.budget * cfg.prefetchMemFrac && s.budget >= s.base * .9; }
+  // kritik bellek: yerel bellek darlığı (bütçe tabanın %75'inin altına indi) ya da ortak toplam bütçeyi %20 aştı
+  function memCrit() { const s = memState(); if (!s) return false; return s.budget < s.base * .75 || s.total + s.tmp + tmpPix > s.budget * 1.2; }
   function budget(visPix) { let B = cfg.budgetMB * 1048576 / 4; const s = memState(); if (s) B = Math.min(B, Math.max(visPix * (memOK() ? 1.25 : 1), s.budget - (s.total - pix))); return B; }   // bellek darken pay yok: yalnızca görünenler
   // ---- karo önbelleği (LRU, ortak bütçe)
   function drop(k) { const t = tiles.get(k); if (!t) return; tiles.delete(k); pix -= t.c.width * t.c.height; t.c.width = t.c.height = 0; if (t.c.parentNode) t.c.remove(); }
   function visPixNow() { let p = 0; for (const t of tiles.values()) if (t.vis) p += t.c.width * t.c.height; return p; }
   // önce eski seviye (stale), sonra görünmeyen, en eskiden başlayarak; görünenler ve keep bırakılmaz
-  function evict(keep) { const B = budget(visPixNow()); if (pix <= B) return; const arr = [...tiles.values()].sort((a, b) => (!!b.stale - !!a.stale) || (!!a.vis - !!b.vis) || (a.t - b.t)); for (const t of arr) { if (pix <= B) break; if (keep.has(t.k) || (t.vis && !t.stale)) continue; drop(t.k); st.evicted++; } }
-  function dropStale() { for (const t of [...tiles.values()]) if (t.stale) drop(t.k); }
-  TE.clear = () => { cancelJob(); for (const k of [...tiles.keys()]) drop(k); IDX.clear(); queue = []; };
+  function evict(keep) { const B = budget(visPixNow()); if (pix <= B) return; const arr = [...tiles.values()].sort((a, b) => (!!b.stale - !!a.stale) || (!!a.vis - !!b.vis) || (a.t - b.t)); const crit = memCrit(); if (crit && snap) { snapDrop(); st.evicted++; } for (const t of arr) { if (pix <= B) break; if (keep.has(t.k) || (t.vis && !t.stale) || (t.stale && !crit)) continue; drop(t.k); st.evicted++; } }
+  function dropStale() { for (const t of [...tiles.values()]) if (t.stale) drop(t.k); snapDrop(); }
+  // ---- eski seviye anlık görüntüsü (keepOld 'snap'): eski karolar görünür alan kadar TEK tuvale birleştirilir (tek katman),
+  // yeni seviyenin görünen karoları tamamlanınca bırakılır
+  let snap = null;   // { c, lv, X0, Y0, cur }
+  function snapDrop() { if (!snap) return; pix -= snap.c.width * snap.c.height; snap.c.width = snap.c.height = 0; if (snap.c.parentNode) snap.c.remove(); snap = null; }
+  function snapBuild(g, lv, olds) {
+    const T = cfg.T, f = lv / zoom, vw = g.vr.width * g.r, vh = g.vr.height * g.r;
+    const X0 = Math.floor((0 - g.ox) * f), Y0 = Math.floor((0 - g.oy) * f), W = Math.ceil(vw * f) + 1, H = Math.ceil(vh * f) + 1;
+    if (!(W > 0 && H > 0) || W * H > cfg.maxRegionPx * 1.25) { snapDrop(); return; }
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+    if (snap && snap.cur === current) { const k = lv / snap.lv; x.drawImage(snap.c, snap.X0 * k - X0, snap.Y0 * k - Y0, snap.c.width * k, snap.c.height * k); }
+    for (const t of olds) { const k = lv / t.lv, L = t.tx * T * k - X0, Tp = t.ty * T * k - Y0, S = T * k; if (L >= W || Tp >= H || L + S <= 0 || Tp + S <= 0) continue; x.drawImage(t.c, L, Tp, S, S); }
+    snapDrop(); snap = { c, lv, X0, Y0, cur: current }; pix += W * H; st.snaps++;
+    const sc = 1 / (lv * g.r); c.style.cssText = `position:absolute;left:0;top:0;width:${W * sc}px;height:${H * sc}px;transform:translate(${X0 * sc}px,${Y0 * sc}px);transform-origin:0 0;pointer-events:none;z-index:3`;
+    c.addEventListener('contextlost', () => snapDrop()); layer.appendChild(c);
+  }
+  TE.snap = () => snap ? { w: snap.c.width, h: snap.c.height, lv: snap.lv } : null;
+  TE.clear = () => { snapDrop(); cancelJob(); for (const k of [...tiles.keys()]) drop(k); IDX.clear(); queue = []; };
   TE.pix = () => pix; TE.count = () => tiles.size; TE.gen = () => gen; TE.on = () => on;
   function cancelJob() { if (!job) return; job.cancelled = true; if (job.task) { try { job.task.cancel(); } catch (_) {} st.taskCancels++; } }
   // ---- karo çizimi: dünya bölgesi (X0,Y0, Wc×Hc cihaz px) → geçici tuval (iptalde null; tuval finally ile bırakılır)
@@ -200,7 +218,7 @@
   // ---- güncelleme: kirli karolar, görünür liste, eksikleri kuyruğa
   TE.update = () => {
     if (!on || !pdf) return; if (pdf !== lastDoc) { lastDoc = pdf; gen++; TE.clear(); }   // başka defter açıldı: eski karolar ve dizin geçersiz
-    if (zoom <= TILE_FROM_ZOOM) { gen++; cancelJob(); queue = []; for (const k of [...tiles.keys()]) drop(k); for (const n of [...IDX.keys()]) if (n < current - 2 || n > current + 3) IDX.delete(n); if (window.ajandaMemCheck) window.ajandaMemCheck(); TE.lastV = [current, zoom, panX, panY].join(); return; }
+    if (zoom <= TILE_FROM_ZOOM) { gen++; cancelJob(); queue = []; snapDrop(); for (const k of [...tiles.keys()]) drop(k); for (const n of [...IDX.keys()]) if (n < current - 2 || n > current + 3) IDX.delete(n); if (window.ajandaMemCheck) window.ajandaMemCheck(); TE.lastV = [current, zoom, panX, panY].join(); return; }
     if (lastCur !== current) { lastCur = current; for (const n of [...IDX.keys()]) if (n < current - 2 || n > current + 3) IDX.delete(n); }
     for (const t of [...tiles.values()]) if (!t.k.endsWith('|' + current)) drop(t.k);
     gen++;
@@ -231,8 +249,12 @@
     if (job && !job.cancelled && (job.lv !== lv || job.cur !== current || job.doc !== pdf || (changed && job.kind !== 'pdf') || (job.pre && !memOK()))) cancelJob();
     const inJob = new Set(job && !job.cancelled ? job.keys : []);
     // eski seviyenin karoları: yenileri tamamlanana kadar altta ölçekli görünür (yalnızca eşi tam olanlar ve bellek rahatsa)
-    const ok = cfg.keepOld && memOK();
-    for (const t of [...tiles.values()]) { if (t.lv === lv) continue;
+    const ok = cfg.keepOld && !memCrit();   // eski görüntü yenisi hazır olana kadar korunur; yalnızca kritik bellekte bırakılır
+    if (snap && (!ok || changed || snap.cur !== current)) snapDrop();
+    if (cfg.keepOld === 'snap') { const olds = [...tiles.values()].filter(t => t.lv !== lv && !t.held && t.c.style.display !== 'none' && (t.vis || t.stale));
+      if (ok && !changed && (olds.length || (snap && snap.lv !== lv))) snapBuild(g, lv, olds);
+      for (const t of [...tiles.values()]) if (t.lv !== lv) drop(t.k); }
+    else for (const t of [...tiles.values()]) { if (t.lv === lv) continue;
       if (cfg.levels !== 'exact') continue;
       const pk = partnerKey(t.k), q = pk && tiles.get(pk);
       if (ok && !t.held && !t.dirty && (!pk || (q && !q.held && !q.dirty))) { t.stale = true; t.vis = false; place(t); t.c.style.display = ''; } else drop(t.k);
@@ -335,8 +357,8 @@
     try { clearTimeout(renderTimer); renderVersion++; cancelTiles(); } catch (_) {}
     dropHD();
     if (!memReg && window.ajandaMemRegister) { memReg = true;   // pikseller "ekran" kaleminde zaten sayılıyor; burada yalnızca bırakma sırası verilir
-      window.ajandaMemRegister('karo', () => 0, () => { let m = Infinity; for (const t of tiles.values()) if ((!t.vis || t.stale) && (t.used || 0) < m) m = t.used || 0; return m; },
-        () => { let bk = null, m = Infinity; for (const t of tiles.values()) if ((!t.vis || t.stale) && (t.used || 0) < m) { m = t.used || 0; bk = t.k; } if (bk) { drop(bk); st.evicted++; } }); }
+      window.ajandaMemRegister('karo', () => 0, () => { let m = Infinity; for (const t of tiles.values()) if ((!t.vis || t.stale) && !(t.stale && !memCrit()) && (t.used || 0) < m) m = t.used || 0; return m; },
+        () => { let bk = null, m = Infinity; for (const t of tiles.values()) if ((!t.vis || t.stale) && !(t.stale && !memCrit()) && (t.used || 0) < m) { m = t.used || 0; bk = t.k; } if (bk) { drop(bk); st.evicted++; } }); }
     layer = document.createElement('div'); layer.id = 'teLayer'; layer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:7';
     book.appendChild(layer);
     vp = book.parentElement; for (const [ev, o] of lsn) vp.addEventListener(ev, TE._cancel, o);
