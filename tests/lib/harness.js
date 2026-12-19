@@ -14,6 +14,9 @@ if (!fs.existsSync(path.join(PDFJS, 'pdf.min.js'))) { console.error('✘ PDF.js 
 let curRoot = ROOT;   // setRoot: aynı tarayıcı deposuyla başka bir sürümü (ör. eski sürüm) açmak için
 const setRoot = r => { curRoot = r || ROOT; };
 async function serve(ctx) {
+  // Karo artık uygulamada varsayılan. Eski testler HD (keskin katman) yolunu sınamaya devam eder: test kendisi seçmedikçe
+  // 'efnotes-karo' = '0' (EFNOTES_KARO=1 ile bütün testler karo açık koşar). Karo testleri karoyu açıkça açar.
+  await ctx.addInitScript(k => { try { if (localStorage.getItem('efnotes-karo') == null) localStorage.setItem('efnotes-karo', k); } catch (_) {} }, process.env.EFNOTES_KARO === '1' ? '1' : '0');
   await ctx.route('**/*', r => {
     const u = new URL(r.request().url());
     let f = u.href.startsWith(CDN) ? path.join(PDFJS, path.basename(u.pathname)) : u.origin === ORIGIN ? path.join(curRoot, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname)) : null;
@@ -24,7 +27,8 @@ async function serve(ctx) {
 // Eski "design/base" biçimi: open(genişlik, yükseklik) → {b, p}
 async function open(vw = 1180, vh = 820) {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 2, hasTouch: true });
-  await serve(ctx); const p = await ctx.newPage(); await p.goto(ORIGIN + '/index.html');
+  await serve(ctx); const p = await ctx.newPage();
+  await p.goto(ORIGIN + '/index.html');
   await p.waitForFunction(() => typeof openPDF === 'function' && window.ajandaWizard); await p.waitForTimeout(1500); return { b, p, ctx };
 }
 // Ayrıntılı açılış: {w,h,dpr,mem} → {b, ctx, p, errs}

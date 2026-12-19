@@ -41,7 +41,8 @@ Tüm veriler cihazda saklanır, hiçbir sunucuya gönderilmez.
 ## Geliştirici notları
 - `npm test` tüm uçtan uca testleri masaüstü Chromium'da çalıştırır (gerçek Android cihaz testi değildir).
 - `inkpatch.js`: silme / geri alma / kement sonrası sayfanın yazı görüntüsünü baştan çizmek yerine yalnızca değişen bölgeyi yeniden çizer. Sorun olursa kapatmak için tarayıcı konsolunda `localStorage.setItem('efnotes-inkpatch','0')`.
-- `karo.js`: deneysel hibrit karo motoru, **varsayılan kapalı**. Web sürümünde adrese `?karo=1` eklenerek açılır, `?karo=0` ile kapanır.
+- `karo.js`: hibrit karo motoru, **varsayılan açık** (HD keskin katman yedek olarak durur). Web sürümünde adrese `?karo=0` eklenerek kapanır,
+  `?karo=1` ile yeniden açılır; güvenli kipte karo açılmaz. Testler, kendileri seçmedikçe HD yolunu sınar (`EFNOTES_KARO=1` ile hepsi karo açık).
   PDF.js görevleri iptal edilebilir, geçici bölge tuvali en çok 4 M piksel, aynı anda tek PDF çizimi, ortak bellek bütçesine bağlıdır.
   Konum başına tek tuval (PDF + yazı birleşik, `split:false`); silgi içeren bölgede yazı ayrı geçici tuvalde çizilip bindirilir
   (silgi PDF'i silmez). Zoomda eski seviye, yeni görünen karolar tamamlanana kadar tek bir anlık görüntü tuvalinde korunur

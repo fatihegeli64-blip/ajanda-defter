@@ -1,8 +1,7 @@
-/* EFnotes — hibrit karo motoru (karo.js). VARSAYILAN KAPALI: yalnızca açıkça etkinleştirilirse uygulamanın keskin katmanı
-   (HD şerit sistemi) yerine geçer. 256 px karolar, 32 px taşma payı, PDF ve yazı karoları ayrı, ortak LRU bütçesi, görünür karolar
+/* EFnotes — hibrit karo motoru (karo.js). VARSAYILAN AÇIK: uygulamanın keskin katmanı (HD şerit sistemi) yerine geçer;
+   HD yolu yedek olarak durur (?karo=0, güvenli kip). 256 px karolar, 32 px taşma payı, PDF ve yazı karoları ayrı, ortak LRU bütçesi, görünür karolar
    önce, dokunuşta bekleyen işler iptal (nesil sayacı), uzun yazı çizimleri dilimlenir.
-   Etkinleştirme (deneme): web sürümünde adrese ?karo=1 (kapatmak için ?karo=0) — tercih localStorage 'efnotes-karo' olarak saklanır.
-   Masaüstü ölçümlerinde daha akıcı ama daha çok bellek kullandığı görüldü; varsayılan yapılmadan önce gerçek cihazda ölçülmeli.
+   Kapatma: web sürümünde adrese ?karo=0 (yeniden açmak için ?karo=1) — tercih localStorage 'efnotes-karo' olarak saklanır.
    Çökme sertleştirmesi (crash-hardening):
    - PDF.js RenderTask saklanır; yakınlık seviyesi / sayfa / defter değişince ya da önden hazırlık işi bir hareketle bölününce iptal edilir.
    - Geçici bölge tuvali en çok cfg.maxRegionPx piksel ve cfg.maxRegionDim kenar; görünür alan tek dev tuvale çizilmez (parçalanır).
@@ -577,9 +576,9 @@
     for (const kind of ['pdf', 'all', 'ink']) for (const t of tiles.values()) { if (t.kind !== kind || Math.abs(t.lv - lv) > 1e-9 || t.held || t.c.style.display === 'none') continue; drawTile(x, t, g.ox + t.tx * T * f, g.oy + t.ty * T * f, T * f); }
     return c;
   };
-  // etkinleştirme tercihi (varsayılan kapalı). Güvenli kipte (art arda çökme şüphesi) karo açılmaz.
+  // etkinleştirme tercihi (varsayılan açık; 'efnotes-karo' = '0' kapatır). Güvenli kipte (art arda çökme şüphesi) karo açılmaz.
   try { const m = /[?&]karo=([01])\b/.exec(location.search); if (m) localStorage.setItem('efnotes-karo', m[1]); } catch (_) {}
-  let want = false; try { want = localStorage.getItem('efnotes-karo') === '1'; } catch (_) {}
+  let want = true; try { want = localStorage.getItem('efnotes-karo') !== '0'; } catch (_) {}
   if (window.__ajSafe) want = false;
   TE.enabled = want;
   if (want) { const iv = setInterval(() => { if (typeof pdf !== 'undefined' && pdf && typeof book !== 'undefined') { clearInterval(iv); try { TE.attach(); } catch (e) { console.warn('karo motoru açılamadı', e); } } }, 1000); }   // defter sonradan açılabilir: bağlanana kadar seyrek yokla
