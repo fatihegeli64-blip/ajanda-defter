@@ -26,7 +26,7 @@
   const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, eraseSep: 0, snaps: 0, wkJobs: 0, wkFail: 0, derived: 0, opaque: 0, snapMs: [], tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
   const cap = (a, v) => { a.push(v); if (a.length > 200) a.splice(0, a.length - 200); };   // uzun kullanımda istatistik birikmesin
   TE.resetStats = () => { for (const k of Object.keys(st)) st[k] = Array.isArray(st[k]) ? [] : 0; tmpPeak = tmpPix; };
-  TE.config = c => { if ('workers' in c && c.workers !== cfg.workers) wkStop(); Object.assign(cfg, c); TE.clear(); };
+  TE.config = c => { if ('workers' in c && c.workers !== cfg.workers) { wkStop(); WK.dead = false; } Object.assign(cfg, c); TE.clear(); };
   TE.cfg = () => cfg;
   const q = () => hdRatioFor(book.parentElement.getBoundingClientRect());
   // ---- dünya koordinatı: kitap içi (dönüşümsüz) CSS px × seviye yakınlığı × cihaz oranı
@@ -209,8 +209,9 @@
       } catch (e) { postMessage({ t: 'done', jid: m.jid, err: String(e && e.message || e) }); }
     };
   }
-  function wkFail(why) { if (WK.ok) console.warn('karo: yazı işçileri kapatıldı, ana iş parçacığında çiziliyor —', why); st.wkFail++; WK.ok = false; for (const x of WK.list) { try { x.w.terminate(); } catch (_) {} } WK.list = []; for (const [, f] of WK.wait) f({ err: 'kapandı' }); WK.wait.clear(); }
+  function wkFail(why) { WK.dead = true; if (WK.ok) console.warn('karo: yazı işçileri kapatıldı, ana iş parçacığında çiziliyor —', why); st.wkFail++; WK.ok = false; for (const x of WK.list) { try { x.w.terminate(); } catch (_) {} } WK.list = []; for (const [, f] of WK.wait) f({ err: 'kapandı' }); WK.wait.clear(); }
   function wkInit() {
+    if (WK.dead) return false;   // bir kez arızalanan işçiler bu oturumda yeniden kurulmaz (TE.config({workers}) ile elle açılabilir)
     if (WK.tried) return WK.ok; WK.tried = true;
     try {
       const n = Math.max(1, Math.min(cfg.workers | 0, (navigator.hardwareConcurrency || 2) - 1));
@@ -222,6 +223,9 @@
     } catch (e) { wkFail(e && e.message || e); }
     return WK.ok;
   }
+  TE.wk = () => ({ on: WK.ok, dead: !!WK.dead, n: WK.list.length, jobs: st.wkJobs, fail: st.wkFail });
+  // yalnızca test: işçi deposunu ana iş parçacığıyla uyumsuz bırakır (sonraki işte işçi 'eksik çizgi' hatası verir → eski yola dönüş)
+  TE._wkBreak = () => { WK.breakNext = true; };
   function wkStop() { for (const x of WK.list) { try { x.w.terminate(); } catch (_) {} } for (const [, f] of WK.wait) f({ cancelled: true }); WK.wait.clear(); WK.list = []; WK.tried = WK.ok = false; }
   function wkPack(s) { const rv = strokeRev.get(s) || 0, pts = s.points; let c = WK.pack.get(s); if (c && c.rv === rv && c.n === pts.length && c.pts === pts) return c;
     const a = new Float32Array(pts.length * 3); for (let i = 0, k = 0; i < pts.length; i++, k += 3) { const q = pts[i]; a[k] = q.x; a[k + 1] = q.y; a[k + 2] = q.pr == null ? NaN : q.pr; }
@@ -236,42 +240,48 @@
     if (x.cur !== key || x.sent.size > tot * 2 + 2000) { x.w.postMessage({ t: 'clear' }); x.sent.clear(); x.cur = key; }
     for (const list of lists) for (const s of list) { const id = wkId(s), c = wkPack(s); if (x.sent.get(id) !== c) { put.push([id, c.v]); x.sent.set(id, c); } }
     if (put.length) x.w.postMessage({ t: 'put', s: put });
+    if (WK.breakNext) { WK.breakNext = false; x.w.postMessage({ t: 'clear' }); }   // yalnızca test (TE._wkBreak)
   }
   // birleşik bölgenin yazısı: şeritlere bölünüp işçilere dağıtılır, sonuçlar PDF tabanının üstüne bindirilir.
-  // true: tamam, null: iptal, false: işçi yolu kullanılamadı (ana iş parçacığı yolu denenir)
+  // true: tamam, null: iptal, dizi: işçi arızası — tabana henüz bindirilmemiş şeritler [y, h] (ana iş parçacığı yalnızca bunları çizer)
   async function inkWorkers(grp, j, X0, Y0, Wc, Hc, base, er) {
     const g = view.g, lv = grp[0].lv, N = WK.list.length; if (!N) return false;
     const room = Math.max(Wc * 64, cfg.maxRegionPx - Wc * Hc), hs = Math.max(64, Math.min(Hc, Math.floor(room / N / Wc)));   // işçi başına şerit: geçici toplam ≤ maxRegionPx
-    const strips = []; for (let y = 0; y < Hc; y += hs) strips.push([y, Math.min(hs, Hc - y)]);
+    const strips = []; for (let y = 0; y < Hc; y += hs) strips.push([y, Math.min(hs, Hc - y)]); const done = strips.map(() => false);
     const x = base.getContext('2d'), t1 = performance.now(); let si = 0, fail = false, cancel = false;
     const runOne = async wi => {
       const w = WK.list[wi];
       while (si < strips.length && !fail && !cancel) {
-        const [y, h] = strips[si++], ops = [], lists = [];
+        const sk = si++, [y, h] = strips[sk], ops = [], lists = [];
         for (const p of g.pg) { if (!p) continue;
           const px0 = p.bx * lv * g.r - X0, py0 = p.by * lv * g.r - Y0 - y, pw = p.w * lv * g.r, ph = p.h * lv * g.r;
           if (px0 >= Wc || py0 >= h || px0 + pw <= 0 || py0 + ph <= 0) continue;
           const e = IDX.get(p.n) || buildIdx(p.n, p.ps), ids = query(e, -px0 / pw, -py0 / ph, (Wc - px0) / pw, (h - py0) / ph); j.idx.set(p.n, e); if (!ids.length) continue;
           const list = ids.map(i => e.arr[i]); lists.push(list); ops.push({ px0, py0, pw, ph, w: p.ps.width, h: p.ps.height, ids: list.map(wkId) });
         }
-        if (!ops.length) continue;
+        if (!ops.length) { done[sk] = true; continue; }
         wkSync(w, lists); const tp = Wc * h; tmpPix += tp; if (tmpPix > tmpPeak) tmpPeak = tmpPix;   // işçideki tuval de geçici bellek sayılır
         let r; try { const msg = { t: 'job', W: Wc, H: h, ops, jid: ++WK.jid }, pr = new Promise(res => WK.wait.set(msg.jid, res)); w.w.postMessage(msg); let sentC = false; const iv = setInterval(() => { if (j.cancelled && !sentC) { sentC = true; w.w.postMessage({ t: 'cancel', jid: msg.jid }); } }, 30); try { r = await pr; } finally { clearInterval(iv); } }
         finally { tmpPix -= tp; }
         if (r.cancelled || j.cancelled) { if (r.bm) r.bm.close(); cancel = true; break; }
         if (r.err || !r.bm) { fail = true; wkFail(r.err || 'sonuç yok'); break; }
-        try { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.drawImage(r.bm, 0, y); x.restore(); } finally { r.bm.close(); }   // yazı şeridi PDF tabanının üstüne
+        try { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.drawImage(r.bm, 0, y); x.restore(); done[sk] = true; } finally { r.bm.close(); }   // yazı şeridi PDF tabanının üstüne
       }
     };
     await Promise.all(WK.list.map((_, i) => runOne(i)));
     cap(st.inkMs, performance.now() - t1); st.wkJobs++;
-    if (cancel || j.cancelled) return null; return fail ? false : true;
+    if (cancel || j.cancelled) return null; return fail ? strips.filter((_, i) => !done[i]) : true;
   }
   async function allRegion(grp, j, X0, Y0, Wc, Hc) {
     const lv = grp[0].lv, base = await renderRegion({ kind: 'pdf', lv }, j, X0, Y0, Wc, Hc); if (!base) return null; let ok = false;
     try {
       const r = regionInk(lv, X0, Y0, Wc, Hc);
-      if (r.any && wkInit()) { const w = await inkWorkers(grp, j, X0, Y0, Wc, Hc, base, r.er); if (w === null) return null; if (w) { ok = true; return base; } }   // işçi yolu; olmazsa aşağıda ana iş parçacığı
+      if (r.any && wkInit()) { const w = await inkWorkers(grp, j, X0, Y0, Wc, Hc, base, r.er); if (w === null) return null;
+        if (w !== true) {   // işçi arızası: kalan şeritler ana iş parçacığında ayrı katmanda çizilip bindirilir (bindirilmiş şeritler ikinci kez çizilmez)
+          const x = base.getContext('2d');
+          for (const [y, h] of w) { const ic = await inkBand(grp, j, X0, Y0 + y, Wc, h); if (!ic) return null;
+            try { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.drawImage(ic, 0, y); x.restore(); } finally { tmpFree(ic); } } }
+        ok = true; return base; }
       if (r.any && !r.er) { if (!await inkBand(grp, j, X0, Y0, Wc, Hc, base)) return null; }
       else if (r.any) { st.eraseSep++;   // yazı katmanı şeritler halinde (geçici piksel toplamı cfg.maxRegionPx'i aşmaz)
         const hs = Math.max(64, Math.min(Hc, Math.floor((cfg.maxRegionPx - Wc * Hc) / Wc))), x = base.getContext('2d');
