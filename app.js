@@ -541,6 +541,8 @@ function viewRect() {
   return { left:r.left, top:r.top, right:r.right, bottom:r.bottom };
 }
 
+// Biten PDF görevi listeden çıkar (önceden bir sonraki çizime kadar listede kalıyor, iptal çağrısı bitmiş görevlere gidiyordu)
+function tileDone(t){const i=tileTasks.indexOf(t);if(i>=0)tileTasks.splice(i,1);}
 function cancelTiles() {
   tileTasks.forEach(t => { try { t.cancel(); } catch(_) {} });
   tileTasks = [];
@@ -1438,7 +1440,7 @@ async function hdRenderStrip(version,m,vr,ratio,pl){
         ctx.save();ctx.beginPath();ctx.rect(g.c[0],g.c[1],g.c[2],g.c[3]);ctx.clip();
         const task=page.render({canvasContext:ctx,viewport,transform:[1,0,0,g.h/Math.max(1,viewport.height),g.x,g.y]});tileTasks.push(task);
         try{await task.promise;}catch(e){ctx.restore();free();if(e?.name==="RenderingCancelledException")return true;window.__tileErr=String(e&&e.message||e).slice(0,60);tileFailed=true;return true;}
-        ctx.restore();
+        tileDone(task);ctx.restore();
       }
     }
     m.pdf=performance.now()-tP;
@@ -1515,7 +1517,7 @@ async function hdRenderFull(version,m) {
     ctx.save();ctx.beginPath();ctx.rect(g.c[0],g.c[1],g.c[2],g.c[3]);ctx.clip();
     const task=page.render({canvasContext:ctx,viewport,transform:[1,0,0,h/Math.max(1,viewport.height),x,y]});tileTasks.push(task);
     try{await task.promise;}catch(e){ctx.restore();hdFree(st);if(e?.name==="RenderingCancelledException")return;window.__tileErr=String(e&&e.message||e).slice(0,60);tileFailed=true;return;}
-    ctx.restore();
+    tileDone(task);ctx.restore();
   }
   m.pdf=performance.now()-tP;
   // El yazısı ve çıkartmalar/metinler/şekiller de aynı keskin katmana çizilir (DOM'daki kopyaları gizlenir).
