@@ -26,6 +26,17 @@ const MAX_DPR = 2.5;
           // kutular biraz fazla örneklenir; yakınlaştırmada kenarlar keskin kalır
 const TILE_FROM_ZOOM = 1.12;      // bu yakınlaştırmadan sonra görünen bölge ayrıca keskin çizilir
 const INK_PIXEL_BUDGET = 10e6;   // tek bir el yazısı tuvali için en fazla piksel (bellek koruması)
+/* Çökme koruması (güvenli kip): yakınlaşmış (keskin katmanlı) oturum sürerken işaret bırakılır; uygulama gizlenince/uzaklaşınca
+   silinir. Açılışta işaret duruyorsa önceki oturum yakınlaşmışken beklenmedik biçimde kapanmıştır (WebView çizim sürecinin ya da
+   uygulamanın bellek yüzünden kapatılması en olası neden). Bu oturumda bellek kullanımı düşürülür: keskin katman cihaz oranı 1,
+   ortak görüntü bütçesi %60, sayfa görüntüsü piksel sınırı düşük, deneysel karo motoru kapalı. Görüntü biraz yumuşar, veri etkilenmez.
+   ?guvenli=1 ile elle açılabilir. Yalnızca bu oturum için geçerlidir. */
+const AJ_GUARD="efnotes-zoom-guard";let ajGuardOn=false;
+window.__ajSafe=false;
+try{const g=JSON.parse(localStorage.getItem(AJ_GUARD)||"null");if(g&&g.t&&Date.now()-g.t<864e5)window.__ajSafe={z:g.z||0,t:g.t};localStorage.removeItem(AJ_GUARD);if(/[?&]guvenli=1\b/.test(location.search))window.__ajSafe=window.__ajSafe||{z:0,t:0,elle:true};}catch(_){}
+function ajGuard(on){on=!!on;if(on===ajGuardOn)return;ajGuardOn=on;try{if(on)localStorage.setItem(AJ_GUARD,JSON.stringify({t:Date.now(),z:Math.round(zoom*100)}));else localStorage.removeItem(AJ_GUARD);}catch(_){}}
+window.ajandaSafeMode=()=>window.__ajSafe||false;
+if(window.__ajSafe)setTimeout(function tell(n){if(window.ajandaToast){try{window.ajandaToast("Önceki oturum yakınlaşmışken kapandı. Bu oturumda düşük bellek kipi açık (yakınlaşmada görüntü biraz yumuşak olabilir).");}catch(_){}}else if((n||0)<20)setTimeout(()=>tell((n||0)+1),500);},1500);
 
 let pdf = null, current = 1, strokes = {}, undo = [], redoStack = [];
 let tool = "pen", active = null, activePage = null, turning = false;
@@ -193,7 +204,7 @@ function hdLiveCommit(index,st){
   liveCtx=null;liveIndex=-1;delete st._s;delete st._ratio;delete st._hd;delete st._ek;
 }
 // Keskin katmanın piksel oranı (ekran tuvali bununla aynı olmalı ki katmanlar birebir üst üste gelsin)
-function hdRatioFor(vr){let q=Math.min(window.devicePixelRatio||1,3);while(vr.width*vr.height*q*q>9e6&&q>1)q-=.25;return q;}
+function hdRatioFor(vr){let q=Math.min(window.devicePixelRatio||1,window.__ajSafe?1:3);while(vr.width*vr.height*q*q>9e6&&q>1)q-=.25;return q;}
 // ===== Yakınlaşmışken keskin katman hazır değilse (kaydırma/zoom sonrası) yazı: ekran çözünürlüğünde ayrı katman =====
 // Eskiden çizgi düşük çözünürlüklü sayfa tuvaline düşüyor, büyütülünce bulanık/kalın görünüyor, ~1 sn sonra keskin katman
 // gelince birden değişiyordu. Artık çizgi baştan ekran pikselinde ve keskin katmanla aynı dönüşümle çizilir; keskin katman
@@ -336,7 +347,8 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 // iOS arka plana alınca (ekran kilidi) tuvallerin içini boşaltabiliyor: geri dönünce keskin katman yeniden çizilir.
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&pdf&&(hdState||zoom>1.01)){book.classList.add("hd-stale");scheduleTileRender(60);}});
 window.addEventListener("pageshow",e=>{if(e.persisted&&pdf&&(hdState||zoom>1.01)){book.classList.add("hd-stale");scheduleTileRender(60);}});
-window.addEventListener("pagehide",()=>{if(saveTimer)flushSave();});
+window.addEventListener("pagehide",()=>{if(saveTimer)flushSave();ajGuard(false);});
+document.addEventListener("visibilitychange",()=>{ajGuard(document.visibilityState!=="hidden"&&zoom>=TILE_FROM_ZOOM);});
 window.ajandaFlushSave=()=>{if(saveTimer)flushSave();};
 // ===== Kurtarma günlüğü (çökmede son yazılar kaybolmasın) =====
 // Asıl kayıt kalem kalktıktan ~1–3 sn sonra yazılır; o arada uygulama kapanırsa son çizgiler kayboluyordu.
@@ -607,6 +619,7 @@ function writeTransform() {
   }
   appliedZoom=zoom; appliedPanX=panX; appliedPanY=panY;
   book.classList.toggle("is-zoomed",zoom>1.01);
+  ajGuard(zoom>=TILE_FROM_ZOOM&&document.visibilityState!=="hidden");
   try{updateZoomBadge();}catch(_){}
 }
 // Yakınlaştırma çubuğu (sayfa çubuğunun üstünde): yakınlaştırırken yüzde ve kilit görünür, durunca kaybolur.
@@ -952,7 +965,7 @@ function paintStrokes(ctx,list,width,height) {
 // aşılınca, hangi önbellekte olursa olsun en uzun süredir kullanılmayan görüntü bırakılır (ekrandaki sayfalar korunur).
 // Her önbellek kendini kaydeder: pix() → piksel, oldest() → bırakılabilir en eski kaydın son kullanım zamanı (yoksa Infinity),
 // evict() → o kaydı bırakır. Bırakılan görüntü gerekirse yeniden hazırlanır; görüntü kalitesi değişmez.
-const AJ_DM=navigator.deviceMemory||4,MEM_BASE=(AJ_DM>=6?100:AJ_DM>=4?80:60)*1048576/4;
+const AJ_DM=navigator.deviceMemory||4,MEM_BASE=Math.round((AJ_DM>=6?100:AJ_DM>=4?80:60)*(window.__ajSafe?.6:1)*1048576/4);
 /* Dinamik bütçe: Android'den gelen anlık boş bellek ve bellek darlığı bildirimine göre bütçe küçülür (asla tabanın üstüne çıkmaz).
    memF: boş bellek oranından; memTrimF: darlık bildirimi (60 sn geçerli). Tarayıcıda köprü yoksa bütçe tabandır. */
 let MEM_BUDGET=MEM_BASE,memF=1,memTrimF=1,memTrimT=0,memNative=null;
@@ -1581,7 +1594,7 @@ async function renderSharpPage(index,pageNumber,version) {
   const quality=Math.max(1.5,Math.min(2.2,zoom*1.5)),key=pageNumber+'|'+size.width+'x'+size.height+'|'+quality.toFixed(2)+'|'+dpr();
   if(sharpKey[index]===key)return;
   const scale=fit*dpr()*quality,pixels=page.getViewport({scale}).width*page.getViewport({scale}).height;
-  const safeScale=pixels>20000000?scale*Math.sqrt(20000000/pixels):scale,finalViewport=page.getViewport({scale:safeScale});
+  const PXMAX=window.__ajSafe?8e6:2e7,safeScale=pixels>PXMAX?scale*Math.sqrt(PXMAX/pixels):scale,finalViewport=page.getViewport({scale:safeScale});
   const staging=document.createElement("canvas");staging.width=Math.max(1,Math.ceil(finalViewport.width));staging.height=Math.max(1,Math.ceil(finalViewport.height));tmpTrack(staging);
   const task=page.render({canvasContext:staging.getContext("2d"),viewport:finalViewport});sharpTasks[index]=task;
   try{
