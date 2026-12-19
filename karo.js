@@ -16,14 +16,14 @@
 (() => {
   if (window.TE) return;
   const TE = window.TE = {};
-  let cfg = { T: 256, levels: 'exact', split: true, budgetMB: 64, frameMs: 8, pad: 32, pdfMode: 'region', inkMode: 'auto', regionMin: 12, prefetch: 1, flushEach: true, flushMs: 25, flushHow: 'gid',
-    maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: true };
+  let cfg = { T: 256, levels: 'exact', split: false, budgetMB: 64, frameMs: 8, pad: 32, pdfMode: 'region', inkMode: 'auto', regionMin: 12, prefetch: 1, flushEach: true, flushMs: 25, flushHow: 'gid',
+    maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: true, allBaseFrac: .75 };
   const tiles = new Map();   // anahtar → karo {k, kind, lv, tx, ty, c, t, vis, used, held, stale, dirty}
   let upd0 = 0, firstDone = false, visDone = false, visLeft = 0;
   let pix = 0, clock = 0, layer = null, on = false, view = null, queue = [], pumping = false, gen = 0;
   let job = null;   // süren bölge işi {keys, lv, cur, doc, pre, task, cancelled, idx}
   let tmpPix = 0, tmpPeak = 0, tmpN = 0;   // geçici (bölge) tuvalleri
-  const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
+  const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, eraseSep: 0, tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
   const cap = (a, v) => { a.push(v); if (a.length > 200) a.splice(0, a.length - 200); };   // uzun kullanımda istatistik birikmesin
   TE.resetStats = () => { for (const k of Object.keys(st)) st[k] = Array.isArray(st[k]) ? [] : 0; tmpPeak = tmpPix; };
   TE.config = c => { Object.assign(cfg, c); TE.clear(); };
@@ -78,7 +78,7 @@
   // ---- bellek: uygulamanın ortak bütçesi
   const memState = () => { try { return window.ajandaMemState ? window.ajandaMemState() : null; } catch (_) { return null; } };
   function memOK() { const s = memState(); if (!s) return true; return s.total + s.tmp + tmpPix < s.budget * cfg.prefetchMemFrac && s.budget >= s.base * .9; }
-  function budget(visPix) { let B = cfg.budgetMB * 1048576 / 4; const s = memState(); if (s) B = Math.min(B, Math.max(visPix * 1.25, s.budget - (s.total - pix))); return B; }
+  function budget(visPix) { let B = cfg.budgetMB * 1048576 / 4; const s = memState(); if (s) B = Math.min(B, Math.max(visPix * (memOK() ? 1.25 : 1), s.budget - (s.total - pix))); return B; }   // bellek darken pay yok: yalnızca görünenler
   // ---- karo önbelleği (LRU, ortak bütçe)
   function drop(k) { const t = tiles.get(k); if (!t) return; tiles.delete(k); pix -= t.c.width * t.c.height; t.c.width = t.c.height = 0; if (t.c.parentNode) t.c.remove(); }
   function visPixNow() { let p = 0; for (const t of tiles.values()) if (t.vis) p += t.c.width * t.c.height; return p; }
@@ -105,13 +105,6 @@
           try { await task.promise; } catch (e) { if (e && e.name === 'RenderingCancelledException') return null; throw e; } finally { j.task = null; ctx.restore(); }
           cap(st.pdfMs, performance.now() - t1); if (j.cancelled) return null;
         }
-        if (t.kind !== 'pdf') {   // yalnızca split=false ('all')
-          const t1 = performance.now(), e = IDX.get(p.n) || buildIdx(p.n, p.ps);
-          const ids = query(e, -px0 / pw, -py0 / ph, (Wc - px0) / pw, (Hc - py0) / ph);
-          ctx.save(); ctx.beginPath(); ctx.rect(px0, py0, pw, ph); ctx.clip(); ctx.translate(px0, py0); ctx.scale(pw / p.ps.width, ph / p.ps.height);
-          const list = ids.map(i => e.arr[i]); if (list.length) paintStrokes(ctx, list, p.ps.width, p.ps.height);
-          ctx.restore(); cap(st.inkMs, performance.now() - t1);
-        }
       }
       ok = true; return c;
     } finally { if (!ok) tmpFree(c); }
@@ -120,8 +113,9 @@
   const FL = document.createElement('canvas'); FL.width = FL.height = 1; const FLX = FL.getContext('2d');
   const yieldF = () => new Promise(r => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });   // olay döngüsüne hemen dön (kare/girdi araya girer), kare beklenmez
   let sliceN = 40;   // dilim başına çizgi (uyarlanır). Not: bir dilim (senkron çizim) yarıda kesilemez; iptal dilim sonunda görülür
-  async function inkBand(row, j, X0, Y0, Wc, Hc) {
-    const g = view.g, lv = row[0].lv, c = tmpNew(Wc, Hc), ctx = c.getContext('2d'); let recAcc = 0, ok = false;
+  // dst verilirse yazı o tuvalin üstüne çizilir (birleşik karo; dst'yi çağıran bırakır)
+  async function inkBand(row, j, X0, Y0, Wc, Hc, dst) {
+    const g = view.g, lv = row[0].lv, own = !dst, c = dst || tmpNew(Wc, Hc), ctx = c.getContext('2d'); let recAcc = 0, ok = false;
     try {
       for (const p of g.pg) { if (!p) continue;
         const px0 = p.bx * lv * g.r - X0, py0 = p.by * lv * g.r - Y0, pw = p.w * lv * g.r, ph = p.h * lv * g.r;
@@ -141,7 +135,31 @@
         } finally { ctx.restore(); }
       }
       ok = true; return c;
-    } finally { if (!ok) tmpFree(c); }
+    } finally { if (!ok && own) tmpFree(c); }
+  }
+  // bölgede yazı var mı / silgi var mı (yalnızca dizin sorgusu, çizim yok)
+  function regionInk(lv, X0, Y0, Wc, Hc) {
+    const g = view.g; let any = false, er = false;
+    for (const p of g.pg) { if (!p) continue;
+      const px0 = p.bx * lv * g.r - X0, py0 = p.by * lv * g.r - Y0, pw = p.w * lv * g.r, ph = p.h * lv * g.r;
+      if (px0 >= Wc || py0 >= Hc || px0 + pw <= 0 || py0 + ph <= 0) continue;
+      const e = IDX.get(p.n) || buildIdx(p.n, p.ps), ids = query(e, -px0 / pw, -py0 / ph, (Wc - px0) / pw, (Hc - py0) / ph);
+      if (ids.length) any = true; for (const i of ids) if (e.arr[i].erase) { er = true; break; } if (er) break; }
+    return { any, er };
+  }
+  // birleşik karo (kind 'all'): konum başına tek tuval = tek GPU katmanı. PDF bölgeye çizilir; yazı silgisizse doğrudan üstüne,
+  // silgi varsa ayrı geçici tuvalde çizilip üstüne bindirilir (silgi PDF'i silmez)
+  async function allRegion(grp, j, X0, Y0, Wc, Hc) {
+    const lv = grp[0].lv, base = await renderRegion({ kind: 'pdf', lv }, j, X0, Y0, Wc, Hc); if (!base) return null; let ok = false;
+    try {
+      const r = regionInk(lv, X0, Y0, Wc, Hc);
+      if (r.any && !r.er) { if (!await inkBand(grp, j, X0, Y0, Wc, Hc, base)) return null; }
+      else if (r.any) { st.eraseSep++;   // yazı katmanı şeritler halinde (geçici piksel toplamı cfg.maxRegionPx'i aşmaz)
+        const hs = Math.max(64, Math.min(Hc, Math.floor((cfg.maxRegionPx - Wc * Hc) / Wc))), x = base.getContext('2d');
+        for (let y = 0; y < Hc; y += hs) { const h = Math.min(hs, Hc - y), ic = await inkBand(grp, j, X0, Y0 + y, Wc, h); if (!ic) return null;
+          try { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.drawImage(ic, 0, y); x.restore(); } finally { tmpFree(ic); } } }
+      ok = true; return base;
+    } finally { if (!ok) tmpFree(base); }
   }
   let pumpT0 = 0;
   // ---- yerleşim: karo canvas'ları kitabın içinde (kitap dönüşümüyle birlikte hareket eder, hareket sırasında JS yok)
@@ -200,6 +218,7 @@
         if (d.all) { inval(t); continue; }
         if (d.append) { const add = d.append.filter(s => { const b = boxOf(s, p.ps); return b && hitR(b); }); if (!add.length) continue;
           if (t.stale || t.dirty) { inval(t); continue; }
+          if (t.kind === 'all' && add.some(s => s.erase)) { inval(t); continue; }   // birleşik karoda silgi PDF'i silerdi: yeniden çiz (eskisi yenisi gelene kadar görünür)
           if (t.kind === 'all' || t.kind === 'ink') { const ctx = t.c.getContext('2d'); ctx.save(); ctx.beginPath(); ctx.rect(px0 - t.tx * T, py0 - t.ty * T, pw, ph); ctx.clip(); ctx.translate(px0 - t.tx * T, py0 - t.ty * T); ctx.scale(pw / p.ps.width, ph / p.ps.height); paintStrokes(ctx, add, p.ps.width, p.ps.height); ctx.restore(); st.appended++; }
           continue; }
         if (d.rects.some(hitR)) inval(t);
@@ -207,7 +226,7 @@
       if (d.append) { const e = IDX.get(p.n); if (e) { buildIdx(p.n, p.ps); } }
     }
     const { g, lv, out, pre } = need(); view = { g, lv }; TE.lastV = [current, zoom, panX, panY].join(); upd0 = performance.now(); firstDone = false; visDone = false;
-    const visKeys = new Set(out.map(o => o.k)), keep = new Set(out.map(o => o.k).concat(pre.filter(o => tiles.has(o.k)).map(o => o.k)));
+    const visKeys = new Set(out.map(o => o.k)), keep = new Set(out.map(o => o.k).concat(memOK() ? pre.filter(o => tiles.has(o.k)).map(o => o.k) : []));   // bellek darken komşu halka korunmaz
     // süren iş: aynı seviye/sayfa/defter ve yazı değişmediyse sürer (sonucu geçerli); değilse iptal
     if (job && !job.cancelled && (job.lv !== lv || job.cur !== current || job.doc !== pdf || (changed && job.kind !== 'pdf') || (job.pre && !memOK()))) cancelJob();
     const inJob = new Set(job && !job.cancelled ? job.keys : []);
@@ -220,7 +239,7 @@
     }
     { // eski seviye en çok görünür alan kadar tutulur (art arda hızlı yakınlaştırmada birikmesin)
       const lim = out.length * cfg.T * cfg.T; let sp = 0; const arr = [...tiles.values()].filter(t => t.stale).sort((a, b) => b.t - a.t); for (const t of arr) { sp += t.c.width * t.c.height; if (sp > lim) drop(t.k); } }
-    for (const t of tiles.values()) { if (t.stale) continue; const vis = keep.has(t.k); t.vis = vis; if (vis) { t.used = performance.now(); t.t = ++clock; commit(t); } else t.c.style.display = 'none'; }
+    for (const t of tiles.values()) { if (t.stale) continue; const vis = keep.has(t.k); t.vis = visKeys.has(t.k); if (vis) { t.used = performance.now(); t.t = ++clock; commit(t); } else t.c.style.display = 'none'; }
     queue = [];
     for (const o of out) { const t = tiles.get(o.k); if (t && !t.dirty) { st.hit++; continue; } if (inJob.has(o.k)) continue; st.miss++; queue.push({ ...o, gen }); }
     visLeft = queue.length + [...inJob].filter(k => visKeys.has(k)).length; if (!visLeft) { visDone = true; dropStale(); }
@@ -229,10 +248,10 @@
     evict(keep); pump();
   };
   // Grup, en çok cfg.maxRegionPx / cfg.maxRegionDim boyutlu, o'yu ortalayan bir dikdörtgene kırpılır (dev geçici tuval yok)
-  function clampGroup(grp, o) {
+  function clampGroup(grp, o, maxPx = cfg.maxRegionPx) {
     const T = cfg.T, P = cfg.pad || 0, xs = grp.map(x => x.tx), ys = grp.map(x => x.ty), gx0 = Math.min(...xs), gx1 = Math.max(...xs), gy0 = Math.min(...ys), gy1 = Math.max(...ys);
     const cw = Math.max(1, Math.min(gx1 - gx0 + 1, Math.floor((cfg.maxRegionDim - 2 * P) / T)));
-    const ch = Math.max(1, Math.min(gy1 - gy0 + 1, Math.floor((cfg.maxRegionDim - 2 * P) / T), Math.floor(cfg.maxRegionPx / ((cw * T + 2 * P) * T) - 2 * P / T)));
+    const ch = Math.max(1, Math.min(gy1 - gy0 + 1, Math.floor((cfg.maxRegionDim - 2 * P) / T), Math.floor(maxPx / ((cw * T + 2 * P) * T) - 2 * P / T)));
     const ax = Math.max(gx0, Math.min(o.tx - (cw >> 1), gx1 - cw + 1)), ay = Math.max(gy0, Math.min(o.ty - (ch >> 1), gy1 - ch + 1));
     return grp.filter(x => x.tx >= ax && x.tx < ax + cw && x.ty >= ay && x.ty < ay + ch);
   }
@@ -247,20 +266,21 @@
           const o = queue[0]; if (o.gen !== gen || (tiles.has(o.k) && !tiles.get(o.k).dirty)) { queue.shift(); continue; }
           const T0 = cfg.T, P = cfg.pad || 0;
           let grp;
-          if (o.kind === 'pdf' && cfg.pdfMode === 'region') grp = queue.filter(x => x.kind === 'pdf' && x.gen === o.gen && !!x.pre === !!o.pre && !(tiles.has(x.k) && !tiles.get(x.k).dirty));
+          if (o.kind === 'all') grp = queue.filter(x => x.kind === 'all' && x.gen === o.gen && !!x.pre === !!o.pre && !(tiles.has(x.k) && !tiles.get(x.k).dirty));
+          else if (o.kind === 'pdf' && cfg.pdfMode === 'region') grp = queue.filter(x => x.kind === 'pdf' && x.gen === o.gen && !!x.pre === !!o.pre && !(tiles.has(x.k) && !tiles.get(x.k).dirty));
           else if (o.kind === 'pdf' && cfg.pdfMode === 'rows2') { const r0 = o.ty - (((o.ty % 2) + 2) % 2); grp = queue.filter(x => x.kind === 'pdf' && x.gen === o.gen && !!x.pre === !!o.pre && !tiles.has(x.k) && x.ty >= r0 && x.ty <= r0 + 1); }
           else if (o.kind === 'ink' && (cfg.inkMode === 'region' || cfg.inkMode === 'auto' && queue.filter(x => x.kind === 'ink' && !x.pre && x.gen === o.gen).length >= cfg.regionMin)) grp = queue.filter(x => x.kind === 'ink' && x.gen === o.gen && !!x.pre === !!o.pre);
           else if (o.kind === 'ink' && cfg.inkMode !== 'tile') { grp = queue.filter(x => x.kind === 'ink' && x.gen === o.gen && x.ty === o.ty && !!x.pre === !!o.pre).sort((a, b) => a.tx - b.tx);
             const i = grp.indexOf(o); let lo = i, hi = i; while (lo > 0 && grp[lo - 1].tx === grp[lo].tx - 1) lo--; while (hi < grp.length - 1 && grp[hi + 1].tx === grp[hi].tx + 1) hi++; grp = grp.slice(lo, hi + 1); }
           else grp = [o];
-          grp = clampGroup(grp, o);
+          grp = clampGroup(grp, o, o.kind === 'all' ? cfg.maxRegionPx * cfg.allBaseFrac : cfg.maxRegionPx);   // birleşik: silgili bölgede yazı şeridine yer kalsın
           queue = queue.filter(x => !grp.includes(x));
           const ax = Math.min(...grp.map(x => x.tx)), bx = Math.max(...grp.map(x => x.tx)), ay = Math.min(...grp.map(x => x.ty)), by = Math.max(...grp.map(x => x.ty));
           const X0 = ax * T0 - P, Y0 = ay * T0 - P, Wc = (bx - ax + 1) * T0 + 2 * P, Hc = (by - ay + 1) * T0 + 2 * P;
           const j = job = { keys: grp.map(x => x.k), kind: o.kind, lv: o.lv, cur: current, doc: pdf, pre: !!o.pre, task: null, cancelled: false, idx: new Map() };
           const ts = performance.now(); let reg = null;
           try {
-            reg = o.kind === 'ink' && cfg.inkMode !== 'tile' ? await inkBand(grp, j, X0, Y0, Wc, Hc) : await renderRegion(o, j, X0, Y0, Wc, Hc);
+            reg = o.kind === 'all' ? await allRegion(grp, j, X0, Y0, Wc, Hc) : o.kind === 'ink' && cfg.inkMode !== 'tile' ? await inkBand(grp, j, X0, Y0, Wc, Hc) : await renderRegion(o, j, X0, Y0, Wc, Hc);
             cap(st.bandMs, performance.now() - ts);
             // sonuç geçerli mi? (seviye/sayfa/defter aynı, yazı dizini değişmedi) — kaydırma sonucu geçersiz kılmaz
             const valid = reg && !j.cancelled && on && view && j.lv === view.lv && j.cur === current && j.doc === pdf && [...j.idx].every(([n, e]) => IDX.get(n) === e);
