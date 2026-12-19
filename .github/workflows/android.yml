@@ -203,16 +203,20 @@ jobs:
 
               // Bellek: WebView'ın çizim süreci sistem tarafından kapatılırsa (yetersiz bellek) Android varsayılan olarak
               // bütün uygulamayı da kapatıyordu ("kapatmaya zorlandı"). Artık ekran yeniden kurulur; defter kaldığı
-              // yerden açılır (yazılar ve nesneler zaten kayıtlı). Kısa sürede tekrar olursa döngüye girmeden kapanır.
-              private static long lastGone = 0;
+              // yerden açılır (yazılar ve nesneler zaten kayıtlı). Yeniden açılışta sayfa, önceki oturumun yakınlaşmışken
+              // kapandığını görür ve düşük bellek kipine geçer (app.js: güvenli kip). Eskiden 15 sn içinde ikinci kayıpta uygulama
+              // kapanıyordu; artık 2 dakikada 3 kayba kadar yeniden kurulur, daha sıksa döngüye girmeden kapanır.
+              private static long[] gone = new long[3];
+              private static int goneN = 0;
               private void watchRenderer() {
                   try {
                       getBridge().addWebViewListener(new WebViewListener() {
                           @Override
                           public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                               long now = SystemClock.elapsedRealtime();
-                              boolean again = lastGone != 0 && now - lastGone < 15000;
-                              lastGone = now;
+                              long oldest = gone[goneN % 3];
+                              boolean again = goneN >= 3 && now - oldest < 120000;
+                              gone[goneN % 3] = now; goneN++;
                               try { ViewGroup p = (ViewGroup) view.getParent(); if (p != null) p.removeView(view); } catch (Exception e) {}
                               runOnUiThread(() -> { if (again) finish(); else recreate(); });
                               return true;
