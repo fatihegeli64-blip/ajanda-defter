@@ -111,7 +111,7 @@
     if (snap && snap.cur === current) { const k = lv / snap.lv; x.drawImage(snap.c, snap.X0 * k - X0, snap.Y0 * k - Y0, snap.W * k, snap.H * k); }
     for (const t of olds) { const k = lv / t.lv, L = t.tx * T * k - X0, Tp = t.ty * T * k - Y0, S = T * k; if (L >= W || Tp >= H || L + S <= 0 || Tp + S <= 0) continue; x.drawImage(t.c, L, Tp, S, S); }
     snapDrop(); snap = { c, lv, X0, Y0, W, H, cur: current }; pix += Wp * Hp; st.snaps++; cap(st.snapMs, performance.now() - t0);
-    const sc = 1 / (lv * g.r); c.style.cssText = `position:absolute;left:0;top:0;width:${W * sc}px;height:${H * sc}px;transform:translate(${X0 * sc}px,${Y0 * sc}px);transform-origin:0 0;pointer-events:none;z-index:3`;
+    const sc = 1 / (lv * g.r); c.style.cssText = `position:absolute;left:0;top:0;width:${Wp}px;height:${Hp}px;transform:translate(${X0 * sc}px,${Y0 * sc}px) scale(${W * sc / Wp},${H * sc / Hp});transform-origin:0 0;pointer-events:none;z-index:3`;
     c.addEventListener('contextlost', () => snapDrop()); layer.appendChild(c);
   }
   TE.snap = () => snap ? { w: snap.c.width, h: snap.c.height, lv: snap.lv } : null;
@@ -295,11 +295,20 @@
   }
   let pumpT0 = 0;
   // ---- yerleşim: karo canvas'ları kitabın içinde (kitap dönüşümüyle birlikte hareket eder, hareket sırasında JS yok)
+  // ekran pikseli hizası: karo kenarları tam cihaz pikseline oturtulur. Karo adımı (T·dpr/oran) çoğu zaman kesirli; kesirli kenarı
+  // bileşici yarı saydam (kenar yumuşatma) çizer ve iki karo arasında arka plan ince bir çizgi olarak görünür (iPhone DPR 3'te ızgara)
+  let pxO = null;   // { x, y, k }: kitap kökeninin cihaz pikseli konumu ve kitap CSS px başına cihaz pikseli
+  function pxOrigin() { const br = book.getBoundingClientRect(), d = window.devicePixelRatio || 1; return { x: br.left * d, y: br.top * d, k: zoom * d }; }
   function place(t) {
     const T = cfg.T, g = view.g, s = 1 / (t.lv * g.r);   // dünya px → kitap içi CSS px
-    const c = t.c; c.style.cssText = `position:absolute;left:0;top:0;width:${T * s}px;height:${T * s}px;transform:translate(${t.tx * T * s}px,${t.ty * T * s}px);transform-origin:0 0;pointer-events:none;z-index:${(t.kind === 'ink' ? 6 : 5) - (t.stale ? 2 : 0)}`;
+    const c = t.c; // boyut tam sayı (T px), ölçek dönüşümde: kesirli CSS boyutu bazı tarayıcılarda (Safari) piksele yuvarlanıp karo içeriğini ölçekliyordu
+    const o = pxO || (pxO = pxOrigin()), e = v => (Math.round(o.x + v * o.k) - o.x) / o.k, f = v => (Math.round(o.y + v * o.k) - o.y) / o.k;
+    const L = e(t.tx * T * s), R = e((t.tx + 1) * T * s), U = f(t.ty * T * s), D = f((t.ty + 1) * T * s), sx = (R - L) / T, sy = (D - U) / T;
+    c.style.cssText = `position:absolute;left:0;top:0;width:${T}px;height:${T}px;transform:translate(${L}px,${U}px) scale(${sx},${sy});transform-origin:0 0;pointer-events:none;z-index:${(t.kind === 'ink' ? 6 : 5) - (t.stale ? 2 : 0)}`;
     if (c.parentNode !== layer) layer.appendChild(c);
   }
+  // kitap kökeni ya da yakınlık değiştiyse görünen karolar yeniden hizalanır (yalnızca stil yazımı)
+  function realign() { const o = pxOrigin(); if (pxO && Math.abs(o.x - pxO.x) < 1e-3 && Math.abs(o.y - pxO.y) < 1e-3 && Math.abs(o.k - pxO.k) < 1e-9) return; pxO = o; for (const t of tiles.values()) if (t.c.parentNode === layer) place(t); }
   const partnerKey = k => k.startsWith('pdf|') ? 'ink' + k.slice(3) : k.startsWith('ink|') ? 'pdf' + k.slice(3) : null;
   function show(t) { t.held = false; place(t); t.c.style.display = ''; }
   // PDF ve yazı karosu birlikte görünür (yalnızca PDF: sayfanın düşük çözünürlüklü yazısı örtülür; yalnızca yazı: çift yazı görünür)
@@ -343,6 +352,7 @@
     gen++;
     // piksel hizası: dünya kökeni tam cihaz pikselinde olsun (exact seviyede bulanıklık olmasın)
     { const g = geom(), dx = Math.round(g.ox) - g.ox, dy = Math.round(g.oy) - g.oy; if (Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6) { panX += dx / g.r; panY += dy / g.r; applyTransform(true); } }
+    realign();
     // yazı değişiklikleri → yalnızca etkilenen yazı karoları (görünen karo yenisi gelene kadar eskisiyle kalır: dirty)
     const g0 = geom(); let changed = false;
     const inval = t => { st.invalid++; if (t.vis && !t.stale && !t.held) t.dirty = true; else drop(t.k); };
