@@ -17,7 +17,7 @@
   if (window.TE) return;
   const TE = window.TE = {};
   let cfg = { T: 256, levels: 'exact', split: false, budgetMB: 64, frameMs: 8, pad: 32, pdfMode: 'region', inkMode: 'auto', regionMin: 12, prefetch: 1, flushEach: true, flushMs: 25, flushHow: 'gid',
-    maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: 'snap', opaque: true, allBaseFrac: .75 };
+    maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: 'snap', snapScale: .5, opaque: true, allBaseFrac: .75 };
   const tiles = new Map();   // anahtar → karo {k, kind, lv, tx, ty, c, t, vis, used, held, stale, dirty}
   let upd0 = 0, firstDone = false, visDone = false, visLeft = 0;
   let pix = 0, clock = 0, layer = null, on = false, view = null, queue = [], pumping = false, gen = 0;
@@ -105,11 +105,12 @@
   function snapBuild(g, lv, olds) {
     const T = cfg.T, f = lv / zoom, vw = g.vr.width * g.r, vh = g.vr.height * g.r;
     const X0 = Math.floor((0 - g.ox) * f), Y0 = Math.floor((0 - g.oy) * f), W = Math.ceil(vw * f) + 1, H = Math.ceil(vh * f) + 1;
-    if (!(W > 0 && H > 0) || W * H > cfg.maxRegionPx * 1.25) { snapDrop(); return; }
-    const t0 = performance.now(), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
-    if (snap && snap.cur === current) { const k = lv / snap.lv; x.drawImage(snap.c, snap.X0 * k - X0, snap.Y0 * k - Y0, snap.c.width * k, snap.c.height * k); }
+    const ss = Math.min(1, Math.max(.25, +cfg.snapScale || 1)), Wp = Math.ceil(W * ss), Hp = Math.ceil(H * ss);   // ara görüntü çözünürlüğü (bellek ve bileşim ss²)
+    if (!(W > 0 && H > 0) || Wp * Hp > cfg.maxRegionPx * 1.25) { snapDrop(); return; }
+    const t0 = performance.now(), c = document.createElement('canvas'); c.width = Wp; c.height = Hp; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.setTransform(Wp / W, 0, 0, Hp / H, 0, 0);
+    if (snap && snap.cur === current) { const k = lv / snap.lv; x.drawImage(snap.c, snap.X0 * k - X0, snap.Y0 * k - Y0, snap.W * k, snap.H * k); }
     for (const t of olds) { const k = lv / t.lv, L = t.tx * T * k - X0, Tp = t.ty * T * k - Y0, S = T * k; if (L >= W || Tp >= H || L + S <= 0 || Tp + S <= 0) continue; x.drawImage(t.c, L, Tp, S, S); }
-    snapDrop(); snap = { c, lv, X0, Y0, cur: current }; pix += W * H; st.snaps++; cap(st.snapMs, performance.now() - t0);
+    snapDrop(); snap = { c, lv, X0, Y0, W, H, cur: current }; pix += Wp * Hp; st.snaps++; cap(st.snapMs, performance.now() - t0);
     const sc = 1 / (lv * g.r); c.style.cssText = `position:absolute;left:0;top:0;width:${W * sc}px;height:${H * sc}px;transform:translate(${X0 * sc}px,${Y0 * sc}px);transform-origin:0 0;pointer-events:none;z-index:3`;
     c.addEventListener('contextlost', () => snapDrop()); layer.appendChild(c);
   }
