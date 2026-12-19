@@ -207,6 +207,7 @@
     const q = tiles.get(pk); if (q && !q.stale) { show(t); if (q.held) show(q); } else { t.held = true; t.c.style.display = 'none'; }
   }
   function onLost(e) { const c = e.target; for (const t of tiles.values()) if (t.c === c) { st.ctxLost++; drop(t.k); break; } if (on) window.scheduleTileRender(120); }
+  let panDir = [0, 0], panLast = null;
   function need() {
     // görünen karolar (geçerli yakınlık seviyesinde)
     const g = geom(), lv = levelFor(zoom), T = cfg.T, vw = g.vr.width * g.r, vh = g.vr.height * g.r, f = lv / zoom;
@@ -225,7 +226,10 @@
     if (R > 0) for (let ty = y0 - R; ty <= y1 + R; ty++) for (let tx = x0 - R; tx <= x1 + R; tx++) { if (tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1) continue;
       let hit = false; for (const p of g.pg) { if (!p) continue; const px0 = p.bx * lv * g.r, py0 = p.by * lv * g.r, pw = p.w * lv * g.r, ph = p.h * lv * g.r; if (tx * T < px0 + pw && (tx + 1) * T > px0 && ty * T < py0 + ph && (ty + 1) * T > py0) hit = true; }
       if (hit) for (const kind of cfg.split ? ['pdf', 'ink'] : ['all']) pre.push({ kind, lv, tx, ty, k: key(kind, lv, tx, ty), pre: true }); }
-    pre.sort((a, b) => Math.hypot(a.tx - cx, a.ty - cy) - Math.hypot(b.tx - cx, b.ty - cy));
+    // kaydırma yönündeki komşular önce (içerik sola kayıyorsa sağdaki karolar ekrana girecek)
+    const dx = -panDir[0], dy = -panDir[1], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    const sc = o => { const r = Math.hypot(o.tx - cx, o.ty - cy); return r - 2 * ((o.tx - cx) * ux + (o.ty - cy) * uy) / Math.max(1, r); };
+    pre.sort((a, b) => sc(a) - sc(b));
     return { g, lv, out, pre };
   }
   // ---- güncelleme: kirli karolar, görünür liste, eksikleri kuyruğa
@@ -256,6 +260,7 @@
       }
       if (d.append) idxAppend(p.n, p.ps, d.append);
     }
+    if (panLast && panLast[2] === zoom) { const ddx = panX - panLast[0], ddy = panY - panLast[1]; if (Math.hypot(ddx, ddy) > 2) panDir = [ddx, ddy]; } else panDir = [0, 0]; panLast = [panX, panY, zoom];
     const { g, lv, out, pre } = need(); view = { g, lv }; TE.lastV = [current, zoom, panX, panY].join(); upd0 = performance.now(); firstDone = false; visDone = false;
     const visKeys = new Set(out.map(o => o.k)), keep = new Set(out.map(o => o.k).concat(memOK() ? pre.filter(o => tiles.has(o.k)).map(o => o.k) : []));   // bellek darken komşu halka korunmaz
     // süren iş: aynı seviye/sayfa/defter ve yazı değişmediyse sürer (sonucu geçerli); değilse iptal
