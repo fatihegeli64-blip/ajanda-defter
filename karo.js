@@ -16,7 +16,7 @@
 (() => {
   if (window.TE) return;
   const TE = window.TE = {};
-  let cfg = { T: 256, levels: 'exact', split: false, budgetMB: 64, frameMs: 8, pad: 32, pdfMode: 'region', inkMode: 'auto', regionMin: 12, prefetch: 1, flushEach: true, flushMs: 25, flushHow: 'gid',
+  let cfg = { T: 256, levels: 'exact', split: false, budgetMB: 64, frameMs: 8, pad: 32, bleed: 1, pdfMode: 'region', inkMode: 'auto', regionMin: 12, prefetch: 1, flushEach: true, flushMs: 25, flushHow: 'gid',
     maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: 'snap', workers: (() => { try { const q = /[?&]karoisci=([01])/.exec(location.search); if (q) localStorage.setItem('efnotes-karo-isci', q[1]); return localStorage.getItem('efnotes-karo-isci') === '1' ? 3 : 0; } catch (_) { return 0; } })(), derive: true, snapScale: .5, opaque: true, allBaseFrac: .75 };
   const tiles = new Map();   // anahtar → karo {k, kind, lv, tx, ty, c, t, vis, used, held, stale, dirty}
   let upd0 = 0, firstDone = false, visDone = false, visLeft = 0;
@@ -93,6 +93,7 @@
   function memCrit() { const s = memState(); if (!s) return false; return s.budget < s.base * .75 || s.total + s.tmp + tmpPix > s.budget * 1.2; }
   function budget(visPix) { let B = cfg.budgetMB * 1048576 / 4; const s = memState(); if (s) B = Math.min(B, Math.max(visPix * (memOK() ? 1.25 : 1), s.budget - (s.total - pix))); return B; }   // bellek darken pay yok: yalnızca görünenler
   // ---- karo önbelleği (LRU, ortak bütçe)
+  function drawTile(x, t, dx, dy, S) { const b = t.b || 0; x.drawImage(t.c, b, b, t.c.width - 2 * b, t.c.height - 2 * b, dx, dy, S, S); }   // taşma payı hariç iç T×T
   function drop(k) { const t = tiles.get(k); if (!t) return; tiles.delete(k); pix -= t.c.width * t.c.height; t.c.width = t.c.height = 0; if (t.c.parentNode) t.c.remove(); }
   function visPixNow() { let p = 0; for (const t of tiles.values()) if (t.vis) p += t.c.width * t.c.height; return p; }
   // önce eski seviye (stale), sonra görünmeyen, en eskiden başlayarak; görünenler ve keep bırakılmaz
@@ -109,7 +110,7 @@
     if (!(W > 0 && H > 0) || Wp * Hp > cfg.maxRegionPx * 1.25) { snapDrop(); return; }
     const t0 = performance.now(), c = document.createElement('canvas'); c.width = Wp; c.height = Hp; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.setTransform(Wp / W, 0, 0, Hp / H, 0, 0);
     if (snap && snap.cur === current) { const k = lv / snap.lv; x.drawImage(snap.c, snap.X0 * k - X0, snap.Y0 * k - Y0, snap.W * k, snap.H * k); }
-    for (const t of olds) { const k = lv / t.lv, L = t.tx * T * k - X0, Tp = t.ty * T * k - Y0, S = T * k; if (L >= W || Tp >= H || L + S <= 0 || Tp + S <= 0) continue; x.drawImage(t.c, L, Tp, S, S); }
+    for (const t of olds) { const k = lv / t.lv, L = t.tx * T * k - X0, Tp = t.ty * T * k - Y0, S = T * k; if (L >= W || Tp >= H || L + S <= 0 || Tp + S <= 0) continue; drawTile(x, t, L, Tp, S); }
     snapDrop(); snap = { c, lv, X0, Y0, W, H, cur: current }; pix += Wp * Hp; st.snaps++; cap(st.snapMs, performance.now() - t0);
     const sc = 1 / (lv * g.r); c.style.cssText = `position:absolute;left:0;top:0;width:${Wp}px;height:${Hp}px;transform:translate(${X0 * sc}px,${Y0 * sc}px) scale(${W * sc / Wp},${H * sc / Hp});transform-origin:0 0;pointer-events:none;z-index:3`;
     c.addEventListener('contextlost', () => snapDrop()); layer.appendChild(c);
@@ -303,8 +304,8 @@
     const T = cfg.T, g = view.g, s = 1 / (t.lv * g.r);   // dünya px → kitap içi CSS px
     const c = t.c; // boyut tam sayı (T px), ölçek dönüşümde: kesirli CSS boyutu bazı tarayıcılarda (Safari) piksele yuvarlanıp karo içeriğini ölçekliyordu
     const o = pxO || (pxO = pxOrigin()), e = v => (Math.round(o.x + v * o.k) - o.x) / o.k, f = v => (Math.round(o.y + v * o.k) - o.y) / o.k;
-    const L = e(t.tx * T * s), R = e((t.tx + 1) * T * s), U = f(t.ty * T * s), D = f((t.ty + 1) * T * s), sx = (R - L) / T, sy = (D - U) / T;
-    c.style.cssText = `position:absolute;left:0;top:0;width:${T}px;height:${T}px;transform:translate(${L}px,${U}px) scale(${sx},${sy});transform-origin:0 0;pointer-events:none;z-index:${(t.kind === 'ink' ? 6 : 5) - (t.stale ? 2 : 0)}`;
+    const L = e(t.tx * T * s), R = e((t.tx + 1) * T * s), U = f(t.ty * T * s), D = f((t.ty + 1) * T * s), sx = (R - L) / T, sy = (D - U) / T, b = t.b || 0;
+    c.style.cssText = `position:absolute;left:0;top:0;width:${T + 2 * b}px;height:${T + 2 * b}px;transform:translate(${L - b * sx}px,${U - b * sy}px) scale(${sx},${sy});transform-origin:0 0;pointer-events:none;z-index:${(t.kind === 'ink' ? 6 : 5) - (t.stale ? 2 : 0)}`;
     if (c.parentNode !== layer) layer.appendChild(c);
   }
   // kitap kökeni ya da yakınlık değiştiyse görünen karolar yeniden hizalanır (yalnızca stil yazımı)
@@ -386,10 +387,10 @@
           const x0 = Math.floor(o.tx * k), x1 = Math.floor((o.tx + 1) * k - 1e-6), y0 = Math.floor(o.ty * k), y1 = Math.floor((o.ty + 1) * k - 1e-6), src = [];
           let full = true; for (let ty = y0; ty <= y1 && full; ty++) for (let tx = x0; tx <= x1; tx++) { const t = best.get(o.kind + '|' + tx + '|' + ty); if (!t) { full = false; break; } src.push(t); }
           if (!full) continue;
-          const c = document.createElement('canvas'); c.width = c.height = T; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
-          for (const t of src) x.drawImage(t.c, t.tx * T / k - o.tx * T, t.ty * T / k - o.ty * T, T / k, T / k);
+          const B = Math.max(0, Math.min(cfg.bleed | 0, cfg.pad || 0)), c = document.createElement('canvas'); c.width = c.height = T + 2 * B; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+          for (const t of src) { const b = t.b || 0; x.drawImage(t.c, B + (t.tx * T - b) / k - o.tx * T, B + (t.ty * T - b) / k - o.ty * T, t.c.width / k, t.c.height / k); }
           c.addEventListener('contextlost', onLost);
-          tiles.set(o.k, { ...o, c, t: ++clock, vis: true, used: performance.now(), dirty: true }); pix += T * T; st.derived++; } } }
+          tiles.set(o.k, { ...o, c, b: B, t: ++clock, vis: true, used: performance.now(), dirty: true }); pix += c.width * c.height; st.derived++; } } }
     // süren iş: aynı seviye/sayfa/defter ve yazı değişmediyse sürer (sonucu geçerli); değilse iptal
     if (job && !job.cancelled && (job.lv !== lv || job.cur !== current || job.doc !== pdf || (changed && job.kind !== 'pdf') || (job.pre && !memOK()))) cancelJob();
     const inJob = new Set(job && !job.cancelled ? job.keys : []);
@@ -455,10 +456,11 @@
             if (j.pre !== !!o.pre || o.gen !== gen) st.kept++;
             let tsl = performance.now();
             for (const x of grp) { if (performance.now() - tsl > cfg.frameMs) { await yieldF(); tsl = performance.now(); if (!on || j.lv !== (view && view.lv)) break; }
-              const L0 = (x.tx - ax) * T0 + P, T1 = (x.ty - ay) * T0 + P, opq = cfg.opaque && o.kind !== 'ink' && (j.op || []).some(r => r[0] <= L0 && r[1] <= T1 && r[2] >= L0 + T0 && r[3] >= T1 + T0);
-              const c = document.createElement('canvas'); c.width = c.height = T0; if (opq) st.opaque++; c.getContext('2d', opq ? { alpha: false } : undefined).drawImage(reg, (x.tx - ax) * T0 + P, (x.ty - ay) * T0 + P, T0, T0, 0, 0, T0, T0); c.addEventListener('contextlost', onLost);
+              // taşma payı B: karo kenarında komşu içeriğinden B px daha alınır, ekranda komşuyla üst üste biner (kenar yumuşatma boşluğu kalmaz)
+              const B = Math.max(0, Math.min(cfg.bleed | 0, P)), TB = T0 + 2 * B, L0 = (x.tx - ax) * T0 + P - B, T1 = (x.ty - ay) * T0 + P - B, opq = cfg.opaque && o.kind !== 'ink' && (j.op || []).some(r => r[0] <= L0 && r[1] <= T1 && r[2] >= L0 + TB && r[3] >= T1 + TB);
+              const c = document.createElement('canvas'); c.width = c.height = TB; if (opq) st.opaque++; c.getContext('2d', opq ? { alpha: false } : undefined).drawImage(reg, L0, T1, TB, TB, 0, 0, TB, TB); c.addEventListener('contextlost', onLost);
               const old = tiles.get(x.k); if (old) drop(x.k);
-              const t = { ...x, c, t: ++clock, vis: !x.pre, used: performance.now() }; tiles.set(x.k, t); pix += T0 * T0; st.rendered++; if (x.pre) st.prefetched++;
+              const t = { ...x, c, b: B, t: ++clock, vis: !x.pre, used: performance.now() }; tiles.set(x.k, t); pix += TB * TB; st.rendered++; if (x.pre) st.prefetched++;
               if (x.pre) { place(t); c.style.display = 'none'; } else commit(t);
               if (!x.pre) visLeft--; }
           } finally { tmpFree(reg); if (job === j) job = null; }
@@ -526,7 +528,7 @@
   // test: görünür karoları görünüm tuvaline birleştir (karşılaştırma için; uygulamada yok)
   TE.snapshot = () => {
     const g = geom(), W = Math.ceil(g.vr.width * g.r), H = Math.ceil(g.vr.height * g.r), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), T = cfg.T, lv = levelFor(zoom), f = zoom / lv;
-    for (const kind of ['pdf', 'all', 'ink']) for (const t of tiles.values()) { if (t.kind !== kind || Math.abs(t.lv - lv) > 1e-9 || t.held || t.c.style.display === 'none') continue; x.drawImage(t.c, g.ox + t.tx * T * f, g.oy + t.ty * T * f, T * f, T * f); }
+    for (const kind of ['pdf', 'all', 'ink']) for (const t of tiles.values()) { if (t.kind !== kind || Math.abs(t.lv - lv) > 1e-9 || t.held || t.c.style.display === 'none') continue; drawTile(x, t, g.ox + t.tx * T * f, g.oy + t.ty * T * f, T * f); }
     return c;
   };
   // etkinleştirme tercihi (varsayılan kapalı). Güvenli kipte (art arda çökme şüphesi) karo açılmaz.
