@@ -17,13 +17,13 @@
   if (window.TE) return;
   const TE = window.TE = {};
   let cfg = { T: 256, levels: 'exact', split: false, budgetMB: 64, frameMs: 8, pad: 32, pdfMode: 'region', inkMode: 'auto', regionMin: 12, prefetch: 1, flushEach: true, flushMs: 25, flushHow: 'gid',
-    maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: 'snap', allBaseFrac: .75 };
+    maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: 'snap', opaque: true, allBaseFrac: .75 };
   const tiles = new Map();   // anahtar → karo {k, kind, lv, tx, ty, c, t, vis, used, held, stale, dirty}
   let upd0 = 0, firstDone = false, visDone = false, visLeft = 0;
   let pix = 0, clock = 0, layer = null, on = false, view = null, queue = [], pumping = false, gen = 0;
   let job = null;   // süren bölge işi {keys, lv, cur, doc, pre, task, cancelled, idx}
   let tmpPix = 0, tmpPeak = 0, tmpN = 0;   // geçici (bölge) tuvalleri
-  const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, eraseSep: 0, snaps: 0, snapMs: [], tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
+  const st = TE.stats = { cancels: 0, taskCancels: 0, kept: 0, discarded: 0, errors: 0, ctxLost: 0, bandMs: [], sliceMs: [], prefetched: 0, firstMs: [], visMs: [], hit: 0, miss: 0, rendered: 0, evicted: 0, invalid: 0, appended: 0, eraseSep: 0, snaps: 0, opaque: 0, snapMs: [], tileMs: [], pdfMs: [], inkMs: [], maxTask: 0, diffMs: [], idxMs: [] };
   const cap = (a, v) => { a.push(v); if (a.length > 200) a.splice(0, a.length - 200); };   // uzun kullanımda istatistik birikmesin
   TE.resetStats = () => { for (const k of Object.keys(st)) st[k] = Array.isArray(st[k]) ? [] : 0; tmpPeak = tmpPix; };
   TE.config = c => { Object.assign(cfg, c); TE.clear(); };
@@ -132,6 +132,7 @@
           ctx.save(); ctx.beginPath(); ctx.rect(X(gm.c[0]), Y(gm.c[1]), gm.c[2] * f, gm.c[3] * f); ctx.clip();
           const task = page.render({ canvasContext: ctx, viewport: vp, transform: [1, 0, 0, h / Math.max(1, vp.height), X(gm.x), Y(gm.y)] }); j.task = task;
           try { await task.promise; } catch (e) { if (e && e.name === 'RenderingCancelledException') return null; throw e; } finally { j.task = null; ctx.restore(); }
+          (j.op || (j.op = [])).push([X(gm.c[0]), Y(gm.c[1]), X(gm.c[0]) + gm.c[2] * f, Y(gm.c[1]) + gm.c[3] * f]);   // pdf.js kırpma içini beyaza boyar: burası opak
           cap(st.pdfMs, performance.now() - t1); if (j.cancelled) return null;
         }
       }
@@ -321,7 +322,8 @@
             if (j.pre !== !!o.pre || o.gen !== gen) st.kept++;
             let tsl = performance.now();
             for (const x of grp) { if (performance.now() - tsl > cfg.frameMs) { await yieldF(); tsl = performance.now(); if (!on || j.lv !== (view && view.lv)) break; }
-              const c = document.createElement('canvas'); c.width = c.height = T0; c.getContext('2d').drawImage(reg, (x.tx - ax) * T0 + P, (x.ty - ay) * T0 + P, T0, T0, 0, 0, T0, T0); c.addEventListener('contextlost', onLost);
+              const L0 = (x.tx - ax) * T0 + P, T1 = (x.ty - ay) * T0 + P, opq = cfg.opaque && o.kind !== 'ink' && (j.op || []).some(r => r[0] <= L0 && r[1] <= T1 && r[2] >= L0 + T0 && r[3] >= T1 + T0);
+              const c = document.createElement('canvas'); c.width = c.height = T0; if (opq) st.opaque++; c.getContext('2d', opq ? { alpha: false } : undefined).drawImage(reg, (x.tx - ax) * T0 + P, (x.ty - ay) * T0 + P, T0, T0, 0, 0, T0, T0); c.addEventListener('contextlost', onLost);
               const old = tiles.get(x.k); if (old) drop(x.k);
               const t = { ...x, c, t: ++clock, vis: !x.pre, used: performance.now() }; tiles.set(x.k, t); pix += T0 * T0; st.rendered++; if (x.pre) st.prefetched++;
               if (x.pre) { place(t); c.style.display = 'none'; } else commit(t);
