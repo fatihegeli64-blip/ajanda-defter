@@ -1,5 +1,5 @@
 /* Sayfa yazı önbelleği: yalnızca yeni çizgi eklenince üstüne çizim = baştan çizim (piksel piksel);
-   geri alma ve yerinde değişiklikte (kement taşıma) önbellek baştan çizilir. */
+   geri alma ve yerinde değişiklikte (kement taşıma) önbellek tam çizimle aynı kalır (yama yerinde günceller ya da baştan çizilir). */
 const H = require('./lib/harness');
 (async () => {
   const { b, p, errs } = await H.openApp({ w: 1280, h: 800, dpr: 2, mem: 8 }); const T = H.checker();
@@ -18,12 +18,18 @@ const H = require('./lib/harness');
         const c = document.createElement('canvas'); c.width = inc.width; c.height = inc.height; const x = c.getContext('2d'); const ratio = inc.width / Math.round(s.width); x.setTransform(ratio, 0, 0, ratio, 0, 0); paintStrokes(x, a, Math.round(s.width), Math.round(s.height));
         const d2 = px(c); let diff = 0; for (let i = 0; i < d1.length; i++) if (d1[i] !== d2[i]) diff++; out.push({ same: inc === L0, diff });
       }
-      a.pop(); const u = inkLayer(n, s.width, s.height); const undoNew = u !== L0;
+      // önbellek, sıfırdan tam çizimle piksel piksel aynı mı (yamalı yol yerinde günceller, yamasız yol baştan çizer; ikisi de doğru olmalı)
+      const fresh = cv => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const x = c.getContext('2d'), ratio = cv.width / Math.round(s.width); x.setTransform(ratio, 0, 0, ratio, 0, 0); paintStrokes(x, a, Math.round(s.width), Math.round(s.height)); const d1 = px(cv), d2 = px(c); let diff = 0; for (let i = 0; i < d1.length; i++) if (d1[i] !== d2[i]) diff++; return diff; };
+      a.pop(); const u = inkLayer(n, s.width, s.height); const undoDiff = fresh(u);
       a[3].points = a[3].points.map(q => ({ ...q, x: q.x + .05 })); a.push(mk(5000)); const m = inkLayer(n, s.width, s.height);
-      return { out, undoNew, movedNew: m !== u };
+      const movedDiff = fresh(m);
+      const a2 = a[7]; for (const q of a2.points) q.y += .03; window.ajandaStrokeTouched(a2); const m2 = inkLayer(n, s.width, s.height);
+      return { out, undoDiff, movedDiff, touchedDiff: fresh(m2) };
     });
     r.out.forEach((o, i) => T.ck(o.same && o.diff === 0, `ekleme ${i + 1}: önbelleğin üstüne çizim = baştan çizim`, 'farklı bayt ' + o.diff));
-    T.ck(r.undoNew, 'geri alınca önbellek baştan çizildi'); T.ck(r.movedNew, 'çizgi yerinde değişince önbellek baştan çizildi');
+    T.ck(r.undoDiff === 0, 'geri alınca önbellek güncel (tam çizimle aynı)', 'farklı bayt ' + r.undoDiff);
+    T.ck(r.movedDiff === 0, 'çizgi haber verilmeden yerinde değişince önbellek güncel (tam çizimle aynı)', 'farklı bayt ' + r.movedDiff);
+    T.ck(r.touchedDiff === 0, 'çizgi strokeTouched ile yerinde değişince önbellek güncel (tam çizimle aynı)', 'farklı bayt ' + r.touchedDiff);
   } catch (e) { T.ck(false, 'beklenmeyen hata', String(e).slice(0, 200)); }
   console.log('errs', JSON.stringify(errs)); await b.close(); process.exit(T.fail ? 1 : 0);
 })();

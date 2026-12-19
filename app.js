@@ -353,7 +353,24 @@ window.ajandaJournalFailed=()=>{const was=jDirect;jGoDirect();if(!was||saveTimer
 function jCheckAvail(){const J=window.ajandaInkJournal;if(J&&J.avail&&J.avail()===false)jGoDirect();}
 function jPageJSON(a){const out=[];for(const st of a){if(st.cut)continue;out.push(packedJSON(st));}return"["+out.join(",")+"]";}
 function jVisible(){const v=new Set();try{for(let i=0;i<2;i++)if(pages[i]&&!pages[i].hidden)v.add(String(current+i));}catch(_){}return v;}
-function jSee(n,vis){const a=strokes[n];if(!Array.isArray(a)){jr.seen.delete(n);return;}let nc=0;for(const st of a)if(!st.cut)nc++;jr.seen.set(n,{a,l:a.length,nc,h:vis?inkHash(n):null});}
+function jSee(n,vis){const a=strokes[n];if(!Array.isArray(a)){jr.seen.delete(n);return;}const k=[];for(const st of a)if(!st.cut)k.push(st);const e={a,l:a.length,nc:k.length,h:vis?inkHash(n):null,k};if(vis)jSnap(e);jr.seen.set(n,e);}
+/* Fark işlemi ('d') için: kesilmemiş çizgilerin o anki listesi (k) ve görünen sayfada her çizginin sürümü / nokta dizisi.
+   Yerinde değişiklikler (kement) yalnızca görünen sayfada olur; görünmeyen sayfada aynı nesne = değişmemiş çizgi. */
+const jEnds=p=>{if(!Array.isArray(p)||!p.length)return 0;const a=p[0],z=p[p.length-1];return (Math.imul((a.x*1e5)|0,31)+((a.y*1e5)|0)*7+Math.imul((z.x*1e5)|0,17)+((z.y*1e5)|0))|0;};
+function jSnap(e){const k=e.k,rv=new Int32Array(k.length),pp=new Array(k.length),pn=new Int32Array(k.length),pe=new Int32Array(k.length);for(let i=0;i<k.length;i++){const st=k[i];rv[i]=strokeRev.get(st)||0;pp[i]=st.points;pn[i]=Array.isArray(st.points)?st.points.length:-1;pe[i]=jEnds(st.points);}e.rv=rv;e.pp=pp;e.pn=pn;e.pe=pe;}
+/* Sayfa değişikliğini önceki anlık listeye göre küçük fark olarak yazar: değişmeyen çizgiler [başlangıç,adet] aralığı,
+   yeni/değişen çizgiler paketlenmiş dize. Yoğun sayfada silme/undo/kement artık tüm sayfayı günlüğe yazmaz (günlük taşmaz). */
+function jDiff(e,a){
+  const k=e.k;if(!k)return null;const idx=new Map();for(let i=0;i<k.length;i++)idx.set(k[i],i);
+  const items=[];let size=16,run=null,cnt=0;
+  for(const st of a){if(st.cut)continue;cnt++;
+    let i=idx.get(st);
+    if(i!==undefined&&e.rv&&((strokeRev.get(st)||0)!==e.rv[i]||st.points!==e.pp[i]||(Array.isArray(st.points)?st.points.length:-1)!==e.pn[i]||jEnds(st.points)!==e.pe[i]))i=undefined;
+    if(i!==undefined){if(run&&run[0]+run[1]===i)run[1]++;else{run=[i,1];items.push(run);size+=16;}continue;}
+    run=null;const j=packedJSON(st);items.push(j);size+=j.length+4;if(size>J_OP_MAX)return false;
+  }
+  return {items,size,cnt};
+}
 function jSeeAll(){jr.seen=new Map();const vis=jVisible();for(const n in strokes)jSee(n,vis.has(n));}
 function jPersist(){const J=jApi();if(!J||!jr)return;const live=jr.segs.filter(g=>g.ops.length||g.broken);J.put(live.length?JSON.stringify({v:1,segs:live}):null);}
 function jFlushSoon(){clearTimeout(jFlushT);jFlushT=setTimeout(()=>{if(active||pointers.size){jFlushSoon();return;}flushSave();},300);}
@@ -361,13 +378,14 @@ function jFlushSoon(){clearTimeout(jFlushT);jFlushT=setTimeout(()=>{if(active||p
 function jSegment(){const J=jApi();if(!J||!jr)return;const b=J.seq();if(b==null)return;jr.segs.push({base:b,ops:[],broken:false});jSeeAll();}
 window.ajandaInkCommitted=seq=>{if(!jr)return;const n0=jr.segs.length;jr.segs=jr.segs.filter(g=>g.base>=seq);if(jr.segs.length!==n0)jPersist();};
 // sayfa görünür olunca özeti alınır (yerinde değişiklikler yalnızca görünen sayfada yapılır)
-function jSeeVisible(){if(!jr)return;for(const n of jVisible()){const e=jr.seen.get(n),a=strokes[n];if(e&&e.a===a&&Array.isArray(a)&&e.l===a.length&&e.h==null)e.h=inkHash(n);}}
+function jSeeVisible(){if(!jr)return;for(const n of jVisible()){const e=jr.seen.get(n),a=strokes[n];if(e&&e.a===a&&Array.isArray(a)&&e.l===a.length&&e.h==null){e.h=inkHash(n);if(!e.rv)jSnap(e);}}}
 function jRecord(){
   if(!jr||!jApi())return;
   const g=jr.segs[jr.segs.length-1];if(!g||g.broken)return;
   const vis=jVisible(),keys=new Set(Object.keys(strokes));for(const k of jr.seen.keys())keys.add(k);
-  let changed=false,size=0;for(const x of g.ops)size+=x[0]==='a'?x[3].length:(x[2]?x[2].length:0);
-  const push=o=>{g.ops.push(o);changed=true;size+=o[0]==='a'?o[3].length:(o[2]?o[2].length:0);};
+  const opSize=x=>x[0]==='a'?x[3].length:x[0]==='d'?x[4]:(x[2]?x[2].length:0);
+  let changed=false,size=0;for(const x of g.ops)size+=opSize(x);
+  const push=o=>{g.ops.push(o);changed=true;size+=opSize(o);};
   for(const n of keys){
     const a=strokes[n],e=jr.seen.get(n);
     if(!Array.isArray(a)){if(e){push(['p',+n,null]);jr.seen.delete(n);}continue;}
@@ -378,6 +396,11 @@ function jRecord(){
     // yalnızca sona çizgi eklendiyse (önceki çizgiler aynı) yalnızca yeniler yazılır
     if(e&&e.a===a&&a.length>e.l&&e.h!=null&&inkHash(n,e.l)===e.h){
       let idx=e.nc;for(let i=e.l;i<a.length;i++){const st=a[i];if(st.cut)continue;push(['a',+n,idx++,packedJSON(st)]);}
+    }else if(e&&e.k&&(e.rv||!vis.has(n))){
+      // küçük fark: önceki anlık listeye göre (sayfa görünürken sürüm bilgisi alınmamışsa yerinde değişiklik ayırt edilemez → tam sayfa)
+      const d=jDiff(e,a);
+      if(d===false){g.broken=true;changed=true;jFlushSoon();break;}   // fark da çok büyük: eskisi gibi asıl kayıt hemen yazılır
+      if(d)push(['d',+n,e.nc,d.items,d.size]);
     }else{
       const j=jPageJSON(a);
       if(j.length>J_OP_MAX){g.broken=true;changed=true;jFlushSoon();break;}   // çok büyük: günlük burada durur, asıl kayıt hemen yazılır
@@ -400,6 +423,9 @@ function jApply(){
     for(const o of g.ops||[]){
       if(o[0]==='a'){const a=strokes[o[1]]||(strokes[o[1]]=[]);if(a.length!==o[2]){g.broken=true;break out;}a.push(unpackStroke(JSON.parse(o[3])));n++;}
       else if(o[0]==='p'){if(o[2]==null)delete strokes[o[1]];else strokes[o[1]]=JSON.parse(o[2]).map(unpackStroke);n++;}
+      else if(o[0]==='d'){const base=strokes[o[1]]||[];if(base.length!==o[2]){g.broken=true;break out;}const out=[];let bad=false;
+        for(const it of o[3]){if(typeof it==='string')out.push(unpackStroke(JSON.parse(it)));else if(Array.isArray(it)&&it[0]>=0&&it[0]+it[1]<=base.length){for(let i=it[0];i<it[0]+it[1];i++)out.push(base[i]);}else{bad=true;break;}}
+        if(bad){g.broken=true;break out;}strokes[o[1]]=out;n++;}
     }
     if(g.broken)break;
   }
