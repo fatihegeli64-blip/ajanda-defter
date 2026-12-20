@@ -481,8 +481,10 @@
     if (!fsOk) $('ajFull').style.display = 'none';
     $('ajFull').onclick = () => {
       const d = document, el = d.documentElement;
-      if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
-      else (el.requestFullscreen || el.webkitRequestFullscreen).call(el).catch?.(() => {});
+      const on = !!(d.fullscreenElement || d.webkitFullscreenElement);
+      try { if (window.__ajAutoFull) localStorage.setItem('efnotes-otofs', on ? '0' : '1'); } catch (_) {}
+      if (on) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      else (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' }).catch?.(() => {});
       close();
     };
     const close = () => wrap.classList.remove('open');
@@ -620,11 +622,29 @@
   function pwa() {
     const sa = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
     document.body.classList.toggle('standalone', !!sa);
+    autoFull(!!sa);
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
       // çevrimdışı önbellek yeni sürümü indirdi: bir sonraki açılışta gelir
       navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.t === 'efnotes-updated') { try { window.ajandaToast && window.ajandaToast('Efnotes ' + (e.data.name || 'yeni sürüm') + ' indirildi · uygulamayı yeniden açınca gelir'); } catch (_) {} } });
     }
+  }
+
+  // Ana ekrana yüklenen web uygulaması (Android): sistem çubukları gizli, kenardan çekince gelir. Chrome yüklü uygulamada
+  // manifestteki tam ekranı her zaman uygulamıyor; bu yüzden ilk dokunuşta tam ekran istenir. Uygulamadan çıkıp dönünce
+  // (tam ekran düşer) sonraki dokunuşta yeniden istenir. Kullanıcı "Tam ekran" düğmesiyle çıkarsa kendiliğinden girilmez.
+  function autoFull(sa) {
+    const C = window.Capacitor; if (!sa || (C && C.isNativePlatform && C.isNativePlatform())) return;
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.standalone) return;
+    const el = document.documentElement; if (!el.requestFullscreen) return;
+    const off = () => { try { return localStorage.getItem('efnotes-otofs') === '0'; } catch (_) { return false; } };
+    let busy = false;
+    const go = () => {
+      if (busy || off() || document.fullscreenElement || document.hidden) return;
+      busy = true; el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}).finally(() => { busy = false; });
+    };
+    document.addEventListener('pointerup', go, true); document.addEventListener('click', go, true);
+    window.__ajAutoFull = true;
   }
 
   function init() { build(); relocate(); readingUi(); stackTick(); hookPicker(); drawPens();  applyTheme(); applyInk(); pwa(); window.ajandaSettings = { get: () => ({ ...S }), set: (k, v) => { S[k] = v; store(); applyTheme(); applyInk(); } }; }
