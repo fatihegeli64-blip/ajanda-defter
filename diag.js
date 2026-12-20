@@ -55,6 +55,20 @@
   // Bellek durumu ekranına ekle
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'az önce' : m < 60 ? m + ' dk önce' : m < 1440 ? Math.round(m / 60) + ' sa önce' : Math.round(m / 1440) + ' gün önce'; };
   const st = e => [e.z != null ? 'yakınlık ' + e.z : '', e.p != null ? 'sayfa ' + e.p : '', e.k ? 'karo' : '', e.c != null ? e.c + ' çizgi' : '', e.mb != null ? 'önbellek ' + e.mb + ' MB' : '', e.js != null ? 'JS ' + e.js + ' MB' : '', e.av != null ? 'boş ' + e.av + ' GB' : ''].filter(Boolean).join(', ');
+  // akıcılık ölçümü: sayfa çevirme / yakınlaşma / yakınken kaydırma sırasında kare süreleri. Uzun karelerde betik (JS) süresi de
+  // ölçülür (long-animation-frame): kareler uzun ama betik kısaysa takılma çizim/ekran kartı tarafında, betik uzunsa JS tarafında.
+  D.ep = D.ep && typeof D.ep === 'object' ? D.ep : {};
+  let ep = null; const loaf = [];
+  try { new PerformanceObserver(l => { if (!ep) return; for (const e of l.getEntries()) { let sc = 0; for (const x of (e.scripts || [])) sc += x.duration; loaf.push([e.duration, sc, e.blockingDuration || 0]); } }).observe({ type: 'long-animation-frame', buffered: false }); } catch (_) {}
+  const kind = () => { try { if (turning) return 'çevirme'; if (pinchSession || (pointers && pointers.size >= 2)) return 'yakınlaşma'; if (typeof settleRaf !== 'undefined' && settleRaf) return 'yakınlaşma'; if (zoom > 1.01 && pointers && pointers.size === 1) return 'kaydırma'; } catch (_) {} return null; };
+  function epEnd() { const e = ep; ep = null; if (!e || e.d.length < 5) { loaf.length = 0; return; }
+    const d = e.d, tot = d.reduce((a, b) => a + b, 0), jank = d.filter(x => x > 25).length;
+    let lf = 0, ls = 0; for (const [a, b] of loaf) { lf += a; ls += b; } loaf.length = 0;
+    const r = { t: Date.now(), n: d.length, fps: Math.round(d.length * 1000 / tot), j: jank, mx: Math.round(Math.max(...d)), lf: Math.round(lf), ls: Math.round(ls), z: (() => { try { return r1(zoom); } catch (_) { return null; } })() };
+    (D.ep[e.k] = D.ep[e.k] || []).push(r); if (D.ep[e.k].length > 3) D.ep[e.k].shift(); dirty = true; }
+  function epFrame(t) { if (!ep) return; if (ep.last) ep.d.push(t - ep.last); ep.last = t; const k = kind(); if (k) ep.idle = 0; else if (++ep.idle > 12) return epEnd(); requestAnimationFrame(epFrame); }
+  setInterval(() => { if (ep || document.visibilityState !== 'visible') return; const k = kind(); if (!k) return; ep = { k, d: [], last: 0, idle: 0 }; loaf.length = 0; requestAnimationFrame(epFrame); }, 100);
+
   // ortam: tarayıcı ile uygulama (WebView) arasındaki farkı görmek için (sürüm, ekran yenileme hızı, kip)
   let hz = 0; const measureHz = () => { let n = 0, t0 = 0; const f = t => { if (!t0) t0 = t; n++; if (t - t0 < 1000) requestAnimationFrame(f); else hz = Math.round((n - 1) * 1000 / (t - t0)); }; requestAnimationFrame(f); };
   if (document.visibilityState === 'visible') setTimeout(measureHz, 4000); else document.addEventListener('visibilitychange', function v() { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', v); setTimeout(measureHz, 1500); } });
@@ -67,6 +81,8 @@
     try { const k = Object.keys(strokes || {}).reduce((t, n) => t + (strokes[n] || []).length, 0); a.push('defterde ' + k + ' çizgi'); } catch (_) {}
     return a.join(', '); };
   window.ajandaDiagReport = () => { const L = ['Ortam: ' + env()];
+    for (const k of ['çevirme', 'yakınlaşma', 'kaydırma']) { const a = D.ep[k]; if (!a || !a.length) continue; const e = a[a.length - 1];
+      L.push('Son ' + k + ': ' + e.fps + ' kare/sn, ' + e.n + ' kare, takılan ' + e.j + ' (en uzun ' + e.mx + ' ms)' + (e.lf ? ', uzun karelerde ' + e.lf + ' ms, bunun ' + e.ls + ' ms\'si JS' : '') + ' (' + ago(e.t) + ')'); }
     const lt = D.lt.slice(-6).reverse(); L.push('Takılmalar (≥0,3 sn): ' + (lt.length ? '' : 'yok'));
     for (const e of lt) L.push('• ' + ago(e.t) + ': ' + (e.ms / 1000).toFixed(1) + ' sn' + (e.by && e.by.length ? ' — ' + e.by.join(', ') : '') + ' (' + st(e) + ')');
     const cr = D.cr.slice(-4).reverse(); L.push('Beklenmedik kapanmalar: ' + (cr.length ? '' : 'yok'));

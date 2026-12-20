@@ -15,6 +15,10 @@ const H = require('./lib/harness');
   await p.waitForTimeout(400);
   const r1 = await p.evaluate(() => window.ajandaDiagReport());
   ok(/\n• [^\n]*0\.7 sn — deneme-isi 650/.test(r1), 'uzun görev kaydedildi, yavaş iş adıyla', r1.split('\n')[1]);
+  // akıcılık: sayfa çevirme kare ölçümü kaydedilir
+  await p.evaluate(async () => { await animatePageTurn('next'); await new Promise(r => setTimeout(r, 2000)); });
+  const rt = await p.evaluate(() => window.ajandaDiagReport());
+  ok(/Son çevirme: \d+ kare\/sn, \d+ kare/.test(rt), 'sayfa çevirme kare ölçümü kaydedildi', (rt.split('\n').find(l => /Son çevirme/.test(l)) || ''));
   // normal yeniden yükleme kapanma sayılmaz
   await p.reload(); await p.waitForFunction(() => window.ajandaDiagReport); await p.waitForTimeout(800);
   ok(/Beklenmedik kapanmalar: yok/.test(await p.evaluate(() => window.ajandaDiagReport())), 'yeniden yükleme kapanma sayılmadı');
