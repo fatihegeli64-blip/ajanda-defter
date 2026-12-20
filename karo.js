@@ -404,15 +404,15 @@
     const inval = t => { st.invalid++; if (t.vis && !t.stale && !t.held) t.dirty = true; else drop(t.k); };
     for (const p of g0.pg) { if (!p) continue; const d = diff(p.n, p.ps); if (!d) continue; changed = true;
       for (const t of [...tiles.values()]) { if (t.kind === 'pdf') continue;
-        const lv = t.lv, T = cfg.T, px0 = p.bx * lv * g0.r, py0 = p.by * lv * g0.r, pw = p.w * lv * g0.r, ph = p.h * lv * g0.r;
-        const tr = [(t.tx * T - px0) / pw, (t.ty * T - py0) / ph, ((t.tx + 1) * T - px0) / pw, ((t.ty + 1) * T - py0) / ph];
+        const lv = t.lv, T = cfg.T, b = t.b || 0, px0 = p.bx * lv * g0.r, py0 = p.by * lv * g0.r, pw = p.w * lv * g0.r, ph = p.h * lv * g0.r;
+        const tr = [(t.tx * T - b - px0) / pw, (t.ty * T - b - py0) / ph, ((t.tx + 1) * T + b - px0) / pw, ((t.ty + 1) * T + b - py0) / ph];   // taşma payı dahil
         if (tr[2] < 0 || tr[0] > 1 || tr[3] < 0 || tr[1] > 1) continue;
         const hitR = b => b[2] >= tr[0] && b[0] <= tr[2] && b[3] >= tr[1] && b[1] <= tr[3];
         if (d.all) { inval(t); continue; }
         if (d.append) { const add = d.append.filter(s => { const b = boxOf(s, p.ps); return b && hitR(b); }); if (!add.length) continue;
           if (t.stale || t.dirty) { inval(t); continue; }
           if (t.kind === 'all' && add.some(s => s.erase)) { inval(t); continue; }   // birleşik karoda silgi PDF'i silerdi: yeniden çiz (eskisi yenisi gelene kadar görünür)
-          if (t.kind === 'all' || t.kind === 'ink') { const ctx = t.c.getContext('2d'); ctx.save(); ctx.beginPath(); ctx.rect(px0 - t.tx * T, py0 - t.ty * T, pw, ph); ctx.clip(); ctx.translate(px0 - t.tx * T, py0 - t.ty * T); ctx.scale(pw / p.ps.width, ph / p.ps.height); paintStrokes(ctx, add, p.ps.width, p.ps.height); ctx.restore(); st.appended++; }
+          if (t.kind === 'all' || t.kind === 'ink') { const ctx = t.c.getContext('2d'); ctx.save(); ctx.beginPath(); ctx.rect(px0 - t.tx * T + b, py0 - t.ty * T + b, pw, ph); ctx.clip(); ctx.translate(px0 - t.tx * T + b, py0 - t.ty * T + b); ctx.scale(pw / p.ps.width, ph / p.ps.height); paintStrokes(ctx, add, p.ps.width, p.ps.height); ctx.restore(); st.appended++; }
           continue; }
         if (d.rects.some(hitR)) inval(t);
       }
