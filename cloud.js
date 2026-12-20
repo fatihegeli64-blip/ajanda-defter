@@ -1,5 +1,6 @@
 /* Efnotes bulut yedeği — Google Drive
-   - Yalnızca Android uygulamasında çalışır (Google izni yerel DriveAuth eklentisiyle alınır).
+   - Android uygulamasında Google izni yerel DriveAuth eklentisiyle, web sürümünde (Chrome / kurulu web uygulaması) Google
+     Identity Services ile alınır. Yedekler ikisinde de aynı "Efnotes" klasörüne, aynı biçimde gider (biri ötekinin yedeğini açar).
    - İzin: drive.file — uygulama Drive'da yalnızca kendi oluşturduğu "Efnotes" klasörünü ve içindeki dosyaları görür.
    - Her defter: <id>.json.gz (yazılar, nesneler, sayfa düzeni; sıkıştırılmış) ve <id>.pdf (yalnızca PDF değişince yüklenir).
    - Fotoğraf ve stickerlar img-<kimlik> dosyaları olarak bir kez yüklenir (resimler değişmez, düzenlenen resim yeni kimlik alır).
@@ -10,11 +11,42 @@
   'use strict';
   const C = window.Capacitor;
   const NATIVE = !!(C && C.isNativePlatform && C.isNativePlatform());
-  const HAS_PLUGIN = () => !!(window.__ajDriveAuthMock || (NATIVE && C.isPluginAvailable && C.isPluginAvailable('DriveAuth')));
+  // Web: yalnızca yayın adresinde (Google'a kayıtlı JavaScript kaynağı) açılır
+  const WEB_CLIENT = '436594739538-o3s8bmjgrlp3oa5423sdr2sijvh7vgf0.apps.googleusercontent.com';
+  const WEB = !NATIVE && (location.hostname === 'fatihegeli64-blip.github.io' || !!window.__ajWebDriveTest);
+  const AVAIL = () => !!(NATIVE || WEB || window.__ajDriveAuthMock);
+  const HAS_PLUGIN = () => !!(window.__ajDriveAuthMock || WEB || (NATIVE && C.isPluginAvailable && C.isPluginAvailable('DriveAuth')));
   // eklenti açılışta değil kullanılırken bulunur (bazı açılışlarda köprü henüz hazır olmuyordu)
   const plug = name => { const C = window.Capacitor; if (!C) return null; try { if (C.Plugins && C.Plugins[name] && C.isPluginAvailable && C.isPluginAvailable(name)) return C.Plugins[name]; } catch (_) {} try { if (C.registerPlugin && C.isPluginAvailable && C.isPluginAvailable(name)) return C.registerPlugin(name); } catch (e) { window.__ajRegErr = name + ': ' + (e && e.message || e); } return null; };
   let DA0 = window.__ajDriveAuthMock || null;
-  const getDA = () => DA0 || (DA0 = plug('DriveAuth'));
+  const getDA = () => DA0 || (DA0 = WEB ? WebDA : plug('DriveAuth'));
+  // Web izni: Google'ın açılır penceresi (yalnızca bir dokunuşla açılabilir). Erişim anahtarı ~1 saat geçerli ve sunucu olmadığı için
+  // sessizce yenilenemez; saklanır (yeniden açılışta da geçerli), süresi dolunca otomatik yedek bir dokunuş bekler ("Yedeklemeyi sürdür").
+  const TOKK = 'efnotes-cloud-tok';
+  let gisP = null;
+  function loadGis() {
+    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+    return gisP || (gisP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+      sc.onload = () => res(); sc.onerror = () => { gisP = null; const e = new Error('Google girişi yüklenemedi'); e.code = '7'; rej(e); }; document.head.appendChild(sc); }));
+  }
+  const webTok = () => { try { const t = JSON.parse(localStorage.getItem(TOKK) || 'null'); if (t && t.t && t.exp > Date.now() + 60e3) return t.t; } catch (_) {} return null; };
+  const webTokDrop = () => { try { localStorage.removeItem(TOKK); } catch (_) {} };
+  const WebDA = {
+    async authorize(o) {
+      const c = webTok(); if (c) return { accessToken: c };
+      if (!o || !o.interactive) { const e = new Error('Drive yedeği için bir kez dokun'); e.code = 'WEB_TAP'; throw e; }
+      await loadGis();
+      return new Promise((res, rej) => {
+        const fail = (m, code) => { const e = new Error(m); e.code = code; rej(e); };
+        const cl = google.accounts.oauth2.initTokenClient({ client_id: WEB_CLIENT, scope: 'https://www.googleapis.com/auth/drive.file', prompt: '',
+          login_hint: (st.user && st.user.emailAddress) || undefined,
+          callback: r => { if (r && r.access_token) { try { localStorage.setItem(TOKK, JSON.stringify({ t: r.access_token, exp: Date.now() + (+r.expires_in || 3600) * 1000 })); } catch (_) {} res({ accessToken: r.access_token }); }
+            else fail((r && (r.error_description || r.error)) || 'Google izni alınamadı', r && r.error === 'access_denied' ? 'CANCELED' : 'NO_TOKEN'); },
+          error_callback: e => fail(e && e.type === 'popup_failed_to_open' ? 'Google penceresi açılamadı (açılır pencere engellendi)' : 'Google penceresi kapandı', e && e.type === 'popup_closed' ? 'CANCELED' : 'POPUP') });
+        cl.requestAccessToken();
+      });
+    }
+  };
 
   const KEY = 'efnotes-cloud-v1', API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
   const FOLDER = 'Efnotes', INDEX = 'efnotes-index.json', KEEP_DELETED = 30 * 864e5, DAY = 864e5, DELAY = 60000;
@@ -43,9 +75,10 @@
   /* ---------- Google erişim anahtarı ---------- */
   let token = null, tokenAt = 0;
   async function getToken(interactive) {
-    if (token && Date.now() - tokenAt < 40 * 60e3) return token;
+    if (WEB) { const c = webTok(); if (c) return (token = c); token = null; }   // web: geçerlilik saklanan bitiş zamanından
+    else if (token && Date.now() - tokenAt < 40 * 60e3) return token;
     const DA = getDA();
-    if (!DA || !HAS_PLUGIN()) { const e = new Error('Bulut yedeği için güncel APK gerekli' + (window.__ajRegErr ? ' (' + window.__ajRegErr + ')' : '')); e.code = 'NO_PLUGIN'; throw e; }
+    if (!DA || !HAS_PLUGIN()) { const e = new Error(WEB ? 'Google girişi kullanılamıyor' : 'Bulut yedeği için güncel APK gerekli' + (window.__ajRegErr ? ' (' + window.__ajRegErr + ')' : '')); e.code = 'NO_PLUGIN'; throw e; }
     const r = await DA.authorize({ interactive: !!interactive });
     token = r && r.accessToken; tokenAt = Date.now();
     if (!token) { const e = new Error('Google erişim anahtarı alınamadı'); e.code = 'NO_TOKEN'; throw e; }
@@ -59,7 +92,7 @@
   async function req(url, opt = {}, again = true) {
     const t = await getToken(false);
     const r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({}, opt.headers || {}, { Authorization: 'Bearer ' + t }) }));
-    if (r.status === 401 && again) { token = null; return req(url, opt, false); }
+    if (r.status === 401 && again) { token = null; if (WEB) webTokDrop(); return req(url, opt, false); }
     if (!r.ok) throw await httpErr(r);
     return r;
   }
@@ -154,6 +187,7 @@
     if (!navigator.onLine) { status = 'offline'; paint(); if (manual) toast('İnternet bağlantısı yok'); return 0; }
     if (!manual && !wifiOk()) { status = 'wifi'; paint(); return 0; }
     if (!manual && busyNow()) { schedule(20000); return 0; }
+    if (manual && WEB) { try { await getToken(true); } catch (e) { if (e && e.code !== 'CANCELED') toast('Google izni alınamadı: ' + msg(e)); return 0; } }
     busy = true; status = ''; let n = 0;
     try {
       await folderId();
@@ -190,6 +224,7 @@
       if (manual || !st.quota) await quota();
       if (manual) toast(n ? n + ' defter buluta yedeklendi' : 'Bulut yedeği güncel');
     } catch (e) {
+      if (e && e.code === 'WEB_TAP') { status = 'tap'; schedule(10 * 60000); return n; }   // web: izin süresi doldu, bir dokunuş bekleniyor (hata değil)
       console.warn('bulut yedeği', e); st.err = msg(e); save();
       if (e && e.code === 'NEEDS_CONSENT') status = 'consent';
       if (manual) toast('Yedeklenemedi: ' + st.err); else schedule(5 * 60000);
@@ -231,6 +266,7 @@
 
   async function restore() {
     if (busy) return toast('Bulut işlemi sürüyor, biraz bekle');
+    if (WEB) { try { await getToken(true); } catch (e) { if (e && e.code !== 'CANCELED') toast('Google izni alınamadı: ' + msg(e)); return; } }
     let idx;
     try { busy = true; paint(); idx = await readIndex(); } catch (e) { toast('Bulut okunamadı: ' + msg(e)); return; } finally { busy = false; paint(); }
     const { list, todo } = restorePlan(idx);
@@ -275,7 +311,7 @@
   async function signIn() {
     if (!HAS_PLUGIN()) return toast('Bulut yedeği için güncel APK gerekli');
     try {
-      token = null; await getToken(true);
+      token = null; if (WEB) webTokDrop(); await getToken(true);
       const prev = st.user && st.user.emailAddress;
       await quota();
       if (prev && st.user && st.user.emailAddress && prev !== st.user.emailAddress) Object.assign(st, { files: {}, deleted: {}, imgs: {}, folder: null, index: null, last: 0 });
@@ -290,7 +326,7 @@
     const ok = await L().confirm('Çıkış yapılsın mı?', 'Bulut yedeği durur. Drive\'daki yedeklerin silinmez; yeniden giriş yapınca kaldığı yerden devam eder.', 'Çıkış yap', true);
     if (!ok) return;
     const t = token;
-    clearTimeout(timer); timer = 0; timerAt = 0; token = null;
+    clearTimeout(timer); timer = 0; timerAt = 0; token = null; if (WEB) webTokDrop();
     Object.assign(st, { on: false, user: null, quota: null, files: {}, deleted: {}, imgs: {}, folder: null, index: null, last: 0, err: '' }); save();
     if (t) { try { await fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(t), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); } catch (_) {} }
     paint(); toast('Çıkış yapıldı');
@@ -304,6 +340,7 @@
     if (busy && prog) return `<span class="ajc-busy">${prog.restore ? 'Geri yükleniyor' : 'Yedekleniyor'} · ${prog.done}/${prog.total} defter</span>`;
     if (busy) return '<span class="ajc-busy">Bulutla bağlantı kuruluyor…</span>';
     if (status === 'consent') return '<span class="ajc-err">Google izni sona ermiş · yeniden giriş yap</span>';
+    if (status === 'tap') return '<span class="ajc-wait">Yedeklemek için dokun</span>' + (pending() ? ' · ' + pending() + ' defter bekliyor' : '');
     if (st.err) return `<span class="ajc-err">${esc(st.err)}</span>`;
     if (status === 'offline') return 'İnternet bekleniyor';
     if (status === 'wifi' && pending()) return 'Wi‑Fi bekleniyor · ' + pending() + ' defter';
@@ -322,7 +359,7 @@
     slot = el || slot; if (!slot) return;
     const IC = window.ajandaSetIcon || (() => '');
     let h;
-    if (!NATIVE && !window.__ajDriveAuthMock) h = `<div class="srw ajc-note">${IC('#3b82d6', CLOUDP)}Bulut yedeği<span class="v">Android uygulamasında</span></div>`;
+    if (!AVAIL()) h = `<div class="srw ajc-note">${IC('#3b82d6', CLOUDP)}Bulut yedeği<span class="v">Android uygulamasında</span></div>`;
     else h = `<button type="button" class="srw ajc-row" id="ajcOpen">${IC('#3b82d6', CLOUDP)}<span class="ajc-t">Bulut yedeği<small id="ajcLast">${st.on ? lastLine() : 'Kapalı · Google ile giriş yapılmadı'}</small></span><span class="v">${CHV}</span></button>`;
     slot.innerHTML = h;
     const $ = s => slot.querySelector(s);
@@ -332,7 +369,7 @@
   let accSlot = null;
   function renderAcc(el) {
     accSlot = el || accSlot; if (!accSlot) return;
-    if (!NATIVE && !window.__ajDriveAuthMock) { accSlot.innerHTML = ''; return; }
+    if (!AVAIL()) { accSlot.innerHTML = ''; return; }
     if (!st.on) {
       accSlot.innerHTML = HAS_PLUGIN() ? `<div class="scard ajc-accard"><div class="ajc-inbox"><button type="button" class="ajc-g" id="ajaIn">${GLOGO}<span>Google ile giriş yap</span></button><small>Defterlerin kendi Google Drive'ına yedeklenir</small></div></div>` : '';
     } else {
@@ -340,7 +377,7 @@
       let k = null; try { k = window.ajandaKlasor && window.ajandaKlasor.state(); } catch (_) {}
       const cOk = !busy && !st.err && status !== 'consent' && !!st.last && !pending();
       const kOk = !!(k && k.on && !k.err && !k.izin && window.ajandaKlasor.pending && !window.ajandaKlasor.pending());
-      const sub = cOk && kOk ? '<span class="ajc-ok">Bulut ve cihaz yedeği güncel</span>' : cOk ? '<span class="ajc-ok">Bulut yedeği güncel</span>' : esc(u.emailAddress || '');
+      const sub = status === 'tap' ? '<span class="ajc-wait">Yedeklemek için dokun</span>' : cOk && kOk ? '<span class="ajc-ok">Bulut ve cihaz yedeği güncel</span>' : cOk ? '<span class="ajc-ok">Bulut yedeği güncel</span>' : esc(u.emailAddress || '');
       accSlot.innerHTML = `<div class="scard ajc-accard"><button type="button" class="srw ajc-acc2" id="ajaOpen">${avatar(u, 'ajc-av2')}<span class="ajc-t"><b>${esc(u.displayName || 'Google hesabı')}</b><small>${sub}</small></span><span class="v">${CHV}</span></button></div>`;
     }
     const $ = s => accSlot.querySelector(s);
@@ -355,7 +392,7 @@
   function panelHtml() {
     const sw = (on, id, lbl) => `<button type="button" class="ajp-sw${on ? ' on' : ''}" id="${id}" aria-label="${lbl}"></button>`;
     const ti = (bg, fg, p) => `<span class="ajp-ti" style="background:${bg};color:${fg}"><svg viewBox="0 0 24 24">${p}</svg></span>`;
-    if (!NATIVE && !window.__ajDriveAuthMock) return `<div class="ajp-hd">${ti('#e3edfb', '#2f5fb0', '<path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>')}<div><b>Bulut yedeği</b><small>Android uygulamasında kullanılabilir</small></div></div>`;
+    if (!AVAIL()) return `<div class="ajp-hd">${ti('#e3edfb', '#2f5fb0', '<path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>')}<div><b>Bulut yedeği</b><small>Android uygulamasında kullanılabilir</small></div></div>`;
     if (!st.on) return `<div class="ajp-hd">${ti('#e3edfb', '#2f5fb0', '<path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>')}<div><b>Bulut yedeği</b><small>Defterlerin kendi Google Drive'ına yedeklenir</small></div></div>
       ${HAS_PLUGIN() ? `<button type="button" class="ajc-g" id="ajpIn">${GLOGO}<span>Google ile devam et</span></button>` : '<small class="ajp-err">Bulut yedeği için güncel APK gerekli</small>'}`;
     const u = st.user || {}, q = st.quota, used = q && +q.usage, lim = q && +q.limit;
@@ -365,6 +402,8 @@
       <div class="ajp-rw">${ti('#ebe6f5', '#5e4590', '<path d="M5 10a10 10 0 0 1 14 0M8 13.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="17" r="1.2"/>')}<span class="ajp-t">Sadece Wi‑Fi ile</span>${sw(st.wifi, 'ajpWifi', 'Sadece Wi-Fi ile')}</div>
       ${lim ? `<div class="ajp-rw">${ti('#fdf0c4', '#9a6a00', '<ellipse cx="12" cy="6.5" rx="7" ry="2.5"/><path d="M5 6.5v11c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-11"/>')}<span class="ajp-t">Drive alanı<small>${mb(used)} / ${mb(lim)}</small></span></div>` : ''}
       ${status === 'consent' ? `<button type="button" class="ajc-g" id="ajpIn">${GLOGO}<span>Yeniden giriş yap</span></button>` : ''}
+      ${status === 'tap' ? `<button type="button" class="ajc-g" id="ajpTap">${GLOGO}<span>Yedeklemeyi sürdür</span></button>` : ''}
+      ${WEB ? '<small class="ajp-webn">Web sürümünde Google izni yaklaşık 1 saat geçerli; süresi dolunca yedek için bir dokunuş yeter.</small>' : ''}
       <div class="ajp-btns"><button type="button" class="ajp-b pri" id="ajpNow"${busy ? ' disabled' : ''}>Şimdi yedekle</button><button type="button" class="ajp-b" id="ajpRes"${busy ? ' disabled' : ''}>Geri yükle</button></div>
       <button type="button" class="ajp-out" id="ajpOut">Çıkış yap</button>`;
   }
@@ -374,6 +413,7 @@
     const $ = s => pop.querySelector(s);
     if ($('#ajpIn')) $('#ajpIn').onclick = () => signIn();
     if ($('#ajpOut')) $('#ajpOut').onclick = () => { closePanel(); signOut(); };
+    if ($('#ajpTap')) $('#ajpTap').onclick = () => run(true);
     if ($('#ajpNow')) $('#ajpNow').onclick = () => run(true);
     if ($('#ajpRes')) $('#ajpRes').onclick = () => { closePanel(); restore(); };
     if ($('#ajpAuto')) $('#ajpAuto').onclick = () => { st.auto = !st.auto; save(); if (st.auto) schedule(3000); else { clearTimeout(timer); timer = 0; timerAt = 0; } paint(); };
@@ -400,7 +440,7 @@
     if (pop && pop.isConnected) { fillPanel(); placePanel(); }
     // Durum <html> sınıflarında tutulur: kütüphane üst çubuğu yeniden çizilse de düğme doğru görünür
     const h = document.documentElement.classList;
-    h.toggle('ajc-app', !!(NATIVE || window.__ajDriveAuthMock));
+    h.toggle('ajc-app', AVAIL());
     h.toggle('ajc-on', !!st.on);
     h.toggle('ajc-busy', busy);
     h.toggle('ajc-bad', !!st.on && !!(st.err || status === 'consent'));
@@ -445,6 +485,10 @@
   html body :is(#ajCloudPop,#ajKlasorPop) .ajp-b.pri{background:var(--accent,#5b4ce0)!important;color:#fff!important}html body :is(#ajCloudPop,#ajKlasorPop) .ajp-b:disabled{opacity:.5}
   html body :is(#ajCloudPop,#ajKlasorPop) .ajp-out{display:block;width:100%;height:36px;margin-top:6px;border:0!important;background:none!important;color:#d0424f!important;font:600 13.5px system-ui;min-height:0!important}
   :is(#ajCloudPop,#ajKlasorPop) .ajc-g{margin-top:6px}
+  #ajCloudPop .ajp-webn{display:block;margin-top:8px;font-size:11.5px;line-height:1.35;color:var(--muted,#8a8ba6)}
+  #ajCloudHint{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483300;width:min(440px,calc(100vw - 24px));box-sizing:border-box;background:var(--card,#fff);color:var(--ink,#2a2233);border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(20,15,40,.18);display:flex;gap:10px;align-items:center;font:14px/1.35 system-ui}
+  #ajCloudHint p{flex:1;margin:0}#ajCloudHint button{border:0;border-radius:12px;padding:9px 12px;font:600 13.5px system-ui;cursor:pointer}
+  #ajCloudHint .go{background:var(--accent,#5b4ce0);color:#fff}#ajCloudHint .x{background:none;color:var(--muted,#8a8ba6);padding:6px}
   html body #ajLib .lb-head .ajcloud{display:none!important;position:relative}
   html.ajc-app body #ajLib .lb-head .ajcloud{display:grid!important}
   #ajLib .lb-head .ajcloud .off{display:inline}html.ajc-on #ajLib .lb-head .ajcloud .off{display:none}
@@ -484,7 +528,21 @@
   if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', () => { if (st.on && wifiOk()) schedule(5000); });
   paint();
   setTimeout(() => { hook(); paint(); if (st.on && pending()) schedule(30000); }, 4000);
+  // web: Google girişi önceden yüklenir (pencere dokunuşla hemen açılabilsin). Kütüphane boşsa ve giriş yapılmamışsa (ör. Chrome
+  // verisi silindi) Drive'daki yedeği geri yüklemek için bir kez önerilir; giriş, bulutta yedek varsa geri yüklemeyi kendisi başlatır.
+  if (WEB) setTimeout(() => {
+    if (navigator.onLine) loadGis().catch(() => {});
+    try {
+      const l = L(), n = l ? l.lib.docs.filter(d => d.id !== 'default').length : -1;
+      if (st.on || n !== 0 || localStorage.getItem('efnotes-cloud-hint-x') === '1' || document.getElementById('ajCloudHint')) return;
+      const b = document.createElement('div'); b.id = 'ajCloudHint';
+      b.innerHTML = '<p>Defterlerini Google Drive\'a yedeklediysen buraya geri yükleyebilirsin.</p><button type="button" class="go">Google ile giriş</button><button type="button" class="x" aria-label="Kapat">✕</button>';
+      b.querySelector('.go').onclick = () => { b.remove(); signIn(); };
+      b.querySelector('.x').onclick = () => { b.remove(); try { localStorage.setItem('efnotes-cloud-hint-x', '1'); } catch (_) {} };
+      document.body.appendChild(b);
+    } catch (_) {}
+  }, 5000);
   setInterval(() => { const e = slot && slot.isConnected && slot.querySelector('#ajcLast'); if (e && !busy) e.innerHTML = lastLine(); const f = pop && pop.querySelector('#ajpLast'); if (f && !busy) f.innerHTML = lastLine(); }, 30000);
 
-  window.ajandaCloud = { render, renderAcc, panel, closePanel, run: () => run(true), restore, signIn, signOut, state: () => JSON.parse(JSON.stringify(st)), pending, paint };
+  window.ajandaCloud = { render, renderAcc, panel, closePanel, run: () => run(true), auto: () => run(false), status: () => status, restore, signIn, signOut, state: () => JSON.parse(JSON.stringify(st)), pending, paint };
 })();
