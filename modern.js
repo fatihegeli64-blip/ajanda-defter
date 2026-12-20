@@ -622,6 +622,8 @@
     document.body.classList.toggle('standalone', !!sa);
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
+      // çevrimdışı önbellek yeni sürümü indirdi: bir sonraki açılışta gelir
+      navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.t === 'efnotes-updated') { try { window.ajandaToast && window.ajandaToast('Efnotes ' + (e.data.name || 'yeni sürüm') + ' indirildi · uygulamayı yeniden açınca gelir'); } catch (_) {} } });
     }
   }
 
