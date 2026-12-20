@@ -573,6 +573,11 @@
   const pageDpr=()=>Math.min(window.devicePixelRatio||1,3);
   const pageBox=()=>{ const pg=pages.find(p=>!p.hidden); return pg?[pg.offsetWidth,pg.offsetHeight]:[0,0]; };
   const needOf=(it,W,H,sc)=>Math.max(it.w*W,it.h*H)*sc;
+  // Bellek: bir sayfanın resimlerinin toplam isteği bütçenin yarısını aşmasın. Yoğun stickerlı sayfada yakınlaşınca her
+  // resim 2048 px istenince toplam bütçeyi aşıyor, kopyalar birbirini silip sürekli yeniden çözülüyordu (gidip gelme, bellek baskısı).
+  const scCap=(n,W,H,sc)=>{ let tot=0; for(const it of (objects[n]||[])) if(it.type==='image'){ const s=sideFor(needOf(it,W,H,sc)); tot+=s*s*.75; }
+    const lim=BMP_PIX*.45; return tot>lim?sc*Math.sqrt(lim/tot):sc; };
+  window.studioObjScale=(n,W,H,sc)=>scCap(n,W,H,sc);
   // Bellek: ekrandaki sayfaların dışındaki resim kopyaları bırakılır (uygulama arka planda / bellek darken)
   window.studioTrimImages=()=>{ const keep=new Set(); pages.forEach((p,i)=>{ if(!p.hidden) for(const it of getItems(pageNumber(i))) keep.add(ik(it)); }); for(const k of [...bmps.keys()]) if(!keep.has(k)) bmpDrop(k); urlTrim(0); };
   // Ekranda olmayan resimlerin bellekteki adresleri (ve kopyaları) birikmesin
@@ -595,6 +600,7 @@
   window.studioSelectedId=()=>selected;
   // Sayfaya işlenecek resimlerden henüz hazır olmayanlar (hazır olunca sayfa yeniden birleştirilir). W,H: sayfanın css ölçüsü, sc: piksel oranı.
   window.studioPendingImages=(n,W,H,sc)=>{ if(!W||!H){ [W,H]=pageBox(); } sc=sc||pageDpr(); const out=[];
+    if(W&&H) sc=scCap(n,W,H,sc);
     for(const it of (objects[n]||[])) if(it.type==='image'&&W&&H){ const need=needOf(it,W,H,sc); if(!bmpNeedsLoad(it,need))continue; const p=loadBmp(it,ik(it),sideFor(need)); out.push({addEventListener:(_,fn)=>{ p.then(fn); }}); }
     return out; };
   window.studioPageHasObjects=n=>getItems(n).length>0;
@@ -604,10 +610,11 @@
     const m=.01; return { id:it.id, img:it.type==='image', sig:[it.x,it.y,it.w,it.h,it.rotation,it.fontSize,it.text,it.color,it.imgId,it.shape,it.fill,it.stroke,it.sw,it.font,it.locked?1:0].join('\u0001'), b:[cx-hw-m,cy-hh-m,cx+hw+m,cy+hh+m] }; }); };
   window.studioPageSig=n=>(objects[n]||[]).map(it=>[it.id,it.x,it.y,it.w,it.h,it.rotation,it.fontSize,it.text,it.color,it.imgId,it.shape,it.fill,it.stroke,it.sw,it.font,it.locked?1:0].join(',')).join(';');
   // Yalnızca tek nesneyi çizer (yakınlaşmada seçili nesne keskin katmanla aynı yöntemle gösterilsin). Resim hazır değilse false.
-  window.studioPaintOne=(ctx,n,W,H,id)=>{ const it=(objects[n]||[]).find(o=>o.id===id); if(!it)return false; if(it.type==='image'){ let sc=1; try{ const m=ctx.getTransform(); sc=Math.hypot(m.a,m.b); }catch(_){} if(!bmpGet(it,needOf(it,W,H,sc)))return false; } window.studioPaintObjects(ctx,n,W,H,null,id); return true; };
+  window.studioPaintOne=(ctx,n,W,H,id)=>{ const it=(objects[n]||[]).find(o=>o.id===id); if(!it)return false; if(it.type==='image'){ let sc=1; try{ const m=ctx.getTransform(); sc=Math.hypot(m.a,m.b); }catch(_){} if(!bmpGet(it,needOf(it,W,H,scCap(n,W,H,sc))))return false; } window.studioPaintObjects(ctx,n,W,H,null,id); return true; };
   window.studioGeomKey=(n,id)=>{ const it=(objects[n]||[]).find(o=>o.id===id); return it?[it.x,it.y,it.w,it.h,it.rotation,it.fontSize,it.text,it.color,it.fill,it.stroke,it.sw,it.shape,it.imgId,it.font].join('|'):''; };
   window.studioPaintObjects=(ctx,n,W,H,skipId,onlyId)=>{
     const family=getComputedStyle(document.body).fontFamily||'sans-serif';
+    let capK=1; try{ const m=ctx.getTransform(), s0=Math.hypot(m.a,m.b); if(s0>0) capK=scCap(n,W,H,s0)/s0; }catch(_){}
     for(const it of (objects[n]||[])){
       if(skipId&&it.id===skipId)continue;
       if(onlyId&&it.id!==onlyId)continue;
@@ -619,7 +626,7 @@
         try{ const m=ctx.getTransform(); sc=Math.hypot(m.a,m.b);
           if(cv&&cv.width&&cv.height){ cm=Math.max(cv.width,cv.height); const cx=m.a*(x+w/2)+m.c*(y+h/2)+m.e, cy=m.b*(x+w/2)+m.d*(y+h/2)+m.f, r=Math.hypot(w,h)/2*sc;
             if(cx+r<0||cy+r<0||cx-r>cv.width||cy-r>cv.height)continue; } }catch(_){}
-        bm=bmpGet(it,Math.min(Math.max(w,h)*sc,cm)); if(!bm)continue; d=dims.get(ik(it))||[bm.width,bm.height];
+        bm=bmpGet(it,Math.min(Math.max(w,h)*sc*capK,cm)); if(!bm)continue; d=dims.get(ik(it))||[bm.width,bm.height];
       }
       ctx.save();
       ctx.translate(x+w/2,y+h/2); ctx.rotate((it.rotation||0)*Math.PI/180); ctx.translate(-w/2,-h/2);

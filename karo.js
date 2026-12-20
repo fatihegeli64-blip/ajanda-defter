@@ -423,10 +423,11 @@
     return { g, lv, out, pre };
   }
   // ---- güncelleme: kirli karolar, görünür liste, eksikleri kuyruğa
-  // karolar görünürken (te-on) nesnelerin seçili olmayanları karoda çizilidir: öğeleri gizlenir, seçili nesne (ve tutamaçları)
-  // karoların üstünde görünsün diye nesne katmanı karo katmanının (z 7) üstüne alınır
+  // karolar görünürken (te-on) nesneler karoya da çizilir. Seçim yokken nesne katmanı karoların altında kalır: karo henüz
+  // gelmemiş yerde öğeler görünmeye devam eder (eskiden gizleniyordu, yoğun stickerlı sayfada karo dışı stickerlar yok oluyordu).
+  // Bir nesne seçiliyken seçili nesne (ve tutamaçları) görünsün diye katman karoların (z 7) üstüne alınır; diğerleri karodadır.
   function teOn(v) { if (!document.getElementById('teCss')) { const c = document.createElement('style'); c.id = 'teCss';
-      c.textContent = '.book.te-on .sticker-layer{z-index:8}.book.te-on .studio-object:not(.selected)>img,.book.te-on .studio-object:not(.selected)>svg,.book.te-on .studio-object:not(.selected)>.sticker-text{visibility:hidden}'; document.head.appendChild(c); }
+      const L = '.book.te-on .sticker-layer:has(.studio-object.selected)'; c.textContent = L + '{z-index:8}' + L + ' .studio-object:not(.selected)>img,' + L + ' .studio-object:not(.selected)>svg,' + L + ' .studio-object:not(.selected)>.sticker-text{visibility:hidden}'; document.head.appendChild(c); }
     if (typeof book !== 'undefined' && book) book.classList.toggle('te-on', !!v); }
   // nesne değişiklikleri (seçme, taşıma, ekleme, silme): uygulama HD katmanı yokken bunları karoya bildirmez; sarılıp karo güncellemesi istenir
   for (const nm of ['ajandaHDChange', 'ajandaCompose']) { const f = window[nm]; if (typeof f !== 'function' || f.__te) continue;
