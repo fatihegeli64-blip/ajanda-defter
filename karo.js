@@ -354,11 +354,14 @@
     }
   }
   TE.objStats = () => ({ paint: st.objPaint || 0, err: st.objErr || 0, reload: st.objReload || 0, waiting: objWaiting.size });
+  // tanı (diag.js): ana iş parçacığında uzun süren karo adımları adıyla kaydedilir (takılma günlüğünde görünür)
+  const dg = (name, t0) => { const d = performance.now() - t0; if (d >= 80 && window.ajDiag) window.ajDiag.slow(name, d); };
   async function allRegion(grp, j, X0, Y0, Wc, Hc) {
     const lv = grp[0].lv, base = await renderRegion({ kind: 'pdf', lv }, j, X0, Y0, Wc, Hc); if (!base) return null; let ok = false;
     try {
-      paintObjs(base, lv, X0, Y0, Wc, Hc);   // nesneler PDF'in üstüne, yazının altına
-      const r = regionInk(lv, X0, Y0, Wc, Hc);
+      let t0 = performance.now(); paintObjs(base, lv, X0, Y0, Wc, Hc);   // nesneler PDF'in üstüne, yazının altına
+      dg('karo-nesne', t0); t0 = performance.now();
+      const r = regionInk(lv, X0, Y0, Wc, Hc); dg('karo-yazı-dizin', t0);
       if (r.any && wkInit()) { const w = await inkWorkers(grp, j, X0, Y0, Wc, Hc, base, r.er); if (w === null) return null;
         if (w !== true) {   // işçi arızası: kalan şeritler ana iş parçacığında ayrı katmanda çizilip bindirilir (bindirilmiş şeritler ikinci kez çizilmez)
           const x = base.getContext('2d');
