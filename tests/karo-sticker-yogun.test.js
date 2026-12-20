@@ -39,6 +39,11 @@ const H = require('./lib/harness');
   const s = await p.evaluate(() => TE.objStats()); ok(s.err === 0, 'karoya nesne çiziminde hata yok', JSON.stringify(s));
   await p.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)); animateZoomTo(1, innerWidth / 2, innerHeight / 2); while (settleRaf) await W(5); await W(1500); });
   const m3 = await mem(); ok(m3.dec - m2.dec <= 2, 'uzaklaşınca resimler yeniden çözülmedi', `${m3.dec - m2.dec} çözme`);
+  // bellek darlığında büyük kopyalar bırakılınca yeniden çizimde resim yerinde boşluk kalmamalı (küçük yedek çizilir)
+  const hole = await p.evaluate(() => { window.studioDropBitmaps(); const [W, H] = [pages[0].offsetWidth, pages[0].offsetHeight];
+    const c = document.createElement('canvas'); c.width = W * 3; c.height = H * 3; const x = c.getContext('2d'); x.scale(3, 3); let drawn = 0; const di = x.drawImage; x.drawImage = function () { drawn++; return di.apply(this, arguments); };
+    window.studioPaintObjects(x, current, W, H); return { drawn, n: window.studioObjBoxes(current).filter(o => o.img).length }; });
+  ok(hole.drawn === hole.n, 'büyük kopyalar bırakılınca da resimlerin hepsi çiziliyor (boşluk yok)', JSON.stringify(hole));
   console.log('mem', JSON.stringify({ m0, m1, m2, m3 }));
   console.log('errs', JSON.stringify(errs));
   ok(errs.length === 0, 'sayfa hatası yok', errs.join(' | '));
