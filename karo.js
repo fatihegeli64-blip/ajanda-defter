@@ -250,9 +250,9 @@
   }
   // ---- sayfa işçisi: sayfa çevirme hazırlığında komşu sayfaların TAM yazı görüntüsü (yazı önbelleği INKC) arka planda çizilir.
   // Ana iş parçacığının dilimli hazırlığı (inkpatch buildSliced) dolu sayfada saniyeler sürüp parmak değince ya da çevirmede
-  // yarıda kalıyordu; işçi bunu paralel ve kesintisiz yapar. Varsayılan kapalı: ?sayfaisci=1 (localStorage 'efnotes-sayfa-isci').
+  // yarıda kalıyordu; işçi bunu paralel ve kesintisiz yapar. Varsayılan açık: ?sayfaisci=0 kapatır (localStorage 'efnotes-sayfa-isci').
   // Herhangi bir hata → bu oturumda kalıcı olarak dilimli hazırlığa dönülür (null döner).
-  const PW = { tried: false, ok: false, dead: false, list: [], wait: new Map(), jid: 0, rr: 0, want: (() => { try { const q = /[?&]sayfaisci=([01])/.exec(location.search); if (q) localStorage.setItem('efnotes-sayfa-isci', q[1]); return localStorage.getItem('efnotes-sayfa-isci') === '1'; } catch (_) { return false; } })() };
+  const PW = { tried: false, ok: false, dead: false, list: [], wait: new Map(), jid: 0, rr: 0, want: (() => { try { const q = /[?&]sayfaisci=([01])/.exec(location.search); if (q) localStorage.setItem('efnotes-sayfa-isci', q[1]); return localStorage.getItem('efnotes-sayfa-isci') !== '0'; } catch (_) { return false; } })() };
   function pwFail(why) { if (PW.ok) console.warn('sayfa işçisi kapatıldı, ana iş parçacığında hazırlanıyor —', why); PW.dead = true; PW.ok = false; st.pwFail = (st.pwFail || 0) + 1; for (const x of PW.list) { try { x.w.terminate(); } catch (_) {} } PW.list = []; for (const [, f] of PW.wait) f({ err: 'kapandı' }); PW.wait.clear(); }
   function pwInit() {
     if (PW.dead || !PW.want) return false; if (PW.tried) return PW.ok; PW.tried = true;
