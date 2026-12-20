@@ -55,7 +55,18 @@
   // Bellek durumu ekranına ekle
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'az önce' : m < 60 ? m + ' dk önce' : m < 1440 ? Math.round(m / 60) + ' sa önce' : Math.round(m / 1440) + ' gün önce'; };
   const st = e => [e.z != null ? 'yakınlık ' + e.z : '', e.p != null ? 'sayfa ' + e.p : '', e.k ? 'karo' : '', e.c != null ? e.c + ' çizgi' : '', e.mb != null ? 'önbellek ' + e.mb + ' MB' : '', e.js != null ? 'JS ' + e.js + ' MB' : '', e.av != null ? 'boş ' + e.av + ' GB' : ''].filter(Boolean).join(', ');
-  window.ajandaDiagReport = () => { const L = [];
+  // ortam: tarayıcı ile uygulama (WebView) arasındaki farkı görmek için (sürüm, ekran yenileme hızı, kip)
+  let hz = 0; const measureHz = () => { let n = 0, t0 = 0; const f = t => { if (!t0) t0 = t; n++; if (t - t0 < 1000) requestAnimationFrame(f); else hz = Math.round((n - 1) * 1000 / (t - t0)); }; requestAnimationFrame(f); };
+  if (document.visibilityState === 'visible') setTimeout(measureHz, 4000); else document.addEventListener('visibilitychange', function v() { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', v); setTimeout(measureHz, 1500); } });
+  const env = () => { const a = []; try { const native = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); a.push(native ? 'uygulama (WebView)' : 'tarayıcı'); } catch (_) {}
+    const m = /Chrome\/(\d+)/.exec(navigator.userAgent) || /Version\/([\d.]+).*Safari/.exec(navigator.userAgent); if (m) a.push((/Chrome/.test(m[0]) ? 'Chromium ' : 'Safari ') + m[1]);
+    if (hz) a.push(hz + ' Hz'); a.push('ekran ' + innerWidth + '×' + innerHeight + ' @' + (Math.round((devicePixelRatio || 1) * 100) / 100));
+    try { a.push(window.TE && TE.on && TE.on() ? 'karo açık' : 'karo kapalı'); } catch (_) {}
+    try { const w = window.TE && TE.wk && TE.wk(), q = window.TE && TE.pw && TE.pw(); if (w) a.push('yazı işçisi ' + w.n + (w.dead ? ' (arızalı)' : '')); if (q) a.push('sayfa işçisi ' + (q.dead ? 'arızalı' : q.want ? 'açık' : 'kapalı')); } catch (_) {}
+    try { if (window.ajandaSafeMode && window.ajandaSafeMode()) a.push('DÜŞÜK BELLEK KİPİ'); } catch (_) {}
+    try { const k = Object.keys(strokes || {}).reduce((t, n) => t + (strokes[n] || []).length, 0); a.push('defterde ' + k + ' çizgi'); } catch (_) {}
+    return a.join(', '); };
+  window.ajandaDiagReport = () => { const L = ['Ortam: ' + env()];
     const lt = D.lt.slice(-6).reverse(); L.push('Takılmalar (≥0,3 sn): ' + (lt.length ? '' : 'yok'));
     for (const e of lt) L.push('• ' + ago(e.t) + ': ' + (e.ms / 1000).toFixed(1) + ' sn' + (e.by && e.by.length ? ' — ' + e.by.join(', ') : '') + ' (' + st(e) + ')');
     const cr = D.cr.slice(-4).reverse(); L.push('Beklenmedik kapanmalar: ' + (cr.length ? '' : 'yok'));
