@@ -529,14 +529,23 @@
   const MEMK=(navigator.deviceMemory||4)>=6?1:(navigator.deviceMemory||4)>=4?.7:.5;
   const BMP_PIX=Math.round(14e6*MEMK), BMP_KEEP_MS=1500, BMP_MAX=2048;
   const bmps=new Map(), dims=new Map(), bmpWait=new Map(), bmpBad=new Set();   // anahtar: imgId (ya da adres)
+  // Küçük yedek kopyalar (en uzun kenar 160 px): büyük kopya bellek için bırakılmış ya da yenisi daha çözülüyorken resim
+  // yerinde boşluk (beyaz delik) kalmasın, keskini gelene kadar bu çizilir. Toplamı küçük (≈ 150 resim ≈ 12 MB) tutulur.
+  const thumbs=new Map(), TH_SIDE=160, TH_PIX=Math.round(3e6*MEMK); let thPix=0;
+  const thPut=(k,bm)=>{ const o=thumbs.get(k); if(o){ thumbs.delete(k); thPix-=o.px; try{ o.bm.close(); }catch(_){} } const px=bm.width*bm.height; thumbs.set(k,{bm,px}); thPix+=px;
+    for(const [kk,v] of thumbs){ if(thPix<=TH_PIX||thumbs.size<=1)break; if(kk===k)continue; thumbs.delete(kk); thPix-=v.px; try{ v.bm.close(); }catch(_){} } };
+  const thGet=k=>{ const v=thumbs.get(k); if(!v)return null; thumbs.delete(k); thumbs.set(k,v); return v.bm; };
   let bmpPix=0, bmpQ=Promise.resolve(), readyT=0;
-  (window.__ajMem=window.__ajMem||{}).stickerResim=()=>bmpPix*4/1048576;
+  (window.__ajMem=window.__ajMem||{}).stickerResim=()=>(bmpPix+thPix)*4/1048576;
   const ik=it=>it.imgId||it.src||'';
   // merkezi bellek bütçesine katılır (app.js); son 2 sn içinde çizilen kopyalara dokunulmaz
   if(window.ajandaMemRegister) window.ajandaMemRegister('sticker',()=>bmpPix,()=>{ for(const v of bmps.values()) return performance.now()-v.t<2000?Infinity:v.t; return Infinity; },()=>{ const k=bmps.keys().next().value; if(k!==undefined) bmpDrop(k); });
   const sideFor=need=>{ let s=256; while(s<need&&s<BMP_MAX) s*=2; return s; };
   const bmpDrop=k=>{ const t=bmps.get(k); if(!t)return; bmps.delete(k); bmpPix-=t.px; try{ t.bm.close(); }catch(_){} };
-  const bmpTrim=(lim,keepRecent)=>{ const now=performance.now(); for(const [k,v] of [...bmps]){ if(bmpPix<=lim)break; if(keepRecent&&now-v.t<BMP_KEEP_MS)continue; bmpDrop(k); } };
+  // önce ekranda olmayan sayfaların kopyaları bırakılır, sonra en eski kullanılanlar
+  const onScreen=()=>{ const s=new Set(); try{ pages.forEach((p,i)=>{ if(!p.hidden) for(const it of getItems(pageNumber(i))) s.add(ik(it)); }); }catch(_){} return s; };
+  const bmpTrim=(lim,keepRecent)=>{ if(bmpPix<=lim)return; const now=performance.now(), vis=onScreen();
+    for(const pass of [0,1]) for(const [k,v] of [...bmps]){ if(bmpPix<=lim)return; if(pass===0&&vis.has(k))continue; if(keepRecent&&now-v.t<BMP_KEEP_MS)continue; bmpDrop(k); } };
   const srcBlob=async it=>{ if(it.imgId){ const b=await imgBlob(it.imgId); if(b)return b; } const s=itemSrc(it); return s?(await fetch(s)).blob():null; };
   const fitOpt=(d,side)=>d[0]>=d[1]?{resizeWidth:side,resizeQuality:'high'}:{resizeHeight:side,resizeQuality:'high'};
   // yeni kopya gelince ekrandaki sayfa(lar) yeniden birleştirilir
@@ -552,6 +561,7 @@
         if(Math.max(d[0],d[1])<=side*1.4) bm=full;
         else { try{ bm=await createImageBitmap(full,fitOpt(d,side)); } finally { try{ full.close(); }catch(_){} } } }
       else bm=Math.max(d[0],d[1])<=side*1.4?await createImageBitmap(blob):await createImageBitmap(blob,fitOpt(d,side));
+      if(!thumbs.has(k)){ try{ thPut(k,Math.max(bm.width,bm.height)<=TH_SIDE?await createImageBitmap(bm):await createImageBitmap(bm,fitOpt([bm.width,bm.height],TH_SIDE))); }catch(_){} }
       const old=bmps.get(k); if(old&&old.side>=side){ try{ bm.close(); }catch(_){} return; }
       bmpDrop(k);
       const t={bm,side:Math.max(d[0],d[1])<=side*1.4?Infinity:side,px:bm.width*bm.height,t:performance.now()};
@@ -567,7 +577,7 @@
     const side=sideFor(need), t=bmps.get(k);
     if(t){ t.t=performance.now(); bmps.delete(k); bmps.set(k,t); if(t.side<side) loadBmp(it,k,side); return t.bm; }
     if(typeof createImageBitmap!=='function')return null;
-    loadBmp(it,k,side); return null;
+    loadBmp(it,k,side); return thGet(k);
   }
   const bmpNeedsLoad=(it,need)=>{ const k=ik(it); if(!k||bmpBad.has(k))return false; const t=bmps.get(k); return !t||t.side<sideFor(need); };
   const pageDpr=()=>Math.min(window.devicePixelRatio||1,3);
@@ -578,6 +588,8 @@
   const scCap=(n,W,H,sc)=>{ let tot=0; for(const it of (objects[n]||[])) if(it.type==='image'){ const s=sideFor(needOf(it,W,H,sc)); tot+=s*s*.75; }
     const lim=BMP_PIX*.45; return tot>lim?sc*Math.sqrt(lim/tot):sc; };
   window.studioObjScale=(n,W,H,sc)=>scCap(n,W,H,sc);
+  // bellek darlığında bütün büyük kopyalar bırakılabilir; küçük yedekler kalır (resim yerinde boşluk olmaz)
+  window.studioDropBitmaps=()=>{ for(const k of [...bmps.keys()]) bmpDrop(k); };
   // Bellek: ekrandaki sayfaların dışındaki resim kopyaları bırakılır (uygulama arka planda / bellek darken)
   window.studioTrimImages=()=>{ const keep=new Set(); pages.forEach((p,i)=>{ if(!p.hidden) for(const it of getItems(pageNumber(i))) keep.add(ik(it)); }); for(const k of [...bmps.keys()]) if(!keep.has(k)) bmpDrop(k); urlTrim(0); };
   // Ekranda olmayan resimlerin bellekteki adresleri (ve kopyaları) birikmesin
@@ -587,9 +599,9 @@
     for(const [id,u] of [...imgUrls]){ if(imgUrls.size<=max)break; if(used.has(u))continue; imgUrls.delete(id); try{ URL.revokeObjectURL(u); }catch(_){} }
   }
   window.studioPrepare=async(numbers,opt)=>{
-    const [W,H]=pageBox(), sc=(opt&&opt.scale)||pageDpr(), first=[], up=[];
-    if(W&&H) for(const n of numbers) for(const it of (objects[n]||[])) if(it.type==='image'){ const need=needOf(it,W,H,sc); if(!bmpNeedsLoad(it,need))continue;
-      const p=loadBmp(it,ik(it),sideFor(need)); (bmps.has(ik(it))?up:first).push(p); }
+    const [W,H]=pageBox(), sc0=(opt&&opt.scale)||pageDpr(), first=[], up=[];
+    if(W&&H) for(const n of numbers){ const sc=scCap(n,W,H,sc0); for(const it of (objects[n]||[])) if(it.type==='image'){ const need=needOf(it,W,H,sc); if(!bmpNeedsLoad(it,need))continue;
+      const p=loadBmp(it,ik(it),sideFor(need)); (bmps.has(ik(it))?up:first).push(p); } }
     // hiç kopyası olmayan resim beklenir (sayfa eksik görünmesin); daha büyüğü en fazla kısa bir süre beklenir
     if(first.length) await Promise.all(first);
     if(up.length) await (opt&&opt.full?Promise.all(up):Promise.race([Promise.all(up),new Promise(r=>setTimeout(r,400))]));
