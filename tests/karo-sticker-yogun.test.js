@@ -44,6 +44,11 @@ const H = require('./lib/harness');
     const c = document.createElement('canvas'); c.width = W * 3; c.height = H * 3; const x = c.getContext('2d'); x.scale(3, 3); let drawn = 0; const di = x.drawImage; x.drawImage = function () { drawn++; return di.apply(this, arguments); };
     window.studioPaintObjects(x, current, W, H); return { drawn, n: window.studioObjBoxes(current).filter(o => o.img).length }; });
   ok(hole.drawn === hole.n, 'büyük kopyalar bırakılınca da resimlerin hepsi çiziliyor (boşluk yok)', JSON.stringify(hole));
+  // uzak görünümde (resimler ekranda ~130 px: tablette 75%) küçük kopyalar yeterli: büyük kopyalar bırakılmış olsa da yeniden çözme istenmez
+  const far = await p.evaluate(async () => { const [W, H] = [pages[0].offsetWidth, pages[0].offsetHeight];
+    const big = Math.max(...window.studioObjBoxes(current).filter(o => o.img).map(o => Math.max((o.b[2] - o.b[0]) * W, (o.b[3] - o.b[1]) * H))), sc = 130 / big;
+    const pend = window.studioPendingImages(current, W, H, sc).length, t0 = performance.now(); await window.studioPrepare([current], { scale: sc }); return { pend, ms: Math.round(performance.now() - t0) }; });
+  ok(far.pend === 0 && far.ms < 50, 'uzak görünümde küçük kopyalar yetiyor (yeniden çözme yok)', JSON.stringify(far));
   console.log('mem', JSON.stringify({ m0, m1, m2, m3 }));
   console.log('errs', JSON.stringify(errs));
   ok(errs.length === 0, 'sayfa hatası yok', errs.join(' | '));
