@@ -1,5 +1,6 @@
 /* Efnotes: defterleri tabletteki bir klasörde dosya olarak tutma
-   - Yalnızca Android uygulamasında. Kendiliğinden açıktır: dosyalar Belgeler/Efnotes/Defterler klasörüne yazılır.
+   - Web sürümünde: elle yedek (tek .ajanda dosyası indirilir, dosyadan geri açılır).
+   - Android uygulamasında: Kendiliğinden açıktır: dosyalar Belgeler/Efnotes/Defterler klasörüne yazılır.
    - Uygulama silinip yeniden kurulunca Android eski dosyalara izin sormadan dokundurmaz: o zaman kullanıcıdan
      klasör seçicide (doğrudan o klasörde açılır) "Bu klasörü kullan" demesi istenir, defterler geri yüklenir.
      Bundan sonra yazma o izinle (Klasor eklentisi) sürer. İstenirse başka bir klasör de seçilebilir.
@@ -267,7 +268,7 @@
     const IC = window.ajandaSetIcon || (() => '');
     const CHV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
     let h = '';
-    if (!NATIVE && !window.__ajKlasorMock && !window.__ajFsMock) h = `<div class="srw ajk-note">${IC('#c48a2c', TAB)}Cihaz yedeği<span class="v">Android uygulamasında</span></div>`;
+    if (WEB()) h = `<button type="button" class="srw ajk-row" id="ajkOpen">${IC('#c48a2c', TAB)}<span class="ajk-t">Cihaz yedeği<small id="ajkLast">${wLine()}</small></span><span class="v">${CHV}</span></button>`;
     else if (!st.on) h = `<div class="srw">${IC('#c48a2c', TAB)}<span class="ajk-t">Cihaz yedeği<small>Defterler tabletteki klasöre kaydedilsin</small></span><button type="button" class="ajk-mini" id="ajkOn">Aç</button></div>`;
     else h = `<button type="button" class="srw ajk-row" id="ajkOpen">${IC('#c48a2c', TAB)}<span class="ajk-t">Cihaz yedeği<small id="ajkLast">${lastLine()}</small></span><span class="v">${CHV}</span></button>`;
     slot.innerHTML = h;
@@ -276,12 +277,103 @@
     if ($('#ajkOpen')) $('#ajkOpen').onclick = e => panel(e.currentTarget);
   }
 
+  /* ---------- Web sürümü: elle cihaz yedeği ----------
+     Tarayıcı tabletteki bir klasöre kendiliğinden yazamaz. "Yedeği kaydet" bütün defterleri (PDF, yazılar, resimler)
+     tek bir .ajanda dosyası olarak İndirilenler'e kaydeder; "Yedekten aç" o dosyayı (ya da tek defter/PDF) geri açar.
+     Geri açarken tabletteki daha yeni defterlere dokunulmaz; yedekte olup burada olmayanlar eklenir. */
+  const WEBK = 'efnotes-webyedek-v1';
+  const WEB = () => !NATIVE && !window.__ajKlasorMock && !window.__ajFsMock;
+  let wbusy = false, wprog = '';
+  function wLine() {
+    if (wbusy) return `<span class="ajk-busy">${esc(wprog || 'Hazırlanıyor')}</span>`;
+    const t = Number(localStorage.getItem(WEBK) || 0);
+    return t ? 'Son kayıt · ' + ago(t) : 'Henüz kaydedilmedi';
+  }
+  function webFill() {
+    const ti = (bg, fg, p) => `<span class="ajp-ti" style="background:${bg};color:${fg}"><svg viewBox="0 0 24 24">${p}</svg></span>`;
+    pop.innerHTML = `<div class="ajp-hd">${ti('#fbe7bf', '#8a5a10', TAB)}<div><b>Cihaz yedeği</b><small>Bütün defterler tek dosya olarak İndirilenler klasörüne kaydedilir</small></div></div>
+      <div class="ajp-rw">${ti('#d9efd4', '#3b7a36', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>')}<span class="ajp-t">Son kayıt<small id="ajqLast">${wLine()}</small></span></div>
+      <div class="ajp-btns"><button type="button" class="ajp-b pri" id="ajqNow"${wbusy ? ' disabled' : ''}>Yedeği kaydet</button><button type="button" class="ajp-b" id="ajqRes"${wbusy ? ' disabled' : ''}>Yedekten aç</button></div>`;
+    const $ = s => pop.querySelector(s);
+    $('#ajqNow').onclick = () => webSave();
+    $('#ajqRes').onclick = () => webPick();
+  }
+  async function webSave() {
+    if (wbusy || !L()) return;
+    const lib = L().lib, docs = lib.docs.filter(d => d.id !== 'default');
+    if (!docs.length) { toast('Yedeklenecek defter yok'); return; }
+    wbusy = true; paint();
+    let n = 0;
+    try {
+      // defterler tek tek dışa aktarılıp parça parça birleştirilir (hepsi aynı anda tek metinde tutulmaz)
+      const where = {}; for (const d of docs) if (d.folder) where[d.id] = d.folder;
+      const parts = ['{"format":"efnotes-backup","v":1,"created":' + Date.now() + ',"folders":' + JSON.stringify(lib.folders || []) + ',"where":' + JSON.stringify(where) + ',"docs":['];
+      for (const d of docs) {
+        wprog = 'Hazırlanıyor · ' + (n + 1) + '/' + docs.length + ' defter'; paint();
+        try { const { payload } = await L().exportDoc(d.id, { embedPdf: true, embedImages: true }); parts.push((n ? ',' : '') + JSON.stringify(payload)); n++; }
+        catch (e) { console.warn('yedek', d.id, e); }
+        await idle();
+      }
+      parts.push(']}');
+      const blob = new Blob(parts, { type: 'application/octet-stream' }); parts.length = 0;
+      const dt = new Date(), pad = x => String(x).padStart(2, '0');
+      const name = 'Efnotes-yedek-' + dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()) + '.ajanda';
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
+      window.__ajWebBackup = { name, size: blob.size, n };
+      try { localStorage.setItem(WEBK, String(Date.now())); } catch (_) {}
+      toast(n + ' defter kaydedildi · ' + name + (n < docs.length ? ' (' + (docs.length - n) + ' defter alınamadı)' : ''));
+    } catch (e) { console.warn('yedek', e); toast('Yedek kaydedilemedi: ' + msg(e)); }
+    finally { wbusy = false; wprog = ''; paint(); }
+  }
+  function webPick() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.id = 'ajkWebFile';
+    inp.accept = '.ajanda,.json,.pdf,application/json,application/pdf,application/octet-stream'; inp.style.display = 'none';
+    inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) webImport(f); };
+    document.body.appendChild(inp); inp.click();
+  }
+  async function webImport(file) {
+    if (wbusy || !L()) return;
+    wbusy = true; wprog = 'Açılıyor'; paint();
+    try {
+      const head = await file.slice(0, 64).text();
+      if (/^\s*\{\s*"format"\s*:\s*"efnotes-backup"/.test(head)) {
+        const p = JSON.parse(await file.text()), lib = L().lib, list = Array.isArray(p.docs) ? p.docs : [];
+        for (const f of p.folders || []) if (f && f.id && !lib.folders.find(x => x.id === f.id)) lib.folders.push(f);
+        let add = 0, upd = 0, skip = 0;
+        for (let i = 0; i < list.length; i++) {
+          const x = list[i]; list[i] = null;
+          wprog = 'Geri açılıyor · ' + (i + 1) + '/' + list.length + ' defter'; paint();
+          const cur = x && x.id ? lib.docs.find(d => d.id === x.id) : null;
+          if (cur && (cur.modified || 0) >= (x.modified || 0)) { skip++; continue; }
+          try {
+            const id = await L().importPayload(x, null, { overwriteId: true });
+            const d = lib.docs.find(z => z.id === id), fo = (p.where || {})[x.id];
+            if (d && !cur && fo && lib.folders.find(f => f.id === fo)) d.folder = fo;
+            cur ? upd++ : add++;
+          } catch (e) { console.warn('geri açma', e); }
+          await idle();
+        }
+        L().save(); L().refresh();
+        window.__ajWebRestore = { add, upd, skip };
+        toast(add + upd ? (add ? add + ' defter eklendi' : '') + (add && upd ? ', ' : '') + (upd ? upd + ' defter güncellendi' : '') + (skip ? ' · ' + skip + ' defter zaten güncel' : '') : 'Defterlerin hepsi zaten güncel');
+      } else {
+        await L().importFile(file); L().save(); L().refresh();
+        window.__ajWebRestore = { add: 1, upd: 0, skip: 0 };
+        toast('Defter eklendi');
+      }
+    } catch (e) { console.warn('geri açma', e); toast('Açılamadı: ' + msg(e)); }
+    finally { wbusy = false; wprog = ''; paint(); }
+  }
+
   /* ---------- Cihaz yedeği penceresi ---------- */
   let pop = null, popAnchor = null;
   function closePanel() { if (pop) { pop.remove(); pop = null; popAnchor = null; document.removeEventListener('pointerdown', outside, true); } }
   function outside(e) { if (pop && !pop.contains(e.target) && !(popAnchor && popAnchor.contains(e.target))) closePanel(); }
   function fillPanel() {
     if (!pop) return;
+    if (WEB()) return webFill();
     const ti = (bg, fg, p) => `<span class="ajp-ti" style="background:${bg};color:${fg}"><svg viewBox="0 0 24 24">${p}</svg></span>`;
     const FOLD = '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
     pop.innerHTML = `<div class="ajp-hd">${ti('#fbe7bf', '#8a5a10', TAB)}<div><b>Cihaz yedeği</b><small>Defterler tabletteki klasöre dosya olarak kaydedilir</small></div></div>
@@ -348,7 +440,7 @@
   if (!hook()) document.addEventListener('DOMContentLoaded', hook);
   document.addEventListener('visibilitychange', () => { if (document.hidden && st.on && (pending() || deletedPending())) { clearTimeout(timer); timer = 0; window.ajandaBgRun ? window.ajandaBgRun(() => run(false)) : run(false); } });
   setTimeout(() => { hook(); check(); if (st.on && (pending() || deletedPending())) schedule(45000); }, 5000);
-  setInterval(() => { const e = slot && slot.isConnected && slot.querySelector('#ajkLast'); if (e && !busy) e.innerHTML = lastLine(); const f = pop && pop.querySelector('#ajqLast'); if (f && !busy) f.innerHTML = lastLine(); }, 30000);
+  setInterval(() => { const e = slot && slot.isConnected && slot.querySelector('#ajkLast'); if (e && !busy) e.innerHTML = WEB() ? wLine() : lastLine(); const f = pop && pop.querySelector('#ajqLast'); if (f && !busy) f.innerHTML = WEB() ? wLine() : lastLine(); }, 30000);
 
-  window.ajandaKlasor = { render, panel, closePanel, run: () => run(true), restore: () => restore(), pick, stop, enable, state: () => JSON.parse(JSON.stringify(st)), pending };
+  window.ajandaKlasor = { render, panel, closePanel, run: () => run(true), restore: () => restore(), pick, stop, enable, state: () => JSON.parse(JSON.stringify(st)), pending, webSave, webImport };
 })();
