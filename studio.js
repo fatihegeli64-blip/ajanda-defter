@@ -529,12 +529,18 @@
   const MEMK=(navigator.deviceMemory||4)>=6?1:(navigator.deviceMemory||4)>=4?.7:.5;
   const BMP_PIX=Math.round(14e6*MEMK), BMP_KEEP_MS=1500, BMP_MAX=2048;
   const bmps=new Map(), dims=new Map(), bmpWait=new Map(), bmpBad=new Set();   // anahtar: imgId (ya da adres)
-  // Küçük yedek kopyalar (en uzun kenar 160 px): büyük kopya bellek için bırakılmış ya da yenisi daha çözülüyorken resim
-  // yerinde boşluk (beyaz delik) kalmasın, keskini gelene kadar bu çizilir. Toplamı küçük (≈ 150 resim ≈ 12 MB) tutulur.
-  const thumbs=new Map(), TH_SIDE=160, TH_PIX=Math.round(3e6*MEMK); let thPix=0;
-  const thPut=(k,bm)=>{ const o=thumbs.get(k); if(o){ thumbs.delete(k); thPix-=o.px; try{ o.bm.close(); }catch(_){} } const px=bm.width*bm.height; thumbs.set(k,{bm,px}); thPix+=px;
-    for(const [kk,v] of thumbs){ if(thPix<=TH_PIX||thumbs.size<=1)break; if(kk===k)continue; thumbs.delete(kk); thPix-=v.px; try{ v.bm.close(); }catch(_){} } };
+  // Küçük kopyalar (en uzun kenar 160 px), her resim için bir kez hazırlanır:
+  //  - sayfa uzaktan görünürken (ekranda resim zaten ~160 px'ten küçük) doğrudan bu çizilir, büyük kopya hiç çözülmez:
+  //    yakınlaşıp uzaklaşınca yüzlerce resmin yeniden çözülmesi (tablette saniyeler, bu arada boşluklar) olmaz
+  //  - büyük kopya bellek için bırakılmışsa ya da yenisi çözülüyorsa keskini gelene kadar bu çizilir (resim yerinde boşluk kalmaz)
+  // Toplamı sınırlı (≈ 250 resim ≈ 20 MB); sınır aşılınca önce ekranda olmayan sayfalarınki bırakılır.
+  const thumbs=new Map(), TH_SIDE=160, TH_PIX=Math.round(5e6*MEMK); let thPix=0;
+  const thPut=(k,bm)=>{ const o=thumbs.get(k); if(o){ thumbs.delete(k); thPix-=o.px; try{ o.bm.close(); }catch(_){} } const px=bm.width*bm.height; thumbs.set(k,{bm,px,side:Math.max(bm.width,bm.height)}); thPix+=px;
+    if(thPix<=TH_PIX)return; const vis=onScreen();
+    for(const pass of [0,1]) for(const [kk,v] of [...thumbs]){ if(thPix<=TH_PIX||thumbs.size<=1)return; if(kk===k||(pass===0&&vis.has(kk)))continue; thumbs.delete(kk); thPix-=v.px; try{ v.bm.close(); }catch(_){} } };
   const thGet=k=>{ const v=thumbs.get(k); if(!v)return null; thumbs.delete(k); thumbs.set(k,v); return v.bm; };
+  // küçük kopya bu boyut için yeterince keskin mi (ekrandaki boyutun en az %85'i)
+  const thOk=(k,need)=>{ const v=thumbs.get(k); return !!v&&v.side>=need*.85; };
   let bmpPix=0, bmpQ=Promise.resolve(), readyT=0;
   (window.__ajMem=window.__ajMem||{}).stickerResim=()=>(bmpPix+thPix)*4/1048576;
   const ik=it=>it.imgId||it.src||'';
@@ -575,11 +581,13 @@
   function bmpGet(it,need){
     const k=ik(it); if(!k||bmpBad.has(k))return null;
     const side=sideFor(need), t=bmps.get(k);
-    if(t){ t.t=performance.now(); bmps.delete(k); bmps.set(k,t); if(t.side<side) loadBmp(it,k,side); return t.bm; }
+    if(t&&(t.side>=side||!thOk(k,need))){ t.t=performance.now(); bmps.delete(k); bmps.set(k,t); if(t.side<side) loadBmp(it,k,side); return t.bm; }
+    if(thOk(k,need)) return thGet(k);
+    if(t){ t.t=performance.now(); bmps.delete(k); bmps.set(k,t); loadBmp(it,k,side); return t.bm; }
     if(typeof createImageBitmap!=='function')return null;
     loadBmp(it,k,side); return thGet(k);
   }
-  const bmpNeedsLoad=(it,need)=>{ const k=ik(it); if(!k||bmpBad.has(k))return false; const t=bmps.get(k); return !t||t.side<sideFor(need); };
+  const bmpNeedsLoad=(it,need)=>{ const k=ik(it); if(!k||bmpBad.has(k)||thOk(k,need))return false; const t=bmps.get(k); return !t||t.side<sideFor(need); };
   const pageDpr=()=>Math.min(window.devicePixelRatio||1,3);
   const pageBox=()=>{ const pg=pages.find(p=>!p.hidden); return pg?[pg.offsetWidth,pg.offsetHeight]:[0,0]; };
   const needOf=(it,W,H,sc)=>Math.max(it.w*W,it.h*H)*sc;
