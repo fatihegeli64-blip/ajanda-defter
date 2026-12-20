@@ -188,6 +188,11 @@
     return o;
   };
   let pwBusy = false;
+  // Hazırlık parmak/kalem ekrandayken (yakınlaşma, kaydırma, yazma) bekler; yakınlaşınca bırakılır. Cihaz ölçümünde
+  // hazırlığın boşta çalışan bir adımı (63 ms) yakınlaşma hareketine denk gelip kare atlatıyordu.
+  const touching = () => { try { return (typeof pointers !== "undefined" && pointers.size > 0) || (typeof pinchSession !== "undefined" && pinchSession); } catch (_) { return false; } };
+  const hold = async () => { for (let i = 0; i < 60 && !turning && touching(); i++) await new Promise(r => setTimeout(r, 120));   // en çok ~7 sn (takılı kalan dokunma kaydı hazırlığı sonsuza dek durdurmasın)
+    return turning || (typeof zoom === "number" && zoom > 1.01); };
 
   // Kapak geçişleri: kapaktan açarken 2-3. sayfalar, 2. sayfadan kapağa dönerken kapak önceden hazırlanır
   async function prewarmCover() {
@@ -208,7 +213,7 @@
       for (const [n, N, css, side] of jobs) {
         if (turning) break;
         await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 40)));
-        if (turning) break;
+        if (await hold()) break;
         try {
           if (typeof window.studioPrepare === "function") await window.studioPrepare([n]); if (turning) break;
           const img = coverFix(await cachedPageImage(n, N.R.width, N.R.height, ratio, css, side), n);
@@ -235,13 +240,13 @@
       for (const [i, n] of [[1, current + 1], [0, current]]) {
         if (turning || (i === 1 && current + 2 > pdf.numPages) || (i === 0 && current - 2 < (NC ? 1 : 2) && (current !== 2 || NC))) continue;
         await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 40)));
-        if (turning || book.classList.contains("cover")) break;
+        if (await hold() || book.classList.contains("cover")) break;
         try { if (typeof window.studioPrepare === "function") await window.studioPrepare([n]); const img = frontImage(i, n); if (img && !TEXC.has(img)) { const g = initGL(); if (g) TEXC.set(img, { gl: g.gl, tex: makeTexture(g, img) }); } } catch (_) {}
       }
       for (const [n, css, side] of jobs) {
         if (turning) break;
         await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 40)));
-        if (turning) break;
+        if (await hold()) break;
         try {
           if (typeof window.studioPrepare === "function") await window.studioPrepare([n]); if (turning) break;
           const img = await cachedPageImage(n, R.width, R.height, ratio, css, side);
