@@ -44,7 +44,7 @@ jobs:
           { echo "## Testler (masaüstü Chromium, gerçek Android cihaz değil)"; echo '```'; sed -n '/ÖZET/,$p' test-cikti.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Hata ekran görüntüleri
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: test-ciktilari
           path: |
@@ -424,7 +424,7 @@ jobs:
           ./gradlew assembleRelease
           cp app/build/outputs/apk/release/app-release.apk ../Efnotes.apk
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: Efnotes-apk
           path: Efnotes.apk
