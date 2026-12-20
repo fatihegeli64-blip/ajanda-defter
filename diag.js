@@ -20,10 +20,19 @@
   // yavaş işler: üst düzey işlevler sarılır (yalnızca süreleri ölçülür; ≥ 80 ms olanlar kısa bir halkada tutulur).
   // Dikkat: yazı işçilerine kaynağı kopyalanan çizim işlevleri (paintStrokes vb.) sarılmaz.
   const slow = [], stack = [];
+  // uzun kareler (long-animation-frame): sarılmamış işler de adıyla görünür (işlev adı, dosya:karakter konumu)
+  const LF = [];
+  const scName = x => { const f = (x.sourceURL || '').split('/').pop().split('?')[0]; const fn = x.sourceFunctionName || (x.invoker || '').replace(/^.*\./, '') || x.invokerType || '?';
+    return fn + (f ? ' ' + f + (x.sourceCharPosition >= 0 ? ':' + x.sourceCharPosition : '') : ''); };
+  try { new PerformanceObserver(l => { for (const e of l.getEntries()) { if (e.duration < 50) continue; const sc = [];
+      for (const x of (e.scripts || [])) if (x.duration >= 5) sc.push([scName(x), Math.round(x.duration)]);
+      LF.push([e.startTime, e.duration, sc]); if (LF.length > 120) LF.shift(); } }).observe({ type: 'long-animation-frame', buffered: false }); } catch (_) {}
+  const lfTop = (t0, t1, k) => { const m = new Map(); for (const [st, d, sc] of LF) if (st + d >= t0 && st <= t1) for (const [n, v] of sc) m.set(n, (m.get(n) || 0) + v);
+    return [...m].sort((a, b) => b[1] - a[1]).slice(0, k).map(([n, v]) => n + ' ' + v); };
   const ajDiag = window.ajDiag = { slow(name, ms) { slow.push([name, Math.round(ms), performance.now()]); if (slow.length > 60) slow.shift(); } };
   function wrap(nm) { const f = window[nm]; if (typeof f !== 'function' || f.__dg) return;
     const w = window[nm] = function () { const t = performance.now(); stack.push(nm);
-      try { return f.apply(this, arguments); } finally { stack.pop(); const d = performance.now() - t; if (d >= 80) ajDiag.slow(stack.length ? stack.join('>') + '>' + nm : nm, d); } };
+      try { return f.apply(this, arguments); } finally { stack.pop(); const d = performance.now() - t; if (d >= 30) ajDiag.slow(stack.length ? stack.join('>') + '>' + nm : nm, d); } };
     w.__dg = true; for (const k of Object.keys(f)) { try { w[k] = f[k]; } catch (_) {} } }
   const NAMES = ['spread', 'animatePageTurn', 'redrawHistoryPage', 'inkLayer', 'drawInk', 'composePage', 'renderBase', 'renderVisibleTiles', 'renderSharpPage',
     'hdPaintSliced', 'hdCompose', 'ajandaTurnPrewarm', 'ajandaInkLayer', 'studioPaintObjects', 'studioPrepare', 'scheduleTileRender', 'ajandaMemCheck', 'save', 'flushSave'];
@@ -32,7 +41,8 @@
   function addLT(ms, t0) {
     const t1 = t0 + ms + 20, agg = new Map();
     for (const [n, d, end] of slow) if (end >= t0 && end <= t1) agg.set(n, (agg.get(n) || 0) + d);
-    const by = [...agg].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, d]) => n + ' ' + d);
+    let by = [...agg].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, d]) => n + ' ' + d);
+    if (by.length < 2) by = by.concat(lfTop(t0 - 5, t1, 3 - by.length));
     D.lt.push(Object.assign({ t: Date.now(), ms: Math.round(ms), by }, state())); if (D.lt.length > MAX_LT) D.lt.splice(0, D.lt.length - MAX_LT);
     dirty = true; if (ms >= 2000) save();
   }
@@ -65,12 +75,14 @@
     const d = e.d, tot = d.reduce((a, b) => a + b, 0), jank = d.filter(x => x > 25).length;
     let lf = 0, ls = 0; for (const [a, b] of loaf) { lf += a; ls += b; } loaf.length = 0;
     const r = { t: Date.now(), n: d.length, fps: Math.round(d.length * 1000 / tot), j: jank, mx: Math.round(Math.max(...d)), lf: Math.round(lf), ls: Math.round(ls), z: (() => { try { return r1(zoom); } catch (_) { return null; } })() };
+    r.top = lfTop(e.t0, performance.now(), 3);
     (D.ep[e.k] = D.ep[e.k] || []).push(r); if (D.ep[e.k].length > 3) D.ep[e.k].shift(); dirty = true; }
   function epFrame(t) { if (!ep) return; if (ep.last) ep.d.push(t - ep.last); ep.last = t; const k = kind(); if (k) ep.idle = 0; else if (++ep.idle > 12) return epEnd(); requestAnimationFrame(epFrame); }
-  setInterval(() => { if (ep || document.visibilityState !== 'visible') return; const k = kind(); if (!k) return; ep = { k, d: [], last: 0, idle: 0 }; loaf.length = 0; requestAnimationFrame(epFrame); }, 100);
+  setInterval(() => { if (ep || document.visibilityState !== 'visible') return; const k = kind(); if (!k) return; ep = { k, d: [], last: 0, idle: 0, t0: performance.now() }; loaf.length = 0; requestAnimationFrame(epFrame); }, 100);
 
   // ortam: tarayıcı ile uygulama (WebView) arasındaki farkı görmek için (sürüm, ekran yenileme hızı, kip)
-  let hz = 0; const measureHz = () => { let n = 0, t0 = 0; const f = t => { if (!t0) t0 = t; n++; if (t - t0 < 1000) requestAnimationFrame(f); else hz = Math.round((n - 1) * 1000 / (t - t0)); }; requestAnimationFrame(f); };
+  let hz = 0; const measureHz = () => { let n = 0, t0 = 0; const f = t => { if (!t0) t0 = t; n++; if (t - t0 < 1000) requestAnimationFrame(f); else hz = Math.max(hz, Math.round((n - 1) * 1000 / (t - t0))); }; requestAnimationFrame(f); };
+  setInterval(() => { if (document.visibilityState === 'visible' && !ep) measureHz(); }, 30000);
   if (document.visibilityState === 'visible') setTimeout(measureHz, 4000); else document.addEventListener('visibilitychange', function v() { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', v); setTimeout(measureHz, 1500); } });
   const env = () => { const a = []; try { const native = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); a.push(native ? 'uygulama (WebView)' : 'tarayıcı'); } catch (_) {}
     const m = /Chrome\/(\d+)/.exec(navigator.userAgent) || /Version\/([\d.]+).*Safari/.exec(navigator.userAgent); if (m) a.push((/Chrome/.test(m[0]) ? 'Chromium ' : 'Safari ') + m[1]);
@@ -82,7 +94,7 @@
     return a.join(', '); };
   window.ajandaDiagReport = () => { const L = ['Ortam: ' + env()];
     for (const k of ['çevirme', 'yakınlaşma', 'kaydırma']) { const a = D.ep[k]; if (!a || !a.length) continue; const e = a[a.length - 1];
-      L.push('Son ' + k + ': ' + e.fps + ' kare/sn, ' + e.n + ' kare, takılan ' + e.j + ' (en uzun ' + e.mx + ' ms)' + (e.lf ? ', uzun karelerde ' + e.lf + ' ms, bunun ' + e.ls + ' ms\'si JS' : '') + ' (' + ago(e.t) + ')'); }
+      L.push('Son ' + k + ': ' + e.fps + ' kare/sn, ' + e.n + ' kare, takılan ' + e.j + ' (en uzun ' + e.mx + ' ms)' + (e.lf ? ', uzun karelerde ' + e.lf + ' ms, bunun ' + e.ls + ' ms\'si JS' : '') + ' (' + ago(e.t) + ')' + (e.top && e.top.length ? '\n   en çok: ' + e.top.join(', ') : '')); }
     const lt = D.lt.slice(-6).reverse(); L.push('Takılmalar (≥0,3 sn): ' + (lt.length ? '' : 'yok'));
     for (const e of lt) L.push('• ' + ago(e.t) + ': ' + (e.ms / 1000).toFixed(1) + ' sn' + (e.by && e.by.length ? ' — ' + e.by.join(', ') : '') + ' (' + st(e) + ')');
     const cr = D.cr.slice(-4).reverse(); L.push('Beklenmedik kapanmalar: ' + (cr.length ? '' : 'yok'));
