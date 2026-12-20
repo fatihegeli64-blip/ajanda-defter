@@ -233,10 +233,13 @@
   // yalnızca test: işçi deposunu ana iş parçacığıyla uyumsuz bırakır (sonraki işte işçi 'eksik çizgi' hatası verir → eski yola dönüş)
   TE._wkBreak = () => { WK.breakNext = true; };
   function wkStop() { for (const x of WK.list) { try { x.w.terminate(); } catch (_) {} } for (const [, f] of WK.wait) f({ cancelled: true }); WK.wait.clear(); WK.list = []; WK.tried = WK.ok = false; }
-  function wkPack(s) { const rv = strokeRev.get(s) || 0, pts = s.points; let c = WK.pack.get(s); if (c && c.rv === rv && c.n === pts.length && c.pts === pts) return c;
+  // paket geçerliliği: sürüm + nokta dizisi + öznitelikler (silgi 'cut', renk…) + uç/orta noktalar. Silgi ve kement çizgiyi
+  // yerinde değiştirebiliyor (sürüm artmadan); yalnızca sürüme bakılınca işçi eski kopyayı çiziyordu (uygulamanın inkHash denetimiyle aynı).
+  const wkSig = s => { const p = s.points, n = p.length; let g = strokeSig(s); if (n) { const a = p[0], q = p[n >> 1], z = p[n - 1]; g += '|' + a.x + ',' + a.y + ',' + a.pr + ',' + q.x + ',' + q.y + ',' + q.pr + ',' + z.x + ',' + z.y + ',' + z.pr; } return g; };
+  function wkPack(s) { const rv = strokeRev.get(s) || 0, pts = s.points, sg = wkSig(s); let c = WK.pack.get(s); if (c && c.rv === rv && c.n === pts.length && c.pts === pts && c.sg === sg) return c;
     const a = new Float32Array(pts.length * 3); for (let i = 0, k = 0; i < pts.length; i++, k += 3) { const q = pts[i]; a[k] = q.x; a[k + 1] = q.y; a[k + 2] = q.pr == null ? NaN : q.pr; }
     const m = {}; for (const key in s) { if (key === 'points') continue; const v = s[key]; if (v == null || typeof v !== 'object' && typeof v !== 'function') m[key] = v; }
-    c = { rv, n: pts.length, pts, v: { m, p: a } }; WK.pack.set(s, c); return c; }
+    c = { rv, n: pts.length, pts, sg, v: { m, p: a } }; WK.pack.set(s, c); return c; }
   const wkId = s => { let id = WK.id.get(s); if (!id) { id = WK.nextId++; WK.id.set(s, id); } return id; };
   // işçinin deposunu sayfaya göre tutar (sayfa/defter değişince temizlenir); eksik ve değişen çizgileri gönderir
   function wkSync(x, lists) {

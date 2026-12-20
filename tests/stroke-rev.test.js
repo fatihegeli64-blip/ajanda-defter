@@ -3,6 +3,10 @@
 const H = require('./lib/harness');
 (async () => { const { b, ctx, p: p0, errs } = await H.openApp({}); const T = H.checker(); let p = p0;
   try {
+    // bu test yazı görüntüsünü ana iş parçacığının tam çizimiyle BİT BİT karşılaştırır; sayfa işçisinin görüntüsü (başka çizim
+    // motoru, kenar yumuşatması farklı) bit bit aynı olamaz → burada kapalı. İşçi yolunun bayatlama denetimi: eraser-redraw
+    // (işçi açık, çevirip dönünce yerinde değişen çizgiler), doğruluğu: sayfa-isci.
+    await p.evaluate(() => { localStorage.setItem('efnotes-sayfa-isci', '0'); TE.pwConfig(false); });
     await H.importPDF(p); await p.evaluate(async () => { resetZoom(); current = 4; await spread(); }); await p.waitForTimeout(500);
     await p.evaluate(async () => { const a = strokes[4] = []; for (let i = 0; i < 30; i++) { const pts = []; for (let k = 0; k < 40; k++) pts.push({ x: .55 + k * .004, y: .1 + i * .025 + Math.sin(k / 4) * .004, pr: .5 }); a.push({ points: pts, color: '#333', width: 2, ps: 1, pv: 1 }); } save(); flushSave(); await new Promise(r => setTimeout(r, 1500)); });
     const audit = () => p.evaluate(() => {

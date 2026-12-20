@@ -24,4 +24,6 @@ await line(0,.1,.1,300);await p.waitForTimeout(400);s=await same();const ne=s.n;
 await go(6);await go(4);s=await same();ck(s.d<30&&s.n===ne,'çevirip dönünce silinmiş hâl',JSON.stringify(s));
 // yerinde değişiklik (kement taşıma gibi): noktalar kaydırılır
 await p.evaluate(()=>{for(const st of strokes[4].slice(0,10))for(const q of st.points)q.y+=.3;save();});await go(6);await go(4);s=await same();ck(s.d<30,'yerinde taşınan çizgiler doğru görünüyor',JSON.stringify(s));
+// sayfa işçisi (varsayılan açık) bu yolda kullanıldı mı: işçiye giden çizgi paketi yerinde değişikliği görmeli (eskiden yalnızca sürüme bakıyordu)
+{const w=await p.evaluate(()=>window.TE&&TE.pw&&TE.pw());console.log('sayfa işçisi',JSON.stringify(w));if(w&&w.want)ck(w.jobs>0&&w.fail===0,'sayfa işçisi kullanıldı, hata yok',JSON.stringify(w));}
 console.log('errs',errs,'fail',fail);await b.close();process.exit(fail?1:0);})();
