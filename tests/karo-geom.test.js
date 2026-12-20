@@ -2,7 +2,7 @@
 //  1) iş sürerken kaydırma (parmak kalktıktan sonraki momentum gibi): bölge, işin başındaki değil güncel kitap konumuyla çizilmeli
 //  2) görünüm boyutu değişip ekran oranı (hdRatioFor) değişince (Safari adres çubuğu küçülüp büyürken): eski orandaki karolar kullanılmamalı
 // Her senaryodan sonra karo görünümü uygulamanın keskin katmanıyla karşılaştırılır (çizgi doğruluğu + dikiş ölçütleri).
-// KARO_ISCI=1: yazı işçileri açık.
+// Yazı işçileri: uygulama varsayılanı (açık); KARO_ISCI=1 → 3 işçi, KARO_ISCI=0 → kapalı.
 const H = require('./lib/harness'), D = require('./lib/dense');
 const NS = +(process.env.NS || 3000);
 (async () => {
@@ -11,7 +11,7 @@ const NS = +(process.env.NS || 3000);
   const C = H.checker(), ok = C.ck;
   await H.importPDF(p); await D.fill(p, { 4: NS, 5: NS }, { mixed: true });
   await p.evaluate(async () => { resetZoom(); current = 4; await spread(); }); await p.waitForTimeout(1200);
-  if (process.env.KARO_ISCI === '1') await p.evaluate(() => TE.config({ workers: 3 }));
+  if (process.env.KARO_ISCI === '1') await p.evaluate(() => TE.config({ workers: 3 })); else if (process.env.KARO_ISCI === '0') await p.evaluate(() => TE.config({ workers: 0 }));   // yoksa uygulama varsayılanı (açık)
   const { compare, judge } = require('./lib/karocmp')(p, ok);
   const ready = () => p.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 1200 && !(TE.ready() && !TE.metrics().job); i++) await W(50); return TE.ready(); });
 

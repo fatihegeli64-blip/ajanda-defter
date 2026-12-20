@@ -12,8 +12,9 @@ const NS = +(process.env.NS || 3000);
   await H.importPDF(p); await D.fill(p, { 4: NS, 5: NS }, { mixed: true });
   await p.evaluate(async () => { resetZoom(); current = 4; await spread(); }); await p.waitForTimeout(1200);
   ok(await p.evaluate(() => !!window.TE && !TE.enabled), 'karo.js yüklü ve varsayılan olarak kapalı');
-  const ISCI = process.env.KARO_ISCI === '1';   // KARO_ISCI=1: yazı işçileri (arka plan iş parçacıkları) açık
-  if (ISCI) await p.evaluate(() => TE.config({ workers: 3 }));
+  // yazı işçileri: uygulama varsayılanı (açık, 4); KARO_ISCI=1 → 3 işçi, KARO_ISCI=0 → kapalı (ana iş parçacığı yolu)
+  if (process.env.KARO_ISCI === '1') await p.evaluate(() => TE.config({ workers: 3 })); else if (process.env.KARO_ISCI === '0') await p.evaluate(() => TE.config({ workers: 0 }));
+  const ISCI = await p.evaluate(() => TE.cfg().workers > 0 && typeof OffscreenCanvas !== 'undefined');
   const { compare, judge } = require('./lib/karocmp')(p, ok);   // karşılaştırma + dikiş ölçütleri
 
   await p.evaluate(() => TE.attach());

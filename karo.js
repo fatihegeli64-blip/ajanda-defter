@@ -16,7 +16,7 @@
   if (window.TE) return;
   const TE = window.TE = {};
   let cfg = { T: 256, levels: 'exact', split: false, budgetMB: 64, frameMs: 8, pad: 32, bleed: 1, pdfMode: 'region', inkMode: 'auto', regionMin: 12, prefetch: 1, flushEach: true, flushMs: 25, flushHow: 'gid',
-    maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: 'snap', workers: (() => { try { const q = /[?&]karoisci=(\d)/.exec(location.search); if (q) localStorage.setItem('efnotes-karo-isci', q[1]); const v = +localStorage.getItem('efnotes-karo-isci') || 0; return v === 1 ? 3 : v; } catch (_) { return 0; } })(), derive: true, snapScale: .5, opaque: true, allBaseFrac: .75 };
+    maxRegionPx: 2048 * 2048, maxRegionDim: 4096, prefetchMemFrac: .7, keepOld: 'snap', workers: (() => { try { const q = /[?&]karoisci=(\d)/.exec(location.search); if (q) localStorage.setItem('efnotes-karo-isci', q[1]); const k = localStorage.getItem('efnotes-karo-isci'); if (k == null) return 4; const v = +k || 0; return v === 1 ? 3 : v; } catch (_) { return 0; } })(), derive: true, snapScale: .5, opaque: true, allBaseFrac: .75 };
   const tiles = new Map();   // anahtar → karo {k, kind, lv, tx, ty, c, t, vis, used, held, stale, dirty}
   let upd0 = 0, firstDone = false, visDone = false, visLeft = 0;
   let pix = 0, clock = 0, layer = null, on = false, view = null, queue = [], pumping = false, gen = 0;
