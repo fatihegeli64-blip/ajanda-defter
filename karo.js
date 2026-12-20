@@ -115,7 +115,7 @@
     c.addEventListener('contextlost', () => snapDrop()); layer.appendChild(c);
   }
   TE.snap = () => snap ? { w: snap.c.width, h: snap.c.height, lv: snap.lv } : null;
-  TE.clear = () => { snapDrop(); cancelJob(); for (const k of [...tiles.keys()]) drop(k); IDX.clear(); queue = []; };
+  TE.clear = () => { snapDrop(); cancelJob(); for (const k of [...tiles.keys()]) drop(k); IDX.clear(); queue = []; if (typeof OBJ !== 'undefined') { OBJ.clear(); objReloads.clear(); } };
   TE.pix = () => pix; TE.count = () => tiles.size; TE.gen = () => gen; TE.on = () => on;
   function cancelJob() { if (!job) return; job.cancelled = true; if (job.task) { try { job.task.cancel(); } catch (_) {} st.taskCancels++; } }
   // ---- karo çizimi: dünya bölgesi (X0,Y0, Wc×Hc cihaz px) → geçici tuval (iptalde null; tuval finally ile bırakılır)
@@ -321,9 +321,40 @@
     cap(st.inkMs, performance.now() - t1); st.wkJobs++;
     if (cancel || j.cancelled) return null; return fail ? strips.filter((_, i) => !done[i]) : true;
   }
+  // ---- nesneler (sticker, fotoğraf, metin, şekil): birleşik karoda PDF'in üstüne, yazının altına çizilir (uygulamanın sayfa
+  // birleştirmesi ve HD katmanıyla aynı sıra). Seçili nesne karoya çizilmez; kendi öğesiyle karoların üstünde görünür (te-on).
+  // Değişiklik: nesne kutuları + imzaları karşılaştırılır, yalnızca değişen nesnenin karoları yenilenir. Resim henüz yüklenmediyse
+  // yüklenince o sayfadaki resimlerin karoları yenilenir.
+  const OBJ = new Map(), objForce = new Set(), objWaiting = new Set(), objReloads = new Map();
+  const objSel = () => { try { return window.studioSelectedId ? window.studioSelectedId() : null; } catch (_) { return null; } };
+  function objState(n) { const sel = objSel(), m = new Map(); try { if (window.studioObjBoxes) for (const o of window.studioObjBoxes(n)) m.set(o.id, { sig: o.sig + (o.id === sel ? '*' : ''), b: o.b, img: o.img }); } catch (_) {} return m; }
+  const objKey = () => { let k = String(objSel()); for (const n of [current, current + 1]) { try { k += '#' + (window.studioPageSig ? window.studioPageSig(n) : ''); } catch (_) {} } return k; };
+  function objDiff(n) {
+    const now = objState(n), old = OBJ.get(n); OBJ.set(n, now); const rects = [];
+    if (old) { for (const [id, o] of old) { const q = now.get(id); if (!q || q.sig !== o.sig) { rects.push(o.b); if (q) rects.push(q.b); } } for (const [id, q] of now) if (!old.has(id)) rects.push(q.b); }
+    if (objForce.has(n)) { objForce.delete(n); for (const q of now.values()) if (q.img) rects.push(q.b); }
+    return rects.length ? rects : null;
+  }
+  function objWait(n, pend) {
+    if (objWaiting.has(n) || (objReloads.get(n) || 0) >= 4) return; objWaiting.add(n); let left = pend.length;
+    for (const im of pend) im.addEventListener('load', () => { if (--left > 0) return; objWaiting.delete(n); objReloads.set(n, (objReloads.get(n) || 0) + 1); objForce.add(n); st.objReload = (st.objReload || 0) + 1; if (on) window.scheduleTileRender(30); });
+  }
+  function paintObjs(c, lv, X0, Y0, Wc, Hc) {
+    if (!window.studioPaintObjects || !window.studioPageHasObjects) return;
+    const g = view.g, sel = objSel(), x = c.getContext('2d');
+    for (const p of g.pg) { if (!p) continue; let has = false; try { has = window.studioPageHasObjects(p.n); } catch (_) {} if (!has) continue;
+      const px0 = p.bx * lv * g.r - X0, py0 = p.by * lv * g.r - Y0, pw = p.w * lv * g.r, ph = p.h * lv * g.r;
+      if (px0 >= Wc || py0 >= Hc || px0 + pw <= 0 || py0 + ph <= 0) continue;
+      x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.beginPath(); x.rect(px0, py0, pw, ph); x.clip(); x.translate(px0, py0); x.scale(pw / p.ps.width, ph / p.ps.height);
+      try { window.studioPaintObjects(x, p.n, p.ps.width, p.ps.height, sel); st.objPaint = (st.objPaint || 0) + 1; } catch (e) { st.objErr = (st.objErr || 0) + 1; } finally { x.restore(); }
+      try { const pend = window.studioPendingImages ? window.studioPendingImages(p.n, p.ps.width, p.ps.height, pw / p.ps.width) : []; if (pend && pend.length) objWait(p.n, pend); } catch (_) {}
+    }
+  }
+  TE.objStats = () => ({ paint: st.objPaint || 0, err: st.objErr || 0, reload: st.objReload || 0, waiting: objWaiting.size });
   async function allRegion(grp, j, X0, Y0, Wc, Hc) {
     const lv = grp[0].lv, base = await renderRegion({ kind: 'pdf', lv }, j, X0, Y0, Wc, Hc); if (!base) return null; let ok = false;
     try {
+      paintObjs(base, lv, X0, Y0, Wc, Hc);   // nesneler PDF'in üstüne, yazının altına
       const r = regionInk(lv, X0, Y0, Wc, Hc);
       if (r.any && wkInit()) { const w = await inkWorkers(grp, j, X0, Y0, Wc, Hc, base, r.er); if (w === null) return null;
         if (w !== true) {   // işçi arızası: kalan şeritler ana iş parçacığında ayrı katmanda çizilip bindirilir (bindirilmiş şeritler ikinci kez çizilmez)
@@ -389,11 +420,20 @@
     return { g, lv, out, pre };
   }
   // ---- güncelleme: kirli karolar, görünür liste, eksikleri kuyruğa
+  // karolar görünürken (te-on) nesnelerin seçili olmayanları karoda çizilidir: öğeleri gizlenir, seçili nesne (ve tutamaçları)
+  // karoların üstünde görünsün diye nesne katmanı karo katmanının (z 7) üstüne alınır
+  function teOn(v) { if (!document.getElementById('teCss')) { const c = document.createElement('style'); c.id = 'teCss';
+      c.textContent = '.book.te-on .sticker-layer{z-index:8}.book.te-on .studio-object:not(.selected)>img,.book.te-on .studio-object:not(.selected)>svg,.book.te-on .studio-object:not(.selected)>.sticker-text{visibility:hidden}'; document.head.appendChild(c); }
+    if (typeof book !== 'undefined' && book) book.classList.toggle('te-on', !!v); }
+  // nesne değişiklikleri (seçme, taşıma, ekleme, silme): uygulama HD katmanı yokken bunları karoya bildirmez; sarılıp karo güncellemesi istenir
+  for (const nm of ['ajandaHDChange', 'ajandaCompose']) { const f = window[nm]; if (typeof f !== 'function' || f.__te) continue;
+    const w = window[nm] = function () { const r = f.apply(this, arguments); try { if (on && zoom > TILE_FROM_ZOOM) window.scheduleTileRender(120); } catch (_) {} return r; }; w.__te = true; }
   TE.update = () => {
     if (!on || !pdf) return; if (pdf !== lastDoc) { lastDoc = pdf; gen++; TE.clear(); }   // başka defter açıldı: eski karolar ve dizin geçersiz
     { const r0 = q(); if (lastR != null && Math.abs(r0 - lastR) > 1e-6) { gen++; cancelJob(); queue = []; snapDrop(); for (const k of [...tiles.keys()]) drop(k); st.ratioDrops++; } lastR = r0; }   // ekran oranı değişti (görünüm boyutu): karolar eski orana göre çizilmişti
-    if (zoom <= TILE_FROM_ZOOM) { gen++; cancelJob(); queue = []; snapDrop(); for (const k of [...tiles.keys()]) drop(k); for (const n of [...IDX.keys()]) if (n < current - 2 || n > current + 3) IDX.delete(n); if (window.ajandaMemCheck) window.ajandaMemCheck(); TE.lastV = [current, zoom, panX, panY].join(); return; }
-    if (lastCur !== current) { lastCur = current; for (const n of [...IDX.keys()]) if (n < current - 2 || n > current + 3) IDX.delete(n); }
+    if (zoom <= TILE_FROM_ZOOM) { teOn(false); gen++; cancelJob(); queue = []; snapDrop(); for (const k of [...tiles.keys()]) drop(k); for (const n of [...IDX.keys()]) if (n < current - 2 || n > current + 3) IDX.delete(n); if (window.ajandaMemCheck) window.ajandaMemCheck(); TE.lastV = [current, zoom, panX, panY].join(); return; }
+    if (lastCur !== current) { lastCur = current; for (const n of [...IDX.keys()]) if (n < current - 2 || n > current + 3) IDX.delete(n); OBJ.clear(); objReloads.clear(); }
+    teOn(true);
     for (const t of [...tiles.values()]) if (!t.k.endsWith('|' + current)) drop(t.k);
     gen++;
     // piksel hizası: dünya kökeni tam cihaz pikselinde olsun (exact seviyede bulanıklık olmasın)
@@ -402,7 +442,12 @@
     // yazı değişiklikleri → yalnızca etkilenen yazı karoları (görünen karo yenisi gelene kadar eskisiyle kalır: dirty)
     const g0 = geom(); let changed = false;
     const inval = t => { st.invalid++; if (t.vis && !t.stale && !t.held) t.dirty = true; else drop(t.k); };
-    for (const p of g0.pg) { if (!p) continue; const d = diff(p.n, p.ps); if (!d) continue; changed = true;
+    for (const p of g0.pg) { if (!p) continue;
+      const orects = objDiff(p.n); if (orects) { changed = true;   // nesne değişti: kutusuna değen birleşik karolar yenilenir (eskisi yenisi gelene kadar görünür)
+        for (const t of [...tiles.values()]) { if (t.kind !== 'all') continue; const lv = t.lv, T = cfg.T, b = t.b || 0, px0 = p.bx * lv * g0.r, py0 = p.by * lv * g0.r, pw = p.w * lv * g0.r, ph = p.h * lv * g0.r;
+          const tr = [(t.tx * T - b - px0) / pw, (t.ty * T - b - py0) / ph, ((t.tx + 1) * T + b - px0) / pw, ((t.ty + 1) * T + b - py0) / ph];
+          if (orects.some(r => r[2] >= tr[0] && r[0] <= tr[2] && r[3] >= tr[1] && r[1] <= tr[3])) { inval(t); st.objInval = (st.objInval || 0) + 1; } } }
+      const d = diff(p.n, p.ps); if (!d) continue; changed = true;
       for (const t of [...tiles.values()]) { if (t.kind === 'pdf') continue;
         const lv = t.lv, T = cfg.T, b = t.b || 0, px0 = p.bx * lv * g0.r, py0 = p.by * lv * g0.r, pw = p.w * lv * g0.r, ph = p.h * lv * g0.r;
         const tr = [(t.tx * T - b - px0) / pw, (t.ty * T - b - py0) / ph, ((t.tx + 1) * T + b - px0) / pw, ((t.ty + 1) * T + b - py0) / ph];   // taşma payı dahil
@@ -490,13 +535,13 @@
           queue = queue.filter(x => !grp.includes(x));
           const ax = Math.min(...grp.map(x => x.tx)), bx = Math.max(...grp.map(x => x.tx)), ay = Math.min(...grp.map(x => x.ty)), by = Math.max(...grp.map(x => x.ty));
           const X0 = ax * T0 - P, Y0 = ay * T0 - P, Wc = (bx - ax + 1) * T0 + 2 * P, Hc = (by - ay + 1) * T0 + 2 * P;
-          const j = job = { keys: grp.map(x => x.k), kind: o.kind, lv: o.lv, r: view.g.r, cur: current, doc: pdf, pre: !!o.pre, task: null, cancelled: false, idx: new Map() };
+          const j = job = { keys: grp.map(x => x.k), kind: o.kind, lv: o.lv, r: view.g.r, cur: current, doc: pdf, pre: !!o.pre, task: null, cancelled: false, idx: new Map(), ok0: o.kind === 'all' ? objKey() : null };
           const ts = performance.now(); let reg = null;
           try {
             reg = o.kind === 'all' ? await allRegion(grp, j, X0, Y0, Wc, Hc) : o.kind === 'ink' && cfg.inkMode !== 'tile' ? await inkBand(grp, j, X0, Y0, Wc, Hc) : await renderRegion(o, j, X0, Y0, Wc, Hc);
             cap(st.bandMs, performance.now() - ts);
             // sonuç geçerli mi? (seviye/sayfa/defter aynı, yazı dizini değişmedi) — kaydırma sonucu geçersiz kılmaz
-            const valid = reg && !j.cancelled && on && view && j.lv === view.lv && j.r === view.g.r && j.cur === current && j.doc === pdf && [...j.idx].every(([n, e]) => IDX.get(n) === e);
+            const valid = reg && !j.cancelled && on && view && j.lv === view.lv && j.r === view.g.r && j.cur === current && j.doc === pdf && [...j.idx].every(([n, e]) => IDX.get(n) === e) && (j.ok0 == null || j.ok0 === objKey());
             if (!valid) { if (reg) st.discarded++; st.cancels++; break; }
             if (j.pre !== !!o.pre || o.gen !== gen) st.kept++;
             let tsl = performance.now();
@@ -565,7 +610,7 @@
   };
   TE.detach = () => {
     if (!on) return; on = false; clearTimeout(tmr); clearTimeout(lowTmr); wkStop();
-    TE.clear(); if (layer) layer.remove(); layer = null;
+    TE.clear(); teOn(false); if (layer) layer.remove(); layer = null;
     if (vp) for (const [ev, o] of lsn) vp.removeEventListener(ev, TE._cancel, o); vp = null;
     window.scheduleTileRender = orig; orig = null;
     try { window.scheduleTileRender(0); } catch (_) {}   // uygulamanın HD sistemi bu görünümü baştan çizer

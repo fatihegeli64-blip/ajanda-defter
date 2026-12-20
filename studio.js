@@ -598,6 +598,10 @@
     for(const it of (objects[n]||[])) if(it.type==='image'&&W&&H){ const need=needOf(it,W,H,sc); if(!bmpNeedsLoad(it,need))continue; const p=loadBmp(it,ik(it),sideFor(need)); out.push({addEventListener:(_,fn)=>{ p.then(fn); }}); }
     return out; };
   window.studioPageHasObjects=n=>getItems(n).length>0;
+  // Nesnelerin sayfa üstündeki kutuları (0–1, döndürme dahil kaba kutu) ve imzaları: karo motoru yalnızca değişen nesnenin karolarını yeniler
+  window.studioObjBoxes=n=>{ const [W,H]=pageBox(); return (objects[n]||[]).map(it=>{ fixBox(it,W,H); const cx=it.x+it.w/2, cy=it.y+it.h/2; let hw=it.w/2, hh=it.h/2;
+    if(it.rotation&&W&&H){ const r=Math.hypot(it.w*W,it.h*H)/2; hw=r/W; hh=r/H; }
+    const m=.01; return { id:it.id, img:it.type==='image', sig:[it.x,it.y,it.w,it.h,it.rotation,it.fontSize,it.text,it.color,it.imgId,it.shape,it.fill,it.stroke,it.sw,it.font,it.locked?1:0].join('\u0001'), b:[cx-hw-m,cy-hh-m,cx+hw+m,cy+hh+m] }; }); };
   window.studioPageSig=n=>(objects[n]||[]).map(it=>[it.id,it.x,it.y,it.w,it.h,it.rotation,it.fontSize,it.text,it.color,it.imgId,it.shape,it.fill,it.stroke,it.sw,it.font,it.locked?1:0].join(',')).join(';');
   // Yalnızca tek nesneyi çizer (yakınlaşmada seçili nesne keskin katmanla aynı yöntemle gösterilsin). Resim hazır değilse false.
   window.studioPaintOne=(ctx,n,W,H,id)=>{ const it=(objects[n]||[]).find(o=>o.id===id); if(!it)return false; if(it.type==='image'){ let sc=1; try{ const m=ctx.getTransform(); sc=Math.hypot(m.a,m.b); }catch(_){} if(!bmpGet(it,needOf(it,W,H,sc)))return false; } window.studioPaintObjects(ctx,n,W,H,null,id); return true; };
