@@ -15,7 +15,13 @@ const H = require('./lib/harness');
     const objOn = n => p.evaluate(n => window.studioPageHasObjects(n), n);
     T.ck(await objOn(4), 'hazırlık: 4. sayfada metin nesnesi var');
     const pen = async pts => { const cdp = await ctx.newCDPSession(p), P = H.penOf(cdp); await P('mousePressed', pts[0][0], pts[0][1], true); for (const q of pts.slice(1)) await P('mouseMoved', q[0], q[1], true); const z = pts[pts.length - 1]; await P('mouseReleased', z[0], z[1], false); await p.waitForTimeout(250); };
-    await p.evaluate(() => setToolMode('select'));
+    // üst çubuktaki Kement düğmesi kement aracını açar ve açık görünür
+    const lb = await p.evaluate(() => { const b = document.getElementById('ajLassoBtn'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, txt: b.textContent.trim(), vis: r.width > 0 && getComputedStyle(b).display !== 'none' }; });
+    T.ck(!!lb && lb.vis && lb.txt === 'Kement', 'üst çubukta yazılı Kement düğmesi görünüyor', JSON.stringify(lb));
+    if (lb) await p.mouse.click(lb.x, lb.y);
+    await p.waitForTimeout(150);
+    T.ck(await p.evaluate(() => tool === 'select' && document.getElementById('ajLassoBtn').classList.contains('on')), 'Kement düğmesi aracı açtı ve açık görünüyor');
+    await p.screenshot({ path: process.env.SHOT || '/tmp/kement-bar.png', clip: { x: 0, y: 0, width: 1100, height: 110 } }).catch(() => {});
     { const poly = []; for (let k = 0; k <= 30; k++) { const a = k / 30 * Math.PI * 2; poly.push([X(.5) + Math.cos(a) * box.w * .48, Y(.5) + Math.sin(a) * box.h * .48]); } await pen(poly); }
     const has = await p.evaluate(() => !!document.querySelector('.aj-sel'));
     T.ck(has, 'kement seçimi yapıldı (yazı + nesne)');
