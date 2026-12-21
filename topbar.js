@@ -191,20 +191,23 @@
   /* Üst çubuk temadan bağımsız: her temada beyaz, yarı saydam buzlu cam; ikonlar sabit koyu */
   html body #toolNav{--ink:#1d2033;--ink2:#4a5068;--line:rgba(30,32,70,.1);--soft:rgba(255,255,255,.6);background:rgba(255,255,255,.8)!important;background-image:none!important;-webkit-backdrop-filter:blur(22px) saturate(1.7)!important;backdrop-filter:blur(22px) saturate(1.7)!important;border:0!important;box-shadow:0 10px 30px rgba(30,32,70,.16)!important;color:#1d2033!important}
   /* Ekleme düğmeleri: ikon + altında yazı (sticker ve fotoğraf karışmasın) */
-  html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #textAddBtn,html body #toolNav #shapeAddBtn{width:auto!important;min-width:50px!important;height:56px!important;padding:2px 5px!important;border-radius:12px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;align-self:center!important}
-  html body #toolNav #ajStickerBtn svg,html body #toolNav #stickerUploadBtn svg,html body #toolNav #textAddBtn svg,html body #toolNav #shapeAddBtn svg{width:22px!important;height:22px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important}
+  html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #textAddBtn,html body #toolNav #shapeAddBtn,html body #toolNav #ajLassoBtn{width:auto!important;min-width:50px!important;height:56px!important;padding:2px 5px!important;border-radius:12px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;align-self:center!important}
+  html body #toolNav #ajStickerBtn svg,html body #toolNav #stickerUploadBtn svg,html body #toolNav #textAddBtn svg,html body #toolNav #shapeAddBtn svg,html body #toolNav #ajLassoBtn svg{width:22px!important;height:22px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important}
   /* Dokununca pembe olmasın / ikon kaybolmasın: yalnızca hafif gri basılma efekti */
-  html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #textAddBtn,html body #toolNav #shapeAddBtn{background:transparent!important;color:var(--ink2)!important;border-color:transparent!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent}
-  html body #toolNav #ajStickerBtn:active,html body #toolNav #stickerUploadBtn:active,html body #toolNav #textAddBtn:active,html body #toolNav #shapeAddBtn:active,html body #toolNav #ajStickerBtn.active,html body #toolNav #stickerUploadBtn.active,html body #toolNav #textAddBtn.active,html body #toolNav #shapeAddBtn.active{background:rgba(30,32,70,.07)!important;color:var(--ink2)!important}
+  html body #toolNav #ajStickerBtn,html body #toolNav #stickerUploadBtn,html body #toolNav #textAddBtn,html body #toolNav #shapeAddBtn,html body #toolNav #ajLassoBtn{background:transparent!important;color:var(--ink2)!important;border-color:transparent!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent}
+  html body #toolNav #ajStickerBtn:active,html body #toolNav #stickerUploadBtn:active,html body #toolNav #textAddBtn:active,html body #toolNav #shapeAddBtn:active,html body #toolNav #ajLassoBtn:active,html body #toolNav #ajStickerBtn.active,html body #toolNav #stickerUploadBtn.active,html body #toolNav #textAddBtn.active,html body #toolNav #shapeAddBtn.active,html body #toolNav #ajLassoBtn.active{background:rgba(30,32,70,.07)!important;color:var(--ink2)!important}
   html body #toolNav .ajlb{display:block!important;font:600 10.5px/1.1 system-ui,-apple-system,sans-serif!important;color:var(--ink2);white-space:nowrap;letter-spacing:.1px}
   /* Ekleme düğmeleri: yumuşak renkli kutucuklar (gerçekçi kalemlerin yanında düz çizgi simge sönük kalıyordu) */
   html body #toolNav .ajtile{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto}
-  html body #toolNav #ajStickerBtn .ajtile svg,html body #toolNav #stickerUploadBtn .ajtile svg,html body #toolNav #textAddBtn .ajtile svg,html body #toolNav #shapeAddBtn .ajtile svg{width:20px!important;height:20px!important;stroke-width:2.1!important}
+  html body #toolNav #ajStickerBtn .ajtile svg,html body #toolNav #stickerUploadBtn .ajtile svg,html body #toolNav #textAddBtn .ajtile svg,html body #toolNav #shapeAddBtn .ajtile svg,html body #toolNav #ajLassoBtn .ajtile svg{width:20px!important;height:20px!important;stroke-width:2.1!important}
   html body #toolNav #ajStickerBtn .ajtile{background:#f9d3de;color:#a83a5e}
   html body #toolNav #stickerUploadBtn .ajtile{background:#d6e8f6;color:#2f6496}
   html body #toolNav #textAddBtn .ajtile{background:#fbe7bf;color:#8a5a10}
   html body #toolNav #shapeAddBtn .ajtile{background:#d9efd4;color:#3b7a36}
-  html body #toolNav #ajStickerBtn:active .ajtile,html body #toolNav #stickerUploadBtn:active .ajtile,html body #toolNav #textAddBtn:active .ajtile,html body #toolNav #shapeAddBtn:active .ajtile{filter:brightness(.94)}
+  html body #toolNav #ajLassoBtn .ajtile{background:#e6defa;color:#6a4bb5}
+  html body #toolNav #ajLassoBtn.on .ajtile{background:var(--accent,#5b4be0);color:#fff}
+  html body #toolNav #ajLassoBtn.on .ajlb{color:var(--accent,#5b4be0)}
+  html body #toolNav #ajStickerBtn:active .ajtile,html body #toolNav #stickerUploadBtn:active .ajtile,html body #toolNav #textAddBtn:active .ajtile,html body #toolNav #shapeAddBtn:active .ajtile,html body #toolNav #ajLassoBtn:active .ajtile{filter:brightness(.94)}
   html body.bar-dark #toolNav .ajtile{filter:saturate(.9) brightness(.92)}
   /* Çubuk genişliği içeriğe göre: geniş/yatay ekranda boş alan kalmaz, ortalanır */
   /* araç çubuğu görünümü (Ayarlar > Araç çubuğu) */
@@ -244,6 +247,7 @@
     nav.append(L, M, R);
     drawRealPens();
     labelInsert();
+    addLasso();
 
     /* --- sayfa gezinme hapı: sol çubuktan çıkar, ekrana sabitle --- */
     const pill = $('ajNav'); if (pill) document.body.appendChild(pill);
@@ -327,6 +331,17 @@
     textAddBtn: ['Metin', '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],
     shapeAddBtn: ['Şekil', '<circle cx="9.5" cy="9.5" r="6.5"/><circle cx="14.5" cy="14.5" r="6.5"/>']
   };
+  /* Kement: eski seçim düğmesi gizli; üst çubukta yazılı düğme olarak (Şekil'in yanında). Açıkken renkli kutucuk. */
+  function addLasso() {
+    const shape = $('shapeAddBtn'); if (!shape || $('ajLassoBtn')) return;
+    const ic = '<path d="M12 4c4.4 0 8 2.5 8 5.6s-3.6 5.6-8 5.6c-1.3 0-2.6-.2-3.7-.6" stroke-dasharray="2.6 2.4"/><path d="M5.2 13.4C4.4 12.3 4 11 4 9.6 4 6.5 7.6 4 12 4" stroke-dasharray="2.6 2.4"/><path d="M8.3 14.6c-1.7.4-2.8 1.6-2.3 2.9.5 1.4 2.5 1.9 3.6.8"/><path d="M9.6 18.3 11 21"/>';
+    const lb = mk('button', null, '<span class="ajtile">' + SV(ic) + '</span><span class="ajlb">Kement</span>', { id: 'ajLassoBtn', type: 'button', title: 'Kement: yazı ve stickerları seç, taşı, başka sayfaya geçir', 'aria-label': 'Kement' });
+    lb.addEventListener('click', () => { if (typeof setToolMode === 'function') setToolMode(typeof tool !== 'undefined' && tool === 'select' ? 'pen' : 'select'); });
+    shape.after(lb);
+    const sb = $('selectBtn'), sync = () => lb.classList.toggle('on', !!sb && sb.classList.contains('active'));
+    if (sb) new MutationObserver(sync).observe(sb, { attributes: true, attributeFilter: ['class'] });
+    sync();
+  }
   function labelInsert() {
     for (const [id, [t, ic]] of Object.entries(LBL)) {
       const b = $(id); if (!b || b.querySelector('.ajlb')) continue;
