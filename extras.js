@@ -636,11 +636,16 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
     }
     return inside;
   }
-  function bboxOf(list) {
+  function bboxOf(list, objs) {
     let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
     for (const st of list) for (const p of st.points) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+    for (const it of (objs || [])) { x0 = Math.min(x0, it.x); y0 = Math.min(y0, it.y); x1 = Math.max(x1, it.x + it.w); y1 = Math.max(y1, it.y + it.h); }
     return { x0, y0, x1, y1 };
   }
+  // Seçimdeki nesneler (sticker, metin, şekil): studio.js'in canlı kayıtları
+  const selObjs = () => (sel && sel.objIds.length && window.studioObjsGet) ? window.studioObjsGet(sel.number, sel.objIds) : [];
+  const objSnap = objs => objs.map(it => ({ it, x: it.x, y: it.y, w: it.w, h: it.h, fs: it.fontSize }));
+  const objRestore = snap => snap.forEach(s => { s.it.x = s.x; s.it.y = s.y; s.it.w = s.w; s.it.h = s.h; if (s.fs != null) s.it.fontSize = s.fs; });
   const snapshot = list => list.map(st => ({ st, w: st.width, pts: st.points.map(p => ({ ...p })) }));
   const restore = snap => snap.forEach(s => { s.st.width = s.w; s.st.points = s.pts.map(p => ({ ...p })); window.ajandaStrokeTouched && window.ajandaStrokeTouched(s.st); });
   function clearSel() {
@@ -650,7 +655,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
   }
   function layoutSel() {
     if (!sel) return;
-    const b = bboxOf(sel.list), pad = .012;
+    const b = bboxOf(sel.list, selObjs()), pad = .012;
     const x0 = clamp(b.x0 - pad, 0, 1), y0 = clamp(b.y0 - pad, 0, 1), x1 = clamp(b.x1 + pad, 0, 1), y1 = clamp(b.y1 + pad, 0, 1);
     const s = sel.box.style;
     s.left = x0 * 100 + '%'; s.top = y0 * 100 + '%'; s.width = (x1 - x0) * 100 + '%'; s.height = (y1 - y0) * 100 + '%';
@@ -659,15 +664,21 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
   }
   const redrawSel = () => { if (selRaf) return; selRaf = requestAnimationFrame(() => { selRaf = 0; if (sel) drawInk(sel.index, sel.number); }); };
   function pushFn(undoFn, redoFn) { if (window.studioPushHist) window.studioPushHist({ t: 'fn', undo: undoFn, redo: redoFn }); }
-  function makeSel(index, number, list) {
+  function makeSel(index, number, list, objIds) {
     clearSel();
     const box = el('div', 'aj-sel'), bar = el('div', 'aj-sel-bar'), handle = el('div', 'aj-sel-h');
     const mk = (label, title, fn) => { const b = el('button', null, label); b.type = 'button'; b.title = title; b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', e => { e.stopPropagation(); fn(); }); bar.appendChild(b); };
-    mk('🗑', 'Sil', () => deleteSel());
-    mk('⧉', 'Çoğalt', () => duplicateSel());
+    objIds = objIds || [];
+    const strokeOnly = !objIds.length;
+    if (list.length) mk('🗑', 'Sil', () => deleteSel());
+    if (strokeOnly) mk('⧉', 'Çoğalt', () => duplicateSel());
+    // Sayfalar arası kement: seçim (yazı + nesneler) olduğu gibi başka sayfaya taşınır, aynı yerde durur
+    mk('◀', 'Önceki sayfaya taşı', () => moveSelTo(sel.number - 1));
+    mk('▶', 'Sonraki sayfaya taşı', () => moveSelTo(sel.number + 1));
+    mk('⇢', 'Sayfaya taşı…', () => askMoveSel());
     mk('✕', 'Seçimi bırak', () => clearSel());
     box.append(bar, handle); pages[index].appendChild(box);
-    sel = { index, number, list, box, bar, handle }; layoutSel();
+    sel = { index, number, list, objIds, box, bar, handle }; layoutSel();
     bindSel();
   }
   function deleteSel() {
@@ -687,13 +698,43 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
     const rem = () => { strokes[number] = (strokes[number] || []).filter(s => !copies.includes(s)); redrawHistoryPage(number); save(); clearSel(); };
     add(); pushFn(rem, add); makeSel(index, number, copies);
   }
+  const toastE = t => { try { if (window.ajandaToast) window.ajandaToast(t); } catch (_) {} };
+  async function askMoveSel() {
+    if (!sel) return;
+    const N = (pdf && pdf.numPages) || 1, from = sel.number;
+    const q = 'Seçim hangi sayfaya taşınsın? (1–' + N + ')';
+    const raw = window.ajandaAsk ? await window.ajandaAsk({ title: 'Sayfaya taşı', message: q, type: 'number', min: 1, max: N, value: String(Math.min(N, from + 1)), okText: 'Taşı' }) : prompt(q, String(Math.min(N, from + 1)));
+    const v = parseInt(raw, 10);
+    if (!v || !sel || sel.number !== from) return;
+    moveSelTo(v);
+  }
+  function moveSelTo(target) {
+    if (!sel) return;
+    const N = (pdf && pdf.numPages) || 1, { number, list, objIds } = sel;
+    if (!(target >= 1 && target <= N) || target === number) { if (target < 1 || target > N) toastE('Bu yönde sayfa yok'); return; }
+    const at = list.map(st => (strokes[number] || []).indexOf(st));
+    const move = (a, b, back) => {
+      strokes[a] = (strokes[a] || []).filter(s => !list.includes(s));
+      if (back) { const arr = (strokes[b] || []).slice(); list.map((st, k) => ({ st, i: at[k] })).sort((p, q) => p.i - q.i).forEach(r => arr.splice(r.i < 0 ? arr.length : Math.min(r.i, arr.length), 0, r.st)); strokes[b] = arr; }
+      else strokes[b] = (strokes[b] || []).concat(list);
+      if (objIds.length && window.studioMoveObjs) window.studioMoveObjs(a, b, objIds);
+      redrawHistoryPage(a); redrawHistoryPage(b); save();
+    };
+    const go = () => { clearSel(); move(number, target, false); };
+    const back = () => { clearSel(); move(target, number, true); };
+    go(); pushFn(back, go);
+    toastE((list.length + objIds.length) + ' öğe ' + target + '. sayfaya taşındı');
+    // hedef sayfa açıksa seçim orada sürer (bir sonraki sayfaya da taşınabilsin)
+    const ti = target - current;
+    if (ti >= 0 && ti < 2 && pages[ti] && !pages[ti].hidden) makeSel(ti, target, list, objIds);
+  }
   function bindSel() {
     const { box, handle } = sel;
     let drag = null;
     const begin = (kind, e) => {
       e.preventDefault(); e.stopPropagation();
       const r = pages[sel.index].getBoundingClientRect();
-      drag = { kind, id: e.pointerId, x: e.clientX, y: e.clientY, r, before: snapshot(sel.list), bb: { ...sel.bb } };
+      drag = { kind, id: e.pointerId, x: e.clientX, y: e.clientY, r, before: snapshot(sel.list), objBefore: objSnap(selObjs()), bb: { ...sel.bb } };
       try { (kind === 'move' ? box : handle).setPointerCapture(e.pointerId); } catch (_) {}
     };
     box.addEventListener('pointerdown', e => { if (e.target === box) begin('move', e); });
@@ -705,6 +746,7 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
       if (drag.kind === 'move') {
         const dx = clamp((e.clientX - drag.x) / drag.r.width, -b.x0, 1 - b.x1), dy = clamp((e.clientY - drag.y) / drag.r.height, -b.y0, 1 - b.y1);
         before.forEach(s => s.st.points.forEach((p, k) => { p.x = s.pts[k].x + dx; p.y = s.pts[k].y + dy; }));
+        drag.objBefore.forEach(s => { s.it.x = s.x + dx; s.it.y = s.y + dy; });
       } else {
         const px = (e.clientX - drag.r.left) / drag.r.width, py = (e.clientY - drag.r.top) / drag.r.height;
         const vx = b.x1 - b.x0, vy = b.y1 - b.y0, len2 = Math.max(1e-6, vx * vx + vy * vy);
@@ -712,7 +754,9 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         const kmax = Math.min(vx > 1e-4 ? (1 - b.x0) / vx : 99, vy > 1e-4 ? (1 - b.y0) / vy : 99);
         k = clamp(k, .15, Math.min(8, kmax));
         before.forEach(s => { s.st.width = s.w * k; s.st.points.forEach((p, i) => { p.x = b.x0 + (s.pts[i].x - b.x0) * k; p.y = b.y0 + (s.pts[i].y - b.y0) * k; }); });
+        drag.objBefore.forEach(s => { s.it.x = b.x0 + (s.x - b.x0) * k; s.it.y = b.y0 + (s.y - b.y0) * k; s.it.w = s.w * k; s.it.h = s.h * k; if (s.fs != null) s.it.fontSize = s.fs * k; });
       }
+      if (drag.objBefore.length && window.studioObjsChanged) window.studioObjsChanged(false);
       // noktalar yerinde değişti: önbellekler (kayıt, görüntü, kutu, günlük) bunu görsün
       if (window.ajandaStrokeTouched) window.ajandaStrokeTouched(before.map(s => s.st));
       layoutSel(); redrawSel();
@@ -721,11 +765,13 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
       if (!drag || drag.id !== e.pointerId) return;
       const d = drag; drag = null;
       if (!sel) return;
-      const after = snapshot(sel.list), number = sel.number, list = sel.list;
-      const changed = after.some((s, i) => s.w !== d.before[i].w || s.pts.some((p, k) => p.x !== d.before[i].pts[k].x || p.y !== d.before[i].pts[k].y));
+      const after = snapshot(sel.list), number = sel.number, list = sel.list, objAfter = objSnap(d.objBefore.map(s => s.it));
+      const changed = after.some((s, i) => s.w !== d.before[i].w || s.pts.some((p, k) => p.x !== d.before[i].pts[k].x || p.y !== d.before[i].pts[k].y))
+        || objAfter.some((s, i) => s.x !== d.objBefore[i].x || s.y !== d.objBefore[i].y || s.w !== d.objBefore[i].w);
       if (!changed) return;
-      const apply = snap => { restore(snap); redrawHistoryPage(number); save(); if (sel && sel.list === list) { layoutSel(); } };
-      save(); pushFn(() => { clearSel(); apply(d.before); }, () => { clearSel(); apply(after); });
+      if (objAfter.length && window.studioObjsChanged) window.studioObjsChanged(true);
+      const apply = (snap, osnap) => { restore(snap); objRestore(osnap); if (osnap.length && window.studioObjsChanged) window.studioObjsChanged(true); redrawHistoryPage(number); save(); if (sel && sel.list === list) { layoutSel(); } };
+      save(); pushFn(() => { clearSel(); apply(d.before, d.objBefore); }, () => { clearSel(); apply(after, objAfter); });
     };
     [box, handle].forEach(n => { n.addEventListener('pointermove', move); n.addEventListener('pointerup', end); n.addEventListener('pointercancel', end); });
   }
@@ -760,7 +806,9 @@ html body:has(.aj-sm) #ajNav,html body:has(.aj-ie) #ajNav,html body:has(.aj-sm) 
         for (let k = 0; k < st.points.length; k += step) { n++; if (inPoly(st.points[k].x, st.points[k].y, L.pts)) inside++; }
         if (inside / n >= .5) found.push(st);
       }
-      if (found.length) makeSel(index, number, found);
+      const inside = (x, y) => inPoly(x, y, L.pts);
+      const objIds = window.studioObjsInPoly ? window.studioObjsInPoly(number, inside, book.classList.contains('edit-locked')) : [];
+      if (found.length || objIds.length) makeSel(index, number, found, objIds);
     };
     c.addEventListener('pointerup', finish); c.addEventListener('pointercancel', finish);
   });
